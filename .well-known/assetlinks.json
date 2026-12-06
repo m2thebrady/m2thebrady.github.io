@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.darkfall.game",
+      "sha256_cert_fingerprints": [
+        "07:5C:9B:CF:32:6F:3D:DB:EA:01:84:EF:BD:B0:7A:EB:44:1B:7A:A8:A6:7F:E9:82:BF:95:49:E4:E4:E8:4A:21"
+      ]
+    }
+  }
+]
