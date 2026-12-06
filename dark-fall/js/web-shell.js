@@ -21,8 +21,10 @@
   const WEB = window.DF_WEB = { status, version: null };
 
   // ------------------------------------------------------------------ where are we
-  // A Trusted Web Activity opens the page with the referrer android-app://<package>/ (first load only; kept for reloads).
-  let inApp = /^android-app:\/\/com\.darkfall\.game(\/|$)/.test(document.referrer || '');
+  // The Android app opens .../dark-fall/?app=twa (android/app/build.gradle), and Chrome gives a Trusted Web Activity the
+  // referrer android-app://<package>/; either one marks the app (first load only, so it is kept for reloads).
+  let inApp = /(?:^|[?&])app=twa(?:&|$)/.test(location.search.replace(/^\?/, '')) ||
+              /^android-app:\/\/com\.darkfall\.game(\/|$)/.test(document.referrer || '');
   try { if (inApp) sessionStorage.setItem('df-in-app', '1'); else inApp = sessionStorage.getItem('df-in-app') === '1'; } catch (e) {}
   const fullMode = window.matchMedia ? matchMedia('(display-mode: fullscreen)') : null;
   const android = /Android/i.test(navigator.userAgent || '');
@@ -110,13 +112,10 @@
     };
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (switching) location.reload(); });
     navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'df-version') WEB.version = e.data.version; });
-    // registered once the game has loaded: its first download then does not compete with the game's own loading
-    // (the files are in the browser's HTTP cache by then, so the service worker mostly just revalidates them)
     const whenLoaded = () => new Promise(done => { const wait = () => stillLoading() ? setTimeout(wait, 1000) : done(); wait(); });
-    const swUrl = 'sw.js';
-    navigator.serviceWorker.getRegistration().then(r => r || whenLoaded()).then(() => navigator.serviceWorker.register(swUrl)).then(reg => {
+    const setup = reg => {
       status.sw = 'registered';
-      takeNew(reg);
+      takeNew(reg);                                     // a new version downloaded last time is waiting: use it now
       reg.addEventListener('updatefound', () => {
         const next = reg.installing; status.update = 'downloading';
         if (next) next.addEventListener('statechange', () => {
@@ -125,6 +124,16 @@
         });
       });
       if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'df-version?' });
-    }).catch(e => { status.sw = 'not registered: ' + (e && e.message); });
+      // look for a new version: soon after every start, then once an hour while the game stays open (Chrome also
+      // looks by itself, at the latest once a day)
+      const check = () => reg.update().catch(() => {});
+      navigator.serviceWorker.ready.then(() => setTimeout(check, 10000));
+      setInterval(check, 3600 * 1000);
+    };
+    // Already installed: use the registration as it is (registering again can wait behind Chrome's own update
+    // check). First visit: register once the game has loaded, so the first download does not slow the first load
+    // (the files are in the browser's HTTP cache by then, so the worker mostly just revalidates them).
+    navigator.serviceWorker.getRegistration().then(r => r || whenLoaded().then(() => navigator.serviceWorker.register('sw.js'))).then(setup)
+      .catch(e => { status.sw = 'not registered: ' + (e && e.message); });
   } else status.sw = off ? 'off (sw=0)' : 'not available here';
 })();
