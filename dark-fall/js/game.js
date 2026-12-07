@@ -10057,6 +10057,13 @@ registerRuntimeZone('haven',function havenM019EastGateSlice(c){
   // grass along the inside of the wall, where nobody walks
   a.scatter({area:{rect:[117.9,33.2,120.9,49.2]},seed:71,road:.3,layers:[{name:'grass_plains_a',count:26,spacing:.5,scale:[.7,1.15],small:true,clump:.5}]});
   a.scatter({area:{rect:[118.6,-12,120.9,8.2]},seed:73,road:.3,layers:[{name:'grass_plains_a',count:20,spacing:.5,scale:[.7,1.15],small:true,clump:.5}]});
+  // M025: the two old houses inside the gate get new roofs. Their walls, doors, interiors and collision stay M015's;
+  // only the roof art is retired (with it the odd row of merlons along the stone house's eaves). Each roof stands on
+  // its house's wall top (y), has no collision, and opens exactly when the game's own cut-away opens the house (follow).
+  // (New walls for them need the building kit: step 2.4.)
+  a.retire({note:'M015 roofs of the two houses inside the East Gate',groups:['home-2-home-roof','home-4-home-roof']});
+  a.place('kit_roof_a',{x:110.2,z:33.78,y:4.42,rot:0,seed:11,collide:false,contact:false,follow:'home-2-home-roof'});   // the stone house: slates, dormers, a stack on the ridge
+  a.place('kit_roof_b',{x:110.2,z:51.4,y:3.80,rot:0,seed:12,collide:false,contact:false,follow:'home-4-home-roof'});    // the plastered house south of it: old clay tiles, two stacks
  });
 });
 // @DFZONE-END haven:extension
@@ -13079,6 +13086,14 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
    {name:weed,count:90,spacing:.8,scale:[.7,1.3],small:true,clump:.8}]});
   a.scatter({area:{rect:[134.5,12.6,160,17.3]},seed:63,road:-1.1,layers:[{name:grass,count:120,spacing:.5,scale:[.8,1.45],small:true,clump:.45}]});
   a.scatter({area:{rect:[134.5,23.9,160,28.4]},seed:65,road:-1.1,layers:[{name:grass,count:120,spacing:.5,scale:[.8,1.45],small:true,clump:.45}]});
+  // 9. (M025) drifts of long meadow grass, as in the Classic view: they lie in sweeps with open ground between
+  //    (clump), thickest along the verges and in the near meadow south of the road, thinning into the stand
+  const drift='grass_plains_b';
+  a.scatter({area:{polygon:[[123.5,30],[143,29.5],[146,34.5],[143.6,50.5],[150,54.4],[123.5,54.4]]},seed:81,road:-.3,layers:[
+   {name:drift,count:190,spacing:1.05,scale:[.8,1.25],small:true,clump:.72}]});
+  a.scatter({area:{rect:[123.5,8.9,160,16.8]},seed:83,road:-.35,layers:[{name:drift,count:120,spacing:1.0,scale:[.78,1.2],small:true,clump:.7}]});
+  a.scatter({area:{rect:[134,24.2,160,32.5]},seed:85,road:-.4,layers:[{name:drift,count:95,spacing:1.0,scale:[.8,1.22],small:true,clump:.6}]});
+  a.scatter({area:{rect:[146,47,160,54.4]},seed:87,road:.3,layers:[{name:drift,count:30,spacing:1.2,scale:[.7,1.05],small:true,clump:.8}]});
  });
 });
 // @DFZONE-END plains:extension
