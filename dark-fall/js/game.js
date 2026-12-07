@@ -13120,7 +13120,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   // 7b. (M026) hawthorns: the small wind-bent thorn trees of verges and field edges — one on the south verge near
   //     the gate, one against the end of the ruined outwork, one out by the side track. Not in a line, not alike.
   for(const [x,z,rot,scale,seed] of [[131.0,36.6,.4,1.0,71],[142.9,11.5,2.6,.86,72],[152.4,28.8,4.9,1.12,73]])
-   a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'rock_plains_c',count:[0,2],reach:[.1,.9],scale:[.07,.15]}]});
+   a.cluster({name:seed===72?'hawthorn_plains_b':'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'rock_plains_c',count:[0,2],reach:[.1,.9],scale:[.07,.15]}]});
   // 8. the meadow: long pale grass everywhere, thicker in thickets, thickest along the road's verges (and a little way onto it)
   //    (M031) in patches with short turf between (clump .92 + sharp + fade): at clump .6 even the barest spot kept 40% of its
   //    tufts, so from the game camera the open meadow read as evenly spaced yellow dots
@@ -13187,14 +13187,15 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   drifts({polygon:[[196,26],[214,26],[214,44],[204,52],[196,40]]},145,-.3,110);
   drifts({rect:[160,9,214,13.5]},146,-.3,70,{clump:.8});
   //     the stand: two birches, an oak of each kind, saplings of both at its edge, deadwood, bramble and bracken
+  //     (M035) two birch models and two hawthorn models (`names` takes turns; trunks stand where they stood in M034)
   const STAND2={polygon:[[172,29.5],[186,27.5],[197,31.5],[199,42],[191,50],[178,46.5],[171,39]]};
   a.scatter({area:STAND2,seed:151,road:2.4,layers:[
    //  (M030) room between the trees (M029's layout crowded the crowns into one dark mass), a lighter floor: fewer
    //  ferns and brambles, in a few patches; short sward round every trunk
-   {name:'birch_plains_a',count:2,spacing:8.5,scale:[.9,1.08],big:true,must:true,feet:[{name:sward,count:[10,14],reach:[-.3,2.2],scale:[.85,1.25]},{name:'fern_a',count:[1,2],reach:[1.0,2.4],scale:[.85,1.1]},{name:grass,count:[4,6],reach:[.8,2.6],scale:[.8,1.2]}]},
+   {name:'birch_plains_a',names:['birch_plains_a','birch_plains_b'],count:2,spacing:8.5,scale:[.9,1.08],big:true,must:true,feet:[{name:sward,count:[10,14],reach:[-.3,2.2],scale:[.85,1.25]},{name:'fern_a',count:[1,2],reach:[1.0,2.4],scale:[.85,1.1]},{name:grass,count:[4,6],reach:[.8,2.6],scale:[.8,1.2]}]},
    {name:'oak_plains_a',count:1,spacing:10.0,scale:[.9,1.05],big:true,must:true,feet:FOOT_OAK},
    {name:'oak_plains_b',count:1,spacing:9.5,scale:[.88,1.02],big:true,must:true,feet:FOOT_OAK},
-   {name:'birch_plains_a',count:1,spacing:4.0,scale:[.36,.52],edge:.95,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.1]}]},
+   {name:'birch_plains_a',names:['birch_plains_b'],count:1,spacing:4.0,scale:[.36,.52],edge:.95,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.1]}]},
    {name:'oak_plains_b',count:1,spacing:4.0,scale:[.34,.46],edge:.95},
    {name:'fern_a',count:9,spacing:1.0,scale:[.75,1.1],small:true,clump:.88},
    {name:'bramble_a',count:4,spacing:.8,scale:[1.05,1.4],small:true,edge:.9,clump:.97,sharp:true},   // (M032) fewer, bigger, together: small dark ones read as holes
@@ -13203,9 +13204,9 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   a.cluster({name:'log_plains_a',x:186.5,z:44.8,rot:2.6,seed:152,road:false,collide:false,feet:[{name:'fern_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,5],reach:[0,1.3],scale:[.8,1.2]}]});
   a.cluster({name:'stump_plains_a',x:194.2,z:35.6,rot:4.0,seed:153,road:false,collide:false,feet:[{name:'bramble_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,4],reach:[0,1.2],scale:[.8,1.2]}]});
   //     single trees out in the open: a birch below the mountain foot, a hawthorn on each verge, a lone oak by the side track
-  a.cluster({name:'birch_plains_a',x:175.5,z:11.2,rot:.8,scale:.94,seed:161,road:false,feet:[{name:sward,count:[10,13],reach:[-.3,2.0],scale:[.8,1.2]},{name:weed,count:[2,4],reach:[-.2,1],scale:[.8,1.2]}]});
+  a.cluster({name:'birch_plains_b',x:175.5,z:11.2,rot:.8,scale:.94,seed:161,road:false,feet:[{name:sward,count:[10,13],reach:[-.3,2.0],scale:[.8,1.2]},{name:weed,count:[2,4],reach:[-.2,1],scale:[.8,1.2]}]});
   for(const [x,z,rot,scale,seed] of [[183.6,26.4,1.7,.95,162],[205.4,11.4,3.9,1.05,163]])
-   a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'bramble_a',count:[0,1],reach:[.6,1.2],scale:[.7,1.0]}]});
+   a.cluster({name:seed===162?'hawthorn_plains_b':'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'bramble_a',count:[0,1],reach:[.6,1.2],scale:[.7,1.0]}]});
   a.cluster({name:'oak_plains_a',x:204.5,z:48.5,rot:3.3,scale:1.04,seed:164,road:false,feet:FOOT_OAK});
   a.cluster({name:'rock_plains_b',x:208.6,z:29.4,rot:1.4,scale:.9,seed:165,road:false,feet:[
    {name:'rock_plains_c',count:[2,4],reach:[.1,1.4],scale:[.09,.22]},{name:grass,count:[8,12],reach:[-.5,1.4],scale:[.8,1.4]},{name:'nettle_a',count:[2,3],reach:[0,1.0],scale:[.8,1.2]}]});
