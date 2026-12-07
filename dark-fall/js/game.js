@@ -13111,8 +13111,9 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   const FOOT_OAK=[{name:'grass_plains_d',count:[5,8],reach:[-.2,1.4],scale:[.75,1.1]},{name:weed,count:[2,4],reach:[.8,1.8],scale:[.8,1.2]},{name:grass,count:[4,7],reach:[.7,2.0],scale:[.8,1.2]}];
   a.scatter({area:{polygon:[[143.5,34.5],[151,32.2],[158.6,36.5],[159.4,47],[153,53.5],[144.2,50]]},seed:51,road:2.2,layers:[
    //  (M030) more room between the trees, and the trunk's foot clear: short sward close in, taller things from ~0.8 m
+   //  (M031) three oaks, not four: four crowns in this small stand still merged into one green mass
    {name:'oak_plains_a',count:2,spacing:9.0,scale:[.92,1.1],big:true,must:true,feet:FOOT_OAK},
-   {name:'oak_plains_b',count:2,spacing:8.2,scale:[.86,1.06],big:true,must:true,feet:FOOT_OAK},
+   {name:'oak_plains_b',count:1,spacing:8.2,scale:[.86,1.06],big:true,must:true,feet:FOOT_OAK},
    {name:'oak_plains_b',count:2,spacing:3.2,scale:[.34,.5],edge:.9},
    {name:'rock_plains_c',count:3,spacing:2.4,scale:[.12,.3],collide:false}]});
   a.cluster({name:'oak_plains_b',x:163.1,z:46.9,rot:1.9,scale:.9,seed:57,road:false,feet:FOOT_OAK});   // where the card tree stood
@@ -13121,9 +13122,11 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   for(const [x,z,rot,scale,seed] of [[131.0,36.6,.4,1.0,71],[142.9,11.5,2.6,.86,72],[152.4,28.8,4.9,1.12,73]])
    a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'rock_plains_c',count:[0,2],reach:[.1,.9],scale:[.07,.15]}]});
   // 8. the meadow: long pale grass everywhere, thicker in thickets, thickest along the road's verges (and a little way onto it)
+  //    (M031) in patches with short turf between (clump .92 + sharp + fade): at clump .6 even the barest spot kept 40% of its
+  //    tufts, so from the game camera the open meadow read as evenly spaced yellow dots
   a.scatter({area:{rect:[123,8.7,160,54.5]},seed:61,road:-.5,layers:[
-   {name:grass,count:620,spacing:.62,scale:[.72,1.35],small:true,clump:.6},
-   {name:weed,count:90,spacing:.8,scale:[.7,1.3],small:true,clump:.8}]});
+   {name:grass,count:540,spacing:.62,scale:[.72,1.35],small:true,clump:.92,fade:.5,sharp:true},
+   {name:weed,count:90,spacing:.8,scale:[.7,1.3],small:true,clump:.9,sharp:true}]});
   a.scatter({area:{rect:[134.5,12.6,160,17.3]},seed:63,road:-1.1,layers:[{name:grass,count:120,spacing:.5,scale:[.8,1.45],small:true,clump:.45}]});
   a.scatter({area:{rect:[134.5,23.9,160,28.4]},seed:65,road:-1.1,layers:[{name:grass,count:120,spacing:.5,scale:[.8,1.45],small:true,clump:.45}]});
   // 8b. (M026) what grows where the meadow gives way: nettles and dock in short runs along the foot of the town wall and
@@ -13178,8 +13181,8 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
    drifts(band(ROAD,d0*1.5,d1*1.5),seed+10,-.35,110,{clump:.65});
   }
   a.scatter({area:{rect:[160,8.9,216,64]},seed:143,road:-.5,layers:[
-   {name:grass,count:700,spacing:.62,scale:[.72,1.3],small:true,clump:.62,feather:6},
-   {name:weed,count:80,spacing:.8,scale:[.7,1.3],small:true,clump:.8,feather:6}]});
+   {name:grass,count:600,spacing:.62,scale:[.72,1.3],small:true,clump:.92,fade:.5,sharp:true,feather:6},   // (M031) patches, as in section 8
+   {name:weed,count:80,spacing:.8,scale:[.7,1.3],small:true,clump:.9,sharp:true,feather:6}]});
   drifts({polygon:[[160,30],[168,28],[170,44],[176,56],[170,64],[160,64]]},144,-.3,150);
   drifts({polygon:[[196,26],[214,26],[214,44],[204,52],[196,40]]},145,-.3,110);
   drifts({rect:[160,9,214,13.5]},146,-.3,70,{clump:.8});
