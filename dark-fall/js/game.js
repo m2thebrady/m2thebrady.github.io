@@ -10060,10 +10060,25 @@ registerRuntimeZone('haven',function havenM019EastGateSlice(c){
   // M025: the two old houses inside the gate get new roofs. Their walls, doors, interiors and collision stay M015's;
   // only the roof art is retired (with it the odd row of merlons along the stone house's eaves). Each roof stands on
   // its house's wall top (y), has no collision, and opens exactly when the game's own cut-away opens the house (follow).
-  // (New walls for them need the building kit: step 2.4.)
   a.retire({note:'M015 roofs of the two houses inside the East Gate',groups:['home-2-home-roof','home-4-home-roof']});
   a.place('kit_roof_a',{x:110.2,z:33.78,y:4.42,rot:0,seed:11,collide:false,contact:false,follow:'home-2-home-roof'});   // the stone house: slates, dormers, a stack on the ridge
   a.place('kit_roof_b',{x:110.2,z:51.4,y:3.80,rot:0,seed:12,collide:false,contact:false,follow:'home-4-home-roof'});    // the plastered house south of it: old clay tiles, two stacks
+  // M026: and new walls. The M015 walls' cut-away groups are retired; the new walls stand 5 cm outside and inside them,
+  // keep their windows and doorways where M015 has them, and each side opens with that side's own cut-away (followParts).
+  // The rooms, doorways and collision stay M015's. The two door lamps become torches in iron brackets.
+  const sides=h=>({wallN:h+'-home-N',wallS:h+'-home-S',wallE:h+'-home-E',wallW:h+'-home-W'});
+  a.retire({note:'M015 walls of the two houses inside the East Gate',groups:['home-2-home-N','home-2-home-S','home-2-home-E','home-2-home-W','home-4-home-N','home-4-home-S','home-4-home-E','home-4-home-W']});
+  a.retire({note:'their door lamps (torches take their place)',rect:[107.7,39.9,108.8,45.6],lamps:true});
+  a.place('kit_housewalls_a',{x:110.2,z:33.78,rot:0,seed:13,collide:false,contact:false,followParts:sides('home-2')});   // coursed stone
+  a.place('kit_housewalls_b',{x:110.2,z:51.4,rot:0,seed:14,collide:false,contact:false,followParts:sides('home-4')});    // oak frame over lime plaster
+  // the new roofs' chimneys smoke a little (thin, grey, leaning with the wind)
+  a.smoke({x:109.10,z:33.43,y:9.55,k:.9,follow:'home-2-home-roof'}); a.smoke({x:113.10,z:51.40,y:8.95,k:.7,follow:'home-4-home-roof'}); a.smoke({x:106.60,z:48.80,y:9.65,k:.55,follow:'home-4-home-roof'});
+  // the walled garden north of the street gets new low walls on its old footprints (its old walls' art retired, collision kept)
+  for(const rect of [[105.2,1.6,118.9,2.6],[105.2,12.5,118.9,13.5],[105.2,1.6,106.3,13.5],[117.8,1.6,118.9,13.5]])      // only along the four wall lines
+   a.retire({note:'M015 walls of the walled garden',rect,mats:/^(royalStone|royalTrim)$/});
+  a.place('kit_gardenwall_a',{x:112.05,z:7.55,rot:0,seed:17,collide:false,contact:false});
+  a.place('torch_wall_a',{x:108.23,z:40.20,y:a.heightAt(108.23,40.2)+2.0,rot:-Math.PI/2,seed:15,collide:false,contact:false});
+  a.place('torch_wall_a',{x:108.23,z:45.25,y:a.heightAt(108.23,45.25)+2.0,rot:Math.PI/2,seed:16,collide:false,contact:false});
  });
 });
 // @DFZONE-END haven:extension
@@ -13071,6 +13086,10 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   // 6. by the gate: a lantern on the north side of the apron, a carter's goods under the south tower
   a.cluster({name:'lantern_post_a',x:126.9,z:13.6,rot:2.5,seed:41,road:false,feet:[{name:grass,count:[3,5],reach:[0,.7],scale:[.7,1.1]}]});
   a.cluster({name:'goods_a',x:125.4,z:33.7,rot:.5,seed:43,road:false,feet:[{name:weed,count:[2,4],reach:[-.2,.8],scale:[.7,1.2]},{name:grass,count:[3,5],reach:[-.1,.9],scale:[.7,1.2]}]});
+  // (M026) torches in iron brackets on the towers' field faces, either side of the arch: the gate front stands in its
+  //     own shade (the sun is in the south-west); a burning torch gives that stone warm light with a reason
+  for(const [z,seed] of [[12.15,81],[28.95,82]])
+   a.place('torch_wall_a',{x:124.47,z,y:a.heightAt(124.47,z)+2.75,rot:0,seed,collide:false,contact:false});
   a.decal('wear_a',{x:125.2,z:20.9,rot:.3,scale:1.7,alpha:.9});      // trodden pale where everybody passes
   a.decal('wear_a',{x:131.5,z:19.4,rot:2.1,scale:1.3,alpha:.6,flip:true});
   // 7. the oaks south-east of the gate (two kinds, saplings at the edge of the stand), set where the old card trees stood
@@ -13080,12 +13099,26 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
    {name:'oak_plains_b',count:2,spacing:3.2,scale:[.34,.5],edge:.9},
    {name:'rock_plains_c',count:3,spacing:2.4,scale:[.12,.3],collide:false}]});
   a.cluster({name:'oak_plains_b',x:163.1,z:46.9,rot:1.9,scale:.9,seed:57,road:false,feet:[{name:grass,count:[6,9],reach:[-.2,1.5],scale:[.8,1.3]},{name:weed,count:[3,5],reach:[-.3,1.2],scale:[.8,1.3]}]});   // where the card tree stood
+  // 7b. (M026) hawthorns: the small wind-bent thorn trees of verges and field edges — one on the south verge near
+  //     the gate, one against the end of the ruined outwork, one out by the side track. Not in a line, not alike.
+  for(const [x,z,rot,scale,seed] of [[131.0,36.6,.4,1.0,71],[142.9,11.5,2.6,.86,72],[152.4,28.8,4.9,1.12,73]])
+   a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:weed,count:[3,5],reach:[-.2,1.0],scale:[.8,1.3]},{name:grass,count:[5,8],reach:[-.2,1.3],scale:[.8,1.3]},{name:'rock_plains_c',count:[0,2],reach:[.1,.9],scale:[.07,.15]}]});
   // 8. the meadow: long pale grass everywhere, thicker in thickets, thickest along the road's verges (and a little way onto it)
   a.scatter({area:{rect:[123,8.7,160,54.5]},seed:61,road:-.5,layers:[
    {name:grass,count:620,spacing:.62,scale:[.72,1.35],small:true,clump:.6},
    {name:weed,count:90,spacing:.8,scale:[.7,1.3],small:true,clump:.8}]});
   a.scatter({area:{rect:[134.5,12.6,160,17.3]},seed:63,road:-1.1,layers:[{name:grass,count:120,spacing:.5,scale:[.8,1.45],small:true,clump:.45}]});
   a.scatter({area:{rect:[134.5,23.9,160,28.4]},seed:65,road:-1.1,layers:[{name:grass,count:120,spacing:.5,scale:[.8,1.45],small:true,clump:.45}]});
+  // 8b. (M026) what grows where the meadow gives way: nettles and dock in short runs along the foot of the town wall and
+  //     the towers, at the ruined outwork and against the boulders; loose stones pushed to the road's edges by carts
+  const nettle='nettle_a';
+  a.scatter({area:{polygon:[[122.6,33.6],[124.9,33.8],[124.6,55.0],[122.6,55.0]]},seed:91,road:.3,layers:[{name:nettle,count:26,spacing:.55,scale:[.75,1.25],small:true,clump:.65}]});
+  a.scatter({area:{polygon:[[122.6,8.6],[126.0,8.6],[125.0,13.0],[122.6,13.0]]},seed:92,road:.5,layers:[{name:nettle,count:8,spacing:.55,scale:[.75,1.15],small:true,clump:.5}]});
+  a.scatter({area:{polygon:[[132.6,9.4],[141.8,9.2],[141.6,10.6],[132.8,10.9]]},seed:93,road:.5,layers:[{name:nettle,count:9,spacing:.6,scale:[.7,1.1],small:true,clump:.7}]});
+  for(const [x,z,r,seed] of [[133.6,28.9,2.4,94],[128.4,34.2,1.7,95],[147.3,13.1,2.2,96]])
+   a.scatter({area:{circle:[x,z,r]},seed,road:.4,layers:[{name:nettle,count:4,spacing:.6,scale:[.7,1.1],small:true,edge:.9}]});
+  for(const [z0,z1,seed] of [[15.4,16.9,97],[24.3,25.9,98]])
+   a.scatter({area:{rect:[127,z0,163,z1]},seed,road:-.9,layers:[{name:'rock_plains_c',count:14,spacing:1.6,scale:[.05,.12],collide:false,contact:false,small:true,clump:.5}]});
   // 9. (M025) drifts of long meadow grass, as in the Classic view: they lie in sweeps with open ground between
   //    (clump), thickest along the verges and in the near meadow south of the road, thinning into the stand
   const drift='grass_plains_b';
@@ -13094,6 +13127,9 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   a.scatter({area:{rect:[123.5,8.9,160,16.8]},seed:83,road:-.35,layers:[{name:drift,count:120,spacing:1.0,scale:[.78,1.2],small:true,clump:.7}]});
   a.scatter({area:{rect:[134,24.2,160,32.5]},seed:85,road:-.4,layers:[{name:drift,count:95,spacing:1.0,scale:[.8,1.22],small:true,clump:.6}]});
   a.scatter({area:{rect:[146,47,160,54.4]},seed:87,road:.3,layers:[{name:drift,count:30,spacing:1.2,scale:[.7,1.05],small:true,clump:.8}]});
+  // 10. (M026) a few meadow flowers in small groups where the meadow is open (an accent, never a carpet)
+  for(const [x,z,r,n,seed] of [[129.5,42.0,2.0,6,101],[139.0,33.5,1.6,4,102],[137.5,48.5,2.2,5,103],[150.5,13.6,1.8,4,104],[144.0,26.8,1.4,3,105]])
+   a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'flowers_plains_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.4}]});
  });
 });
 // @DFZONE-END plains:extension
