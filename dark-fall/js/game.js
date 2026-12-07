@@ -13106,16 +13106,20 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   a.decal('wear_a',{x:125.2,z:20.9,rot:.3,scale:1.7,alpha:.9});      // trodden pale where everybody passes
   a.decal('wear_a',{x:131.5,z:19.4,rot:2.1,scale:1.3,alpha:.6,flip:true});
   // 7. the oaks south-east of the gate (two kinds, saplings at the edge of the stand), set where the old card trees stood
+  //    (M030) what grows at a tree's foot: short green sward round the trunk, nettles and long grass only from ~0.8 m out,
+  //    so the trunk meets the ground in plain sight instead of standing in a tuft
+  const FOOT_OAK=[{name:'grass_plains_d',count:[5,8],reach:[-.2,1.4],scale:[.75,1.1]},{name:weed,count:[2,4],reach:[.8,1.8],scale:[.8,1.2]},{name:grass,count:[4,7],reach:[.7,2.0],scale:[.8,1.2]}];
   a.scatter({area:{polygon:[[143.5,34.5],[151,32.2],[158.6,36.5],[159.4,47],[153,53.5],[144.2,50]]},seed:51,road:2.2,layers:[
-   {name:'oak_plains_a',count:2,spacing:7.2,scale:[.92,1.1],big:true,must:true,feet:[{name:weed,count:[4,7],reach:[-.3,1.2],scale:[.8,1.3]},{name:grass,count:[7,10],reach:[-.2,1.6],scale:[.8,1.3]}]},
-   {name:'oak_plains_b',count:2,spacing:6.4,scale:[.86,1.06],big:true,must:true,feet:[{name:weed,count:[3,6],reach:[-.3,1.2],scale:[.8,1.3]},{name:grass,count:[6,9],reach:[-.2,1.5],scale:[.8,1.3]}]},
+   //  (M030) more room between the trees, and the trunk's foot clear: short sward close in, taller things from ~0.8 m
+   {name:'oak_plains_a',count:2,spacing:9.0,scale:[.92,1.1],big:true,must:true,feet:FOOT_OAK},
+   {name:'oak_plains_b',count:2,spacing:8.2,scale:[.86,1.06],big:true,must:true,feet:FOOT_OAK},
    {name:'oak_plains_b',count:2,spacing:3.2,scale:[.34,.5],edge:.9},
    {name:'rock_plains_c',count:3,spacing:2.4,scale:[.12,.3],collide:false}]});
-  a.cluster({name:'oak_plains_b',x:163.1,z:46.9,rot:1.9,scale:.9,seed:57,road:false,feet:[{name:grass,count:[6,9],reach:[-.2,1.5],scale:[.8,1.3]},{name:weed,count:[3,5],reach:[-.3,1.2],scale:[.8,1.3]}]});   // where the card tree stood
+  a.cluster({name:'oak_plains_b',x:163.1,z:46.9,rot:1.9,scale:.9,seed:57,road:false,feet:FOOT_OAK});   // where the card tree stood
   // 7b. (M026) hawthorns: the small wind-bent thorn trees of verges and field edges — one on the south verge near
   //     the gate, one against the end of the ruined outwork, one out by the side track. Not in a line, not alike.
   for(const [x,z,rot,scale,seed] of [[131.0,36.6,.4,1.0,71],[142.9,11.5,2.6,.86,72],[152.4,28.8,4.9,1.12,73]])
-   a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:weed,count:[3,5],reach:[-.2,1.0],scale:[.8,1.3]},{name:grass,count:[5,8],reach:[-.2,1.3],scale:[.8,1.3]},{name:'rock_plains_c',count:[0,2],reach:[.1,.9],scale:[.07,.15]}]});
+   a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'rock_plains_c',count:[0,2],reach:[.1,.9],scale:[.07,.15]}]});
   // 8. the meadow: long pale grass everywhere, thicker in thickets, thickest along the road's verges (and a little way onto it)
   a.scatter({area:{rect:[123,8.7,160,54.5]},seed:61,road:-.5,layers:[
    {name:grass,count:620,spacing:.62,scale:[.72,1.35],small:true,clump:.6},
@@ -13141,7 +13145,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   //    and short green sward (d) where it thins — what a drift fades into. Never one stamped tuft.
   const drifts=(area,seed,road,n,o={})=>a.scatter({area,seed,road,layers:[
    {name:drift,count:Math.round(n*.72),spacing:1.05,scale:[.8,1.25],small:true,clump:o.clump??.72,fade:.62,feather:3.5},
-   {name:tall,count:Math.round(n*.24),spacing:1.3,scale:[.82,1.18],small:true,clump:.86,fade:.5,feather:4},
+   {name:tall,count:Math.round(n*.11),spacing:.75,scale:[.82,1.18],small:true,clump:.96,fade:.5,feather:4},   // (M030) fewer, in tight patches: M029 read as straw-coloured dots everywhere
    {name:sward,count:Math.round(n*.42),spacing:.9,scale:[.8,1.2],small:true,clump:.35,feather:2}]});
   drifts({polygon:[[123.5,30],[143,29.5],[146,34.5],[143.6,50.5],[150,54.4],[123.5,54.4]]},81,-.3,190);
   drifts({rect:[123.5,8.9,160,16.8]},83,-.35,120,{clump:.7});
@@ -13160,8 +13164,8 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
    {name:'bramble_a',count:[2,3],reach:[.2,1.4],scale:[.8,1.15]},{name:'fern_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,5],reach:[0,1.4],scale:[.8,1.2]}]});
   a.place('log_plains_a',{x:147.6,z:44.6,rot:.35,seed:132,collide:false});
   a.scatter({area:{polygon:[[143.5,34.5],[151,32.2],[158.6,36.5],[159.4,47],[153,53.5],[144.2,50]]},seed:133,road:2.2,layers:[
-   {name:'fern_a',count:16,spacing:.9,scale:[.75,1.15],small:true,clump:.75},
-   {name:'bramble_a',count:8,spacing:.8,scale:[.85,1.25],small:true,edge:.85,clump:.93},
+   {name:'fern_a',count:9,spacing:1.0,scale:[.75,1.1],small:true,clump:.85},
+   {name:'bramble_a',count:5,spacing:.8,scale:[.85,1.2],small:true,edge:.9,clump:.95},
    {name:sward,count:40,spacing:.8,scale:[.8,1.2],small:true,clump:.4}]});
   // 12. (M028) the second stretch: the road runs on east, bends north round a rise and back. Long grass along both
   //     verges (bands that follow the road), drifts in the open meadow, a stand of birch and oak between the road and
@@ -13182,22 +13186,24 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   //     the stand: two birches, an oak of each kind, saplings of both at its edge, deadwood, bramble and bracken
   const STAND2={polygon:[[172,29.5],[186,27.5],[197,31.5],[199,42],[191,50],[178,46.5],[171,39]]};
   a.scatter({area:STAND2,seed:151,road:2.4,layers:[
-   {name:'birch_plains_a',count:2,spacing:6.0,scale:[.9,1.08],big:true,must:true,feet:[{name:sward,count:[12,16],reach:[-.3,2.4],scale:[.85,1.25]},{name:'fern_a',count:[4,6],reach:[.3,2.4],scale:[.85,1.15]},{name:grass,count:[6,9],reach:[.4,2.6],scale:[.8,1.2]}]},
-   {name:'oak_plains_a',count:1,spacing:7.5,scale:[.9,1.05],big:true,must:true,feet:[{name:weed,count:[4,7],reach:[-.3,1.2],scale:[.8,1.3]},{name:sward,count:[6,9],reach:[-.2,1.6],scale:[.8,1.2]}]},
-   {name:'oak_plains_b',count:1,spacing:7.0,scale:[.88,1.02],big:true,must:true,feet:[{name:weed,count:[3,6],reach:[-.3,1.2],scale:[.8,1.3]},{name:sward,count:[5,8],reach:[-.2,1.5],scale:[.8,1.2]}]},
-   {name:'birch_plains_a',count:2,spacing:3.0,scale:[.36,.52],edge:.9,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.1]}]},
-   {name:'oak_plains_b',count:1,spacing:3.0,scale:[.34,.46],edge:.9},
-   {name:'fern_a',count:18,spacing:.9,scale:[.75,1.15],small:true,clump:.7},
-   {name:'bramble_a',count:9,spacing:.8,scale:[.85,1.25],small:true,edge:.85,clump:.93},
-   {name:sward,count:60,spacing:.8,scale:[.8,1.2],small:true,clump:.4},
+   //  (M030) room between the trees (M029's layout crowded the crowns into one dark mass), a lighter floor: fewer
+   //  ferns and brambles, in a few patches; short sward round every trunk
+   {name:'birch_plains_a',count:2,spacing:8.5,scale:[.9,1.08],big:true,must:true,feet:[{name:sward,count:[10,14],reach:[-.3,2.2],scale:[.85,1.25]},{name:'fern_a',count:[1,2],reach:[1.0,2.4],scale:[.85,1.1]},{name:grass,count:[4,6],reach:[.8,2.6],scale:[.8,1.2]}]},
+   {name:'oak_plains_a',count:1,spacing:10.0,scale:[.9,1.05],big:true,must:true,feet:FOOT_OAK},
+   {name:'oak_plains_b',count:1,spacing:9.5,scale:[.88,1.02],big:true,must:true,feet:FOOT_OAK},
+   {name:'birch_plains_a',count:1,spacing:4.0,scale:[.36,.52],edge:.95,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.1]}]},
+   {name:'oak_plains_b',count:1,spacing:4.0,scale:[.34,.46],edge:.95},
+   {name:'fern_a',count:9,spacing:1.0,scale:[.75,1.1],small:true,clump:.88},
+   {name:'bramble_a',count:5,spacing:.8,scale:[.85,1.2],small:true,edge:.9,clump:.95},
+   {name:sward,count:70,spacing:.8,scale:[.8,1.2],small:true,clump:.3},
    {name:'rock_plains_c',count:3,spacing:2.4,scale:[.12,.3],collide:false}]});
   a.cluster({name:'log_plains_a',x:186.5,z:44.8,rot:2.6,seed:152,road:false,collide:false,feet:[{name:'fern_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,5],reach:[0,1.3],scale:[.8,1.2]}]});
   a.cluster({name:'stump_plains_a',x:194.2,z:35.6,rot:4.0,seed:153,road:false,collide:false,feet:[{name:'bramble_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,4],reach:[0,1.2],scale:[.8,1.2]}]});
   //     single trees out in the open: a birch below the mountain foot, a hawthorn on each verge, a lone oak by the side track
   a.cluster({name:'birch_plains_a',x:175.5,z:11.2,rot:.8,scale:.94,seed:161,road:false,feet:[{name:sward,count:[10,13],reach:[-.3,2.0],scale:[.8,1.2]},{name:weed,count:[2,4],reach:[-.2,1],scale:[.8,1.2]}]});
   for(const [x,z,rot,scale,seed] of [[183.6,26.4,1.7,.95,162],[205.4,11.4,3.9,1.05,163]])
-   a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:weed,count:[3,5],reach:[-.2,1.0],scale:[.8,1.3]},{name:grass,count:[5,8],reach:[-.2,1.3],scale:[.8,1.3]},{name:'bramble_a',count:[0,1],reach:[.3,1.0],scale:[.7,1.0]}]});
-  a.cluster({name:'oak_plains_a',x:204.5,z:48.5,rot:3.3,scale:1.04,seed:164,road:false,feet:[{name:sward,count:[6,9],reach:[-.2,1.6],scale:[.8,1.2]},{name:weed,count:[3,6],reach:[-.3,1.2],scale:[.8,1.3]}]});
+   a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'bramble_a',count:[0,1],reach:[.6,1.2],scale:[.7,1.0]}]});
+  a.cluster({name:'oak_plains_a',x:204.5,z:48.5,rot:3.3,scale:1.04,seed:164,road:false,feet:FOOT_OAK});
   a.cluster({name:'rock_plains_b',x:208.6,z:29.4,rot:1.4,scale:.9,seed:165,road:false,feet:[
    {name:'rock_plains_c',count:[2,4],reach:[.1,1.4],scale:[.09,.22]},{name:grass,count:[8,12],reach:[-.5,1.4],scale:[.8,1.4]},{name:'nettle_a',count:[2,3],reach:[0,1.0],scale:[.8,1.2]}]});
   for(const [x,z,r,n,seed] of [[166.5,40.5,1.8,5,171],[192.5,24.0,1.4,3,172],[209.0,40.0,2.0,5,173],[170.0,15.5,1.5,4,174]])
