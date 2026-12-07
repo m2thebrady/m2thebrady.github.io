@@ -13168,7 +13168,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   a.place('log_plains_a',{x:147.6,z:44.6,rot:.35,seed:132,collide:false});
   a.scatter({area:{polygon:[[143.5,34.5],[151,32.2],[158.6,36.5],[159.4,47],[153,53.5],[144.2,50]]},seed:133,road:2.2,layers:[
    {name:'fern_a',count:9,spacing:1.0,scale:[.75,1.1],small:true,clump:.85},
-   {name:'bramble_a',count:5,spacing:.8,scale:[.85,1.2],small:true,edge:.9,clump:.95},
+   {name:'bramble_a',count:4,spacing:.8,scale:[1.05,1.4],small:true,edge:.9,clump:.97,sharp:true},   // (M032) fewer, bigger, together: small dark ones read as holes
    {name:sward,count:40,spacing:.8,scale:[.8,1.2],small:true,clump:.4}]});
   // 12. (M028) the second stretch: the road runs on east, bends north round a rise and back. Long grass along both
   //     verges (bands that follow the road), drifts in the open meadow, a stand of birch and oak between the road and
@@ -13197,7 +13197,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
    {name:'birch_plains_a',count:1,spacing:4.0,scale:[.36,.52],edge:.95,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.1]}]},
    {name:'oak_plains_b',count:1,spacing:4.0,scale:[.34,.46],edge:.95},
    {name:'fern_a',count:9,spacing:1.0,scale:[.75,1.1],small:true,clump:.88},
-   {name:'bramble_a',count:5,spacing:.8,scale:[.85,1.2],small:true,edge:.9,clump:.95},
+   {name:'bramble_a',count:4,spacing:.8,scale:[1.05,1.4],small:true,edge:.9,clump:.97,sharp:true},   // (M032) fewer, bigger, together: small dark ones read as holes
    {name:sward,count:70,spacing:.8,scale:[.8,1.2],small:true,clump:.3},
    {name:'rock_plains_c',count:3,spacing:2.4,scale:[.12,.3],collide:false}]});
   a.cluster({name:'log_plains_a',x:186.5,z:44.8,rot:2.6,seed:152,road:false,collide:false,feet:[{name:'fern_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,5],reach:[0,1.3],scale:[.8,1.2]}]});
