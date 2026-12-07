@@ -13120,13 +13120,22 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   for(const [z0,z1,seed] of [[15.4,16.9,97],[24.3,25.9,98]])
    a.scatter({area:{rect:[127,z0,163,z1]},seed,road:-.9,layers:[{name:'rock_plains_c',count:14,spacing:1.6,scale:[.05,.12],collide:false,contact:false,small:true,clump:.5}]});
   // 9. (M025) drifts of long meadow grass, as in the Classic view: they lie in sweeps with open ground between
-  //    (clump), thickest along the verges and in the near meadow south of the road, thinning into the stand
+  //    (clump), thickest along the verges and in the near meadow south of the road, thinning into the stand.
+  //    (M027) fade + feather: a drift thins AND shortens toward its edges, so it melts into the turf instead of
+  //    ending in a wall of full-height tufts (the hard border the M026 board showed)
   const drift='grass_plains_b';
   a.scatter({area:{polygon:[[123.5,30],[143,29.5],[146,34.5],[143.6,50.5],[150,54.4],[123.5,54.4]]},seed:81,road:-.3,layers:[
-   {name:drift,count:190,spacing:1.05,scale:[.8,1.25],small:true,clump:.72}]});
-  a.scatter({area:{rect:[123.5,8.9,160,16.8]},seed:83,road:-.35,layers:[{name:drift,count:120,spacing:1.0,scale:[.78,1.2],small:true,clump:.7}]});
-  a.scatter({area:{rect:[134,24.2,160,32.5]},seed:85,road:-.4,layers:[{name:drift,count:95,spacing:1.0,scale:[.8,1.22],small:true,clump:.6}]});
-  a.scatter({area:{rect:[146,47,160,54.4]},seed:87,road:.3,layers:[{name:drift,count:30,spacing:1.2,scale:[.7,1.05],small:true,clump:.8}]});
+   {name:drift,count:190,spacing:1.05,scale:[.8,1.25],small:true,clump:.72,fade:.62,feather:3.5}]});
+  a.scatter({area:{rect:[123.5,8.9,160,16.8]},seed:83,road:-.35,layers:[{name:drift,count:120,spacing:1.0,scale:[.78,1.2],small:true,clump:.7,fade:.62,feather:3.5}]});
+  a.scatter({area:{rect:[134,24.2,160,32.5]},seed:85,road:-.4,layers:[{name:drift,count:95,spacing:1.0,scale:[.8,1.22],small:true,clump:.6,fade:.62,feather:3.5}]});
+  a.scatter({area:{rect:[146,47,160,54.4]},seed:87,road:.3,layers:[{name:drift,count:30,spacing:1.2,scale:[.7,1.05],small:true,clump:.8,fade:.62,feather:3.5}]});
+  // 9b. (M027) the meadow does not stop at the slice's edge (x 160): it runs out onto the old plains in thinning
+  //     bands, shorter and sparser each few metres, so the turf beyond is reached through a fading meadow
+  //     (in patches, never single tufts dotted over the turf)
+  a.scatter({area:{rect:[159.5,9.2,164,54.2]},seed:111,road:-.3,layers:[
+   {name:grass,count:80,spacing:.6,scale:[.62,1.1],small:true,clump:.85,fade:.6},
+   {name:drift,count:20,spacing:1.0,scale:[.66,1.0],small:true,clump:.9,fade:.7}]});
+  a.scatter({area:{rect:[164,9.2,168,54.2]},seed:112,road:-.3,layers:[{name:grass,count:34,spacing:.55,scale:[.58,.95],small:true,clump:.92,fade:.7}]});
   // 10. (M026) a few meadow flowers in small groups where the meadow is open (an accent, never a carpet)
   for(const [x,z,r,n,seed] of [[129.5,42.0,2.0,6,101],[139.0,33.5,1.6,4,102],[137.5,48.5,2.2,5,103],[150.5,13.6,1.8,4,104],[144.0,26.8,1.4,3,105]])
    a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'flowers_plains_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.4}]});
