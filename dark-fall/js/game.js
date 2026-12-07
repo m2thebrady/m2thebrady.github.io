@@ -3722,7 +3722,11 @@ function addNorthernDetail(){
  }
 }
 // @DFZONE-END haven:northern-detail
-function freeNorthProp(x,z,r){for(let s of solids){let dx=x-s.x,dz=z-s.z,xx=dx*Math.cos(s.angle)-dz*Math.sin(s.angle),zz=dx*Math.sin(s.angle)+dz*Math.cos(s.angle);if(Math.abs(xx)<s.w+r&&Math.abs(zz)<s.d+r)return false}return true}
+// M029: the same test as M015's, with a cheap distance check first: a solid whose box cannot reach (x, z) — farther than
+// the corner of its box grown by r — is passed over without the two cosines and sines. It was asked thousands of times
+// while the world is built (about 15 % of every load). Solids are read as they are now (some are changed after they
+// are made, so no index is kept); every solid that might touch is tested with M015's own arithmetic.
+function freeNorthProp(x,z,r){for(let s of solids){let dx=x-s.x,dz=z-s.z,a=s.w+r,b=s.d+r;if(dx*dx+dz*dz>(a*a+b*b)*1.000001+1e-6)continue;let xx=dx*Math.cos(s.angle)-dz*Math.sin(s.angle),zz=dx*Math.sin(s.angle)+dz*Math.cos(s.angle);if(Math.abs(xx)<s.w+r&&Math.abs(zz)<s.d+r)return false}return true}
 // @DFZONE-BEGIN haven:mine-and-landscape
 function slateMine(){
  // Begin with a physical level entrance and excavation room. A deeper descending mine will be developed later.
@@ -10055,8 +10059,8 @@ registerRuntimeZone('haven',function havenM019EastGateSlice(c){
   a.place('kit_wall_b',{x:122,z:36.46,rot:T,seed:7,stretch:[1.095,1,1],...kit});   // curtain south: 17.5 m = two pieces stretched 9.5 %
   a.place('kit_wall_a',{x:122,z:45.22,rot:T,seed:8,stretch:[1.095,1,1],...kit});
   // grass along the inside of the wall, where nobody walks
-  a.scatter({area:{rect:[117.9,33.2,120.9,49.2]},seed:71,road:.3,layers:[{name:'grass_plains_a',count:26,spacing:.5,scale:[.7,1.15],small:true,clump:.5}]});
-  a.scatter({area:{rect:[118.6,-12,120.9,8.2]},seed:73,road:.3,layers:[{name:'grass_plains_a',count:20,spacing:.5,scale:[.7,1.15],small:true,clump:.5}]});
+  a.scatter({streams:1,area:{rect:[117.9,33.2,120.9,49.2]},seed:71,road:.3,layers:[{name:'grass_plains_a',count:26,spacing:.5,scale:[.7,1.15],small:true,clump:.5}]});
+  a.scatter({streams:1,area:{rect:[118.6,-12,120.9,8.2]},seed:73,road:.3,layers:[{name:'grass_plains_a',count:20,spacing:.5,scale:[.7,1.15],small:true,clump:.5}]});
   // M025: the two old houses inside the gate get new roofs. Their walls, doors, interiors and collision stay M015's;
   // only the roof art is retired (with it the odd row of merlons along the stone house's eaves). Each roof stands on
   // its house's wall top (y), has no collision, and opens exactly when the game's own cut-away opens the house (follow).
@@ -16038,7 +16042,7 @@ registerRuntimeZone('forest',function forestM018EntryAssets(c){
   // What the stand replaces: the seven old card trees that stood here (crowns, trunks, trunk
   // collision, blob shadows).
   a.retire({note:'seven card trees beside the gate',rect:[1152.5,124,1171.5,146],groups:/^outline-tree-\d+$/,mats:/^gardenForest(Old)?Bark/,collision:{max:.8},blobs:true});
-  a.scatter({area:{polygon:[[1153.2,133.2],[1159.5,128.2],[1167.2,125.4],[1171.2,130.6],[1170.8,141],[1165.5,144.2],[1156.4,143.8]]},seed:18,road:1.4,layers:[
+  a.scatter({streams:1,area:{polygon:[[1153.2,133.2],[1159.5,128.2],[1167.2,125.4],[1171.2,130.6],[1170.8,141],[1165.5,144.2],[1156.4,143.8]]},seed:18,road:1.4,layers:[
    {name:'oak_wildwood_a',count:6,spacing:5.4,scale:[.88,1.12],big:true,feet:[
     {name:'tuft_wild_a',count:[5,9],reach:[.3,1.9],scale:[.8,1.4]},
     {name:'rock_plains_a',count:[0,2],reach:[.4,1.6],scale:[.09,.2]}]},
@@ -21138,6 +21142,52 @@ function cameraLeadOffset(dt,p){
  L.v=[L.v[0]+(tx-L.v[0])*k,L.v[1]+(tz-L.v[1])*k];
  return L.v;
 }
+// M029: a performance readout that can be switched on from the Menu (Development → Performance readout), on the phone
+// too. A small panel in the top-left corner: frames per second over the last two seconds and the slowest frame in them,
+// draw calls and triangles of the view (plus shadow calls), how long the game took to start (world shown / art ready),
+// the painted ground pages painted so far and the GPU memory three.js reports. The choice is remembered on this device.
+// It only reads numbers; it changes nothing in the game, and costs nothing while it is off.
+const DF_PERF=(()=>{
+ const KEY='df-perf-readout';let on=false;try{on=localStorage.getItem(KEY)==='1'}catch(e){}
+ if(/[?&]perf=1/.test(location.search))on=true;
+ const marks={world:null,art:null},times=[];let last=performance.now(),panel=null,btn=null,tick=0;
+ function el(){
+  if(panel)return panel;
+  panel=document.createElement('div');panel.id='perfReadout';
+  panel.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:60;pointer-events:none;font:600 11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#f2ead7;background:rgba(14,18,14,.72);border:1px solid rgba(232,214,160,.35);border-radius:6px;padding:5px 7px;white-space:pre;display:none';
+  document.body.appendChild(panel);return panel;
+ }
+ function label(){if(btn){btn.textContent=on?'Performance: on':'Performance readout';btn.classList.toggle('active',on);btn.setAttribute('aria-pressed',String(on))}}
+ function set(v){on=v;try{localStorage.setItem(KEY,v?'1':'0')}catch(e){}el().style.display=on?'block':'none';label()}
+ function mountButton(){
+  const grid=document.querySelector('#quickMenu .menu-heading + .menu-grid #zoneMenu')?.parentElement;
+  if(!grid||btn)return;btn=document.createElement('button');btn.id='perfToggle';btn.setAttribute('aria-pressed','false');
+  btn.onclick=()=>{set(!on);if(typeof setMenu==='function')setMenu(false)};grid.appendChild(btn);label();
+ }
+ function frame(now){
+  const dt=now-last;last=now;times.push([now,dt]);while(times.length&&now-times[0][0]>2000)times.shift();
+  if(marks.world===null&&typeof loading!=='undefined'&&loading===false)marks.world=now;
+  const N=typeof DF_NEXT!=='undefined'?DF_NEXT:null;
+  if(marks.art===null&&marks.world!==null&&N&&N.assets&&N.assets.ready&&(!N.terrain||N.terrain.ready))marks.art=now;
+  if(on&&++tick%15===0){
+   const n=times.length,span=n>1?times[n-1][0]-times[0][0]:0,fps=span>0?(n-1)*1000/span:0;let worst=0;for(const t of times)worst=Math.max(worst,t[1]);
+   let lines=[Math.round(fps)+' FPS   slowest '+Math.round(worst)+' ms'];
+   if(N&&N.active&&N.perf){
+    lines.push('draw '+N.perf.viewCalls+'   shadow '+(N.shadow&&N.shadow.state&&N.shadow.state.on?N.shadow.state.calls:0));
+    lines.push('triangles '+Math.round(N.perf.viewTriangles/1000)+'k   cpu '+N.perf.cpuMs.toFixed(1)+' ms');
+    if(N.terrain&&N.terrain.list)lines.push('ground pages '+N.terrain.stats.pages+' / '+N.terrain.list.length+'   painted '+N.terrain.stats.built);
+    const r=N.renderer&&N.renderer.info;if(r)lines.push('gpu textures '+r.memory.textures+'   ground '+N.terrain.stats.megabytes.toFixed(0)+' MB');
+   }
+   lines.push('start: world '+(marks.world?(marks.world/1000).toFixed(1)+' s':'…')+'   art '+(marks.art?(marks.art/1000).toFixed(1)+' s':'…'));
+   if(N&&N.qualityName)lines.push('quality '+N.qualityName+(N.msaa?' · AA':''));
+   el().textContent=lines.join('\n');
+  }
+  requestAnimationFrame(frame);
+ }
+ function boot(){mountButton();set(on);requestAnimationFrame(frame)}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+ return {get on(){return on},set,marks,times};
+})();
 // M016: the only line added to the M015 game script. It does nothing unless the page was
 // opened with ?renderer=next (see src/next/00-next-renderer.js). Any failure keeps M015 behaviour.
 try{if(typeof DF_NEXT!=='undefined'&&DF_NEXT.wanted)DF_NEXT.install()}catch(e){console.warn('Next renderer not installed: '+e.message)}
