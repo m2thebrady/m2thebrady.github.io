@@ -13056,6 +13056,10 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   // 1. the ground: painted terrain from the gate to x = 164, and north onto the mountain foot (land no zone owns)
   a.terrain({note:'East Gate slice, plains side',rect:[122,-13,164,56],feather:8,outline:21,
    replaces:/^zzPlainsR12A|^gardenCanopyPlainsR(1(Turf|Ground)|2(Road|Heath)|3Duff|4Meadow|10|14Road|15Shade)/});
+  //    (M028) and on along the road to x = 222: the second stretch (the meadow, a birch-and-oak stand, the bend); it
+  //    joins the first without a seam (coverage is computed over both), and feathers into the old plains beyond
+  a.terrain({note:'East road, the second stretch (M028)',rect:[156,-13,222,66],feather:8,outline:21,
+   replaces:/^zzPlainsR12A|^gardenCanopyPlainsR(1(Turf|Ground)|2(Road|Heath)|3Duff|4Meadow|10|14Road|15Shade)/});
   //    and one more piece of ground, to show a water's edge (the nearest water to the gate is Silver Reed Mere):
   //    the dark wet bank and the foam line are painted where the ground comes up through the water. Only the ground changes there.
   a.terrain({note:'Silver Reed Mere: a water\'s edge',rect:[340,146,400,194],feather:8,replaces:/^zzPlainsR12A|^gardenCanopyPlainsR(1(Turf|Ground)|2(Road|Heath)|3Duff|4Meadow|10|14Road|15Shade)/});
@@ -13064,6 +13068,11 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
    mats:/^zzPlainsR12Bfoliage_|^ridgePlainsR13(Blade|Bloom)_|^ridgePlainsR15_|^gardenCanopyPlains(R1Green|R1Yarrow|R12Scrub|R13Root)|^ridgePlainsR14Stone|^ridgePlainsR12Bark/,
    groups:/^foliage-\d+$/,collision:{max:.8},blobs:true});
   a.retire({note:'the last card tree at the slice\'s edge',rect:[160,43,166,51],groups:['foliage-369'],mats:/^ridgePlainsR3OakBark$/,collision:{max:.8},blobs:true});
+  //    (M028) the same old art on the second stretch, to its edge (x 222): card oaks and copper bushes, meadow blades and
+  //    flowers, old stones. The big rock faces (shale, ridge rock) stay: they are landforms with their own collision.
+  a.retire({note:'old meadow plants, stones and card trees of the second stretch (M028)',rect:[160,8,222,66],
+   mats:/^zzPlainsR12Bfoliage_|^ridgePlainsR13(Blade|Bloom)_|^ridgePlainsR15_|^ridgePlainsR14(Crown_|Stone)|^ridgePlainsR3OakBark$|^ridgePlainsR12Bark|^gardenCanopy(Plains|North)\w*(Oak|Scrub|Green|Dry|Yarrow|Copper|Root)/,
+   groups:/^foliage-\d+$/,collision:{max:.8},blobs:true});
   const grass='grass_plains_a',weed='tuft_wild_a';
   // 3. the mountain foot: cliff pieces with their toes on the plains' edge (their bulk lies north of it), rocks and scree between
   //    (outline: their footprint may reach 6 m into the unowned mountain foot. collide:false: they stand just beyond the line
@@ -13123,22 +13132,78 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   //    (clump), thickest along the verges and in the near meadow south of the road, thinning into the stand.
   //    (M027) fade + feather: a drift thins AND shortens toward its edges, so it melts into the turf instead of
   //    ending in a wall of full-height tufts (the hard border the M026 board showed)
-  const drift='grass_plains_b';
-  a.scatter({area:{polygon:[[123.5,30],[143,29.5],[146,34.5],[143.6,50.5],[150,54.4],[123.5,54.4]]},seed:81,road:-.3,layers:[
-   {name:drift,count:190,spacing:1.05,scale:[.8,1.25],small:true,clump:.72,fade:.62,feather:3.5}]});
-  a.scatter({area:{rect:[123.5,8.9,160,16.8]},seed:83,road:-.35,layers:[{name:drift,count:120,spacing:1.0,scale:[.78,1.2],small:true,clump:.7,fade:.62,feather:3.5}]});
-  a.scatter({area:{rect:[134,24.2,160,32.5]},seed:85,road:-.4,layers:[{name:drift,count:95,spacing:1.0,scale:[.8,1.22],small:true,clump:.6,fade:.62,feather:3.5}]});
-  a.scatter({area:{rect:[146,47,160,54.4]},seed:87,road:.3,layers:[{name:drift,count:30,spacing:1.2,scale:[.7,1.05],small:true,clump:.8,fade:.62,feather:3.5}]});
-  // 9b. (M027) the meadow does not stop at the slice's edge (x 160): it runs out onto the old plains in thinning
-  //     bands, shorter and sparser each few metres, so the turf beyond is reached through a fading meadow
-  //     (in patches, never single tufts dotted over the turf)
-  a.scatter({area:{rect:[159.5,9.2,164,54.2]},seed:111,road:-.3,layers:[
-   {name:grass,count:80,spacing:.6,scale:[.62,1.1],small:true,clump:.85,fade:.6},
-   {name:drift,count:20,spacing:1.0,scale:[.66,1.0],small:true,clump:.9,fade:.7}]});
-  a.scatter({area:{rect:[164,9.2,168,54.2]},seed:112,road:-.3,layers:[{name:grass,count:34,spacing:.55,scale:[.58,.95],small:true,clump:.92,fade:.7}]});
+  const drift='grass_plains_b',tall='grass_plains_c',sward='grass_plains_d';
+  //    (M028) every drift is three grasses: the long grass (b), tall seeding grass standing out of it in loose clumps (c),
+  //    and short green sward (d) where it thins — what a drift fades into. Never one stamped tuft.
+  const drifts=(area,seed,road,n,o={})=>a.scatter({area,seed,road,layers:[
+   {name:drift,count:Math.round(n*.72),spacing:1.05,scale:[.8,1.25],small:true,clump:o.clump??.72,fade:.62,feather:3.5},
+   {name:tall,count:Math.round(n*.24),spacing:1.3,scale:[.82,1.18],small:true,clump:.86,fade:.5,feather:4},
+   {name:sward,count:Math.round(n*.42),spacing:.9,scale:[.8,1.2],small:true,clump:.35,feather:2}]});
+  drifts({polygon:[[123.5,30],[143,29.5],[146,34.5],[143.6,50.5],[150,54.4],[123.5,54.4]]},81,-.3,190);
+  drifts({rect:[123.5,8.9,160,16.8]},83,-.35,120,{clump:.7});
+  drifts({rect:[134,24.2,160,32.5]},85,-.4,95,{clump:.6});
+  drifts({rect:[146,47,160,54.4]},87,.3,30,{clump:.8});
+  // 9b. (M027's run-out past x 160 is gone in M028: the meadow now carries on along the road, section 12)
   // 10. (M026) a few meadow flowers in small groups where the meadow is open (an accent, never a carpet)
   for(const [x,z,r,n,seed] of [[129.5,42.0,2.0,6,101],[139.0,33.5,1.6,4,102],[137.5,48.5,2.2,5,103],[150.5,13.6,1.8,4,104],[144.0,26.8,1.4,3,105]])
    a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'flowers_plains_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.4}]});
+  //     (M028) sorrel in seed: the meadow's warm accent, a few small groups
+  for(const [x,z,r,n,seed] of [[136.5,40.5,1.6,4,121],[148.6,30.6,1.3,3,122],[127.8,49.5,1.5,3,123],[153.5,11.2,1.2,3,124]])
+   a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'sorrel_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.3}]});
+  // 11. (M026 stand, M028) what grows under and round the oak stand: brambles at its sunny edge and round a stump,
+  //     bracken in the shade of the crowns, short sward under them, an old fallen branch — a stand that has stood a long time
+  a.cluster({name:'stump_plains_a',x:156.4,z:41.8,rot:1.1,seed:131,road:false,collide:false,feet:[
+   {name:'bramble_a',count:[2,3],reach:[.2,1.4],scale:[.8,1.15]},{name:'fern_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,5],reach:[0,1.4],scale:[.8,1.2]}]});
+  a.place('log_plains_a',{x:147.6,z:44.6,rot:.35,seed:132,collide:false});
+  a.scatter({area:{polygon:[[143.5,34.5],[151,32.2],[158.6,36.5],[159.4,47],[153,53.5],[144.2,50]]},seed:133,road:2.2,layers:[
+   {name:'fern_a',count:16,spacing:.9,scale:[.75,1.15],small:true,clump:.75},
+   {name:'bramble_a',count:8,spacing:.8,scale:[.85,1.25],small:true,edge:.85,clump:.93},
+   {name:sward,count:40,spacing:.8,scale:[.8,1.2],small:true,clump:.4}]});
+  // 12. (M028) the second stretch: the road runs on east, bends north round a rise and back. Long grass along both
+  //     verges (bands that follow the road), drifts in the open meadow, a stand of birch and oak between the road and
+  //     the side track, a hawthorn or two, a boulder at the bend. Its east and south edges run out in thinning patches.
+  const ROAD=[[156,20.6],[179,20.6],[190,13.5],[202,16],[212,20.6],[224,24]];
+  const band=(P,d0,d1)=>{const L=[],R=[];for(let i=0;i<P.length;i++){const a0=P[Math.max(0,i-1)],a1=P[Math.min(P.length-1,i+1)],tx=a1[0]-a0[0],tz=a1[1]-a0[1],l=Math.hypot(tx,tz)||1,nx=-tz/l,nz=tx/l;
+    L.push([P[i][0]+nx*d0,P[i][1]+nz*d0]);R.push([P[i][0]+nx*d1,P[i][1]+nz*d1]);}return {polygon:L.concat(R.reverse())};};
+  for(const [d0,d1,seed] of [[-6.5,-2.2,141],[2.2,6.5,142]]){
+   a.scatter({area:band(ROAD,d0,d1),seed,road:-1.0,layers:[{name:grass,count:150,spacing:.55,scale:[.8,1.4],small:true,clump:.45},{name:weed,count:20,spacing:.8,scale:[.7,1.2],small:true,clump:.8}]});
+   drifts(band(ROAD,d0*1.5,d1*1.5),seed+10,-.35,110,{clump:.65});
+  }
+  a.scatter({area:{rect:[160,8.9,216,64]},seed:143,road:-.5,layers:[
+   {name:grass,count:700,spacing:.62,scale:[.72,1.3],small:true,clump:.62,feather:6},
+   {name:weed,count:80,spacing:.8,scale:[.7,1.3],small:true,clump:.8,feather:6}]});
+  drifts({polygon:[[160,30],[168,28],[170,44],[176,56],[170,64],[160,64]]},144,-.3,150);
+  drifts({polygon:[[196,26],[214,26],[214,44],[204,52],[196,40]]},145,-.3,110);
+  drifts({rect:[160,9,214,13.5]},146,-.3,70,{clump:.8});
+  //     the stand: two birches, an oak of each kind, saplings of both at its edge, deadwood, bramble and bracken
+  const STAND2={polygon:[[172,29.5],[186,27.5],[197,31.5],[199,42],[191,50],[178,46.5],[171,39]]};
+  a.scatter({area:STAND2,seed:151,road:2.4,layers:[
+   {name:'birch_plains_a',count:2,spacing:6.0,scale:[.9,1.08],big:true,must:true,feet:[{name:sward,count:[12,16],reach:[-.3,2.4],scale:[.85,1.25]},{name:'fern_a',count:[4,6],reach:[.3,2.4],scale:[.85,1.15]},{name:grass,count:[6,9],reach:[.4,2.6],scale:[.8,1.2]}]},
+   {name:'oak_plains_a',count:1,spacing:7.5,scale:[.9,1.05],big:true,must:true,feet:[{name:weed,count:[4,7],reach:[-.3,1.2],scale:[.8,1.3]},{name:sward,count:[6,9],reach:[-.2,1.6],scale:[.8,1.2]}]},
+   {name:'oak_plains_b',count:1,spacing:7.0,scale:[.88,1.02],big:true,must:true,feet:[{name:weed,count:[3,6],reach:[-.3,1.2],scale:[.8,1.3]},{name:sward,count:[5,8],reach:[-.2,1.5],scale:[.8,1.2]}]},
+   {name:'birch_plains_a',count:2,spacing:3.0,scale:[.36,.52],edge:.9,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.1]}]},
+   {name:'oak_plains_b',count:1,spacing:3.0,scale:[.34,.46],edge:.9},
+   {name:'fern_a',count:18,spacing:.9,scale:[.75,1.15],small:true,clump:.7},
+   {name:'bramble_a',count:9,spacing:.8,scale:[.85,1.25],small:true,edge:.85,clump:.93},
+   {name:sward,count:60,spacing:.8,scale:[.8,1.2],small:true,clump:.4},
+   {name:'rock_plains_c',count:3,spacing:2.4,scale:[.12,.3],collide:false}]});
+  a.cluster({name:'log_plains_a',x:186.5,z:44.8,rot:2.6,seed:152,road:false,collide:false,feet:[{name:'fern_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,5],reach:[0,1.3],scale:[.8,1.2]}]});
+  a.cluster({name:'stump_plains_a',x:194.2,z:35.6,rot:4.0,seed:153,road:false,collide:false,feet:[{name:'bramble_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,4],reach:[0,1.2],scale:[.8,1.2]}]});
+  //     single trees out in the open: a birch below the mountain foot, a hawthorn on each verge, a lone oak by the side track
+  a.cluster({name:'birch_plains_a',x:175.5,z:11.2,rot:.8,scale:.94,seed:161,road:false,feet:[{name:sward,count:[10,13],reach:[-.3,2.0],scale:[.8,1.2]},{name:weed,count:[2,4],reach:[-.2,1],scale:[.8,1.2]}]});
+  for(const [x,z,rot,scale,seed] of [[183.6,26.4,1.7,.95,162],[205.4,11.4,3.9,1.05,163]])
+   a.cluster({name:'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:weed,count:[3,5],reach:[-.2,1.0],scale:[.8,1.3]},{name:grass,count:[5,8],reach:[-.2,1.3],scale:[.8,1.3]},{name:'bramble_a',count:[0,1],reach:[.3,1.0],scale:[.7,1.0]}]});
+  a.cluster({name:'oak_plains_a',x:204.5,z:48.5,rot:3.3,scale:1.04,seed:164,road:false,feet:[{name:sward,count:[6,9],reach:[-.2,1.6],scale:[.8,1.2]},{name:weed,count:[3,6],reach:[-.3,1.2],scale:[.8,1.3]}]});
+  a.cluster({name:'rock_plains_b',x:208.6,z:29.4,rot:1.4,scale:.9,seed:165,road:false,feet:[
+   {name:'rock_plains_c',count:[2,4],reach:[.1,1.4],scale:[.09,.22]},{name:grass,count:[8,12],reach:[-.5,1.4],scale:[.8,1.4]},{name:'nettle_a',count:[2,3],reach:[0,1.0],scale:[.8,1.2]}]});
+  for(const [x,z,r,n,seed] of [[166.5,40.5,1.8,5,171],[192.5,24.0,1.4,3,172],[209.0,40.0,2.0,5,173],[170.0,15.5,1.5,4,174]])
+   a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'flowers_plains_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.4}]});
+  for(const [x,z,r,n,seed] of [[180.0,56.0,1.4,3,175],[201.5,36.0,1.3,3,176],[164.5,26.0,1.2,3,177]])
+   a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'sorrel_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.3}]});
+  //     the run-out: past the stretch's own edge (x 216-226, z 62-70) the meadow thins in patches onto the old plains
+  //     (patches only: a high clump and a spacing that lets the tufts of a patch touch — never single tufts dotted over turf)
+  for(const [area,seed] of [[{rect:[214,9.2,221,66]},181],[{rect:[160,62,221,67]},182]])
+   a.scatter({area,seed,road:-.3,layers:[{name:grass,count:90,spacing:.42,scale:[.62,1.05],small:true,clump:.95,fade:.6}]});
  });
 });
 // @DFZONE-END plains:extension
