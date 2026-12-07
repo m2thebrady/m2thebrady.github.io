@@ -16053,7 +16053,8 @@ registerRuntimeZone('forest',function forestM018EntryAssets(c){
   // collision, blob shadows).
   a.retire({note:'seven card trees beside the gate',rect:[1152.5,124,1171.5,146],groups:/^outline-tree-\d+$/,mats:/^gardenForest(Old)?Bark/,collision:{max:.8},blobs:true});
   a.scatter({streams:1,area:{polygon:[[1153.2,133.2],[1159.5,128.2],[1167.2,125.4],[1171.2,130.6],[1170.8,141],[1165.5,144.2],[1156.4,143.8]]},seed:18,road:1.4,layers:[
-   {name:'oak_wildwood_a',count:6,spacing:5.4,scale:[.88,1.12],big:true,feet:[
+   // (M036) three big oaks with room between their crowns, not six in one mass (ES001: a small stand holds three big trees)
+   {name:'oak_wildwood_a',count:3,spacing:8.6,scale:[.9,1.1],big:true,feet:[
     {name:'tuft_wild_a',count:[5,9],reach:[.3,1.9],scale:[.8,1.4]},
     {name:'rock_plains_a',count:[0,2],reach:[.4,1.6],scale:[.09,.2]}]},
    {name:'oak_wildwood_a',count:3,spacing:3.4,scale:[.36,.52],edge:.9,road:.8},
