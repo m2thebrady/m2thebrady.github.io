@@ -10425,6 +10425,54 @@ registerRuntimeZone('haven',function havenM045Streets(c){
     {name:'grass_plains_d',count:10,spacing:.45,scale:[.4,.7],small:true,clump:.88,sharp:true,fade:.5}]});
  });
 });
+// M046 — life in the streets round Royal Square: washing hung across the trade alleys, window boxes in flower under
+// the windows that look onto Market Street, Service Row and North Walk, rain barrels at a few corners. (The ground's
+// cobbles and flags were repainted in the same step: art/terrain_layers.) Read top to bottom as a description of the place.
+registerRuntimeZone('haven',function havenM046TownLife(c){
+ if(typeof DF_ASSETS==='undefined')return;
+ DF_ASSETS.zone(c,a=>{
+  // 1. washing lines from wall to wall across the trade alleys, above head height, under the eaves; linen, shirts, an
+  //    apron, a striped blanket, moving in the wind. Each line is stretched to its alley (between the two walls).
+  //    [asset, x (middle of the line), z, y (the hooks), span between the walls, seed]
+  for(const [name,x,z,y,span,seed] of [['laundry_line_a',41.375,-24.5,2.95,3.55,131],   // between the General Store and the Item shop
+                                        ['laundry_line_b',-42.68,-23.0,3.10,5.36,132],  // between the Leatherworker and the Armourer
+                                        ['laundry_line_a',40.955,7.5,3.30,3.91,133],    // between the Tailor and the Apothecary
+                                        ['laundry_line_b',-42.745,11.0,3.30,5.49,134],  // between the Fletcher and the Enchanter
+                                        ['laundry_line_b',-65.545,-20.5,3.00,4.99,135], // between the Armourer and the Weaponsmith
+                                        ['laundry_line_a',61.535,-21.0,2.95,3.77,136]]) // between the Item shop and the Alchemist
+   a.place(name,{x,z,y,rot:0,seed,stretch:[span/(name.endsWith('_a')?3.6:5.4),1,1],collide:false,contact:false});
+
+  // 2. window boxes: oak boxes on iron brackets under the sills, planted full (roses, lavender, meadow flowers) — on the
+  //    windows that face a street, not on every one. [x of the window's middle, z of the wall's outer face, sill height,
+  //    window width, the side the wall faces (1 south, -1 north), what grows in it, seed]
+  const KINDS={r:['rose_a'],l:['lavender_a'],f:['flowers_plains_a'],m:['rose_a','lavender_a','flowers_plains_a'],h:['lavender_a','flowers_plains_a']};
+  for(const [x,zf,sill,w,side,k,seed] of [
+     [-36.175,-13.94,1.45,1.75,1,'r',141],                                   // the Leatherworker, on Market Street
+     [-71.96,-13.59,1.64,1.62,1,'f',142],[-59.175,-13.48,1.55,1.39,1,'l',143],   // the Weaponsmith, the Armourer
+     [-47.105,-33.34,1.49,1.35,1,'m',144],[-31.425,-33.34,1.49,1.33,1,'r',145],  // the Tavern, on North Walk
+     [-35.435,1.9,1.43,1.09,-1,'r',146],[-26.96,1.9,1.43,1.10,-1,'f',147],       // the Fletcher's back, on Market Street
+     [26.27,1.8,1.43,1.10,-1,'l',148],[30.40,1.8,1.43,1.10,-1,'r',149],          // the Tailor's back
+     [-81.07,2.02,1.43,1.10,-1,'h',150],[-77.0,2.02,1.43,1.10,-1,'m',151],[-72.93,2.02,1.43,1.10,-1,'h',152],   // the Herbalist's, all three
+     [-54.2,1.27,1.43,1.10,-1,'l',153],                                      // the Enchanter's middle one
+     [47.275,2.0,1.43,1.09,-1,'f',154],[55.525,2.0,1.43,1.09,-1,'r',155],      // the Apothecary's back
+     [67.49,1.27,1.43,1.10,-1,'m',156],[76.51,1.27,1.43,1.10,-1,'r',157],      // the Bakery's back
+     [-25.61,16.85,1.42,1.56,1,'l',158],[35.76,16.96,1.48,1.82,1,'r',159],     // on Service Row: the Fletcher, the Tailor
+     [-72.28,16.74,1.45,1.78,1,'m',160],[77.32,16.74,1.41,1.72,1,'f',161]]){   // the Herbalist, the Bakery
+   //   (a cottage window takes the 1.25 m box, a shop window the 1.7 m one, each stretched at most 12 % to fit)
+   const wide=w>1.3,L=wide?1.7:1.25,s=Math.min(1.12,Math.max(.88,(w+.15)/L)),y=sill-.26,rot=side>0?0:Math.PI;
+   a.place(wide?'flowerbox_b':'flowerbox_a',{x,z:zf,y,rot,seed,stretch:[s,1,1],collide:false,contact:false});
+   const R=a.random(9100+seed),n=Math.round(3.4*L*s)+1,kinds=KINDS[k];
+   for(let i=0;i<n;i++){const t=(i+.5)/n,xx=x+(t-.5)*(L-.13)*s+(R()-.5)*.08,zz=zf+side*(.15+(R()-.5)*.06);
+    a.place(kinds[i%kinds.length],{x:xx,z:zz,y:y+.2,rot:R()*6.283,scale:.5+R()*.3,seed:seed*10+i,collide:false,contact:false});}
+  }
+
+  // 3. rain barrels at the corners where the alleys open onto the streets, against the walls
+  for(const [x,z,seed] of [[-40.45,-15.0,171],[-62.6,-15.2,172],[43.6,-15.0,173],[-40.45,15.6,174]]){
+   a.place('barrel_a',{x,z,rot:seed*.9,seed});
+   a.decal('bare_a',{x,z,rot:seed,scale:.8,alpha:.5,tint:.6});                               // damp ground where it overflows
+  }
+ });
+});
 // @DFZONE-END haven:extension
 // @DFZONE-BEGIN plains:extension
 function extendZone_plains(){
