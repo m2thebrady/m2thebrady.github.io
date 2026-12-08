@@ -1472,7 +1472,14 @@ void main() {
     const U = N.material.uniforms(), T = N.THREE;
     const on = wanted && N.options.shadows && look.shadow > 0.01 && camera.zoom <= 40;
     st.on = on;
-    if (!on) { U.dfShadowInfo.value.set(0, 0, 0, 0); return; }
+    if (!on) {
+      U.dfShadowInfo.value.set(0, 0, 0, 0);
+      // M039: a game that STARTS in the keep or the crypt (a loaded save) never drew the sun shadow map, so the world's
+      // shadow sampler had no depth texture at all and every world draw failed in WebGL ("mismatch between texture format
+      // and sampler type"): the keep came up without its walls and floors. Bind a cleared map once; it is not read (info = 0).
+      if (!U.dfShadowMap.value) { ensureTarget(N.quality.shadowSize); const R = N.renderer; R.setRenderTarget(st.target); R.clear(true, true, false); R.setRenderTarget(null); U.dfShadowMap.value = st.target.depthTexture; }
+      return;
+    }
     const size = N.quality.shadowSize;
     ensureTarget(size);
     if (!st.camera) { st.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.5, DEPTH * 2); st.camera.matrixAutoUpdate = false; st.matrix = new T.Matrix4(); }
@@ -2332,7 +2339,9 @@ void main() {
 // What happens later, when the painted renderer starts and the .glb has been decoded:
 //   - instanced copies per asset + level of detail + 32 m cell; cells outside the view are skipped
 //   - level of detail from camera zoom (the camera is orthographic: distance does not matter)
-//   - parts tagged _CANOPY / _ROOF fade through a dither while they cover a party member
+//   - parts tagged _CANOPY / _ROOF fade through a dither while they cover a party member — since M039 only a TREE's crown
+//     does that; a roof or wall with `follow` / `followParts` opens with the game's own cut-away (a hero inside the house);
+//     gate spans, towers and walls stay solid
 //   - DF_NEXT.material.custom gives the look, DF_NEXT.castShadow the sun shadow
 //
 // The sidecar table is inside this script (build.py), so collision never waits for a model.
@@ -2762,7 +2771,7 @@ const DF_ASSETS = (() => {
             let cover = camera.plan ? 1 : 0;
             const q_ = b.list[i], follow = (q_.followParts && q_.followParts[part.P.key]) || q_.follow;
             if (follow) cover = Math.max(cover, hidden && hidden.has(follow) ? 1 : 0);
-            else if (!cover) for (const s of part.spheres[i]) for (let hi = 0; hi < heroes.length; hi++) {
+            else if (!cover && b.def.type === 'tree') for (const s of part.spheres[i]) for (let hi = 0; hi < heroes.length; hi++) {   // M039: crowns only
               const a = heroes[hi], L = sight[hi], dx = a.x - s[0], dy = (a.y || 0) + 1.0 - s[1], dz = a.z - s[2], along = dx * L[0] + dy * L[1] + dz * L[2];
               if (along > s[3] + 0.4) continue;                        // the hero stands in front of it
               const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along));

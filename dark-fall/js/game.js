@@ -379,13 +379,9 @@ function marketStall(id,name,x,z,w,d,canopy='cloth',face='S'){
 }
 function marketRoofVisible(id){if(!id)return true;if(camera.plan)return false;let b=MARKET_STALLS.find(o=>o.id===id),p=(typeof player==='function')?player():null;if(!p||!b)return true;
  let living=party.filter(a=>a.hp>0);
- if(living.some(a=>Math.abs(a.x-b.x)<b.w*.5+.75&&Math.abs(a.z-b.z)<b.d*.5+.65))return false;
- // Screen-space test for roof occlusion, with a depth check so a visible hero in front
- // of a stall does not unnecessarily remove its canopy. Evaluated once per stall per frame.
- let hx=b.w*.5+.32,hz=b.d*.5+.32;
- let corners=[V(b.x-hx,b.eave,b.z-hz),V(b.x+hx,b.eave,b.z-hz),V(b.x+hx,b.eave,b.z+hz),V(b.x-hx,b.eave,b.z+hz),V(b.x-hx,b.roofH,b.z),V(b.x+hx,b.roofH,b.z)].map(project),
- minX=Math.min(...corners.map(q=>q[0]))-3,maxX=Math.max(...corners.map(q=>q[0]))+3,minY=Math.min(...corners.map(q=>q[1]))-2,maxY=Math.max(...corners.map(q=>q[1]))+2,roofDepth=Math.max(...corners.map(q=>q[2]));
- for(let a of living){if(Math.hypot(a.x-b.x,a.z-b.z)>Math.max(b.w,b.d)+6)continue;for(let y of [.25,.85,1.50]){let q=project(V(a.x,y,a.z));if(q[0]>=minX&&q[0]<=maxX&&q[1]>=minY&&q[1]<=maxY&&q[2]<roofDepth-.04)return false}}
+ // M039 (Mark): the canopy opens only while a hero stands inside the stall (under it). M015 also opened it when a hero
+ // walked behind it (a screen-space test) — removed.
+ if(living.some(a=>Math.abs(a.x-b.x)<b.w*.5&&Math.abs(a.z-b.z)<b.d*.5))return false;
  return true;
 }
 function reserve(id,name,x,z,w,d,mat='grass',tint=.84,short=name){RESERVES.push({id,name,x,z,w,d,short});areaRect(x,z,w,d,mat,.006,tint,3.7);LOCATIONS.push({id,name,category:'outdoors',x,z,short})}
@@ -1467,13 +1463,11 @@ function archHidden(a){
  let out=[],p=typeof player==='function'?player():null;if(!p)return out;let b=a.building;
  const all=()=>[a.roof,...Object.values(a.walls)];
  if(camera.plan)return all();
- let living=party.filter(o=>o.hp>0),within=q=>b.footprint?pointInPoly(b.footprint,q.x,q.z):Math.abs(q.x-b.x)<b.w/2+.28&&Math.abs(q.z-b.z)<b.d/2+.28;
+ // M039 (Mark): a building opens only while a hero is INSIDE it (its footprint, no margin). M015 also opened the whole
+ // building when a hero walked behind it (a camera-ray test, "occluded") — removed: walking past or behind, the
+ // building stays solid and may hide the party for a moment.
+ let living=party.filter(o=>o.hp>0),within=q=>b.footprint?pointInPoly(b.footprint,q.x,q.z):Math.abs(q.x-b.x)<b.w/2&&Math.abs(q.z-b.z)<b.d/2;
  let indoors=living.some(within);
- // Test the real camera ray against the building volume: a hero behind a roof must not disappear.
- function occluded(q){if(within(q))return false;let t0=0,t1=1000,r=camera.back;for(let k of [[q.x,r[0],b.x-b.w/2-.48,b.x+b.w/2+.48],[q.z,r[2],b.z-b.d/2-.48,b.z+b.d/2+.48]]){
-  if(Math.abs(k[1])<.00001){if(k[0]<k[2]||k[0]>k[3])return false;continue}let t=(k[2]-k[0])/k[1],u=(k[3]-k[0])/k[1];t0=Math.max(t0,Math.min(t,u));t1=Math.min(t1,Math.max(t,u));if(t1<t0)return false
- }return t1>=t0&&t1>=0&&(q.y||0)+.35+Math.max(0,t0)*r[1]<a.height+.25}
- if(living.some(occluded))return all();
  if(indoors&&a.edges){out.push(a.roof);for(let e of a.edges)if(e.nx*camera.back[0]+e.nz*camera.back[2]>.035)out.push(e.id);return out}
  if(indoors){out.push(a.roof);if(camera.back[0]>.035)out.push(a.walls.E);if(camera.back[0]<-.035)out.push(a.walls.W);if(camera.back[2]>.035)out.push(a.walls.S);if(camera.back[2]<-.035)out.push(a.walls.N)}
  return out
@@ -2963,9 +2957,13 @@ function gardenTree(x,z,size=1,kind='Oak'){
 function gardenShrub(x,z,sz=.8,kind='Rose',base=0){
  let tag=null;for(let i=0;i<3;i++)gardenCard(x,base+.57*sz,z,1.43*sz,1.24*sz,i*Math.PI/3,.25+i*.11,'gardenCanopy'+kind+i,1,tag)
 }
+// M039: of the ROYAL_DISTRICT_WALLS (district walls, buttresses, district and city gates, the Stoneward arches, the city
+// fortifications), only landforms keep the M015 cut-away when the party is behind them.
+const LANDFORM_CUTS=new Set(['dark-guild-north-shoulder']);
 function royalDistrictHide(){
  if(typeof player!=='function')return [];let p=player(),ids=[];if(!p)return ids;
  for(let w of ROYAL_DISTRICT_WALLS){if(camera.plan){ids.push(w.id);continue}if(p.level||p.stair)continue;
+  if(!LANDFORM_CUTS.has(w.id))continue;                // M039: walls, gates and arches stay solid (only the plan view opens them)
   let across=w.axis==='x'?p.x:p.z,along=w.axis==='x'?p.z:p.x,front=(w.fixed-across)*(w.axis==='x'?camera.back[0]:camera.back[2]);
   if(along>w.lo-4&&along<w.hi+4&&Math.abs(w.fixed-across)<8.8&&front>.20)ids.push(w.id)
  }
@@ -3368,7 +3366,7 @@ function hamletMaterials(){
 function hamletLocal(b,x,z){let dx=x-b.x,dz=z-b.z,c=Math.cos(b.rot),s=Math.sin(b.rot);return [dx*c-dz*s,dx*s+dz*c]}
 function insideHamlet(x,z){return HAMLET_BUILDINGS.find(b=>{let [u,v]=hamletLocal(b,x,z);return Math.abs(u)<b.w/2-.11&&Math.abs(v)<b.d/2-.11})||null}
 function hamletRoom(b,x,z){if(!b)return '';let [u,v]=hamletLocal(b,x,z);return b.rooms.find(r=>u>=r.x0&&u<=r.x1&&v>=r.z0&&v<=r.z1)?.name||b.name}
-function hamletHiddenIds(){let p=typeof player==='function'?player():null;if(!p)return [];if(camera.plan)return HAMLET_BUILDINGS.map(b=>b.cover);if(p.level||p.stair)return [];return HAMLET_BUILDINGS.filter(b=>{let [u,v]=hamletLocal(b,p.x,p.z);return Math.abs(u)<b.w/2+.6&&Math.abs(v)<b.d/2+1.2}).map(b=>b.cover)}
+function hamletHiddenIds(){let p=typeof player==='function'?player():null;if(!p)return [];if(camera.plan)return HAMLET_BUILDINGS.map(b=>b.cover);if(p.level||p.stair)return [];return HAMLET_BUILDINGS.filter(b=>{let [u,v]=hamletLocal(b,p.x,p.z);return Math.abs(u)<b.w/2&&Math.abs(v)<b.d/2}).map(b=>b.cover)}   // M039: inside only (M015: +0.6 / +1.2 m round it)
 // @DFZONE-BEGIN haven:greywatch
 function greywatch(){
  const place=(id,name,short,x,z,extra={})=>LOCATIONS.push({id,name,short,x,z,y:groundY(x,z),category:'hamlet',...extra});
@@ -4064,7 +4062,7 @@ function ridgeHiddenIds(){
  if(camera.plan||(!p.level&&!p.stair&&p.x<-40.0&&p.x>-50.5&&Math.abs(p.z+297)<4.4))ids.push('north-mine-cover');
  if(camera.plan||(!p.level&&!p.stair&&Math.abs(p.x-7.4)<3.1&&Math.abs(p.z+302.7)<2.7))ids.push('grey-market-roof');
  if(camera.plan||(!p.level&&!p.stair&&Math.abs(p.x+1.4)<3.3&&Math.abs(p.z+298.2)<3.0))ids.push('grey-well-roof');
- if(camera.plan||(!p.level&&!p.stair&&Math.abs(p.x-passCenter(-240))<7&&Math.abs(p.z+240)<5.0))ids.push('pass-gate-arch');
+ if(camera.plan)ids.push('pass-gate-arch');   // M039: an arch stays solid when the party walks under it (M015 opened it within 7 x 5 m)
  return ids
 }
 
@@ -4943,7 +4941,7 @@ function civicWell(x,z){
 function civicHiddenIds(){
  if(typeof player!=='function')return [];
  if(camera.plan)return CIVIC_COVERS.map(c=>c.id);
- return CIVIC_COVERS.filter(c=>party.some(p=>p.hp>0&&Math.hypot(c.x-p.x,c.z-p.z)<6.0&&((c.x-p.x)*camera.back[0]+(c.z-p.z)*camera.back[2])>.25&&Math.abs((c.x-p.x)*camera.right[0]+(c.z-p.z)*camera.right[2])<c.r)).map(c=>c.id)
+ return CIVIC_COVERS.filter(c=>party.some(p=>p.hp>0&&!p.level&&!p.stair&&Math.hypot(c.x-p.x,c.z-p.z)<c.r)).map(c=>c.id)   // M039: under it only
 }
 function civicCart(x,z,angle=0,load='produce'){
  // Two-wheel human-drawn freight trolley, iron rims and independent timber boards.
@@ -20905,7 +20903,7 @@ function campaignPanel(){
  if(story&&c.wave)html+='<p>Defeat the marked patrol to advance. Guided travel resumes afterward, unless you switch to manual movement.</p>';
  if(c.completed&&!exp)html+='<button id="freeRoam">Return to free exploration</button>';
  if(!party.some(alive))html+='<button id="retryStory">Rally party / retry</button>';
- html+='<p class="chronicle-note">Prototype: the Wildwood and stronghold are preliminary layouts. Completion and mission notes are saved when browser storage is available; a run in progress restarts after closing the file.</p><button id="close">Return to world</button></div>';
+ html+='<p class="chronicle-note">Prototype: the Wildwood and stronghold are preliminary layouts. The game saves where you are and what you have done — by itself and with Menu → Save game — when browser storage is available.</p><button id="close">Return to world</button></div>';
  openModal(html);$('close').onclick=closeModal;
  if(!story)$('storyBegin').onclick=beginStory;if(story&&c.stage==='briefing')$('chargeAccept').onclick=acceptRoyalCharge;if(story&&l&&!c.wave)$('storyWalk').onclick=campaignWalkObjective;
  if(exp&&!q.active&&!q.done)$('surveyAccept').onclick=startSurvey;if(c.completed&&!exp)$('freeRoam').onclick=returnToExploration;if(!party.some(alive))$('retryStory').onclick=retryCampaign
@@ -20918,7 +20916,7 @@ function drawCampaignMarker(){
 }
 function campaignSnapshot(){let c=CAMPAIGN;return {play:c.play,stage:c.stage,index:c.index,completed:c.completed,bossDown:c.bossDown,objective:storyObjective()?.label||null,storyKills:c.storyKills,ambushes:c.ambushes,cleared:c.cleared,gate:{...GATE_STATE},wave:c.wave?{...c.wave,pending:c.wave.pending.slice()}:null,quests:campaignRecord().quests,saveWorks:c.saveWorks}}
 
-function tick(dt){now+=dt;let p=player();if(!alive(p))return;
+function tick(dt){now+=dt;DF_SAVE.tick(dt);let p=player();if(!alive(p))return;
  if(!camera.plan){if(keys.has('q'))camera.targetYaw-=dt*1.8;if(keys.has('e'))camera.targetYaw+=dt*1.8;}
  camera.yaw=lerp(camera.yaw,camera.targetYaw,1-Math.exp(-dt*12));camera.zoom=lerp(camera.zoom,camera.targetZoom,1-Math.exp(-dt*10));camera.pitch=lerp(camera.pitch,camera.targetPitch,1-Math.exp(-dt*10));basis();
  let mx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,mz=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
@@ -21149,7 +21147,7 @@ $('stage').addEventListener('pointercancel',e=>DF_TOUCH.cancel(e));$('stage').ad
 let last=0,frameAccum=0,count=0,lastDraw=-1000;
 function loop(t){let wall=last?Math.max(0,(t-last)/1000):0,dt=Math.min(wall,.05);if(last)profileFrame(wall*1000,t);last=t;tickSky(dt);if(!paused){let remain=Math.min(wall,.10);while(remain>1e-5){let step=Math.min(.033,remain);tick(step);remain-=step}}frameAccum+=wall;if(frameAccum>=.8){fps=count/frameAccum;frameAccum=count=0}if((!paused&&(gl||t-lastDraw>=50))||(paused&&t-lastDraw>250)){count++;spriteList=[...party.map(heroSprite),...enemy.map(enemySprite).filter(Boolean)];spriteList.sort((a,b)=>dot(rel(V(a.x,a.y||0,a.z)),camera.back)-dot(rel(V(b.x,b.y||0,b.z)),camera.back));if(!strategicPlan()){if(gl)renderGPU();else renderFallback()}drawOverlay();lastDraw=t}if(t-lastHUD>240){updateHUD();lastHUD=t}requestAnimationFrame(loop)}
 let verification={};
-async function start(){try{$('branchBadge').textContent=DF_BUILD_TARGET==='master'?'3D047 '+(DF_BUILD.master_revision||'M012'):'3D047 '+DF_BUILD_TARGET;document.title='Dark Fall — 3D047 | '+({master:'Zone Master',haven:'Royal Haven Branch',plains:'Royal Plains Branch',forest:'Shattered Wildwood Branch',castle:'Castle Interior Branch'}[DF_BUILD_TARGET]);let northVerification=await loadNorthArt(),materialVerification=await loadArchitectureArt(),furnVerification=await loadFurnitureArt();sharedGroundFinish();try{initGPU()}catch(e){console.warn(e.message);initFallback()}if(DF_BUILD_TARGET==='master'){restoreCampaign();campaignGates(true,true)}resize();if(W<H){camera.zoom=camera.targetZoom=12.0;basis()}camera.x=player().x;camera.z=player().z;verification=await loadArtwork();verification.northArtwork=northVerification;verification.architectureArtwork=materialVerification;verification.furnitureArtwork=furnVerification;$('loading').classList.add('hide');loading=false;if(DF_BUILD_TARGET!=='master'){previewZone(DF_BUILD_TARGET);note('Zone branch · '+DF_BUILD_TARGET)}updateHUD();requestAnimationFrame(loop)}catch(e){$('loadtext').textContent='Unable to start: '+e.message;console.error(e)}}
+async function start(){try{$('branchBadge').textContent=DF_BUILD_TARGET==='master'?'3D047 '+(DF_BUILD.master_revision||'M012'):'3D047 '+DF_BUILD_TARGET;document.title='Dark Fall — 3D047 | '+({master:'Zone Master',haven:'Royal Haven Branch',plains:'Royal Plains Branch',forest:'Shattered Wildwood Branch',castle:'Castle Interior Branch'}[DF_BUILD_TARGET]);let northVerification=await loadNorthArt(),materialVerification=await loadArchitectureArt(),furnVerification=await loadFurnitureArt();sharedGroundFinish();try{initGPU()}catch(e){console.warn(e.message);initFallback()}if(DF_BUILD_TARGET==='master'){restoreCampaign();campaignGates(true,true)}resize();if(W<H){camera.zoom=camera.targetZoom=12.0;basis()}camera.x=player().x;camera.z=player().z;verification=await loadArtwork();verification.northArtwork=northVerification;verification.architectureArtwork=materialVerification;verification.furnitureArtwork=furnVerification;$('loading').classList.add('hide');loading=false;if(DF_BUILD_TARGET!=='master'){previewZone(DF_BUILD_TARGET);note('Zone branch · '+DF_BUILD_TARGET)}DF_SAVE.boot();updateHUD();requestAnimationFrame(loop)}catch(e){$('loadtext').textContent='Unable to start: '+e.message;console.error(e)}}
 function movePartyTo(pt){
  if(camera.plan)togglePlan();
  cancelRoute('');pendingTest=null;keys.clear();joy.x=joy.y=0;attackHeld=false;focus=null;leaderSpeed=0;leaderHeading=[1,0,0];
@@ -21299,7 +21297,9 @@ const DF_PERF=(()=>{
 //   one finger, drag      left / right turns the camera round the party (as before M038); up / down tilts it lower or
 //                         higher, from 44° down to 25° (drag up = lower). A short tap still walks or attacks (M015).
 //   two fingers, one held still while the other slides up / down
-//                         zooms (slide up = in, down = out), within the game's zoom range; a normal pinch zooms too.
+//                         zooms (M039, Mark's phone test: slide DOWN = in, UP = out), within the game's zoom range. A
+//                         diagonal slide counts too: its travel along the drag zooms, the sign from up / down. A slide
+//                         within about 25° of level does not zoom. A normal pinch (both fingers moving) zooms too.
 //   two fingers dragged together
 //                         slides the view across the map, away from the party, up to a sensible distance; the view
 //                         eases back to the party as soon as the party moves (and with Reset view).
@@ -21315,6 +21315,7 @@ const DF_TOUCH=(()=>{
  const V=DF_VIEW,KEY='darkfall-camera-v1'+(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET);
  const TILT_SPAN=.36;        // share of the screen height a drag must travel to go from 44° to 25°
  const ZOOM_SPAN=.70;        // share of the screen height a hold-and-slide travels for the whole zoom range
+ const LEVEL=Math.tan(25*Math.PI/180);   // M039: a hold-and-slide within 25° of level does not zoom
  const pts=new Map();        // pointer id -> {x, y, sx, sy, lx, ly}
  let one=null,two=null,after=false,saveAt=0,lift=0;
  const clampTilt=p=>Math.min(V.TOP,Math.max(V.MIN,p));
@@ -21385,13 +21386,18 @@ const DF_TOUCH=(()=>{
    // Decide only after 30 px of travel (by then a moving second finger has moved too), then catch up on the way so far.
    if(Math.max(la,lb)<30)return;
    const small=Math.min(la,lb),big=Math.max(la,lb),cos=(A[0]*Bv[0]+A[1]*Bv[1])/Math.max(1e-6,la*lb),m=la>=lb?a:b,M=la>=lb?A:Bv;
-   two.mode=small<.25*big&&Math.abs(M[1])>Math.abs(M[0])?'hold':small<.25*big||cos<=.3?'pinch':'slide';
+   // M039: one finger held still -> hold-and-slide when the other's drag is steeper than 25° from level (diagonal
+   // counts), nothing when it is flatter; both fingers moving apart / together -> pinch; together the same way -> slide
+   two.mode=small<.25*big?(Math.abs(M[1])>LEVEL*Math.abs(M[0])?'hold':'level'):cos<=.3?'pinch':'slide';
    two.mover=m;
-   if(two.mode==='hold'){zoomTo(two.z0*Math.exp((m.y-m.sy)/(ZOOM_SPAN*H)*Math.log(32/5.8)));return}
+   if(two.mode==='hold'){                       // the drag's own line: travel along it zooms, down = in, up = out
+    const l=Math.hypot(M[0],M[1])||1,s=Math.sign(M[1]);two.dir=[M[0]/l*s,M[1]/l*s];   // unit, pointing down the screen
+    zoomTo(two.z0*Math.exp(-l*s/(ZOOM_SPAN*H)*Math.log(32/5.8)));return}
    if(two.mode==='slide'){const sx=(a.sx+b.sx)/2,sy=(a.sy+b.sy)/2,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;if(camera.plan)stagePlanDrag(cx-sx,cy-sy);else slideBy(sx,sy,cx,cy);return}
   }
   // from here on only the finger this event moved counts (the other one's last move was used at its own event)
-  if(two.mode==='hold'){if(q===two.mover&&q.y!==q.ly)zoomTo(camera.targetZoom*Math.exp((q.y-q.ly)/(ZOOM_SPAN*H)*Math.log(32/5.8)))}
+  if(two.mode==='hold'){if(q===two.mover){const t=(q.x-q.lx)*two.dir[0]+(q.y-q.ly)*two.dir[1];if(t)zoomTo(camera.targetZoom*Math.exp(-t/(ZOOM_SPAN*H)*Math.log(32/5.8)))}}
+  else if(two.mode==='level'){}                // M039: a level hold-and-slide does nothing
   else if(two.mode==='pinch'){const d=Math.hypot(a.x-b.x,a.y-b.y);if(d>20)zoomTo(two.z0*two.d0/d)}
   else{const cx1=(a.x+b.x)/2,cy1=(a.y+b.y)/2,cx0=cx1-(q.x-q.lx)/2,cy0=cy1-(q.y-q.ly)/2;
    if(camera.plan)stagePlanDrag(cx1-cx0,cy1-cy0);else slideBy(cx0,cy0,cx1,cy1)}
@@ -21416,6 +21422,299 @@ const DF_TOUCH=(()=>{
  $('stage').addEventListener('contextmenu',e=>e.preventDefault());
  load();
  return {down,move,up,cancel,tick,setTilt,panReset,liftFor,get lift(){return lift}}
+})();
+// M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
+//
+// WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
+//   party     each hero's role, position (x, z) and floor (`level`: a keep floor, the crypt, an upper gallery; null on
+//             the ground), health (and how long a downed hero has been down), facing; who leads (`leader`).
+//             The heroes have no levels, gear, skills or potions of their own in this game (META in
+//             00-party-enemy-registry.js is fixed per role; the Heal button is an unlimited test potion) — nothing to save.
+//   story     CAMPAIGN: play (idle / story / explore), stage (summons, briefing, plains, forest, castle, complete),
+//             index (the objective within the stage), Act I completed, boss down, the story kills, ambushes and
+//             objectives cleared, guided walking, the quests (survey, hunt).
+//   gates     GATE_STATE: the Wildwood and castle gates open or shut.
+//   world     the weather setting (SKY.id), the sky clock (SKY.clock), the wetness (DF_NEXT.weather.wet).
+//   camera    the turn and the zoom (the tilt has its own key since M038, darkfall-camera-v1).
+//   NOT saved (transient: rebuilt by the game's own rules): enemies and a story encounter in progress (the objective's
+//   pack comes again when the party returns), the encounter-lab test modes, cooldowns, guard, animation, a walking route.
+//
+// WHERE: localStorage — in the app that is Chrome's storage for m2thebrady.github.io (clearing Chrome's site data erases
+// it: Export keeps a copy), in the single HTML the file's own storage. Two slots, each a whole record:
+//   darkfall-save-auto     the autosave            darkfall-save-manual   Menu -> Save game
+// (zone branch builds add -zone-<zone>, like every game key). The newest of the two is continued at start.
+// A slot that cannot be read is moved, untouched, to darkfall-save-kept-<slot>-<time> (never deleted) and the game
+// starts normally. The M015 record darkfall-act1-v1 (Act I completion, the post-Act-I quests) is still written by
+// saveCampaign() as before; the first start of M039 carries it into the first autosave.
+//
+// WHEN (autosave): entering another zone or building (after 3 s there, at most every 20 s), after story events (any
+// change of stage, objective, completion, quests or gates), every 2 minutes of play, and when the page is hidden
+// (the app closed or put away). Never during a fight (enemies within 20 m, a story encounter within 26 m, a hero hit
+// in the last 4 s, an encounter-lab test), a story panel, the map, on a staircase or while a hero is down: then it
+// waits and saves as soon as it may. A small "Saved" toast shows each time.
+//
+// FORMAT: `version` in the record. A later build reads older saves through MIGRATE (version n -> n + 1); a save from
+// a newer build is kept aside. To add something to the save: see the cookbook, section 7c.
+const DF_SAVE=(()=>{
+ const FORMAT='dark-fall-save',VERSION=1;
+ const SUFFIX=DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET;
+ const KEYS={auto:'darkfall-save-auto'+SUFFIX,manual:'darkfall-save-manual'+SUFFIX},KEPT='darkfall-save-kept'+SUFFIX;
+ const ACT1=typeof SAVE_KEY==='string'?SAVE_KEY:'darkfall-act1-v1'+SUFFIX;
+ const AUTO_EVERY=120,PLACE_HOLD=3,PLACE_GAP=20;
+ const PLAYS=['idle','story','explore'],STAGES=['summons','briefing','plains','forest','castle','complete'];
+ // Older records -> this build's. MIGRATE[n] takes a version-n record and returns a version n + 1 record.
+ const MIGRATE={};
+ const st={ready:false,play:0,lastAuto:0,pending:null,place:null,placeAt:0,placeArmed:false,placeWhy:null,story:null,storyAt:0,
+  wet:null,count:0,log:[],skipped:{},kept:[],booted:null,chipT:0,bannerT:0};
+
+ // --- storage ------------------------------------------------------------------------------------------------------
+ function store(){try{return window.localStorage||null}catch(_){return null}}
+ function get(k){try{const s=store();return s?s.getItem(k):null}catch(_){return null}}
+ function put(k,v){try{const s=store();if(!s)return false;s.setItem(k,v);return true}catch(_){return false}}
+ function drop(k){try{store()?.removeItem(k)}catch(_){}}
+ function stamp(){return new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')}
+ // A slot that cannot be read: moved aside untouched (never deleted), so nothing is lost and the game starts normally.
+ function keepAside(slot,raw,why){
+  const k=KEPT+'-'+slot+'-'+stamp();
+  if(put(k,raw)){drop(KEYS[slot]);st.kept.push({key:k,slot,why})}
+  else st.kept.push({key:KEYS[slot],slot,why,left:true});           // storage full: left where it was
+  console.warn('Dark Fall save ('+slot+') could not be read: '+why+' — kept as '+k);
+ }
+ function keptList(){const out=[],s=store();if(!s)return out;try{for(let i=0;i<s.length;i++){const k=s.key(i);if(k&&k.startsWith(KEPT+'-'))out.push(k)}}catch(_){}return out.sort()}
+
+ // --- the record ---------------------------------------------------------------------------------------------------
+ const fin=v=>typeof v==='number'&&isFinite(v),r3=v=>Math.round(v*1000)/1000;
+ // A hero on a staircase is saved at the nearer end of it (the stair's own floor or the one it starts from).
+ function restPlace(a){
+  if(!a.stair)return {x:a.x,z:a.z,level:a.level||null};
+  try{
+   const g=getGallery(a.stair);if(!g)return {x:a.x,z:a.z,level:null};
+   const top=getGallery(g.endLevel)||g,base=g.baseHeight||0,y=a.y||0;
+   if(Math.abs(y-top.height)<=Math.abs(y-base)){const q=gallerySnap(top,{x:a.x,z:a.z},.48);return {x:q.x,z:q.z,level:top.id}}
+   const pg=g.parentId?getGallery(g.parentId):null;
+   if(pg){const q=gallerySnap(pg,{x:a.x,z:a.z},.48);return {x:q.x,z:q.z,level:pg.id}}
+   const e=g.entry||a,q=nearWalkable({x:e.x,z:e.z},e);return {x:q.x,z:q.z,level:null}
+  }catch(_){return {x:a.x,z:a.z,level:null}}
+ }
+ function snapshot(why){
+  const c=CAMPAIGN,p=player();
+  return {format:FORMAT,version:VERSION,build:DF_BUILD.master_revision||'',savedAt:new Date().toISOString(),why,
+   place:locationLabel(),zone:zoneForPosition(p),playSeconds:Math.round(st.play),
+   party:{leader:selected,heroes:party.map(a=>{const q=restPlace(a);return {role:a.role,x:r3(q.x),z:r3(q.z),level:q.level,hp:r3(a.hp),max:a.max,
+    face:[r3(a.face?.[0]||0),r3(a.face?.[2]||1)],down:a.hp>0?null:r3(Math.max(0,now-(a.downAt||now)))}})},
+   story:{play:c.play,stage:c.stage,index:c.index,completed:!!c.completed,bossDown:!!c.bossDown,storyKills:c.storyKills,ambushes:c.ambushes,
+    cleared:c.cleared,guided:!!c.guided,quests:JSON.parse(JSON.stringify(c.quests))},
+   gates:{wood:!!GATE_STATE.wood,castle:!!GATE_STATE.castle},
+   world:{sky:SKY.id,skyClock:r3(SKY.clock),wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0},
+   camera:{yaw:+(camera.plan?camera.normalYaw??camera.targetYaw:camera.targetYaw).toFixed(4),zoom:+(camera.plan?camera.normalZoom??camera.targetZoom:camera.targetZoom).toFixed(3)}};
+ }
+ // The start of a new game (what a first start gives, without the Act I record).
+ function fresh(){
+  return {format:FORMAT,version:VERSION,why:'new-game',savedAt:new Date().toISOString(),playSeconds:0,
+   party:{leader:0,heroes:ROLES.map((role,i)=>({role,x:START.x+[0,-1.28,1.28][i],z:START.z+[0,1.45,1.45][i],level:null,hp:META[i].hp,face:[0,1],down:null}))},
+   story:{play:'idle',stage:'summons',index:0,completed:false,bossDown:false,storyKills:0,ambushes:0,cleared:0,guided:false,
+    quests:{survey:{active:false,stone:false,farm:false,done:false},hunt:{discovered:false,active:false,done:false}}},
+   gates:{wood:true,castle:true},world:{sky:'highland',skyClock:0,wet:0},camera:{yaw:.38,zoom:W<H?12.0:13.4}};
+ }
+ // Checks a record (any version this build knows) and brings it up to VERSION. Throws a short reason when it cannot.
+ function validate(r){
+  if(!r||typeof r!=='object'||r.format!==FORMAT)throw new Error('not a Dark Fall save');
+  if(!Number.isInteger(r.version)||r.version<1)throw new Error('no version');
+  if(r.version>VERSION)throw new Error('made by a newer build (save version '+r.version+', this build reads up to '+VERSION+')');
+  r=JSON.parse(JSON.stringify(r));
+  while(r.version<VERSION){const m=MIGRATE[r.version];if(!m)throw new Error('no way to read save version '+r.version);r=m(r)}
+  const P=r.party;if(!P||!Array.isArray(P.heroes)||P.heroes.length!==party.length)throw new Error('the party is missing');
+  P.heroes.forEach((h,i)=>{
+   if(!h||h.role!==party[i].role)throw new Error('hero '+(i+1)+' is not the '+party[i].role);
+   if(!fin(h.x)||!fin(h.z)||!fin(h.hp))throw new Error('the '+h.role+'’s place or health is not a number');
+   if(h.level!=null&&!getGallery(h.level))throw new Error('unknown floor '+h.level);
+   if(h.level==null&&(h.x<WORLD.minX-2||h.x>WORLD.maxX+2||h.z<WORLD.minZ-2||h.z>WORLD.maxZ+2))throw new Error('the '+h.role+' is outside the world');   // (the keep's floors lie east of it)
+  });
+  if(!Number.isInteger(P.leader)||P.leader<0||P.leader>=party.length)P.leader=0;
+  const s=r.story;if(!s||!PLAYS.includes(s.play)||!STAGES.includes(s.stage))throw new Error('the story stage is unknown');
+  const trace=ACT_TRACE[s.stage];if(!Number.isInteger(s.index)||s.index<0||trace&&s.index>=trace.length)throw new Error('the objective is unknown');
+  for(const k of ['storyKills','ambushes','cleared'])if(!fin(s[k]))s[k]=0;
+  if(!s.quests||typeof s.quests!=='object')s.quests={};
+  if(!r.gates||typeof r.gates!=='object')r.gates={wood:s.stage!=='plains',castle:!['plains','forest'].includes(s.stage)};
+  r.world=r.world&&typeof r.world==='object'?r.world:{};if(!Object.hasOwn(SKY_PRESETS,r.world.sky))r.world.sky='highland';
+  if(!fin(r.world.skyClock))r.world.skyClock=0;if(!fin(r.world.wet))r.world.wet=0;
+  r.camera=r.camera&&typeof r.camera==='object'?r.camera:{};if(!fin(r.camera.yaw))r.camera.yaw=.38;if(!fin(r.camera.zoom))r.camera.zoom=13.4;
+  if(!fin(r.playSeconds))r.playSeconds=0;
+  return r;
+ }
+ // Puts the world where the record says. Everything the record holds is set; the rest is reset as a fresh start would.
+ function apply(r){
+  if(modalOpen)closeModal();if(camera.plan)togglePlan();setMenu(false);
+  cancelRoute('');pendingTest=null;keys.clear();joy.x=joy.y=0;attackHeld=false;guardHeld=false;focus=null;leaderSpeed=0;leaderHeading=[1,0,0];
+  mode='haven';enemy=[];shots=[];effects=[];wolfKills=0;totalKills=0;alphaSpawned=alphaDefeated=boneguardDefeated=lichSpawned=false;nextWave=now+5;nextRoadblock=now+10;resetSquad();
+  const c=CAMPAIGN,s=r.story;
+  Object.assign(c,{play:s.play,stage:s.stage,index:s.index,completed:!!s.completed,bossDown:!!s.bossDown,storyKills:s.storyKills,ambushes:s.ambushes,cleared:s.cleared,guided:!!s.guided,wave:null,nextWave:now+7});
+  for(const k of Object.keys(c.quests))for(const f of Object.keys(c.quests[k]))c.quests[k][f]=typeof s.quests?.[k]?.[f]==='boolean'?s.quests[k][f]:false;
+  c.rareSpawned=c.quests.hunt.done;                                  // a rare foe met but not beaten comes back
+  GATE_STATE.wood=!(r.gates.wood||r.gates.castle);campaignGates(!!r.gates.wood,!!r.gates.castle);   // (forced: the walk map and the map picture rebuild)
+  // the party: the leader first, then each hero at its own place (or beside the leader if that place cannot be stood on)
+  const H=r.party.heroes,lead=H[r.party.leader];
+  const placeOf=(h,near)=>{const g=h.level?getGallery(h.level):null;let q={x:h.x,z:h.z};
+   if(g)q=gallerySnap(g,q,.48);else if(!free(q.x,q.z,.30))q=nearWalkable(q,near||START);
+   if(!g&&!free(q.x,q.z,.30)&&near)q=nearWalkable({x:near.x,z:near.z+1.4},near);
+   return {x:q.x,z:q.z,level:g?g.id:null,y:g?g.height:groundY(q.x,q.z)}};
+  const L=placeOf(lead,null);
+  party.forEach((a,i)=>{const h=H[i];let q=i===r.party.leader?L:placeOf(h,L);
+   if(i!==r.party.leader&&(q.level!==L.level||Math.hypot(q.x-L.x,q.z-L.z)>14))q=placeOf({x:L.x-1.3,z:L.z+(i===1?-1.35:1.35),level:L.level},L);
+   const f=Array.isArray(h.face)&&fin(h.face[0])&&fin(h.face[1])&&Math.hypot(h.face[0],h.face[1])>.1?norm([h.face[0],0,h.face[1]]):[0,0,1];
+   Object.assign(a,{x:q.x,z:q.z,y:q.y,level:q.level,stair:null,stairS:null,followPath:[],followTarget:null,followNext:0,followHeading:null,settled:false,move:false,gaitSpeed:0,action:null,face:f,
+    hp:Math.max(0,Math.min(a.max,h.hp)),inv:now+1});
+   if(a.hp<=0){a.hp=0;a.downAt=now-Math.min(15,fin(h.down)?h.down:0)}});
+  if(!party.some(alive))resetSquad();
+  selected=alive(party[r.party.leader])?r.party.leader:party.findIndex(alive);
+  // the world and the camera
+  setSky(r.world.sky,true);SKY.clock=r.world.skyClock;st.wet={v:Math.max(0,Math.min(1,r.world.wet)),frames:2};
+  const p=player();camera.targetYaw=camera.yaw=r.camera.yaw;camera.targetZoom=camera.zoom=clamp(r.camera.zoom,5.8,32);
+  camera.x=p.x;camera.z=p.z;camera.y=p.y||0;if(typeof DF_VIEW!=='undefined'){DF_VIEW.pan.x=DF_VIEW.pan.z=0;DF_VIEW.pan.back=false}
+  mapScope='world';basis();st.play=r.playSeconds;rosterKey='';updateHUD();
+  st.story=storySig();st.place=placeKey();st.placeArmed=false;st.lastAuto=now;st.pending=null;
+ }
+
+ // --- reading and writing slots ------------------------------------------------------------------------------------
+ function readSlot(slot){
+  const raw=get(KEYS[slot]);if(raw==null)return null;
+  try{return {slot,rec:validate(JSON.parse(raw)),raw}}catch(e){keepAside(slot,raw,e.message||String(e));return {slot,broken:e.message||String(e)}}
+ }
+ function newest(...slots){const ok=slots.filter(s=>s&&s.rec);ok.sort((a,b)=>(Date.parse(b.rec.savedAt)||0)-(Date.parse(a.rec.savedAt)||0)||(a.slot==='manual'?-1:1));return ok[0]||null}
+ function write(slot,why){
+  const r=snapshot(why);
+  if(!put(KEYS[slot],JSON.stringify(r))){note('Save failed · browser storage is not available');return null}
+  st.count++;st.log.push({slot,why,at:+now.toFixed(2),place:r.place});if(st.log.length>40)st.log.shift();
+  if(slot==='auto'){st.lastAuto=now;st.pending=null}
+  return r;
+ }
+
+ // --- when ---------------------------------------------------------------------------------------------------------
+ function fightNow(){
+  const p=player();if(mode!=='haven')return true;
+  if(enemy.some(e=>alive(e)&&dist(e,p)<20))return true;
+  const w=CAMPAIGN.wave;if(w&&w.point&&dist(p,w.point)<26)return true;
+  return party.some(a=>alive(a)&&now-(a.hitAt??-100)<4);
+ }
+ function autoBlock(){
+  if(!st.ready||loading)return 'starting';if(fightNow())return 'fight';if(modalOpen)return 'panel';if(camera.plan)return 'map';
+  if(party.some(a=>a.stair))return 'stairs';if(!party.every(alive))return 'hero down';return '';
+ }
+ function manualBlock(){
+  if(!st.ready||loading)return 'The game is still starting';if(!party.some(alive))return 'The party is down';
+  if(fightNow())return 'You cannot save during a fight';return '';
+ }
+ function storySig(){const c=CAMPAIGN;return JSON.stringify([c.play,c.stage,c.index,c.completed,c.bossDown,c.quests,!!GATE_STATE.wood,!!GATE_STATE.castle])}
+ function placeKey(){
+  const p=player();if(!p||p.stair)return st.place;            // on a staircase: still the place it came from
+  let b='';try{b=p.level||insideBuilding(p.x,p.z)?.id||insideHamlet(p.x,p.z)?.id||insideStall(p.x,p.z)?.id||''}catch(_){}
+  return zoneForPosition(p)+'|'+b;
+ }
+ const RANK={story:4,zone:3,building:2,timer:1};
+ function request(why){if(!st.pending||RANK[why]>RANK[st.pending])st.pending=why}
+ // Called from tick() (05-campaign-saves.js) every game step.
+ function tick(dt){
+  if(!st.ready)return;
+  st.play+=dt;
+  if(st.wet&&--st.wet.frames<=0){if(typeof DF_NEXT!=='undefined'&&DF_NEXT.weather)DF_NEXT.weather.wet=st.wet.v;st.wet=null}
+  st.storyAt-=dt;
+  if(st.storyAt<=0){st.storyAt=.25;
+   const sig=storySig();if(sig!==st.story){st.story=sig;request('story')}
+   const pk=placeKey();if(pk!==st.place){const zoneChanged=(st.place||'').split('|')[0]!==pk.split('|')[0];st.place=pk;st.placeAt=now;st.placeArmed=true;st.placeWhy=zoneChanged?'zone':'building'}
+  }
+  if(st.placeArmed&&now-st.placeAt>=PLACE_HOLD){st.placeArmed=false;if(now-st.lastAuto>=PLACE_GAP)request(st.placeWhy)}
+  if(now-st.lastAuto>=AUTO_EVERY)request('timer');
+  if(st.pending){const b=autoBlock();if(b){st.skipped[b]=(st.skipped[b]||0)+1;return}
+   if(write('auto',st.pending))chip('Saved')}
+ }
+
+ // --- what the player sees ---------------------------------------------------------------------------------------
+ function chip(text){const el=$('saveToast');if(!el)return;el.textContent=text;el.classList.add('show');clearTimeout(st.chipT);st.chipT=setTimeout(()=>el.classList.remove('show'),1700)}
+ const esc=s=>String(s??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+ function when(iso){const d=new Date(iso);if(isNaN(d))return '';const t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),today=new Date().toDateString()===d.toDateString();
+  return (today?'today':d.toLocaleDateString([],{day:'numeric',month:'short'}))+' '+t}
+ function played(s){s=Math.round(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+' h '+m+' min':m+' min'}
+ function storyLine(r){const s=r.story;if(s.play==='story'){if(s.stage==='summons')return 'Act I · Answer the king’s summons';if(s.stage==='briefing')return 'Act I · Read the royal charge';
+   const l=ACT_TRACE[s.stage]?.[s.index];return 'Act I · '+(l?l.label:s.stage)}
+  if(s.completed)return 'Act I complete · free exploration';return 'Free roaming · Act I not begun'}
+ function banner(html,ms){const el=$('saveBanner');if(!el)return;el.innerHTML=html;el.classList.add('show');clearTimeout(st.bannerT);st.bannerT=setTimeout(()=>el.classList.remove('show'),ms||11000);
+  const b=el.querySelector('[data-new]');if(b)b.onclick=()=>{el.classList.remove('show');newGamePanel()};const x=el.querySelector('[data-x]');if(x)x.onclick=()=>el.classList.remove('show')}
+
+ // Menu -> Save game
+ function saveGame(){
+  setMenu(false);const b=manualBlock();if(b){toast(b);return false}
+  const r=write('manual','manual');if(!r){toast('Could not save · browser storage is not available');return false}
+  toast('Game saved · '+r.place);chip('Game saved');return true
+ }
+ // Menu -> Load game: both slots, export / import, new game
+ function loadPanel(){
+  const a=readSlot('auto'),m=readSlot('manual'),kept=keptList();
+  const card=(s,title)=>s&&s.rec?'<button data-load="'+s.slot+'"><span>'+title+' · '+esc(s.rec.place||'')+'</span><small>'+esc(storyLine(s.rec))+'</small><small>Saved '+esc(when(s.rec.savedAt))+' · played '+played(s.rec.playSeconds)+'</small></button>'
+   :'<button disabled><span>'+title+'</span><small>'+(s&&s.broken?'Could not be read: kept aside':'None yet')+'</small></button>';
+  openModal('<h2>Load game</h2><p>The game saves by itself (new zone or building, story steps, every two minutes, when the app is closed) and with Menu → Save game. Saves stay in this browser'+(DF_BUILD.source_edition?.layout==='folder'?' (Chrome’s storage for this site — clearing Chrome’s site data erases them)':' (this file’s own storage)')+': export one to keep a copy.</p>'
+   +'<div class="places save-slots">'+card(m,'Manual save')+card(a,'Autosave')+'</div>'
+   +'<div class="places save-tools"><button id="saveExport"><span>Export save</span><small>Download the current game as a small file</small></button><button id="saveImport"><span>Import save</span><small>Load a save file exported before</small></button><button id="saveNew"><span>New game</span><small>Begin again in Royal Haven</small></button></div>'
+   +(kept.length?'<p class="chronicle-note">'+kept.length+' save'+(kept.length>1?'s':'')+' that could not be read '+(kept.length>1?'are':'is')+' kept aside in this browser (not deleted).</p>':'')
+   +'<button id="close">Return to world</button>');
+  for(const el of $('panel').querySelectorAll('[data-load]'))el.onclick=()=>{const s=el.dataset.load==='manual'?m:a;if(s&&s.rec)loadRecord(s.rec,'Loaded')};
+  $('saveExport').onclick=exportSave;$('saveImport').onclick=importSave;$('saveNew').onclick=newGamePanel;$('close').onclick=closeModal;
+ }
+ function loadRecord(r,word){
+  try{apply(r);toast(word+' · '+(r.place||locationLabel()));return true}
+  catch(e){console.error(e);apply(validate(fresh()));toast('That save could not be loaded · a new game started');return false}
+ }
+ function newGamePanel(){
+  openModal('<h2>New game</h2><p>Begin again in Royal Haven: the party at the start, Act I not begun, its quests and gates as on a first visit. Your manual save stays until you save again; the autosave is replaced now.</p><p class="chronicle-note">To keep the current game, export it first (Menu → Export save).</p><button id="newYes">Start a new game</button><button id="close">Cancel</button>');
+  $('newYes').onclick=()=>{apply(validate(fresh()));write('auto','new-game');toast('New game · Royal Haven')};$('close').onclick=closeModal;
+ }
+ // Menu -> Export save: the current game (or, during a fight, the newest save) as a small JSON file.
+ function exportSave(){
+  let r=null;if(!manualBlock())r=snapshot('export');else{const n=newest(readSlot('auto'),readSlot('manual'));r=n&&n.rec}
+  if(!r){toast('Nothing to export yet');return null}
+  const d=new Date(),pad=n=>String(n).padStart(2,'0'),name='dark-fall-save-'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'.json';
+  const text=JSON.stringify(r,null,1);
+  try{const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),el=document.createElement('a');el.href=url;el.download=name;el.style.display='none';document.body.appendChild(el);el.click();setTimeout(()=>{URL.revokeObjectURL(url);el.remove()},5000)}
+  catch(e){toast('Export failed · '+e.message);return null}
+  if(modalOpen)closeModal();toast('Save exported · '+name);st.exported={name,bytes:text.length};return text
+ }
+ // Menu -> Import save: a file picked by the player, checked, then loaded (it becomes the manual save).
+ function importSave(){
+  setMenu(false);const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json,text/plain';inp.style.display='none';document.body.appendChild(inp);
+  inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();if(!f)return;if(f.size>2e6){toast('That file is too big to be a Dark Fall save');return}
+   f.text().then(importText,()=>toast('Could not read that file'))};
+  inp.click();
+ }
+ function importText(text){
+  let r;try{r=validate(JSON.parse(text))}catch(e){toast('Not a save this build can read · '+(e.message||e));return false}
+  openModal('<h2>Import save</h2><p><b>'+esc(r.place||'')+'</b><br>'+esc(storyLine(r))+'<br>Saved '+esc(when(r.savedAt))+' · played '+played(r.playSeconds)+'</p><p>Load it now? It becomes your manual save.</p><button id="impYes">Load this save</button><button id="close">Cancel</button>');
+  $('impYes').onclick=()=>{put(KEYS.manual,JSON.stringify(r));loadRecord(r,'Save imported')};$('close').onclick=closeModal;return true
+ }
+
+ // --- start (called from start(), 09-loop-start-zones-api.js, once the world is built) -------------------------------
+ function boot(){
+  st.ready=true;st.lastAuto=now;st.story=storySig();st.place=placeKey();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')onHide()});
+  window.addEventListener('pagehide',onHide);
+  if(DF_BUILD_TARGET!=='master'){st.booted='branch';return}         // a zone branch build starts at its zone preview
+  const a=readSlot('auto'),m=readSlot('manual'),best=newest(a,m),broken=[a,m].filter(s=>s&&s.broken);
+  if(best){
+   let ok=true;try{apply(best.rec)}catch(e){ok=false;console.error(e);keepAside(best.slot,best.raw,'could not be applied: '+(e.message||e));apply(validate(fresh()))}
+   st.booted=ok?best.slot:'failed';
+   if(ok)banner('<span>'+(best.rec.why==='close'?'Continued where you left off':'Continued from your '+(best.slot==='manual'?'save':'autosave'))+' · '+esc(best.rec.place||'')+' · '+esc(when(best.rec.savedAt))+'</span><button data-new>New game</button><button data-x aria-label="Close">×</button>');
+  }else if(get(ACT1)!=null){                                         // M015's record, carried into the first save
+   const r=write('auto','carried');st.booted='carried';
+   if(r)banner('<span>Your Act I record'+(CAMPAIGN.completed?' (Act I complete)':'')+' is now part of the new save</span><button data-x aria-label="Close">×</button>',8000);
+  }else st.booted='fresh';
+  if(broken.length||st.booted==='failed')toast('A save could not be read · it was kept aside; the game starts normally');
+ }
+ function onHide(){if(!st.ready||manualBlock())return;write('auto','close')}
+
+ // Menu entries
+ for(const [id,fn] of [['saveGame',saveGame],['loadGame',()=>{setMenu(false);loadPanel()}],['exportSave',()=>{setMenu(false);exportSave()}],['importSave',importSave]]){const b=$(id);if(b)b.onclick=fn}
+ const api={FORMAT,VERSION,KEYS,KEPT,MIGRATE,boot,tick,snapshot,validate,apply,fresh,saveGame,loadPanel,exportSave,importSave,importText,newGamePanel,readSlot,keptList,
+  autoBlock,manualBlock,write,loadRecord,onHide,get state(){return {ready:st.ready,booted:st.booted,pending:st.pending,lastAuto:st.lastAuto,place:st.place,count:st.count,log:st.log.slice(),skipped:{...st.skipped},kept:st.kept.slice(),play:st.play,exported:st.exported||null}}};
+ window.DarkFall3D047.save=api;
+ return api;
 })();
 // M016: the only line added to the M015 game script. It does nothing unless the page was
 // opened with ?renderer=next (see src/next/00-next-renderer.js). Any failure keeps M015 behaviour.
