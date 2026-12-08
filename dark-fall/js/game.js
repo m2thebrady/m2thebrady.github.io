@@ -10321,11 +10321,12 @@ registerRuntimeZone('haven',function havenM043RoyalSquare(c){
   //    whose ridge runs into the block's slope; M015 built the store's front porch into its roof group, and it stays.
   a.retire({note:'M015 roofs of the leatherworker, fletcher and tailor on Royal Square',groups:['leather-cover','fletcher-artisan-roof','tailor-artisan-roof']});
   a.retire({note:'M015 roof of the General Store (its porch stays)',groups:['general-cover'],spare:{mats:/^royalOak$/,rect:[23.2,-17.8,29.3,-12.5],below:3.9}});
-  a.place('kit_roof_c',{x:-31.2,z:-21.21,y:3.62,rot:0,seed:81,collide:false,contact:false,follow:'leather-cover'});          // old clay tiles, two dormers to Market Street
-  a.place('kit_roof_d',{x:30.4,z:-24.585,y:3.85,rot:0,seed:82,collide:false,contact:false,follow:'general-cover'});          // stone slates
-  a.place('kit_roof_e',{x:26.9,z:-19.195,y:3.85,rot:Math.PI/2,seed:83,collide:false,contact:false,follow:'general-cover'});  // the wing to the street
-  a.place('kit_roof_f',{x:-31.2,z:9.375,y:4.38,rot:0,seed:84,collide:false,contact:false,follow:'fletcher-artisan-roof'});  // old clay tiles, two dormers to Service Row
-  a.place('kit_roof_g',{x:30.4,z:9.38,y:5.05,rot:0,seed:85,collide:false,contact:false,follow:'tailor-artisan-roof'});      // old clay tiles (M015's were clay)
+  a.place('kit_roof_c',{x:-31.2,z:-21.21,y:3.62,rot:0,seed:81,collide:false,contact:false,follow:'leather-cover',vary:{wear:[.12,.40]}});          // old clay tiles, two dormers to Market Street
+  a.place('kit_roof_d',{x:30.4,z:-24.585,y:3.85,rot:0,seed:82,collide:false,contact:false,follow:'general-cover',vary:{wear:[.12,.40]}});          // stone slates
+  a.place('kit_roof_e',{x:26.9,z:-19.195,y:3.85,rot:Math.PI/2,seed:83,collide:false,contact:false,follow:'general-cover',vary:{wear:[.12,.40]}});  // the wing to the street
+  a.place('kit_roof_f',{x:-31.2,z:9.375,y:4.38,rot:0,seed:84,collide:false,contact:false,follow:'fletcher-artisan-roof',vary:{wear:[.12,.40]}});  // old clay tiles, two dormers to Service Row
+  a.place('kit_roof_g',{x:30.4,z:9.38,y:5.05,rot:0,seed:85,collide:false,contact:false,follow:'tailor-artisan-roof',vary:{wear:[.12,.40]}});      // old clay tiles (M015's were clay)
+  //    (M045: their growth kept light — vary.wear — so a street of new roofs does not read as green patches)
   //    their chimneys smoke thinly (none over an opened roof)
   a.smoke({x:-33.6,z:-21.71,y:9.30,k:.7,follow:'leather-cover'}); a.smoke({x:-26.9,z:-20.81,y:9.05,k:.5,follow:'leather-cover'});
   a.smoke({x:24.8,z:-24.885,y:8.98,k:.6,follow:'general-cover'}); a.smoke({x:-27.0,z:8.575,y:9.80,k:.65,follow:'fletcher-artisan-roof'});
@@ -10355,6 +10356,73 @@ registerRuntimeZone('haven',function havenM043RoyalSquare(c){
   for(const [r,seed] of [[[-2.75,-26.8,-1.95,-14.5],96],[[1.95,-26.8,2.75,-14.5],97]])
    a.scatter({area:{rect:r},seed,road:-30,layers:[{name:'tuft_wild_a',count:12,spacing:.5,scale:[.4,.75],small:true,clump:.9,sharp:true,fade:.5},
     {name:'grass_plains_d',count:9,spacing:.45,scale:[.4,.65],small:true,clump:.88,sharp:true,fade:.5}]});
+ });
+});
+// M045 (step 3.1b) — the streets round Royal Square, part one: new roofs on the halls and houses that frame Market
+// Street, Service Row and North Walk and on two cottages by the East Gate (their M015 walls, shop fronts, rooms and
+// collision stay; only the roof art is retired — see M044 in 15-m043-royal-square.js), and the Eastern Market Square
+// south of Service Row. Read top to bottom as a description of the place.
+//
+// Not roofed here, on purpose: the Alchemist (a copper dome), the Enchanter (a slate spire), the Apothecary (a glass
+// roof) and the Guild Hall (a landmark): each roof is the building's sign, and they wait for the building kit (2.4).
+registerRuntimeZone('haven',function havenM045Streets(c){
+ if(typeof DF_ASSETS==='undefined')return;
+ DF_ASSETS.zone(c,a=>{
+  // 1. the roofs: hipped, sagging a little between their hips, stone cornices, dormers toward the street (the side the
+  //    camera sees), stacks that smoke thinly. Clay where M015 had clay, stone slates where it had slates. Each stands
+  //    on its building's wall top and opens with the game's own cut-away of that building (follow).
+  //    [asset, x, z, wall top, turn, seed, M015 roof group]
+  const ROOFS=[['kit_roof_h',-77.0,-21.005,4.08,0,101,'smith-cover'],                 // the Weaponsmith (Market Street)
+               ['kit_roof_i',-54.205,-21.0,4.14,0,102,'armorer-cover'],               // the Armourer
+               ['kit_roof_j',51.4,-19.835,3.60,0,103,'item-cover'],                   // the Item shop: its main block ...
+               ['kit_roof_k',48.51,-25.12,3.60,0,104,'item-cover'],                   // ... and its low rear wing (an L)
+               ['kit_roof_l',-77.0,9.38,4.58,0,105,'herbalist-artisan-roof'],         // the Herbalist (Service Row)
+               ['kit_roof_m',72.005,9.005,4.46,0,106,'bakery-artisan-roof'],          // the Bakery
+               ['kit_roof_n',-39.27,-41.59,4.98,0,107,'tavern-artisan-roof'],         // the Tavern (North Walk)
+               ['kit_roof_o',30.0,-41.0,4.38,0,108,'storehouse-artisan-roof'],        // the Storehouse
+               ['kit_roof_p',99.6,-20.72,5.09,Math.PI/2,109,'town-home-home-roof'],   // the town house by the East Gate (ridge north-south)
+               ['kit_roof_q',88.4,33.735,3.46,0,110,'home-1-home-roof'],              // the cottages on Cottage Walk
+               ['kit_roof_r',88.4,51.465,3.34,0,111,'home-3-home-roof']];
+  a.retire({note:'M015 roofs of the halls along Market Street, Service Row and North Walk (M045)',
+            groups:['smith-cover','armorer-cover','item-cover','herbalist-artisan-roof','bakery-artisan-roof','tavern-artisan-roof','storehouse-artisan-roof','home-1-home-roof']});
+  //    M015 built the town house's front portico and a copper hood over the second cottage's side door into their roof
+  //    groups: those stay
+  a.retire({note:'M015 roof of the town house by the East Gate (its portico stays)',groups:['town-home-home-roof'],spare:{mats:/^(royalTrim|royalStone)$/,rect:[93,-11.2,105.6,-7.0],below:5.3}});
+  a.retire({note:'M015 roof of the cottage at the south end of Cottage Walk (its side-door hood stays)',groups:['home-3-home-roof'],spare:{mats:/^(royalHavenCopperPatina|leatherOak)$/,rect:[95.0,51.8,96.3,55.3],below:4.2}});
+  //    (their growth is kept light: a whole street of roofs at the gate's wear read as green patches; each roof its own)
+  for(const [name,x,z,y,rot,seed,follow] of ROOFS) a.place(name,{x,z,y,rot,seed,collide:false,contact:false,follow,vary:{wear:[.10+.04*(seed%3),.32+.06*(seed%4)]}});
+  for(const [x,z,y,k,follow] of [[-81.5,-23.405,9.96,.7,'smith-cover'],[-72.4,-22.005,9.66,.5,'smith-cover'],[-57.805,-23.6,10.12,.65,'armorer-cover'],
+                                 [-48.205,-20.0,9.72,.45,'armorer-cover'],[56.6,-20.335,8.43,.5,'item-cover'],[-72.4,8.28,9.91,.55,'herbalist-artisan-roof'],
+                                 [67.505,6.405,10.54,.85,'bakery-artisan-roof'],[77.4,8.2,10.04,.45,'bakery-artisan-roof'],[-46.87,-43.59,11.06,.7,'tavern-artisan-roof'],
+                                 [-32.47,-42.39,10.91,.55,'tavern-artisan-roof'],[33.6,-41.7,9.51,.4,'storehouse-artisan-roof'],[98.2,-25.12,10.87,.6,'town-home-home-roof'],
+                                 [92.2,32.535,8.29,.6,'home-1-home-roof'],[85.0,52.365,7.92,.55,'home-3-home-roof']])
+   a.smoke({x,z,y,k,follow});
+
+  // 2. the Eastern Market Square, south of Service Row: two stalls (produce, textiles) and a trader's booth on old
+  //    paving, M015's wares on their counters (kept). The paving is painted like the streets; the straight pale lines
+  //    M015 laid over it go (only what lies flat: the stalls' plinths stay); the two card trees at its east edge become
+  //    grown oaks on their old trunks
+  a.terrain({note:'the Eastern Market Square (M045)',rect:[40,25,80,56],feather:6,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  a.retire({note:'the M015 pale stone lines over the market paving (flat only)',rect:[40,25.2,80,56],mats:/^(royalTrim|royalStone)$/,below:.06});
+  a.retire({note:'the M015 card tree by the textiles stall',groups:['foliage-68'],rect:[75.2,29.6,77.6,32.6],mats:/^royalHavenDuskBark$/,collision:{max:.5},blobs:{max:3.5}});
+  a.retire({note:'the M015 card tree by the trader’s booth',groups:['foliage-67'],rect:[75.6,48.4,78.2,51.2],mats:/^royalHavenDuskBark$/,collision:{max:.5},blobs:{max:3.5}});
+  for(const [x,z,name,rot,scale,seed] of [[76.4,31.05,'oak_plains_b',4.0,.80,121],[76.92,49.79,'oak_plains_a',1.4,.84,122]]){
+   a.cluster({name,x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[7,10],reach:[-.2,1.2],scale:[.6,1.0]},{name:'tuft_wild_a',count:[3,5],reach:[.2,1.3],scale:[.5,.85]}]});
+   a.decal('bare_a',{x:x+.1,z:z-.05,rot:seed,scale:1.2,alpha:.85,tint:.78});
+   a.decal('moss_b',{x:x-.3,z:z+.3,rot:seed*1.7,scale:1.0,alpha:.8});
+   for(let i=0;i<4;i++)a.decal(i%2?'litter_b':'litter_a',{x:x+Math.cos(i*1.7+seed)*2.3,z:z+Math.sin(i*1.7+seed)*2.0,rot:i*1.3+seed,scale:1.1,alpha:.5});
+  }
+  //    a market's own clutter at the stalls' backs and ends: goods waiting to go out, a handcart unloaded
+  for(const [x,z,rot,seed] of [[42.5,33.6,Math.PI/2,123],[71.5,31.4,-Math.PI/2+.06,124],[50.2,44.6,.05,125]])
+   a.cluster({name:'goods_a',x,z,rot,seed,scale:1.15,road:false,feet:[{name:'tuft_wild_a',count:[2,4],reach:[-.2,.8],scale:[.6,1.0]},{name:'grass_plains_d',count:[3,5],reach:[.2,1.0],scale:[.5,.85]}]});
+  a.place('handcart_a',{x:42.1,z:39.2,rot:1.45,seed:126});
+  //    feet wear the paving pale along the ways between the stalls and up the Market approach; weeds where nobody walks
+  for(const [x,z,rot,scale,alpha] of [[57.2,27.5,1.57,2.4,.5],[57.2,31.5,1.6,2.4,.5],[57.2,36.5,1.55,2.3,.45],[57.2,41.5,1.57,2.2,.4],
+                                       [48.8,39.6,0,2.4,.4],[65.4,39.6,0,2.4,.4],[42.8,36.0,1.5,1.6,.35],[72.0,36.0,1.6,1.6,.35]])
+   a.decal('wear_a',{x,z,rot,scale,alpha});
+  for(const [r,seed] of [[[40.5,26,43.4,46],127],[[70.4,26,74.5,46],128],[[44,37.6,53.6,38.6],129],[[60.6,37.6,70.2,38.6],130]])
+   a.scatter({area:{rect:r},seed,road:-30,layers:[{name:'tuft_wild_a',count:14,spacing:.5,scale:[.45,.8],small:true,clump:.9,sharp:true,fade:.5},
+    {name:'grass_plains_d',count:10,spacing:.45,scale:[.4,.7],small:true,clump:.88,sharp:true,fade:.5}]});
  });
 });
 // @DFZONE-END haven:extension
