@@ -10183,6 +10183,132 @@ registerRuntimeZone('haven',function havenM019EastGateSlice(c){
   a.place('torch_wall_a',{x:108.23,z:45.25,y:a.heightAt(108.23,45.25)+2.0,rot:Math.PI/2,seed:16,collide:false,contact:false});
  });
 });
+// M043 (step 3.1a) — Royal Square to the East Gate standard (ES001): the square where the game starts, and the
+// street mouths round it. Read top to bottom as a description of the place.
+//
+// The square is the town's civic heart: King's Way runs through it north to the palace and south to Service Row,
+// Market Street and Service Row cross at its north and south ends, four tradesmen's halls (leatherworker, general
+// store, fletcher, tailor) stand at its corners. In the middle the Crown Fountain; round it a kerb of dressed stones,
+// four benches, four planters (roses on the west side, lavender on the east), four street lanterns and, toward the
+// south, the civic compass set into the paving. Everything stands on M015's footprints: the OLD COLLISION stays
+// (pieces placed with collide:false) and the paths do not change. The houses round the square keep their M015 art
+// (their turn comes with the building kit, step 2.4).
+registerRuntimeZone('haven',function havenM043RoyalSquare(c){
+ if(typeof DF_ASSETS==='undefined')return;
+ DF_ASSETS.zone(c,a=>{
+  // 1. painted ground: the square, King's Way through it and the mouths of Market Street and Service Row. The M015
+  //    setts laid over King's Way (straight rows with dashed edges) go: the painter lays its own worn paving there
+  a.terrain({note:'Royal Square and its street mouths (M043)',rect:[-22,-34,22,34],feather:8,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  //    and the main street to the East Gate: Service Row (it becomes East End and runs to the gate) with Market Street
+  //    beside it and the trade alleys between them, up to the East Gate section (which starts at x = 89)
+  a.terrain({note:'Service Row and Market Street, Royal Square to the East Gate (M043)',rect:[22,-16,92,27],feather:8,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  //    ... and west of the square to the town's west end, so the two streets are one piece of ground
+  a.terrain({note:'Service Row and Market Street, west of Royal Square (M043)',rect:[-96,-16,-22,27],feather:8,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  //    King's Way north to the palace forecourt, and North Walk across it (the street before the palace, the tavern and
+  //    the storehouse); a narrow feather, so the forecourt and the palace keep their own ground
+  a.terrain({note:'King’s Way north and North Walk (M043)',rect:[-96,-44,72,-16],feather:5,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  //    King's Way south past the Guild Hall to the south end of the old centre; narrow, so the gardens east of it keep
+  //    their own lawns
+  a.terrain({note:'King’s Way south (M043)',rect:[-16,25,16,60],feather:5,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  //    the two lots either side of King's Way north, between it and the trade alleys, were bare dry ground: the
+  //    avenue to the palace is paved wall to wall (the painter frays the joins and leaves earth at the foot of walls)
+  a.ground({note:'paving west of King’s Way north (M043)',rect:[-19.6,-27.6,-6,-14.8],layer:'cobble'});
+  a.ground({note:'paving east of King’s Way north (M043)',rect:[6,-27.6,19.6,-14.8],layer:'cobble'});
+  //    the old centre is paved in a darker, cooler stone than the East Gate's yard (Style Bible: the town one step darker
+  //    than the heroes, warm but not golden); it ramps in over 10 m, so the gate's yard and the streets join unseen
+  a.groundTint({note:'Royal Haven centre: cooler paving (M043)',rect:[-104,-42,95,40],tint:[.965,.965,.975],ramp:10});
+  //    and the square itself a step darker still: open to the sky, its flags read lighter than the streets between houses
+  a.groundTint({note:'Royal Square: darker paving (M043)',rect:[-24,-20,24,18],tint:[.93,.93,.945],ramp:6});
+  //    the setts M015 laid along both streets are strips as long as a street: too long for the painter to take over
+  //    (it drops only what lies wholly inside a section), so they are retired by name along the whole band
+  a.retire({note:'the M015 setts of Market Street and Service Row',rect:[-100,-16.5,96,27.5],mats:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  //    and their kerbs: rows of flat stone dashes along both sides of each street, painted-road straight; the painter's
+  //    worn edges and the houses' own steps take their place (only loose stones are named: the houses' trim is grouped)
+  for(const [z0,z1] of [[-13.8,-11.8],[-6.3,-5.2],[16.8,18.7],[23.8,25.2]])
+   a.retire({note:'the M015 kerb dashes along Market Street and Service Row',rect:[-100,z0,88,z1],mats:/^royalTrim$/});
+  //    the same along King's Way and North Walk (only the flat dashes lie in these bands: checked, none stands higher)
+  a.retire({note:'the M015 setts of King’s Way north and North Walk',rect:[-96,-38.5,72,-16.5],mats:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  a.retire({note:'the M015 setts of King’s Way south',rect:[-7,27.5,7,56],mats:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  for(const r of [[-6.9,-38.5,-4.5,-16.5],[4.5,-38.5,6.9,-16.5],[-6.9,18.7,-4.5,56],[4.5,18.7,6.9,56],[-96,-33.8,72,-32.6],[-96,-29.8,72,-28.6]])
+   a.retire({note:'the M015 kerb dashes along King’s Way and North Walk',rect:r,mats:/^royalTrim$/});
+
+  // 2. what goes: M015's fountain (its stone; the water and the four streams stay), benches, planters with their
+  //    shrubs, lanterns (and their lights: the new lanterns carry their own) and the flat compass mosaic
+  a.retire({note:'the M015 fountain stone (the water stays)',rect:[-2.6,-4.0,2.6,1.3],mats:/^(royalTrim|royalStone|royalGold|furnCivicBronze|brick|stone)$/});
+  for(const [x,z] of [[-12.4,-6.1],[-12.4,5.7],[12.4,-6.1],[12.4,5.7]])
+   a.retire({note:'an M015 bench',rect:[x-.75,z-1.85,x+.75,z+1.85],mats:/^(royalTrim|royalStone|royalOak|iron)$/,blobs:true});
+  for(const [x,z] of [[-14.1,-10.65],[-14.1,10.15],[14.1,-10.65],[14.1,10.15]])
+   a.retire({note:'an M015 planter and its shrubs',rect:[x-.95,z-1.45,x+.95,z+1.45],mats:/^(royalTrim|royalStone|earth|gardenCanopy(Rose|Lavender)\w*)$/,blobs:true});
+  for(const [x,z] of [[-10.6,-8.15],[-10.6,8.15],[10.6,-8.15],[10.6,8.15]])
+   a.retire({note:'an M015 street lantern',rect:[x-.55,z-.55,x+.55,z+.55],mats:/^(royalTrim|iron|royalCopper|light|royalGold)$/,lamps:true,blobs:true});
+  a.retire({note:'the M015 compass mosaic',rect:[-2.3,6.1,2.3,10.5],mats:/^furnCivicMosaic$/});
+
+  // 3. the Crown Fountain, built round the old water: an octagonal basin with a coping of long stones, a column of
+  //    drums with four iron plaques, a flared bowl the streams fall from, an iron crown
+  a.place('fountain_crown_a',{x:0,z:-1.35,rot:0,seed:1,collide:false,contact:false});
+  //    the square's border: dressed kerb stones on M015's border lines, each its own, a few sunk
+  a.place('kerb_square_a',{x:0,z:-.4,rot:0,seed:2,collide:false,contact:false});
+  //    the civic compass toward the south side, where M015's flat mosaic lay
+  a.place('compass_square_a',{x:0,z:8.3,rot:.12,seed:3,collide:false,contact:false});
+  //    benches facing the fountain (their backs to the outside), a backed one and a plain stone one on each side, crosswise
+  for(const [x,z,name,rot,seed] of [[-12.4,-6.1,'bench_town_a',Math.PI/2,11],[-12.4,5.7,'bench_town_b',Math.PI/2,12],
+                                     [12.4,-6.1,'bench_town_b',-Math.PI/2,13],[12.4,5.7,'bench_town_a',-Math.PI/2,14]])
+   a.place(name,{x,z,rot,seed,collide:false});
+  //    planters: stone troughs with roses on the west side and lavender on the east, as M015 had them
+  for(const [x,z,seed] of [[-14.1,-10.65,21],[-14.1,10.15,22],[14.1,-10.65,23],[14.1,10.15,24]]){
+   a.place('planter_town_a',{x,z,rot:Math.PI/2,seed,collide:false});
+   const kind=x<0?'rose_a':'lavender_a',y=a.heightAt(x,z)+.48,R=a.random(9000+seed);
+   for(let i=0;i<7;i++){const t=(i+.5)/7,zz=z-.92+1.84*t+(R()-.5)*.12,xx=x+(R()-.5)*.5;
+    a.place(kind,{x:xx,z:zz,y,rot:R()*6.283,scale:.85+R()*.35,seed:seed*10+i,collide:false,contact:false});}
+  }
+  //    two oaks between the benches on the east and west sides: shade for the benches, the square's only green height.
+  //    Each stands in a pit of earth and moss in the paving with sward and a few weeds at its foot, a little leaf litter
+  for(const [x,z,name,rot,scale,seed] of [[-12.9,-.25,'oak_plains_b',2.1,.78,51],[12.9,-.15,'oak_plains_a',4.6,.74,52]]){
+   a.cluster({name,x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[6,9],reach:[-.2,1.1],scale:[.6,.95]},{name:'tuft_wild_a',count:[3,5],reach:[.2,1.2],scale:[.5,.8]}]});
+   a.decal('bare_a',{x:x+.1,z:z-.05,rot:seed,scale:1.15,alpha:.85,tint:.78});
+   a.decal('moss_b',{x:x-.3,z:z+.25,rot:seed*1.7,scale:1.0,alpha:.8});
+   for(let i=0;i<3;i++)a.decal(i%2?'litter_b':'litter_a',{x:x+Math.cos(i*2.1+seed)*2.2,z:z+Math.sin(i*2.1+seed)*1.9,rot:i*1.3+seed,scale:1.1,alpha:.55});
+  }
+  //    King's Way north: on each paved lot an oak in a pit of earth, a plain stone bench under it facing the avenue,
+  //    so the walk to the palace passes between two trees
+  for(const [x,z,name,rot,scale,seed,side] of [[-12.6,-21.6,'oak_plains_a',1.2,.82,55,-1],[12.8,-21.2,'oak_plains_b',3.9,.86,56,1]]){
+   a.cluster({name,x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[7,10],reach:[-.2,1.2],scale:[.6,1.0]},{name:'tuft_wild_a',count:[3,5],reach:[.2,1.3],scale:[.5,.85]}]});
+   a.decal('bare_a',{x:x+.1,z:z-.05,rot:seed,scale:1.25,alpha:.85,tint:.78});
+   a.decal('moss_b',{x:x-.3,z:z+.3,rot:seed*1.7,scale:1.1,alpha:.8});
+   for(let i=0;i<4;i++)a.decal(i%2?'litter_b':'litter_a',{x:x+Math.cos(i*1.7+seed)*2.4,z:z+Math.sin(i*1.7+seed)*2.1,rot:i*1.3+seed,scale:1.1,alpha:.5});
+   a.place('bench_town_b',{x:x-side*3.4,z:z+.3,rot:side>0?Math.PI/2:-Math.PI/2,seed:seed+10,collide:false});
+   a.decal('moss_a',{x:x-side*3.4,z:z+1.2,rot:seed,scale:.8,alpha:.6});
+  }
+  //    the tradesmen's goods outside their doors: crates, a barrel and sacks against the wall beside the door, out of
+  //    the walking line (they keep their own collision), weeds where the wall meets the street
+  for(const [x,z,rot,seed] of [[-72.0,-13.2,0,61],[-49.3,-13.2,0,62],[-26.4,-13.2,.04,63],[32.2,-13.2,0,64],[56.4,-13.2,-.03,65],
+                               [-49.2,17.6,Math.PI,66],[35.4,17.6,Math.PI,67],[77.0,17.6,Math.PI+.05,68]]){
+   a.cluster({name:'goods_a',x,z,rot,seed,road:false,feet:[{name:'tuft_wild_a',count:[2,4],reach:[-.2,.8],scale:[.6,1.0]},{name:'grass_plains_d',count:[3,5],reach:[.2,1.0],scale:[.5,.85]}]});
+   a.decal('wear_a',{x:x+(z<0?0:0),z:z+(z<0?1.3:-1.3),rot:seed,scale:1.0,alpha:.35});
+  }
+  //    street lanterns where M015's stood: they light the square at dusk and at night
+  for(const [x,z,seed] of [[-10.6,-8.15,31],[-10.6,8.15,32],[10.6,-8.15,33],[10.6,8.15,34]])
+   a.place('lantern_town_a',{x,z,rot:seed*.7,seed,collide:false});
+
+  // 4. the paving's life: feet wear it pale along the ways through the square (King's Way splits round the fountain;
+  //    the paths from the street mouths to the benches), moss and a few weeds where nobody walks — along the kerb, in
+  //    the corners, at the foot of the fountain, the planters and the benches
+  for(const [x,z,rot,scale,alpha] of [[0,-9.5,1.57,2.6,.55],[0,-13.2,1.6,2.4,.5],[-3.6,-1.3,1.5,2.4,.5],[3.6,-1.4,1.62,2.3,.5],[0,4.6,1.55,2.5,.5],
+                                       [0,11.8,1.58,2.4,.45],[-7.5,2.2,.2,2.0,.4],[7.8,-4.6,3.0,2.0,.4],[0,-20.5,1.57,2.6,.45],[0,19.5,1.57,2.6,.45]])
+   a.decal('wear_a',{x,z,rot,scale,alpha});
+  for(const [x,z,rot,kind,scale] of [[2.6,-3.4,.4,'moss_a',1.0],[-2.4,.6,2.1,'moss_b',.9],[-2.8,-2.2,4.0,'moss_a',.8],
+                                      [-13.4,-11.8,.7,'moss_b',1.1],[13.5,11.4,2.6,'moss_a',1.0],[-13.6,11.6,1.9,'moss_a',.9],[13.9,-12.0,5.0,'moss_b',1.0],
+                                      [-12.0,-7.4,3.3,'moss_b',.7],[12.1,7.0,.9,'moss_a',.7],[-14.2,-1.8,2.2,'moss_a',.8],[14.1,2.6,4.4,'moss_b',.8]])
+   a.decal(kind,{x,z,rot,scale,alpha:.75});
+  //    weeds and short grass in the joints along the kerb and in the square's corners (the middle is swept)
+  for(const [r,seed] of [[[-15.2,-14.2,-13.9,13.4],41],[[13.9,-14.2,15.2,13.4],42],[[-15.0,-14.3,15.0,-12.8],43],[[-15.0,12.0,15.0,13.5],44]])
+   a.scatter({area:{rect:r},seed,road:-30,layers:[{name:'tuft_wild_a',count:26,spacing:.5,scale:[.45,.8],small:true,clump:.92,sharp:true,fade:.5},
+    {name:'grass_plains_d',count:18,spacing:.45,scale:[.4,.7],small:true,clump:.9,sharp:true,fade:.5}]});
+  for(const [x,z,seed] of [[0,-1.35,45]])
+   a.scatter({area:{circle:[x,z,3.1]},seed,road:-30,layers:[{name:'tuft_wild_a',count:10,spacing:.4,scale:[.4,.7],small:true,clump:.85,edge:.9},
+    {name:'grass_plains_d',count:8,spacing:.4,scale:[.4,.65],small:true,clump:.85,edge:.9}]});
+ });
+});
 // @DFZONE-END haven:extension
 // @DFZONE-BEGIN plains:extension
 function extendZone_plains(){
