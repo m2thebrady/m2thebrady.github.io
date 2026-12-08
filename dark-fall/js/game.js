@@ -67,6 +67,7 @@ const SKY_PRESETS=Object.freeze({
  overcast:{label:'Soft overcast',description:'Cool, diffuse light with quieter shadows and muted distance.',tint:[.95,.97,.99],fog:[.61,.65,.64],amount:.23,mist:.075,glow:.24,rain:0,sun:[-.52,1,.40],ambient:.82,diffuse:.19,shadow:.67},
  mist:{label:'Veiled morning',description:'Layered mountain fog, cool air and readable nearby paths.',tint:[.945,.975,.98],fog:[.67,.72,.72],amount:.59,mist:.24,glow:.32,rain:0,sun:[-.65,1,.48],ambient:.80,diffuse:.22,shadow:.71},
  drizzle:{label:'Light drizzle',description:'A restrained rain effect over cool, clouded scenery.',tint:[.87,.92,.95],fog:[.57,.63,.65],amount:.35,mist:.08,glow:.38,rain:.34,sun:[-.55,1,.43],ambient:.78,diffuse:.22,shadow:.71},
+ rain:{label:'Steady rain',description:'Low grey cloud, a steady fall of rain, wet stone and standing water.',tint:[.89,.92,.95],fog:[.56,.62,.65],amount:.40,mist:.10,glow:.46,rain:.85,sun:[-.55,1,.43],ambient:.86,diffuse:.15,shadow:.58},   // M037 (step 2.0): real rain in the 3D picture
  dusk:{label:'Amber dusk',description:'Warm low sunlight, muted shadows and softly glowing lanterns.',tint:[.91,.82,.71],fog:[.54,.53,.55],amount:.24,mist:.075,glow:.92,rain:0,sun:[-.94,.57,.39],ambient:.64,diffuse:.38,shadow:.83}
 });
 const SKY_LAMPS=[],SKY_MIST_PATCHES=[

@@ -21,6 +21,7 @@
 //   50-light-pools.js     lanterns, hearths and braziers as small warm lights
 //   60-sprites-contact.js DFSpriteMaterial (heroes untouched, enemy rim light) and contact shade
 //   70-atmosphere.js      lantern halos and ground mist inside the 3D picture, under the sprites
+//   72-rain.js            M037: rain streaks and splashes in the 3D picture, and the wetness rain brings
 //   80-assets.js          M018: placed assets (.glb) — collision, instanced copies, levels of detail,
 //                         cut-away fade, per-copy variation, retiring old art     (global DF_ASSETS)
 //   82-asset-scatter.js   M018: natural placement helpers (cluster, scatter)
@@ -66,7 +67,7 @@ const DF_NEXT = (() => {
     //             code; the world material, every placed asset and (input 4) the terrain darken and take a
     //             sky sheen from it. Nothing sets it in M018, so the picture is dry.
     //   wind      for new foliage only: direction (x, z), strength = sway of a tree top in metres.
-    weather: { wet: 0, darken: 0.30, sheen: 0.22, wind: { x: 0.86, z: 0.5, strength: 0.16 } },
+    weather: { wet: 0, darken: 0.22, sheen: 0.26, wind: { x: 0.86, z: 0.5, strength: 0.16 } },
     frameHooks: [],
     flag,
   };
@@ -310,6 +311,11 @@ const DF_NEXT = (() => {
     out.pools *= 0.72 + 1.55 * v.glow;                                // lanterns matter more at dusk and in murk
     out.cloud[0] *= Math.min(1, kd);
     for (let i = 0; i < 3; i++) out.bounce[i] *= Math.min(1, kd);     // M025: no sun on the ground, no light thrown back from it
+    // M037: Clear daylight is its own sky, not Highland light again — hardly a cloud shadow, crisper colour, less haze;
+    // Veiled morning brings the haze in near, in every zone (M015 kept its fog for the northern highlands).
+    const crisp = Math.min(1, Math.max(0, (0.20 - v.amount) / 0.155)), veil = Math.min(1, Math.max(0, (v.amount - 0.40) / 0.19));
+    if (crisp > 0) { out.cloud[0] *= 1 - 0.75 * crisp; out.grade.saturation += 0.07 * crisp; out.grade.exposure *= 1 + 0.035 * crisp; out.fog.amount *= 1 - 0.45 * crisp; }
+    if (veil > 0) { out.reach *= 1 - 0.45 * veil; out.fog.amount = Math.min(0.82, out.fog.amount * (1 + 0.25 * veil)); out.grade.saturation -= 0.06 * veil; }
     if (ctx.indoor) { out.fog.amount *= 0.15; out.cloud[0] = 0; out.pools *= 1.35; }
     out.rain = v.rain; out.glow = v.glow;
   }
@@ -1169,6 +1175,15 @@ void main() {
   albedo *= 1.0 - min(0.85, wet * dfWet.y * dfWetK);
   // Ground: water stands in the painted hollows first (ruts, the low joints of the paving), then spreads.
   float pool = min(1.0, wet * 4.0) * smoothstep(1.02 - 0.72 * wet, 1.14 - 0.60 * wet, dfPool);
+  // M037: flat ground with no painted hollows (the M015 paving, floors of courts) holds water in shallow patches of its own
+  float flatUp = smoothstep(0.90, 0.98, N.y) * step(dfPool, 0.001);
+#ifdef DF_SPRITE
+  flatUp = 0.0;
+#endif
+  if (wet > 0.01 && flatUp > 0.0) {
+    float pn = texture2D(dfNoise, vPos.xz * 0.11 + 0.13).r * 0.6 + texture2D(dfNoise, vPos.xz * 0.37 + 0.71).r * 0.4;
+    pool = max(pool, flatUp * min(1.0, wet * 1.6) * smoothstep(0.70 - 0.03 * wet, 0.77 - 0.03 * wet, pn) * 0.8);
+  }
   albedo *= 1.0 - 0.42 * pool;
   // three soft bands
   float s = dfRamp.z, ndl = dot(N, dfSunDir);
@@ -1203,6 +1218,8 @@ void main() {
 #endif
   light += dfShade * (wet * dfWet.z * smoothstep(0.55, 0.98, N.y)) * (1.0 + 3.2 * pool);     // wet flat ground mirrors the sky a little, standing water more
   vec3 col = grade(albedo * light);
+  // M037: wet flat ground takes a sheen of the sky (the fog colour stands in for it), standing water most
+  col = mix(col, dfFogColor.rgb, wet * smoothstep(0.60, 0.95, N.y) * (0.04 + 0.22 * pool) * (1.0 - dfKind.x));
   col = mix(col, painted, dfKind.x);
   // zone fog: deeper into the picture and farther from the party = hazier (M015's shape, zone colour)
   vec3 q = vPos - dfViewOrigin; float depth = max(0.0, -dot(q, dfViewBack)), rad = length(q.xz);
@@ -1836,6 +1853,28 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
         quad(m.x, m.y, m.z, m.w / 2, m.h * .52, m.h * .48, alpha); stats.mist++;
       }
     }
+    // M037: Veiled morning lays low mist in every outdoor zone, not only the northern highlands: patches on a 17 m grid
+    // round the view (each cell its own place, size and drift), only for the misty preset (the other skies' small mist stays north)
+    const vm = (SKY.visual.mist || 0) * (1 - (sky.north || 0)) * Math.min(1, Math.max(0, (SKY.visual.mist - 0.13) / 0.11));
+    if (show && !sky.indoor && vm > .004) {
+      const p = typeof player === 'function' ? player() : null, list = [], G = 17, reach = camera.halfWidth + 12;
+      const hash = (i, j, k) => { let h = Math.imul(i + 1013, 73856093) ^ Math.imul(j + 7919, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+      const ci = Math.floor(camera.x / G), cj = Math.floor(camera.z / G), span = Math.ceil(reach / G) + 1;
+      for (let i = ci - span; i <= ci + span; i++) for (let j = cj - span; j <= cj + span; j++) {
+        if (hash(i, j, 1) > 0.62) continue;
+        const x = (i + 0.15 + 0.7 * hash(i, j, 2)) * G + Math.sin(clock * .05 + i) * 1.6, z = (j + 0.15 + 0.7 * hash(i, j, 3)) * G + Math.cos(clock * .04 + j) * .6;
+        if (Math.hypot(x - camera.x, z - camera.z) > reach) continue;
+        if (typeof insideBuilding === 'function' && insideBuilding(x, z)) continue;
+        const y = groundY(x, z) + .9, w = 18 + 8 * hash(i, j, 4), h = 4.0 + 1.2 * hash(i, j, 5);
+        list.push({ x, y, z, w, h, i: i * 31 + j, depth: (x - camera.x) * B[0] + (y - camera.y) * B[1] + (z - camera.z) * B[2] });
+      }
+      list.sort((a, b) => a.depth - b.depth);
+      for (const m of list.slice(0, 12)) {
+        let alpha = vm * 0.85 * (.60 + .20 * Math.sin(m.i * 1.91 + clock * .12));
+        if (p && Math.hypot(p.x - m.x, p.z - m.z) < 6) alpha *= .35;          // the party's own ground stays clear
+        quad(m.x, m.y, m.z, m.w / 2, m.h * .52, m.h * .48, alpha); stats.mist++;
+      }
+    }
     if (n) g.addGroup(0, n * 6, 0);
     const mistQuads = n;
     // Lantern halos: nearest twelve, wall lanterns only from their open side — as in M015.
@@ -1888,6 +1927,197 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
   }
 
   N.atmosphere = { setup, update, install, stats, sources, hide() { batch.mesh.visible = false; } };
+})();
+// Dark Fall 3D — rain in the 3D picture (M037, step 2.0).
+//
+// M015's rain was 24–72 thin lines painted on the 2D overlay, in front of everything, with no depth and no effect on
+// the ground. Here:
+//   - DROPS: falling streaks in a box of air around the view, one draw call. Every drop keeps its own place in the
+//     world (the box wraps round the view, it does not move the drops), falls at its own speed, slanted by the one
+//     wind of M032. The streaks are depth-tested: walls, roofs and trees hide the rain behind them, and rain in front
+//     of a wall shows against it. A streak is about one pixel wide whatever the zoom.
+//   - SPLASHES: short-lived rings where drops land on open ground in view (not on roofs or inside the houses), one
+//     draw call, placed on the game's own ground height.
+//   - WET: rain soaks the world over time and it dries slowly after (DF_NEXT.weather.wet, the hook of M019): ground,
+//     stone and wood go darker, water stands in the painted hollows first (ruts, paving joints), flat ground mirrors
+//     the sky a little, the plains road's puddle decals appear (M032).
+// The amount of rain is the weather preset's own `rain` (Light drizzle .34, Steady rain .85: src/engine/01-sky-weather.js),
+// none indoors, in the keep, the crypt or the map view. setSky(id, true) (instant) also sets the wetness at once.
+// No full-screen pass; the overlay's M015 lines are not drawn while this renderer runs.
+(() => {
+  'use strict';
+  const N = DF_NEXT;
+  const DROPS = 7000, SPLASHES = 320;
+  const state = { rain: 0, drops: 0, splashes: 0, live: 0, snap: false, clock: null, box: 0 };
+  let rain = null, splash = null;
+
+  const RAIN_VERT = `
+attribute vec4 dfSeed;                        // x, z, y: place in the box 0..1; w: this drop's own speed and length
+attribute vec3 dfEnd;                         // x: -1 / 1 side of the streak, y: 0 tail .. 1 head, z: drop number / DROPS
+uniform vec4 dfRainA;                         // box: centre x, ground y, centre z; box side (m)
+uniform vec4 dfRainB;                         // time (s), fall speed (m/s), wind x, wind z (m/s)
+uniform vec4 dfRainC;                         // share of drops falling 0..1, streak length (m), width (px), height of the box (m)
+uniform vec2 dfRes;
+varying float vA;
+void main() {
+  if (dfEnd.z > dfRainC.x) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; return; }
+  float L = dfRainA.w, Hh = dfRainC.w, k = 0.80 + 0.40 * dfSeed.w;
+  vec3 vel = vec3(dfRainB.z, -dfRainB.y, dfRainB.w) * k;
+  vec3 lo = vec3(dfRainA.x - 0.5 * L, dfRainA.y - 6.0, dfRainA.z - 0.5 * L), size = vec3(L, Hh, L);
+  vec3 p = lo + mod(vec3(dfSeed.x, dfSeed.z, dfSeed.y) * size + vel * dfRainB.x - lo, size);   // its own place in the world, wrapped into the box
+  vec3 tail = p - normalize(vel) * dfRainC.y * k;
+  vec4 h = projectionMatrix * viewMatrix * vec4(p, 1.0), t = projectionMatrix * viewMatrix * vec4(tail, 1.0);
+  vec2 d = (h.xy - t.xy) * dfRes; float dl = length(d); d = dl > 0.001 ? d / dl : vec2(0.0, 1.0);
+  vec4 q = mix(t, h, dfEnd.y);
+  q.xy += vec2(-d.y, d.x) * dfEnd.x * dfRainC.z / dfRes;
+  gl_Position = q;
+  // fade at the box's sides and top (no drop appears or vanishes in view) and along the streak (the head is the drop)
+  vec2 e = abs(p.xz - dfRainA.xz) / (0.5 * L);
+  vA = dfEnd.y * (1.0 - smoothstep(0.80, 1.0, max(e.x, e.y))) * (1.0 - smoothstep(Hh - 10.0, Hh - 6.0, p.y - lo.y));
+}`;
+  const RAIN_FRAG = `
+uniform vec4 dfRainColor;                     // rgb, opacity
+varying float vA;
+void main() { gl_FragColor = vec4(dfRainColor.rgb, dfRainColor.a * vA); }`;
+
+  const SPLASH_VERT = `
+attribute vec3 dfSplash;                      // x, y: corner -1..1, z: age 0..1
+varying vec2 vC; varying float vAge;
+void main() { vC = dfSplash.xy; vAge = dfSplash.z; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+  const SPLASH_FRAG = `
+uniform vec4 dfRainColor;
+varying vec2 vC; varying float vAge;
+void main() {
+  float r = length(vC), ring = 0.20 + 0.75 * vAge;                          // a ring that widens and fades
+  float a = (1.0 - smoothstep(0.0, 0.16, abs(r - ring))) * (1.0 - vAge) * (1.0 - vAge);
+  a += (1.0 - smoothstep(0.0, 0.22, r)) * (1.0 - smoothstep(0.0, 0.35, vAge)) * 0.8;   // the first instant: a small bright crown of water
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(dfRainColor.rgb * 1.08, dfRainColor.a * 1.6 * a);
+}`;
+
+  function setup() {
+    const T = N.THREE;
+    // the drops: a fixed mesh, every quad one drop (two triangles), moved only in the vertex shader
+    const g = new T.BufferGeometry(), seed = new Float32Array(DROPS * 4 * 4), end = new Float32Array(DROPS * 4 * 3), pos = new Float32Array(DROPS * 4 * 3);
+    const idx = new Uint32Array(DROPS * 6);
+    let s = 1234567;
+    const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) / 16777216; };
+    for (let i = 0; i < DROPS; i++) {
+      const a = rnd(), b = rnd(), c = rnd(), w = rnd(), share = (i + 0.5) / DROPS;
+      for (let k = 0; k < 4; k++) {
+        const v = i * 4 + k; seed.set([a, b, c, w], v * 4);
+        end.set([k === 0 || k === 3 ? -1 : 1, k < 2 ? 0 : 1, share], v * 3);
+      }
+      idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    }
+    g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('dfSeed', new T.BufferAttribute(seed, 4)); g.setAttribute('dfEnd', new T.BufferAttribute(end, 3));
+    g.setIndex(new T.BufferAttribute(idx, 1));
+    g.boundingSphere = new T.Sphere(new T.Vector3(), Infinity);
+    const color = { value: new T.Vector4(0.78, 0.82, 0.85, 0.3) };
+    const mat = new T.ShaderMaterial({ name: 'DFRain', vertexShader: RAIN_VERT, fragmentShader: RAIN_FRAG,
+      uniforms: { dfRainA: { value: new T.Vector4() }, dfRainB: { value: new T.Vector4() }, dfRainC: { value: new T.Vector4() }, dfRes: { value: new T.Vector2(1, 1) }, dfRainColor: color },
+      transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide });
+    const mesh = new T.Mesh(g, mat);
+    mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 6500; mesh.visible = false;      // after the heroes: rain in front of them shows
+    rain = { mesh, mat };
+    N.scene.add(mesh);
+    // the splashes: a small dynamic batch of flat quads on the ground
+    const sg = new T.BufferGeometry();
+    sg.setAttribute('position', new T.BufferAttribute(new Float32Array(SPLASHES * 6 * 3), 3).setUsage(T.DynamicDrawUsage));
+    sg.setAttribute('dfSplash', new T.BufferAttribute(new Float32Array(SPLASHES * 6 * 3), 3).setUsage(T.DynamicDrawUsage));
+    sg.boundingSphere = new T.Sphere(new T.Vector3(), Infinity);
+    const smat = new T.ShaderMaterial({ name: 'DFSplash', vertexShader: SPLASH_VERT, fragmentShader: SPLASH_FRAG, uniforms: { dfRainColor: color },
+      transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const smesh = new T.Mesh(sg, smat);
+    smesh.frustumCulled = false; smesh.matrixAutoUpdate = false; smesh.renderOrder = 5600; smesh.visible = false;
+    splash = { mesh: smesh, geometry: sg, list: [], rnd, spawn: 0 };
+    N.scene.add(smesh);
+    // setSky(id, true) — instant, as the QA tools and a loaded save use it — sets the wetness at once too
+    const real = setSky;
+    setSky = function (id, instant) { const ok = real(id, instant); if (ok && instant) state.snap = true; return ok; };
+  }
+
+  // where the middle of the picture meets the ground
+  function viewCentre() {
+    const B = camera.back, p = typeof player === 'function' ? player() : null;
+    const gy = p ? (p.y || groundY(p.x, p.z)) : groundY(camera.x, camera.z);
+    const t = (camera.y - gy) / Math.max(0.2, B[1]);
+    return [camera.x - B[0] * t, gy, camera.z - B[2] * t];
+  }
+
+  function update(sky, look, scene, below) {
+    if (!rain) return;
+    const clock = SKY.clock, dt = state.clock === null ? 0 : Math.min(0.25, Math.max(0, clock - state.clock)); state.clock = clock;
+    // how hard it rains here and now (none indoors, in the keep, in the crypt, on the map)
+    const outside = scene === 0 && !below && !camera.plan && !sky.indoor;
+    const want = outside ? Math.min(1, Math.max(0, sky.rain || 0)) : 0;
+    state.rain += (want - state.rain) * (dt > 0 ? 1 - Math.exp(-dt * 3.0) : 1);
+    // wetness: the preset's rain soaks the world (indoors too: the street outside stays wet); it dries more slowly
+    const v = SKY.visual, soak = Math.min(1, (v.rain || 0) * 1.2), w = +N.weather.wet || 0;
+    if (state.snap) { N.weather.wet = soak; state.snap = false; }
+    else if (dt > 0) N.weather.wet = w + (soak - w) * (1 - Math.exp(-dt / (soak > w ? 22 : 75)));
+    // indoors the floors are not wet: while the party is inside, the wetness shows at a third (the street outside stays darker)
+    const dampTo = sky.indoor ? 0.33 : 1, dm = N.weather.indoorDamp ?? 1;
+    N.weather.indoorDamp = dm + (dampTo - dm) * (dt > 0 ? 1 - Math.exp(-dt * 2.5) : 1);
+    const r = state.rain, on = r > 0.01 && N.options.rain !== false;
+    rain.mesh.visible = on; splash.mesh.visible = on && splash.list.length > 0;
+    state.drops = 0; state.splashes = 0;
+    if (!on) { splash.list.length = 0; return; }
+    // the box of air: wide enough for the view at this zoom, centred on the ground in the middle of the picture
+    const c = viewCentre(), hw = camera.halfWidth, hh = camera.halfHeight, Hh = 26;
+    const side = 2 * Math.max(hw, hh / Math.max(0.3, camera.back[1])) + 2 * Hh * Math.hypot(camera.back[0], camera.back[2]) / Math.max(0.3, camera.back[1]) + 8;
+    state.box = side;
+    const wind = N.weather.wind, wl = Math.hypot(wind.x, wind.z) || 1, ws = 1.2 + 9.0 * wind.strength;   // the M032 wind slants the rain
+    const fall = 6.5 + 3.0 * r, share = Math.min(1, 0.10 + 0.95 * r) * Math.min(1, (90 * 90) / (side * side) * 1.6);   // the same density at any zoom, up to the drops we have
+    const U = rain.mat.uniforms, res = N.renderer.getDrawingBufferSize(rain.res || (rain.res = new N.THREE.Vector2()));
+    U.dfRainA.value.set(c[0], c[1], c[2], side);
+    U.dfRainB.value.set(typeof now === 'number' ? now : clock, fall, wind.x / wl * ws, wind.z / wl * ws);
+    U.dfRainC.value.set(share, 0.55 + 0.45 * r, Math.max(0.6, res.y / 900) * (0.55 + 0.25 * r), Hh);
+    U.dfRes.value.set(res.x * 0.5, res.y * 0.5);
+    // the streaks take the sky's light: pale against dark ground, never brighter than the fog in murk
+    const f = look.fog.color, lum = Math.max(0.35, Math.min(1, (f[0] + f[1] + f[2]) / 3 * 1.5));
+    U.dfRainColor.value.set(0.80 * lum + 0.10, 0.84 * lum + 0.10, 0.88 * lum + 0.10, 0.22 + 0.26 * r);
+    state.drops = Math.round(DROPS * share);
+    // splashes on open ground in view
+    const list = splash.list, rnd = splash.rnd;
+    for (let i = list.length - 1; i >= 0; i--) { list[i].age += dt / list[i].life; if (list[i].age >= 1) list.splice(i, 1); }
+    splash.spawn += dt * r * 900 * Math.min(1.6, (hw * hh) / (29 * 13.4));
+    if (state.snap === false && dt === 0 && list.length === 0) splash.spawn = SPLASHES * 0.6 * r;      // a frozen frame (QA) shows splashes too
+    const R = camera.right, fw = [-camera.back[0], 0, -camera.back[2]], fl = Math.hypot(fw[0], fw[2]) || 1, sp = Math.max(0.3, camera.back[1]);
+    while (splash.spawn >= 1 && list.length < SPLASHES) {
+      splash.spawn -= 1;
+      const u = (rnd() * 2 - 1) * hw, vv = (rnd() * 2 - 1) * hh / sp;
+      const x = c[0] + R[0] * u + fw[0] / fl * vv, z = c[2] + R[2] * u + fw[2] / fl * vv;
+      if (typeof insideBuilding === 'function' && insideBuilding(x, z)) continue;
+      list.push({ x, z, y: groundY(x, z) + 0.035, size: 0.16 + 0.16 * rnd(), age: dt === 0 ? rnd() * 0.9 : 0, life: 0.22 + 0.16 * rnd() });
+    }
+    splash.spawn = Math.min(splash.spawn, 4);
+    const P = splash.geometry.attributes.position.array, A = splash.geometry.attributes.dfSplash.array;
+    let n = 0;
+    for (const q of list) {
+      const s = q.size * (0.6 + 0.8 * q.age);
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
+      for (const [cx, cz] of corners) { P[n * 3] = q.x + cx * s; P[n * 3 + 1] = q.y; P[n * 3 + 2] = q.z + cz * s; A[n * 3] = cx; A[n * 3 + 1] = cz; A[n * 3 + 2] = q.age; n++; }
+    }
+    for (const name of ['position', 'dfSplash']) { const a = splash.geometry.attributes[name]; a.clearUpdateRanges(); a.addUpdateRange(0, n * 3); a.needsUpdate = true; }
+    splash.geometry.setDrawRange(0, n);
+    splash.mesh.visible = n > 0;
+    state.splashes = list.length;
+  }
+
+  // the overlay's M015 drizzle lines are not drawn while this renderer runs (the 3D rain replaces them)
+  function install() {
+    const overlay = paintSkyOverlay;
+    paintSkyOverlay = function (c) {
+      if (!N.active) return overlay(c);
+      const real = skyContext;
+      skyContext = function () { const a = real(); a.rain = 0; return a; };
+      try { overlay(c); } finally { skyContext = real; }
+      SKY.stats.rain = state.drops;
+    };
+  }
+
+  N.rain = { setup, update, install, state, hide() { if (rain) { rain.mesh.visible = false; splash.mesh.visible = false; } } };
 })();
 // Dark Fall 3D — next renderer, placed assets (N110, M018, Fable input 3).
 //
@@ -3598,7 +3828,7 @@ const DF_ASSETS = (() => {
       clear = new T.Color();
       setQuality(wantedQuality);
       N.msaa = !!ctx.getContextAttributes().antialias;
-      N.sprites.setup(); N.atmosphere.setup();
+      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup();
       N.assets.setup();                               // retire list first (the pack below asks it), then the models start decoding
       N.terrain.setup();                              // M019: painted ground for the zones' terrain sections (the pack asks it what it covers)
       N.world.build(DF_BUILD_TARGET === 'castle' ? 1 : 0);
@@ -3660,8 +3890,8 @@ const DF_ASSETS = (() => {
     U.dfViewOrigin.value.set(camera.x, camera.y, camera.z); U.dfViewBack.value.fromArray(camera.back);
     U.dfGradeA.value.set(g.exposure, g.contrast, g.pivot, g.saturation);
     U.dfGradeLow.value.fromArray(g.low); U.dfGradeHigh.value.fromArray(g.high); U.dfFloor.value.fromArray(g.floor);
-    // Weather hook for step 2.0: ONE number, DF_NEXT.weather.wet (0 dry .. 1 soaked). Nothing sets it yet.
-    const wet = Math.min(1, Math.max(0, +N.weather.wet || 0));
+    // Weather hook: ONE number, DF_NEXT.weather.wet (0 dry .. 1 soaked). Since M037 the rain sets it (72-rain.js).
+    const wet = Math.min(1, Math.max(0, +N.weather.wet || 0)) * (N.weather.indoorDamp ?? 1);    // M037: less inside a house
     U.dfWet.value.set(wet, N.weather.darken, N.weather.sheen, 0);
     // Wind for new foliage: direction and strength from the table below, time from the game clock.
     const wind = N.weather.wind, wl = Math.hypot(wind.x, wind.z) || 1;
@@ -3689,7 +3919,8 @@ const DF_ASSETS = (() => {
     N.shadow.update(world, look, hidden, hiddenKeyOf(hidden), scene === 0 && !below && !camera.plan);
     N.sprites.updateContact(hidden, below, look);
     N.atmosphere.update(sky);
-    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide();
+    N.rain.update(sky, look, scene, below);           // M037: rain, splashes, and the wetness it brings
+    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide();
     N.sprites.updateSprites(below, look);
     for (const fn of N.frameHooks) fn(N);
     r.setRenderTarget(null);
@@ -3711,7 +3942,7 @@ const DF_ASSETS = (() => {
   N.install = function () {
     legacyInit = initGPU; legacyRender = renderGPU;
     initGPU = init; renderGPU = frame;
-    N.atmosphere.install();
+    N.atmosphere.install(); N.rain.install();
   };
 
   N.debug = debug; N.perf = perf;                       // M029: the performance readout (src/game/12-perf-readout.js) reads this
@@ -3732,7 +3963,7 @@ const DF_ASSETS = (() => {
       shadow: { on: N.shadow.state.on, size: N.shadow.state.size, redraws: N.shadow.state.renders, calls: N.shadow.state.calls,
         vertices: N.shadow.state.vertices, chunks: N.shadow.state.chunks, texelMetres: +N.shadow.state.texel.toFixed(4), lastMs: +N.shadow.state.ms.toFixed(1) },
       lights: Object.assign({}, N.lights.stats), sprites: Object.assign({ atlases: N.sprites.atlases }, N.sprites.stats),
-      assets: N.assets.report(), terrain: N.terrain.report(), wet: N.weather.wet,
+      assets: N.assets.report(), terrain: N.terrain.report(), wet: N.weather.wet, rain: { amount: +N.rain.state.rain.toFixed(3), drops: N.rain.state.drops, splashes: N.rain.state.splashes },
     });
   };
 })();
