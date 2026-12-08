@@ -13135,7 +13135,8 @@ registerRuntimeZone('plains',function plainsR15SunlitDowns(c){
  }
  A.triangles=geometry.length-first;A.colliders=solids.length-sol0;A.shadows=shadows.length-sh0;PLAINS_FEATURES.artR015=A;
 });
-// M019 — the East Gate proof slice, plains side (Fable input 4: painted terrain + the slice).
+// M019 — the East Gate proof slice, plains side (Fable input 4: painted terrain + the slice; M028 the road east; M040 the road south
+// to the Eastfield crossroads, section 13).
 // Everything in front of the gate is new art: painted ground, the road, cliff pieces at the mountain
 // foot, the ruined outwork, boulders, two kinds of oak, long plains grass, a lantern, a way-stone,
 // a carter's goods. All of it is set with the cluster / scatter helpers: big things alone, small
@@ -13305,6 +13306,122 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   //     (patches only: a high clump and a spacing that lets the tufts of a patch touch — never single tufts dotted over turf)
   for(const [area,seed] of [[{rect:[214,9.2,221,66]},181],[{rect:[160,62,221,67]},182]])
    a.scatter({area,seed,road:-.3,layers:[{name:grass,count:90,spacing:.42,scale:[.62,1.05],small:true,clump:.95,fade:.6}]});
+  // 13. (M040, step 3.2a) the road south to the Eastfield crossroads (spot 06). At the bend the road leaves the east
+  //     stretch and runs south for 80 m between open meadow to a crossroads: the forest road west, the East road
+  //     north-east, a meadow loop south-west and the Eastfield farm track south-east. Two wheat fields (M015 art, kept:
+  //     a farm-field kit is a later step) lie north-east and south of the crossing; an overturned wagon (the story's
+  //     "fallen convoy") lies on its turnout east of it, its rock beside it. New: painted ground, verges along every
+  //     road, a third stand (oak and birch) west of the road, a thorn hedge and an oak along the north field's edge, a
+  //     lone oak and a birch out in the east meadow, the crossroads oak, a fingerpost in a cairn and a way-stone at the
+  //     crossing, a lantern on the loop road's corner, rocks, deadwood, meadow, flowers. Its edges thin out in patches.
+  const OLD13=/^ridgePlainsR13(Blade|Bloom)_|^ridgePlainsR15_|^ridgePlainsR14(Crown_|Stone)|^ridgePlainsR3OakBark$|^ridgePlainsR12Bark|^gardenCanopy(Plains|North)\w*(Oak|Scrub|Green|Dry|Yarrow|Copper|Root)/;
+  a.terrain({note:'The road south to the Eastfield crossroads (M040)',rect:[186,56,258,162],feather:8,outline:8,
+   replaces:/^zzPlainsR12A|^gardenCanopyPlainsR(1(Turf|Ground)|2(Road|Heath)|3Duff|4Meadow|10|14Road|15Shade)/,keep:/^earth/});
+  //     and the bend itself: the road's east verge from the east stretch down to here, along the foot of the rock shoulder
+  //     (the shoulder east of it is a landform with its own art: work for the Plains zone step)
+  a.terrain({note:'The bend: the road east verge below the rock shoulder (M040)',rect:[214,24,232,60],feather:6,outline:8,
+   replaces:/^zzPlainsR12A|^gardenCanopyPlainsR(1(Turf|Ground)|2(Road|Heath)|3Duff|4Meadow|10|14Road|15Shade)/});
+  a.retire({note:'old meadow plants and stones at the bend (M040)',rect:[216,30,232,62],mats:OLD13,collision:{max:.8},blobs:true});
+  //     the Field rest turnout: its square of old paving read as a grey tile on the painted road; now a worn patch where
+  //     carts pull off, a fallen trunk to sit on, a stone
+  a.retire({note:'the turnout paving slab (M040)',rect:[220,66,226,71],mats:/^royalFloor$/});
+  a.decal('wear_a',{x:220.4,z:70.2,rot:1.9,scale:1.9,alpha:.75});
+  a.cluster({name:'log_plains_a',x:225.6,z:66.2,rot:1.75,scale:1.08,seed:213,road:false,collide:false,feet:[{name:sward,count:[3,5],reach:[0,1.3],scale:[.8,1.2]},{name:weed,count:[1,3],reach:[.2,1.0],scale:[.8,1.1]}]});
+  a.cluster({name:'rock_plains_c',x:226.9,z:69.6,rot:3.3,scale:.55,seed:214,road:false,feet:[{name:grass,count:[4,6],reach:[-.2,1.0],scale:[.75,1.2]}]});
+  //     the old meadow art, card trees and stones go (the wheat, the wagon and its rock stay: the retire skips the wagon's
+  //     turnout so its collision is untouched, and no old-art pattern below matches the wheat)
+  for(const rect of [[190,62,254,124],[190,124,228,155],[228,134,254,155],[210,154,219,164]])
+   a.retire({note:'old meadow plants, card trees and stones of the road south (M040)',rect,mats:OLD13,groups:/^(foliage|outline-tree)-\d+$/,collision:{max:.8},blobs:true});
+  const ROAD2=[[221,35],[220,52],[221.2,69.1],[218,90],[217,112],[215,132.8],[219,136.5]],
+        EASTR=[[221.2,137],[240,139],[250,131],[257,124]],WESTR=[[215,133],[186,132.5]],LOOP=[[219,138],[213,151],[186,151.5]],
+        FARM=[[240,139],[236,150],[244,157]];
+  //     long grass along both verges of the king's road and the East road; narrower, sparser along the tracks
+  for(const [P,d0,d1,n,seed] of [[ROAD2,-6.5,-2.2,170,201],[ROAD2,2.2,6.5,170,202],[EASTR,-6.0,-2.1,80,203],[EASTR,2.1,6.0,80,204],
+                                  [WESTR,-5.5,-2.0,40,205],[WESTR,2.0,5.5,40,206],[LOOP,-4.0,-1.6,40,207],[LOOP,1.6,4.0,40,208],[FARM,-3.6,-1.5,30,209],[FARM,1.5,3.6,30,210]]){
+   a.scatter({area:band(P,d0,d1),seed,road:-1.0,layers:[{name:grass,count:n,spacing:.55,scale:[.8,1.4],small:true,clump:.45},{name:weed,count:Math.round(n*.13),spacing:.8,scale:[.7,1.2],small:true,clump:.8}]});
+   if(P===ROAD2||P===EASTR)drifts(band(P,d0*1.5,d1*1.5),seed+20,-.35,Math.round(n*.42),{clump:.7});   // the tracks: short grass only
+  }
+  //     loose stones pushed to the edges of the king's road by carts
+  for(const [d0,d1,seed] of [[-4.8,-3.6,211],[3.6,4.8,212]])
+   a.scatter({area:band(ROAD2.slice(1),d0,d1),seed,road:-.9,layers:[{name:'rock_plains_c',count:16,spacing:1.6,scale:[.05,.12],collide:false,contact:false,small:true,clump:.5}]});
+  //     the third stand, west of the road: an oak and two birches (two birch models), saplings at its edge, deadwood,
+  //     bracken in the shade, brambles at the sunny edge, sward under the crowns
+  const STAND3={polygon:[[198,88],[206,85],[211.5,90],[211,104],[208,116],[199,118],[196.5,104]]};
+  a.scatter({area:STAND3,seed:221,road:2.4,layers:[
+   {name:'oak_plains_a',count:1,spacing:10.0,scale:[.94,1.08],big:true,must:true,feet:FOOT_OAK},
+   {name:'birch_plains_a',names:['birch_plains_b','birch_plains_a'],count:2,spacing:8.6,scale:[.9,1.06],big:true,must:true,feet:[{name:sward,count:[10,14],reach:[-.3,2.2],scale:[.85,1.25]},{name:'fern_a',count:[1,2],reach:[1.0,2.4],scale:[.85,1.1]},{name:grass,count:[4,6],reach:[.8,2.6],scale:[.8,1.2]}]},
+   {name:'oak_plains_b',count:1,spacing:4.0,scale:[.34,.48],edge:.95},
+   {name:'birch_plains_a',names:['birch_plains_a'],count:1,spacing:4.0,scale:[.36,.5],edge:.95,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.1]}]},
+   {name:'fern_a',count:8,spacing:1.0,scale:[.75,1.1],small:true,clump:.88},
+   {name:'bramble_a',count:4,spacing:.8,scale:[1.05,1.4],small:true,edge:.9,clump:.97,sharp:true},
+   {name:sward,count:60,spacing:.8,scale:[.8,1.2],small:true,clump:.3},
+   {name:'rock_plains_c',count:3,spacing:2.4,scale:[.12,.3],collide:false}]});
+  a.cluster({name:'log_plains_a',x:201.8,z:111.4,rot:.9,seed:222,road:false,collide:false,feet:[{name:'fern_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,5],reach:[0,1.3],scale:[.8,1.2]}]});
+  //     the north field's edge: a thorn hedge that grew up along it (hawthorns, not in a line, not alike), an oak at its
+  //     corner where the card oak stood, a stump, nettles and dock along the field's foot
+  for(const [x,z,rot,scale,seed,name] of [[228.6,104.6,.6,1.02,231,'hawthorn_plains_a'],[235.9,103.4,2.3,.9,232,'hawthorn_plains_b'],[241.2,104.8,4.4,.84,233,'hawthorn_plains_a']])
+   a.cluster({name,x,z,rot,scale,seed,road:false,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:'nettle_a',count:[2,4],reach:[.5,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'bramble_a',count:[0,1],reach:[.6,1.2],scale:[.7,1.0]}]});
+  a.cluster({name:'oak_plains_b',x:246.6,z:107.6,rot:5.2,scale:1.0,seed:234,road:false,feet:FOOT_OAK});
+  a.cluster({name:'stump_plains_a',x:226.9,z:111.6,rot:2.7,seed:235,road:false,collide:false,feet:[{name:'bramble_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,4],reach:[0,1.2],scale:[.8,1.2]}]});
+  for(const [poly,n,seed] of [[[[228.5,106.2],[244.5,105.6],[244.6,107.0],[228.6,107.6]],12,236],[[[228.0,107.5],[229.6,107.5],[229.6,122.5],[228.0,122.5]],10,237],[[[244.0,107.2],[245.6,107.2],[245.6,121.0],[244.0,121.0]],8,238]])
+   a.scatter({area:{polygon:poly},seed,road:.4,layers:[{name:'nettle_a',count:n,spacing:.6,scale:[.75,1.15],small:true,clump:.6}]});
+  //     out in the east meadow: a lone oak where the old card trees stood, a birch toward the foot of the shoulder, a boulder
+  a.cluster({name:'oak_plains_a',x:238.4,z:89.2,rot:1.2,scale:1.06,seed:241,road:false,feet:FOOT_OAK});
+  a.cluster({name:'birch_plains_b',x:249.2,z:81.5,rot:3.6,scale:.92,seed:242,road:false,feet:[{name:sward,count:[10,13],reach:[-.3,2.0],scale:[.8,1.2]},{name:weed,count:[2,4],reach:[-.2,1],scale:[.8,1.2]}]});
+  a.cluster({name:'rock_plains_b',x:230.6,z:73.2,rot:2.4,scale:.84,seed:243,road:false,feet:[
+   {name:'rock_plains_c',count:[2,4],reach:[.1,1.4],scale:[.09,.22]},{name:grass,count:[8,12],reach:[-.5,1.4],scale:[.8,1.4]},{name:'nettle_a',count:[1,3],reach:[0,1.0],scale:[.8,1.2]}]});
+  a.cluster({name:'rock_plains_c',x:202.5,z:71.5,rot:.7,seed:244,road:false,feet:[
+   {name:'rock_plains_c',count:[3,5],reach:[.1,1.5],scale:[.08,.2]},{name:grass,count:[8,12],reach:[-.5,1.4],scale:[.8,1.4]},{name:weed,count:[2,4],reach:[-.4,1.1],scale:[.8,1.3]}]});
+  //     the crossroads: the oak that gives the place its name on the south-west corner, a hawthorn by the forest road,
+  //     the fingerpost in its cairn on the north-east corner (its arms point along the roads), the old way-stone on the
+  //     north-west corner, a lantern where the meadow loop leaves, trodden ground where carts turn
+  a.cluster({name:'oak_plains_a',x:204.2,z:142.8,rot:4.1,scale:1.14,seed:251,road:false,feet:FOOT_OAK});
+  //     (south of the meadow loop the old card oak by the wheat gives way to a grown one in the same place)
+  a.cluster({name:'oak_plains_b',x:215.2,z:159.0,rot:2.3,scale:.96,seed:239,road:false,feet:FOOT_OAK});
+  a.cluster({name:'hawthorn_plains_b',x:199.4,z:126.2,rot:.4,scale:.96,seed:252,road:false,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]}]});
+  a.cluster({name:'signpost_a',x:223.8,z:130.6,rot:0,seed:253,road:false,feet:[{name:grass,count:[5,8],reach:[.1,1.0],scale:[.7,1.15]},{name:weed,count:[2,3],reach:[0,.7],scale:[.7,1.1]},{name:'nettle_a',count:[1,2],reach:[.3,.9],scale:[.7,1.0]}]});
+  a.cluster({name:'waystone_a',x:210.4,z:128.4,rot:.3,seed:254,road:false,feet:[{name:grass,count:[5,8],reach:[-.1,.9],scale:[.7,1.2]},{name:weed,count:[1,2],reach:[0,.6],scale:[.7,1.1]}]});
+  a.cluster({name:'lantern_post_a',x:211.8,z:141.4,rot:5.6,seed:255,road:false,feet:[{name:grass,count:[3,5],reach:[0,.7],scale:[.7,1.1]}]});
+  //     (where four roads meet the carts turn: the ground is trodden pale and dusty, gravel and grit thrown to the edges)
+  for(const [x,z,rot,scale,alpha,flip] of [[218.6,135.4,.8,2.4,.85,false],[226.5,137.6,2.4,1.9,.7,true],[214.2,133.6,1.3,2.2,.8,false],
+                                            [219.6,140.4,3.6,1.8,.7,true],[222.8,132.2,5.1,1.7,.65,false],[210.5,133.0,.2,1.5,.55,true]])
+   a.decal('wear_a',{x,z,rot,scale,alpha,flip});
+  for(const [x,z,rot,kind,scale] of [[211.6,129.9,.7,'pebble_a',1.2],[224.6,133.9,2.2,'pebble_b',1.1],[216.4,141.9,4.0,'pebble_a',1.0],[229.4,140.6,5.3,'pebble_b',1.1],
+                                      [208.4,136.2,1.1,'bare_a',1.3],[225.8,128.6,3.0,'bare_b',1.2],[213.0,144.4,2.6,'bare_a',1.1]])
+   a.decal(kind,{x,z,rot,scale,alpha:.8});
+  a.scatter({area:{circle:[219.5,136.0,9.5]},seed:257,road:-2.6,layers:[{name:'rock_plains_c',count:22,spacing:1.2,scale:[.05,.11],collide:false,contact:false,small:true,clump:.55}]});
+  //     the corners further out: a thorn by the meadow loop, a boulder between the farm track and the East road, a birch
+  //     by the north field's far corner; tall seeding grass in loose clumps on the sunlit verges round the crossing
+  a.cluster({name:'hawthorn_plains_a',x:231.4,z:146.8,rot:2.9,scale:.92,seed:258,road:false,feet:[{name:sward,count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'rock_plains_c',count:[1,2],reach:[.2,1.0],scale:[.07,.14]}]});
+  a.cluster({name:'rock_plains_b',x:243.6,z:146.2,rot:4.6,scale:.78,seed:259,road:false,feet:[
+   {name:'rock_plains_c',count:[2,4],reach:[.1,1.4],scale:[.09,.2]},{name:grass,count:[8,12],reach:[-.5,1.4],scale:[.8,1.4]},{name:'nettle_a',count:[1,3],reach:[0,1.0],scale:[.8,1.2]}]});
+  a.cluster({name:'birch_plains_a',x:247.4,z:124.2,rot:5.4,scale:.88,seed:260,road:false,feet:[{name:sward,count:[10,13],reach:[-.3,2.0],scale:[.8,1.2]},{name:weed,count:[2,4],reach:[-.2,1],scale:[.8,1.2]}]});
+  for(const [x,z,r,seed] of [[208.0,138.4,3.2,301],[227.5,142.8,3.0,302],[227.2,126.4,2.6,303],[210.8,124.8,2.6,304]])
+   a.scatter({area:{circle:[x,z,r]},seed,road:-.6,layers:[{name:tall,count:9,spacing:.7,scale:[.85,1.2],small:true,clump:.9,fade:.4}]});
+  //     round the overturned wagon: long grass and nettles have come up round it (it has lain there a while)
+  a.scatter({area:{circle:[235.0,129.4,5.2]},seed:256,road:.2,layers:[{name:'nettle_a',count:9,spacing:.6,scale:[.75,1.15],small:true,clump:.6,edge:.6},{name:grass,count:40,spacing:.5,scale:[.8,1.3],small:true,clump:.5,edge:.4}]});
+  //     the meadow: patches of long grass with turf between (as section 8), drifts in the open parts, never on the fields
+  const MEADOW13=[[189,58,216,129],[222,58,254,103],[222,103,228,126],[246,100,254,118],[189,137,213,149.5],[220,140,236,151],[242,141,254,156],[189,154,216,160]];
+  for(const [i,r] of MEADOW13.entries()){
+   const ar=(r[2]-r[0])*(r[3]-r[1]);
+   a.scatter({area:{rect:r},seed:261+i,road:-.5,layers:[
+    {name:grass,count:Math.round(ar*.12),spacing:.62,scale:[.72,1.3],small:true,clump:.93,fade:.5,sharp:true,feather:4},   // (open turf between patches,
+    {name:weed,count:Math.round(ar*.018),spacing:.8,scale:[.7,1.3],small:true,clump:.9,sharp:true,feather:4}]});            //  as on the east stretch)
+  }
+  drifts({polygon:[[197,60],[212,60],[212,84],[197,86]]},271,-.3,60);
+  drifts({polygon:[[223,60],[252,60],[252,76],[238,80],[223,74]]},272,-.3,70);
+  drifts({polygon:[[224,80],[234,80],[232,100],[224,101]]},273,-.3,30,{clump:.75});
+  drifts({polygon:[[189,114],[204,112],[203,124],[189,125]]},274,-.3,14,{clump:.85});    // (kept back from the crossing:
+  drifts({polygon:[[189,139],[200,139],[200,149],[189,149]]},275,-.3,16,{clump:.85});    //  open sunlit turf round it)
+  drifts({polygon:[[189,96],[196,92],[197,124],[189,126]]},277,-.3,20,{clump:.75});
+  drifts({polygon:[[242,142],[254,142],[254,155],[244,155]]},276,-.3,26,{clump:.75});
+  for(const [x,z,r,n,seed] of [[205.0,77.0,1.8,5,281],[236.5,80.5,1.6,4,282],[226.0,146.0,1.5,4,283],[248.0,148.5,1.7,4,284],[200.5,145.5,1.4,3,285],[214.0,96.0,1.2,3,286]])
+   a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'flowers_plains_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.4}]});
+  for(const [x,z,r,n,seed] of [[231.0,66.5,1.4,3,291],[247.5,114.0,1.2,3,292],[208.5,156.5,1.3,3,293],[200.5,80.5,1.2,3,294]])
+   a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'sorrel_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.3}]});
+  //     the run-out past the section's own edges: thinning patches onto the old plains (patches, never single tufts)
+  for(const [area,seed] of [[{rect:[182,60,189,158]},295],[{rect:[253,72,259,156]},296],[{rect:[188,159,232,164]},297]])
+   a.scatter({area,seed,road:-.3,layers:[{name:grass,count:70,spacing:.42,scale:[.62,1.05],small:true,clump:.95,fade:.6}]});
  });
 });
 // @DFZONE-END plains:extension
