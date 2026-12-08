@@ -68,21 +68,24 @@ const SKY_PRESETS=Object.freeze({
  mist:{label:'Veiled morning',description:'Layered mountain fog, cool air and readable nearby paths.',tint:[.945,.975,.98],fog:[.67,.72,.72],amount:.59,mist:.24,glow:.32,rain:0,sun:[-.65,1,.48],ambient:.80,diffuse:.22,shadow:.71},
  drizzle:{label:'Light drizzle',description:'A restrained rain effect over cool, clouded scenery.',tint:[.87,.92,.95],fog:[.57,.63,.65],amount:.35,mist:.08,glow:.38,rain:.34,sun:[-.55,1,.43],ambient:.78,diffuse:.22,shadow:.71},
  rain:{label:'Steady rain',description:'Low grey cloud, a steady fall of rain, wet stone and standing water.',tint:[.89,.92,.95],fog:[.56,.62,.65],amount:.40,mist:.10,glow:.46,rain:.85,sun:[-.55,1,.43],ambient:.86,diffuse:.15,shadow:.58},   // M037 (step 2.0): real rain in the 3D picture
- dusk:{label:'Amber dusk',description:'Warm low sunlight, muted shadows and softly glowing lanterns.',tint:[.91,.82,.71],fog:[.54,.53,.55],amount:.24,mist:.075,glow:.92,rain:0,sun:[-.94,.57,.39],ambient:.64,diffuse:.38,shadow:.83}
+ dusk:{label:'Amber dusk',description:'Warm low sunlight, muted shadows and softly glowing lanterns.',tint:[.91,.82,.71],fog:[.54,.53,.55],amount:.24,mist:.075,glow:.92,rain:0,sun:[-.94,.57,.39],ambient:.64,diffuse:.38,shadow:.83},
+ night:{label:'Moonlit night',description:'Cool moonlight; lanterns, torches and house windows glow warm. Dusk deepens into it slowly.',tint:[.50,.58,.77],fog:[.20,.24,.31],amount:.30,mist:.09,glow:1.0,rain:0,sun:[-.50,1,.62],ambient:.52,diffuse:.28,shadow:.86,night:1}   // M041 (step 2.0b): night (src/next/10-zone-look.js, 74-sky.js)
 });
 const SKY_LAMPS=[],SKY_MIST_PATCHES=[
  [-30,-146,13,2.2],[-15,-155,15,2.0],[21,-159,16,2.3],[35,-170,14,3.2],[-10,-180,12,2.0],[-8,-193,16,2.2],[14,-198,13,2.2],[-1,-213,13,2.1],[24,-219,14,2.0],[1,-229,14,2.2],[-8,-242,12,2.2],[9,-248,15,2.1],[-22,-263,15,2.4],[15,-263,15,2.3],[-35,-275,13,2.4],[27,-277,15,2.4],[-31,-290,16,2.6],[31,-294,14,2.2],[-40,-305,12,2.3],[30,-314,15,2.6],[-33,-325,14,2.2],[9,-332,14,2.6],[-20,-334,13,2.1]
 ];
 const SKY={id:'highland',timestamp:0,visual:null,clock:0,lastFrame:null,mistTexture:null,glowTexture:null,stats:{mist:0,lamps:0,rain:0,indoor:false,fog:0}};
-function skyCopy(p){return {tint:p.tint.slice(),fog:p.fog.slice(),amount:p.amount,mist:p.mist,glow:p.glow,rain:p.rain,sun:p.sun.slice(),ambient:p.ambient,diffuse:p.diffuse,shadow:p.shadow}}
+function skyCopy(p){return {tint:p.tint.slice(),fog:p.fog.slice(),amount:p.amount,mist:p.mist,glow:p.glow,rain:p.rain,sun:p.sun.slice(),ambient:p.ambient,diffuse:p.diffuse,shadow:p.shadow,night:p.night||0}}
 SKY.visual=skyCopy(SKY_PRESETS.highland);
 function setSky(id,instant=false){
  if(!Object.hasOwn(SKY_PRESETS,id))return false;SKY.id=id;if(instant)SKY.visual=skyCopy(SKY_PRESETS[id]);
  const btn=$('sky');if(btn){btn.title='Atmosphere: '+SKY_PRESETS[id].label+' (B)';btn.setAttribute?.('aria-label',btn.title)}
  return true
 }
-function tickSky(dt){SKY.clock+=Math.min(.10,Math.max(0,dt));let target=SKY_PRESETS[SKY.id],v=SKY.visual,k=1-Math.exp(-Math.max(0,dt)*2.65);
- for(let n of ['amount','mist','glow','rain','ambient','diffuse','shadow'])v[n]=lerp(v[n],target[n],k);
+// M041: into or out of the night the whole sky eases slowly (dusk deepens into night over about ten seconds); other changes as before
+function skyEaseRate(){const t=SKY_PRESETS[SKY.id],v=SKY.visual;return Math.abs((t.night||0)-(v.night||0))>.002?.32:2.65}
+function tickSky(dt){SKY.clock+=Math.min(.10,Math.max(0,dt));let target=SKY_PRESETS[SKY.id],v=SKY.visual,k=1-Math.exp(-Math.max(0,dt)*skyEaseRate());
+ for(let n of ['amount','mist','glow','rain','ambient','diffuse','shadow'])v[n]=lerp(v[n],target[n],k);v.night=lerp(v.night||0,target.night||0,k);
  for(let n of ['tint','fog','sun'])for(let i=0;i<3;i++)v[n][i]=lerp(v[n][i],target[n][i],k)
 }
 function skySmooth(a,b,x){let u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u)}

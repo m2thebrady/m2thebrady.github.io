@@ -317,8 +317,27 @@ const DF_NEXT = (() => {
     const crisp = Math.min(1, Math.max(0, (0.20 - v.amount) / 0.155)), veil = Math.min(1, Math.max(0, (v.amount - 0.40) / 0.19));
     if (crisp > 0) { out.cloud[0] *= 1 - 0.75 * crisp; out.grade.saturation += 0.07 * crisp; out.grade.exposure *= 1 + 0.035 * crisp; out.fog.amount *= 1 - 0.45 * crisp; }
     if (veil > 0) { out.reach *= 1 - 0.45 * veil; out.fog.amount = Math.min(0.82, out.fog.amount * (1 + 0.25 * veil)); out.grade.saturation -= 0.06 * veil; }
+    // M041 (step 2.0b): night. The preset's tint, ambient and diffuse already make the light dim, cool moonlight from
+    // the moon's side; here what only night does: no cloud shadows or light thrown back from the ground, lanterns,
+    // torches and hearths stronger, a gentler grade so the darks stay dark blue instead of crushing to black (the
+    // Plains' contrast 1.4 turns anything under ~0.1 black), less colour, cool darks and warm lights (lamp pools stay
+    // warm), and a dark blue haze. At 0 (every other sky) nothing here changes a number.
+    const nt = Math.min(1, Math.max(0, v.night || 0));
+    if (nt > 0) {
+      const g = out.grade, lerp1 = (a, b) => a + (b - a) * nt;
+      out.cloud[0] *= 1 - 0.85 * nt;
+      for (let i = 0; i < 3; i++) out.bounce[i] *= 1 - nt;
+      out.pools *= 1 + 1.1 * nt;
+      out.poolSun = lerp1(out.poolSun, 0.35);
+      g.exposure *= 1 + 0.38 * nt; g.contrast = lerp1(g.contrast, 1.24); g.pivot = lerp1(g.pivot, 0.20); g.saturation *= 1 - 0.30 * nt;
+      for (let i = 0; i < 3; i++) {
+        g.low[i] = lerp1(g.low[i], [0.86, 0.96, 1.20][i]); g.high[i] = lerp1(g.high[i], [1.10, 1.00, 0.84][i]);
+        g.floor[i] = lerp1(g.floor[i], [0.020, 0.028, 0.050][i]);
+        out.fog.color[i] = lerp1(out.fog.color[i], [0.10, 0.13, 0.19][i] * 0.75 + out.fog.color[i] * 0.25);
+      }
+    }
     if (ctx.indoor) { out.fog.amount *= 0.15; out.cloud[0] = 0; out.pools *= 1.35; }
-    out.rain = v.rain; out.glow = v.glow;
+    out.rain = v.rain; out.glow = v.glow; out.night = nt * (ctx.indoor ? 0.5 : 1);
   }
 
   // Look for this frame. scene 0 = outdoor world, 1 = keep interior. `below` = party is in the crypt.
@@ -648,6 +667,8 @@ const DF_NEXT = (() => {
   // Light sources and baked light overlays are shown as painted: no sun, no shadow, no grade.
   const EMISSIVE = /Flame|Ember|Glow|^light$|Stained|GlassSign$|KeepLighting|KeepR009Lighting/;
   const NO_CAST = /Water|Tarn|Mire(?!Bank)|Smoke|Mist|Dust|Web/;
+  // M041 (step 2.0b): window glass of houses, shops, halls and temples — it glows warm at night (lamplight inside)
+  const WINDOW = /^(smithGlass|royalGlass|hamletGlass|hamletAmberGlass|furnHomeLattice|furnHomeWarm|furnArcaneGlass|furnTruthGlass|furnSunGlass)\d*$/;
   // Organic shapes whose facets are smoothed at load (degrees between neighbouring faces).
   const ORGANIC = /Bark|Rock|Scree|ridgeMoss|Sandstone|Shale|Strata|Lith|Boulder|Root|Fracture|^terrain$/;
   const smoothAngle = name => ORGANIC.test(name) ? 62 : 0;
@@ -673,7 +694,7 @@ const DF_NEXT = (() => {
       const emissive = EMISSIVE.test(name), land = name === 'terrain';
       info = { emissive, land, rock: N.world.ROCK.test(name), cutout: !land && hasAlpha(worldTexture[name]),
         cut: name.startsWith('gardenCanopy') ? 0.025 : 0.08,              // M015's two alpha thresholds
-        casts: !emissive && !land && !NO_CAST.test(name) };
+        casts: !emissive && !land && !NO_CAST.test(name), window: !emissive && WINDOW.test(name) };
       infoCache.set(name, info);
     }
     return info;
@@ -741,6 +762,7 @@ const DF_NEXT = (() => {
       dfEye: v4(),                                  // the eye (perspective camera), w = 1; w = 0: orthographic, the view direction is dfViewBack
       dfFar: { value: new T.Vector4(1, 2, 0, 0) }, dfFarColor: v3(),                // far haze into the sky: start, end (m from the eye), amount; its colour (the sky at the horizon)
       dfShadowFar: { value: new T.Vector4(0, 0, 1, 0) },                            // sun shadows fade out far away: centre x, z, start, end (m); end 0 = no fade
+      dfNight: v4(),                                // M041: x = night 0..1 (0 by day: the picture is the day one exactly)
     };
     for (let i = 0; i < MAX_LAMPS; i++) { U['dfLampP' + i] = v4(); U['dfLampC' + i] = v3(); }
     return U;
@@ -1050,6 +1072,7 @@ uniform vec4 dfFogColor, dfFogRange;         // rgb + amount ; depth start/end, 
 uniform vec3 dfViewOrigin, dfViewBack;
 uniform vec4 dfEye, dfFar, dfShadowFar;      // M038: the low camera (see uniforms())
 uniform vec3 dfFarColor;
+uniform vec4 dfNight;                        // M041: x = night (window glass glows); 0 by day
 uniform vec4 dfGradeA;                       // exposure, contrast, pivot, saturation
 uniform vec3 dfGradeLow, dfGradeHigh, dfFloor;
 uniform vec4 dfWet;                          // weather hook: x wetness 0..1, y darkening, z sheen
@@ -1261,6 +1284,10 @@ void main() {
   // M038: with the low camera the land goes into the haze of the sky toward the horizon (dfFar.z = 0 at 44°). Applied
   // after the final colour: placed before the dither it changed the compiled 44° shader and moved 5 pixels of M037.
   if (dfFar.z > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, dfFarColor, dfFar.z * smoothstep(dfFar.x, dfFar.y, length(vPos - dfEye.xyz)));
+  // M041: at night window glass glows warm, its leading and panes kept from the painted texture. After the final colour,
+  // like the far haze: by day dfNight.x = 0 and the 44° picture is the one before M041.
+  // (glass that looks up — a skylight, a glass roof — glows less: the light inside shows mostly through upright windows)
+  if (dfNight.x * dfKind.y > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.64, 0.30) * (0.50 + 0.80 * dot(painted, vec3(0.3333))), dfNight.x * dfKind.y * 0.86 * (1.0 - 0.85 * smoothstep(0.25, 0.70, N.y)));
 }`;
 
   const DEPTH_VERT = `
@@ -1319,7 +1346,7 @@ void main() {
     const T = N.THREE, info = m.info || (m.info = classify(m.name));
     const extra = {}; if (info.land) extra.DF_LAND = 1; if (info.rock) extra.DF_ROCK = 1; if (info.cutout) extra.DF_CUTOUT = 1;
     const u = Object.assign({}, uniforms(), info.land ? landUniforms() : null, {
-      map: { value: worldTex(m.name) }, dfCut: { value: info.cut }, dfKind: { value: new T.Vector4(info.emissive ? 1 : 0, 0, 0, 0) } });
+      map: { value: worldTex(m.name) }, dfCut: { value: info.cut }, dfKind: { value: new T.Vector4(info.emissive ? 1 : 0, info.window ? 1 : 0, 0, 0) } });
     const mat = new T.ShaderMaterial({ name: 'DFWorld:' + m.name, uniforms: u, vertexShader: VERT, fragmentShader: frag(), defines: defines(extra),
       side: T.DoubleSide, transparent: info.cutout, depthWrite: true, depthTest: true });
     mat.dfInfo = info; made.push(mat);
@@ -1684,6 +1711,7 @@ varying vec2 vUv; varying vec4 vSprite; varying vec4 vRect; varying vec2 vStep;
 void main() { vUv = uv; vSprite = dfSprite; vRect = dfRect; vStep = dfStep; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
   const SPRITE_FRAG = `
 uniform sampler2D map; uniform vec3 dfRimColor;
+uniform vec4 dfSpriteNight;                           // M041: moonlight on sprites (rgb) and the night (a); 0 by day
 varying vec2 vUv; varying vec4 vSprite; varying vec4 vRect; varying vec2 vStep;
 float alphaAt(vec2 uv) {
   vec2 lo = min(vRect.xy, vRect.zw), hi = max(vRect.xy, vRect.zw);
@@ -1698,6 +1726,9 @@ void main() {
     float open = 1.0 - (alphaAt(vUv + vStep) * 0.55 + alphaAt(vUv + vStep * 2.3) * 0.45);
     col += dfRimColor * (open * vSprite.z) * (0.40 + 0.60 * (1.0 - dot(col, vec3(0.3333))));
   }
+  // M041 (step 2.0b), until the lit sprites of step 4.1: at night a sprite takes the cool moonlight and the warm light of
+  // the lamps near it (vSprite.w, from the lamps the world uses this frame) — never applied by day
+  if (dfSpriteNight.a > 0.0) col *= mix(vec3(1.0), dfSpriteNight.rgb + vec3(1.0, 0.70, 0.40) * vSprite.w, dfSpriteNight.a);
   gl_FragColor = vec4(col, c.a * vSprite.y);
 }`;
   const CONTACT_VERT = `
@@ -1724,7 +1755,7 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
     const sg = dynamicGeometry([['position', 3], ['uv', 2], ['dfSprite', 4], ['dfRect', 4], ['dfStep', 2]], MAX_SPRITES * 6);
     const mesh = new T.Mesh(sg, []);
     mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 6000;
-    sprite = { geometry: sg, mesh, materials: new Map(), rim: { value: new T.Vector3(0.6, 0.72, 0.9) } };
+    sprite = { geometry: sg, mesh, materials: new Map(), rim: { value: new T.Vector3(0.6, 0.72, 0.9) }, night: { value: new T.Vector4(1, 1, 1, 0) } };
     N.scene.add(mesh);
     // contact shade: M015's blob (dark centre, soft edge)
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -1748,7 +1779,7 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
     if (!m) {
       const T = N.THREE;
       m = new T.ShaderMaterial({ name: 'DFSprite', vertexShader: SPRITE_VERT, fragmentShader: SPRITE_FRAG,
-        uniforms: { map: { value: N.material.plain(img, false) }, dfRimColor: sprite.rim },
+        uniforms: { map: { value: N.material.plain(img, false) }, dfRimColor: sprite.rim, dfSpriteNight: sprite.night },
         transparent: true, depthWrite: true, depthTest: true, side: T.DoubleSide });
       sprite.materials.set(img, m);
     }
@@ -1764,6 +1795,19 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
     if (look.shadow <= 0.01) { lx = -0.5; ly = 0.87; }
     const ll = Math.hypot(lx, ly) || 1; lx /= ll; ly /= ll;
     sprite.rim.value.set(look.rim[0], look.rim[1], look.rim[2]);
+    // M041: at night, the moonlight a sprite takes and the lamps near it (the world's own lamps of this frame)
+    const night = Math.min(1, Math.max(0, look.night || 0)), LU = night > 0 ? N.material.uniforms() : null;
+    sprite.night.value.set(0.60, 0.66, 0.84, night);
+    const lampsAt = (x, y, z) => {
+      let w = 0;
+      for (let i = 0; i < N.material.MAX_LAMPS; i++) {
+        const P = LU['dfLampP' + i].value, C = LU['dfLampC' + i].value;
+        if (P.y < -9000) continue;
+        const dx = P.x - x, dy = P.y - y, dz = P.z - z, a = 1 - (dx * dx + dy * dy + dz * dz) * P.w;
+        if (a > 0) w += (C.x + C.y + C.z) / 3 * a * a * 0.8;
+      }
+      return Math.min(0.5, w);
+    };
     g.clearGroups();
     let n = 0, last = null, groupStart = 0;
     stats.heroes = stats.rims = 0;
@@ -1781,12 +1825,13 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
       const px = 0.045 / k, stepU = lx * px / iw * (s.flip ? -1 : 1), stepV = -ly * px / ih;
       if (hero) stats.heroes++; else if (rim) stats.rims++;
       const corner = [[ox, oy, u0, v0], [ox + w, oy, u1, v0], [ox + w, oy + h, u1, v1], [ox, oy + h, u0, v1]];
+      const lamp = night > 0 ? lampsAt(bx, by + 0.9, bz) : 0;
       let vi = n * 6;
       for (const i of [0, 1, 2, 0, 2, 3]) {
         const c = corner[i], x = c[0] * k, y = -c[1] * k;
         P[vi * 3] = bx + R[0] * x + Up[0] * y; P[vi * 3 + 1] = by + R[1] * x + Up[1] * y; P[vi * 3 + 2] = bz + R[2] * x + Up[2] * y;
         UV[vi * 2] = c[2]; UV[vi * 2 + 1] = c[3];
-        S[vi * 4] = tint; S[vi * 4 + 1] = opacity; S[vi * 4 + 2] = rim; S[vi * 4 + 3] = 0;
+        S[vi * 4] = tint; S[vi * 4 + 1] = opacity; S[vi * 4 + 2] = rim; S[vi * 4 + 3] = lamp;
         RC[vi * 4] = u0; RC[vi * 4 + 1] = v0; RC[vi * 4 + 2] = u1; RC[vi * 4 + 3] = v1;
         ST[vi * 2] = stepU; ST[vi * 2 + 1] = stepV;
         vi++;
@@ -1851,24 +1896,26 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
 attribute float dfAlpha; varying vec2 vUv; varying float vAlpha;
 void main() { vUv = uv; vAlpha = dfAlpha; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
   const FRAG = `
-uniform sampler2D map; varying vec2 vUv; varying float vAlpha;
-void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb, c.a * vAlpha); }`;
+uniform sampler2D map; uniform vec3 dfTint; varying vec2 vUv; varying float vAlpha;
+void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * dfTint, c.a * vAlpha); }`;     // M041: dfTint darkens mist at night (1 by day)
   // M026: chimney smoke — the mist texture, a warm grey, thinner at its edge
   const FRAG_SMOKE = `
-uniform sampler2D map; varying vec2 vUv; varying float vAlpha;
-void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.74, 0.72, 0.69), c.a * c.a * vAlpha); }`;
+uniform sampler2D map; uniform vec3 dfTint; varying vec2 vUv; varying float vAlpha;
+void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.74, 0.72, 0.69) * dfTint, c.a * c.a * vAlpha); }`;
 
+  let nightTint = null;                                          // M041: mist and smoke under the moon (1, 1, 1 by day)
   function setup() {
     const T = N.THREE;
     prepareSkyTextures();
+    nightTint = { value: new T.Vector3(1, 1, 1) };
     const g = new T.BufferGeometry();
     for (const [name, size] of [['position', 3], ['uv', 2], ['dfAlpha', 1]]) { const a = new T.BufferAttribute(new Float32Array(MAX * 2 * 6 * size), size); a.setUsage(T.DynamicDrawUsage); g.setAttribute(name, a); }
     g.boundingSphere = new T.Sphere(new T.Vector3(), Infinity);
-    const material = map => new T.ShaderMaterial({ name: 'DFAtmosphere', vertexShader: VERT, fragmentShader: FRAG, uniforms: { map: { value: N.material.plain(map, false) } },
+    const material = (map, tint) => new T.ShaderMaterial({ name: 'DFAtmosphere', vertexShader: VERT, fragmentShader: FRAG, uniforms: { map: { value: N.material.plain(map, false) }, dfTint: tint },
       transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide });
-    const smoke = new T.ShaderMaterial({ name: 'DFSmoke', vertexShader: VERT, fragmentShader: FRAG_SMOKE, uniforms: { map: { value: N.material.plain(SKY.mistTexture, false) } },
+    const smoke = new T.ShaderMaterial({ name: 'DFSmoke', vertexShader: VERT, fragmentShader: FRAG_SMOKE, uniforms: { map: { value: N.material.plain(SKY.mistTexture, false) }, dfTint: nightTint },
       transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide });
-    const mesh = new T.Mesh(g, [material(SKY.mistTexture), material(SKY.glowTexture), smoke]);
+    const mesh = new T.Mesh(g, [material(SKY.mistTexture, nightTint), material(SKY.glowTexture, { value: new T.Vector3(1, 1, 1) }), smoke]);
     mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 5500;
     batch = { geometry: g, mesh };
     N.scene.add(mesh);
@@ -1877,6 +1924,8 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
   function update(sky) {
     const g = batch.geometry, P = g.attributes.position.array, UV = g.attributes.uv.array, A = g.attributes.dfAlpha.array;
     const R = camera.right, Up = camera.up, B = camera.back, clock = SKY.clock;
+    const nt = Math.min(1, Math.max(0, (SKY.visual && SKY.visual.night) || 0));
+    nightTint.value.set(1 - 0.70 * nt, 1 - 0.66 * nt, 1 - 0.56 * nt);
     let n = 0;
     const quad = (x, y, z, hw, up, down, alpha) => {            // camera-facing quad around (x, y, z)
       const c = [[-hw, up, 0, 0], [hw, up, 1, 0], [hw, -down, 1, 1], [-hw, -down, 0, 1]];
@@ -2209,6 +2258,11 @@ void main() {
 //     colours for every weather preset (Steady rain a low grey, Amber dusk warm at the horizon). One triangle at the
 //     far plane, drawn after the opaque world and only where nothing else was drawn (depth test): no full-screen pass.
 //     It is the base for the night sky of step 2.0b (stars go here).
+//   - (M041, step 2.0b) at NIGHT: a deep blue sky, stars fixed to the sky (they stay put as the camera turns) and a
+//     moon low on the side its light comes from, with a halo; thin moonlit clouds pass in front. NOTE: at the game's
+//     lowest tilt (25°, lens shift 0.30) the top edge of the picture still looks about 3° BELOW the horizon, so the sky
+//     above the horizon — clouds, stars, moon — is not seen in play; only the horizon colour shows where the land falls
+//     away. (Checked with a test camera: DF_VIEW.SHIFT 1.4 and FOV 60°, the world hidden.)
 //   - the FAR HAZE: the world material mixes the land toward the sky's horizon colour with distance from the eye
 //     (dfFar, dfFarColor; 30-world-material.js), so the world never ends at an edge: it fades into the sky first.
 // Both come in with the perspective share DF_VIEW.k (0 at 35° and above: the picture is the one before M038).
@@ -2225,6 +2279,8 @@ void main() {
     drizzle:  { zenith: [0.45, 0.49, 0.52], horizon: [0.58, 0.62, 0.63], lit: [0.60, 0.63, 0.64], shade: [0.40, 0.43, 0.45], glow: [0.85, 0.86, 0.84], cover: 0.92, sun: 0.03 },
     rain:     { zenith: [0.36, 0.39, 0.41], horizon: [0.50, 0.53, 0.54], lit: [0.48, 0.50, 0.51], shade: [0.31, 0.33, 0.35], glow: [0.80, 0.82, 0.82], cover: 1.00, sun: 0.00 },
     dusk:     { zenith: [0.28, 0.31, 0.43], horizon: [0.82, 0.60, 0.42], lit: [0.94, 0.69, 0.48], shade: [0.40, 0.34, 0.40], glow: [1.00, 0.64, 0.34], cover: 0.42, sun: 0.55 },
+    // M041 (step 2.0b): night — a deep blue sky, a paler band at the horizon, thin moonlit clouds; the glow is the moon's halo
+    night:    { zenith: [0.035, 0.050, 0.095], horizon: [0.13, 0.16, 0.23], lit: [0.30, 0.33, 0.40], shade: [0.07, 0.08, 0.12], glow: [0.62, 0.68, 0.82], cover: 0.30, sun: 0.30 },
   };
   const KEYS = ['zenith', 'horizon', 'lit', 'shade', 'glow'];
   const now = { zenith: [0, 0, 0], horizon: [0, 0, 0], lit: [0, 0, 0], shade: [0, 0, 0], glow: [0, 0, 0], cover: 0, sun: 0, id: null };
@@ -2238,6 +2294,8 @@ void main() { vNdc = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
 uniform vec3 dfSkyR, dfSkyU, dfSkyB, dfSkyEye, dfSkySun;
 uniform vec3 dfZenith, dfHorizon, dfCloudLit, dfCloudShade, dfGlow;
 uniform vec4 dfSkyA;                          // cloud cover, sun glow strength, cloud drift x, z
+uniform vec4 dfSkyN;                          // M041: night 0..1, time (s), 0, 0
+uniform vec3 dfSkyMoon;                       // M041: toward the moon (low in the sky, on the side its light comes from)
 uniform sampler2D dfNoise;
 varying vec2 vNdc;
 void main() {
@@ -2246,11 +2304,28 @@ void main() {
   vec3 col = mix(dfHorizon, dfZenith, pow(smoothstep(0.0, 0.62, e), 0.8));
   float sd = max(dot(d, dfSkySun), 0.0);
   col += dfGlow * dfSkyA.y * (0.55 * pow(sd, 5.0) + 0.45 * pow(sd, 36.0)) * smoothstep(-0.08, 0.10, e);
+  float c = 0.0;
   if (e > 0.004 && dfSkyA.x > 0.0) {          // soft clouds on a plane 520 m up, thinning into the haze at the horizon
     vec2 q = (dfSkyEye.xz + d.xz * (520.0 / e)) * 0.00105 + dfSkyA.zw;
     float n = texture2D(dfNoise, q).r * 0.58 + texture2D(dfNoise, q * 2.37 + 0.31).r * 0.30 + texture2D(dfNoise, q * 5.3 + 0.77).r * 0.12;
-    float c = smoothstep(1.02 - dfSkyA.x - 0.16, 1.02 - dfSkyA.x + 0.30, n) * smoothstep(0.004, 0.16, e);
+    c = smoothstep(1.02 - dfSkyA.x - 0.16, 1.02 - dfSkyA.x + 0.30, n) * smoothstep(0.004, 0.16, e);
     float lit = clamp(smoothstep(0.30, 0.95, n) * 0.75 + 0.35 * sd, 0.0, 1.0);
+    if (dfSkyN.x > 0.0) {                       // stars and the moon sit behind the clouds: draw them first
+      // stars: one in about forty cells of a grid fixed to the sky (they stay put as the camera turns), each its own
+      // size, brightness and slow twinkle; fewer toward the hazy horizon
+      vec3 p = d * 150.0, cell = floor(p);
+      vec3 p3 = fract(cell * 0.1031); p3 += dot(p3, p3.zyx + 31.32); float h = fract((p3.x + p3.y) * p3.z);   // a hash without sin (GPUs differ there)
+      vec3 j = vec3(fract(h * 13.7), fract(h * 71.3), fract(h * 29.1)) * 0.6 + 0.2;
+      float star = step(0.974, h) * smoothstep(0.20 + 0.10 * fract(h * 5.1), 0.0, length(p - cell - j)) * (0.45 + 0.55 * fract(h * 91.7));
+      star *= (0.78 + 0.22 * sin(dfSkyN.y * (1.3 + 2.6 * fract(h * 7.3)) + h * 40.0)) * smoothstep(0.03, 0.24, e);
+      vec3 sky = col + vec3(0.80, 0.85, 1.00) * star;
+      // the moon: a pale disc with darker seas and a soft edge
+      float md = dot(d, dfSkyMoon);
+      float disc = smoothstep(0.99962, 0.99976, md);
+      float sea = texture2D(dfNoise, (d.xz - dfSkyMoon.xz) * 9.0 + 0.37).r;
+      sky = mix(sky, vec3(0.90, 0.91, 0.86) * (0.80 + 0.22 * smoothstep(0.35, 0.65, sea)), disc);
+      col = mix(col, sky, dfSkyN.x);
+    }
     col = mix(col, mix(dfCloudShade, dfCloudLit, lit), c * 0.9);
   }
   col = mix(col, dfHorizon, smoothstep(0.004, -0.03, e));     // below the horizon (past the world's end): the haze
@@ -2264,7 +2339,8 @@ void main() {
     g.boundingSphere = new T.Sphere(new T.Vector3(), Infinity);
     const v3 = () => ({ value: new T.Vector3() });
     U = { dfSkyR: v3(), dfSkyU: v3(), dfSkyB: v3(), dfSkyEye: v3(), dfSkySun: v3(), dfZenith: v3(), dfHorizon: v3(), dfCloudLit: v3(),
-      dfCloudShade: v3(), dfGlow: v3(), dfSkyA: { value: new T.Vector4() }, dfNoise: N.material.uniforms().dfNoise };
+      dfCloudShade: v3(), dfGlow: v3(), dfSkyA: { value: new T.Vector4() }, dfSkyN: { value: new T.Vector4() }, dfSkyMoon: v3(),
+      dfNoise: N.material.uniforms().dfNoise };
     const mat = new T.ShaderMaterial({ name: 'DFSky', vertexShader: VERT, fragmentShader: FRAG, uniforms: U,
       depthTest: true, depthWrite: false, depthFunc: T.LessEqualDepth, side: T.DoubleSide });
     mesh = new T.Mesh(g, mat);
@@ -2279,7 +2355,7 @@ void main() {
   function ease(dt) {
     const want = PAINT[SKY.id] || PAINT.highland;
     if (now.id === null || dt === null) { for (const k of KEYS) now[k] = want[k].slice(); now.cover = want.cover; now.sun = want.sun; now.id = SKY.id; return; }
-    const f = 1 - Math.exp(-Math.max(0, dt) * 2.65);
+    const f = 1 - Math.exp(-Math.max(0, dt) * (typeof skyEaseRate === 'function' ? skyEaseRate() : 2.65));   // M041: slow into and out of night
     for (const k of KEYS) for (let i = 0; i < 3; i++) now[k][i] += (want[k][i] - now[k][i]) * f;
     now.cover += (want.cover - now.cover) * f; now.sun += (want.sun - now.sun) * f;
   }
@@ -2306,7 +2382,13 @@ void main() {
     U.dfSkyU.value.set(Up[0] * sy, Up[1] * sy, Up[2] * sy);
     U.dfSkyB.value.set(Up[0] * sy * V.shift - B[0], Up[1] * sy * V.shift - B[1], Up[2] * sy * V.shift - B[2]);
     U.dfSkyEye.value.fromArray(V.eye);
-    U.dfSkySun.value.fromArray(look.sunDir);
+    // M041: at night the moon: low (14° up) on the side its light comes from; its halo is the sky's glow
+    const night = Math.min(1, Math.max(0, (SKY.visual && SKY.visual.night) || 0)), sdir = look.sunDir, sl = Math.hypot(sdir[0], sdir[2]) || 1;
+    const ce = Math.cos(0.245), se = Math.sin(0.245);
+    U.dfSkyMoon.value.set(sdir[0] / sl * ce, se, sdir[2] / sl * ce);
+    U.dfSkyN.value.set(night, t, 0, 0);
+    if (night > 0) U.dfSkySun.value.set(sdir[0] + (U.dfSkyMoon.value.x - sdir[0]) * night, sdir[1] + (se - sdir[1]) * night, sdir[2] + (U.dfSkyMoon.value.z - sdir[2]) * night).normalize();
+    else U.dfSkySun.value.fromArray(look.sunDir);
     U.dfZenith.value.fromArray(now.zenith); U.dfHorizon.value.fromArray(state.horizon);
     U.dfCloudLit.value.fromArray(now.lit); U.dfCloudShade.value.fromArray(now.shade); U.dfGlow.value.fromArray(now.glow);
     const wind = N.weather.wind, wl = Math.hypot(wind.x, wind.z) || 1;
@@ -4115,6 +4197,7 @@ const DF_ASSETS = (() => {
     U.dfViewOrigin.value.set(camera.x, camera.y, camera.z); U.dfViewBack.value.fromArray(camera.back);
     U.dfGradeA.value.set(g.exposure, g.contrast, g.pivot, g.saturation);
     U.dfGradeLow.value.fromArray(g.low); U.dfGradeHigh.value.fromArray(g.high); U.dfFloor.value.fromArray(g.floor);
+    U.dfNight.value.set(look.night || 0, 0, 0, 0);                  // M041 (step 2.0b): night (window glass glows)
     // Weather hook: ONE number, DF_NEXT.weather.wet (0 dry .. 1 soaked). Since M037 the rain sets it (72-rain.js).
     const wet = Math.min(1, Math.max(0, +N.weather.wet || 0)) * (N.weather.indoorDamp ?? 1);    // M037: less inside a house
     U.dfWet.value.set(wet, N.weather.darken, N.weather.sheen, 0);
