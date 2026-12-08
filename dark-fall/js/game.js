@@ -193,6 +193,94 @@ function tree(x,z,size=1){gardenTree(x,z,size,'Oak')}
 function lantern(x,z){SKY_LAMPS.push({x,z,y:groundY(x,z)+2.51,wall:false});cylinder(x,0,z,.12,2.45,'darkwood',7,.10);box(x,2.22,z,.33,.10,.33,'iron');box(x,2.32,z,.22,.37,.22,'light',1.15);box(x,2.69,z,.37,.06,.37,'iron');cylinder(x,2.75,z,.29,.20,'roof',4,0);shadows.push({x,z,rx:.25,rz:.25,alpha:.2});}
 function stall(x,z){for(let a of [-1,1])for(let b of [-1,1])box(x+a*1.27,0,z+b*.82,.12,2.25,.12,'wood');box(x,.2,z,2.5,.83,.72,'wood',.92,0,true);box(x,1.03,z,2.72,.09,.93,'darkwood');let a=V(x-1.45,2.13,z-1.02),b=V(x+1.45,2.13,z-1.02),c=V(x+1.45,2.13,z+1.02),d=V(x-1.45,2.13,z+1.02),e=V(x-1.45,2.77,z),f=V(x+1.45,2.77,z);quad(a,b,f,e,'cloth',1.5,.7,1.13);quad(e,f,c,d,'cloth',1.5,.7,.94);for(let i=0;i<7;i++)box(x-1.25+i*.41,1.97,z+1.02,.39,.17,.075,'cloth',i%2?.76:1.15);for(let i=-1;i<=1;i++)cylinder(x+i*.61,1.12,z,.18,.23,'brick',8,.12,1.1);shadows.push({x,z,rx:1.6,rz:1.02,alpha:.25})}
 function rock(x,z,r){let n=6,y=range(.25,.65)*r;for(let i=0;i<n;i++){let a=i*TAU/n,b=(i+1)*TAU/n,A=V(x+Math.cos(a)*r,0,z+Math.sin(a)*r),B=V(x+Math.cos(b)*r,0,z+Math.sin(b)*r),C=V(x+Math.cos(b)*r*.7,y,z+Math.sin(b)*r*.7),D=V(x+Math.cos(a)*r*.7,y,z+Math.sin(a)*r*.7);quad(B,A,D,C,'stone',1,1,range(.7,1.15));tri(D,V(x+.06,y+.23*r,z-.05),C,'stone',[[0,0],[.5,1],[1,0]],range(.85,1.1))}shadows.push({x,z,rx:r*1.2,rz:r*.85,alpha:.22})}
+// Dark Fall 3D — the camera's view (M038, step CAM-1): a tilt from 44° down to 25°, a perspective blend for the low
+// camera, and a slide of the view away from the party.
+//
+// M015's camera is orthographic: a centre (camera.x, y, z = the party plus the M023 lead), a turn (yaw), a tilt (pitch,
+// fixed at .76 rad = about 44° above the ground before M038) and a zoom (half the screen height in metres). Every pixel,
+// every tap and every cut-away test goes through basis(), project(), inViewBox() and roadProjection().
+//
+// Since M038 the tilt can go down to 25°. From 44° to 35° the camera stays orthographic (only the tilt changes). Below
+// 35° it blends into a perspective camera so that distance reads naturally: the field of view grows from 0 at 35° to
+// DF_VIEW.FOV at 25°, and the eye moves back so that things at the centre of the picture (the party) keep the size the
+// zoom gives them. Written in M015's own camera space (origin at the centre; right, up, back) with ONE extra number,
+// g = tan(fov / 2) / halfHeight:
+//
+//      clip = ( x / halfWidth, y / halfHeight, depth, w = 1 - g z )      x, y, z = right, up, back of (p - centre)
+//
+// so g = 0 is exactly M015's orthographic camera (every frame at 44° is the frame before M038), and the eye sits at
+// centre + back / g. With the perspective the picture also shifts down (a lens shift, s = DF_VIEW.shift, up to SHIFT
+// at 25°): clip y = y / halfHeight - s w, the party sits a little below the middle and the top of the picture reaches
+// toward the horizon (at 25°: about 3° below it, where the haze takes the land into the sky). The M015 renderers (renderer=legacy, the Canvas fall-back) stay orthographic at every tilt: only
+// the painted renderer (src/next) draws the perspective.
+//
+// Also here: DF_VIEW.pan — the two-finger slide of the view (src/game/13-camera-touch.js moves it; it eases back to the
+// party when the party moves), and the tilt the player chose (remembered in this browser, Menu → Camera).
+const DF_VIEW={
+ TOP:.76,                    // the M015 tilt (43.5°): the highest, and the default
+ MIN:25*Math.PI/180,         // the lowest tilt
+ PERSP:35*Math.PI/180,       // below this the perspective blends in
+ FOV:34*Math.PI/180,         // vertical field of view at the lowest tilt (modest: a 16:9 screen's width then spans about 57°)
+ SHIFT:.30,                  // lens shift at the lowest tilt: the centre (the party) sits 30 % of the half-height below the middle
+ NEAR:.6,                    // nearest distance drawn in front of the eye (m)
+ FAR:175,                    // perspective: how far beyond the centre the picture reaches at the lowest tilt (m, x zoom / 13.4)
+ k:0,fov:0,g:0,shift:0,dist:Infinity,eye:[0,0,0],zn:90,zf:-90,
+ pan:{x:0,z:0,hold:false},   // the slide of the view (world metres, added to the camera's centre)
+ tilt:.76,                   // the tilt the player chose (radians)
+ persp(){return this.g>0},
+};
+// Perspective is drawn by the painted renderer only (src/next); the M015 renderers are orthographic.
+function viewPerspectiveAllowed(){return typeof DF_NEXT!=='undefined'&&DF_NEXT.active&&!camera.plan}
+// After basis(): the perspective share for this tilt, and the numbers every test below uses.
+function viewUpdate(){
+ const V=DF_VIEW;let s=(V.PERSP-camera.pitch)/(V.PERSP-V.MIN);s=s<0?0:s>1?1:s;
+ const k=viewPerspectiveAllowed()?s*s*(3-2*s):0;V.k=k;
+ if(k<=0){V.g=0;V.fov=0;V.shift=0;V.dist=Infinity;V.zn=90;V.zf=-90;V.eye[0]=camera.x;V.eye[1]=camera.y;V.eye[2]=camera.z;return}
+ V.fov=k*V.FOV;V.shift=k*V.SHIFT;V.g=Math.tan(V.fov/2)/camera.halfHeight;V.dist=1/V.g;
+ const B=camera.back;V.eye[0]=camera.x+B[0]*V.dist;V.eye[1]=camera.y+B[1]*V.dist;V.eye[2]=camera.z+B[2]*V.dist;
+ V.zn=Math.min(90,V.dist-V.NEAR);V.zf=-(90+k*Math.max(0,V.FAR*Math.max(1,camera.zoom/13.4)-90));
+}
+// project() for the perspective camera: screen x, y (CSS pixels), the M015 depth (along back: bigger = nearer), and the
+// scale of a metre there relative to the centre of the picture. A point behind the eye lands far off the screen.
+function viewProject(p){
+ const R=camera.right,U=camera.up,B=camera.back,a=p[0]-camera.x,b=p[1]-camera.y,c=p[2]-camera.z;
+ const x=a*R[0]+b*R[1]+c*R[2],y=a*U[0]+b*U[1]+c*U[2],z=a*B[0]+b*B[1]+c*B[2];
+ const w=Math.max(.02,1-DF_VIEW.g*z);
+ return [W/2+x/w*W/(2*camera.halfWidth),H/2-(y/(w*camera.halfHeight)-DF_VIEW.shift)*H/2,z,1/w]
+}
+// inViewBox() for the perspective camera: a box (centre, half extents) against the four sides of the view, the near
+// plane and the far plane; `pad` metres of slack, as in M015.
+function viewInBox(g,pad){
+ const V=DF_VIEW,R=camera.right,U=camera.up,B=camera.back,ex=g.extent;
+ const a=g.center[0]-camera.x,b=g.center[1]-camera.y,c=g.center[2]-camera.z;
+ const z=a*B[0]+b*B[1]+c*B[2],rb=Math.abs(B[0])*ex[0]+Math.abs(B[1])*ex[1]+Math.abs(B[2])*ex[2];
+ if(z-rb>V.zn+pad||z+rb<V.zf-pad)return false;
+ const side=(P,half,s)=>{const q=half*V.g,n0=s*P[0]+q*B[0],n1=s*P[1]+q*B[1],n2=s*P[2]+q*B[2];
+  const f=s*(a*P[0]+b*P[1]+c*P[2])+q*z-half,r=Math.abs(n0)*ex[0]+Math.abs(n1)*ex[1]+Math.abs(n2)*ex[2];
+  return f-r<=pad*Math.sqrt(1+q*q)};
+ return side(R,camera.halfWidth,1)&&side(R,camera.halfWidth,-1)&&side(U,camera.halfHeight*(1+V.shift),1)&&side(U,camera.halfHeight*(1-V.shift),-1)
+}
+// Where the ray through a point of the screen (u, v: -1..1, as in clip space) meets the level `h`. Returns the point
+// and its depth z along back; a ray that never comes down to h (or only behind the eye) stops at the far plane (or the
+// near plane). `zf` (optional) stops it nearer than the far plane. Exact for the orthographic camera too (g = 0).
+function viewRayAt(u,v,h,zf){
+ const V=DF_VIEW,R=camera.right,U=camera.up,B=camera.back,X=u*camera.halfWidth,Y=(v+V.shift)*camera.halfHeight;
+ const a=R[1]*X+U[1]*Y,den=B[1]-V.g*a,stop=zf===undefined?V.zf:Math.max(V.zf,zf);
+ let z=den>1e-4?(h-camera.y-a)/den:-Infinity;
+ if(!(z>=stop))z=stop;if(z>V.zn)z=V.zn;
+ const w=1-V.g*z;
+ return [camera.x+(R[0]*X+U[0]*Y)*w+B[0]*z,camera.y+a*w+B[1]*z,camera.z+(R[2]*X+U[2]*Y)*w+B[2]*z,z]
+}
+// The ground the view covers (between levels h0 and h1, cut at zf): a centre (x, z) and a radius that holds it all.
+// For the orthographic camera the M015 answers are used where the code had them (see the callers).
+function viewGroundCircle(h0,h1,zf){
+ let pts=[];for(const u of [-1,1])for(const v of [-1,1])for(const h of [h0,h1])pts.push(viewRayAt(u,v,h,zf));
+ let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[2]);z1=Math.max(z1,p[2])}
+ const cx=(x0+x1)/2,cz=(z0+z1)/2;let r=0;for(const p of pts)r=Math.max(r,Math.hypot(p[0]-cx,p[2]-cz));
+ return {x:cx,z:cz,r,points:pts}
+}
+// Distance from the eye (perspective) — used to choose levels of detail. Orthographic: Infinity (not used).
+function viewEyeDistance(x,y,z){return DF_VIEW.g>0?Math.hypot(x-DF_VIEW.eye[0],y-DF_VIEW.eye[1],z-DF_VIEW.eye[2]):Infinity}
 // 3D004: Royal Haven continuous-world district. 2× horizontal architecture and street layout.
 // x,z measured in shared world units; all buildings are on the SAME plane.
 // Future regions can extend world bounds and add terrain chunks without moving the town.
@@ -20102,6 +20190,7 @@ function makeViewTree(items){
  node.left=makeViewTree(sorted.slice(0,m));node.right=makeViewTree(sorted.slice(m));return node
 }
 function inViewBox(g,pad){
+ if(DF_VIEW.g>0)return viewInBox(g,pad); // M038: the perspective camera of the low tilt (src/engine/03-camera-view.js)
  let x=g.center[0]-camera.x,y=g.center[1]-camera.y,z=g.center[2]-camera.z,r=camera.right,u=camera.up,ex=g.extent;
  let rr=Math.abs(r[0])*ex[0]+Math.abs(r[1])*ex[1]+Math.abs(r[2])*ex[2],ru=Math.abs(u[0])*ex[0]+Math.abs(u[1])*ex[1]+Math.abs(u[2])*ex[2];
  return Math.abs(x*r[0]+y*r[1]+z*r[2])<=camera.halfWidth+rr+pad&&Math.abs(x*u[0]+y*u[1]+z*u[2])<=camera.halfHeight+ru+pad
@@ -20134,9 +20223,9 @@ function visibleChunks(){
  let counter={nodes:0,items:0},scene=keepActive()?1:0,out=queryViewTree(WORLD_VIEW_TREES[scene],1.5,g=>inViewBox(g,1.5),counter);
  PERF_STATS.chunkTests=counter.items;PERF_STATS.chunkNodes=counter.nodes;visibleChunkCount=out.length;return out
 }
-function basis(){camera.right=[Math.cos(camera.yaw),0,-Math.sin(camera.yaw)];camera.back=[Math.sin(camera.yaw)*Math.cos(camera.pitch),Math.sin(camera.pitch),Math.cos(camera.yaw)*Math.cos(camera.pitch)];camera.up=norm(cross(camera.back,camera.right));camera.halfHeight=camera.zoom;camera.halfWidth=camera.zoom*camera.aspect}
+function basis(){camera.right=[Math.cos(camera.yaw),0,-Math.sin(camera.yaw)];camera.back=[Math.sin(camera.yaw)*Math.cos(camera.pitch),Math.sin(camera.pitch),Math.cos(camera.yaw)*Math.cos(camera.pitch)];camera.up=norm(cross(camera.back,camera.right));camera.halfHeight=camera.zoom;camera.halfWidth=camera.zoom*camera.aspect;viewUpdate()}
 function rel(p){return sub(p,[camera.x,camera.y,camera.z])}
-function project(p){let r=rel(p);return [W/2+dot(r,camera.right)*W/(2*camera.halfWidth),H/2-dot(r,camera.up)*H/(2*camera.halfHeight),dot(r,camera.back)]}
+function project(p){if(DF_VIEW.g>0)return viewProject(p);let r=rel(p);return [W/2+dot(r,camera.right)*W/(2*camera.halfWidth),H/2-dot(r,camera.up)*H/(2*camera.halfHeight),dot(r,camera.back)]}
 function onScreen(x,z,pad=0){let a=project(V(x,groundY(x,z),z));return a[0]>-pad&&a[0]<W+pad&&a[1]>-pad&&a[1]<H+pad}
 const SOLID_INDEX=new Map(),SOLID_CELL=4;
 function indexSolids(){SOLID_INDEX.clear();for(let s of solids){s.fastCos=Math.cos(s.angle);s.fastSin=Math.sin(s.angle);let w=Math.abs(Math.cos(s.angle))*s.w+Math.abs(Math.sin(s.angle))*s.d+1,d=Math.abs(Math.sin(s.angle))*s.w+Math.abs(Math.cos(s.angle))*s.d+1;for(let ix=Math.floor((s.x-w)/SOLID_CELL);ix<=Math.floor((s.x+w)/SOLID_CELL);ix++)for(let iz=Math.floor((s.z-d)/SOLID_CELL);iz<=Math.floor((s.z+d)/SOLID_CELL);iz++){let k=ix+','+iz;if(!SOLID_INDEX.has(k))SOLID_INDEX.set(k,[]);SOLID_INDEX.get(k).push(s)}}}
@@ -20524,7 +20613,8 @@ function directoryPanel(){if(keepActive()){keepPlaces();return}let travelPlaces=
  for(let [key,label]of groups){let rows=travelPlaces.filter(l=>l.category===key);if(!rows.length)continue;html+='<h3>'+label+'</h3><div class="places">'+rows.map(l=>'<button data-place="'+l.id+'"><span>'+l.name+'</span><small>'+(l.gallery?(l.gallery.subterranean?'Crypt · '+Math.abs(l.gallery.height).toFixed(1)+' m below ground':'Level '+l.gallery.number+' · '+l.gallery.height.toFixed(1)+' m above ground')+' · '+Math.round(l.gallery.area)+' m²':l.building?l.building.w.toFixed(1)+' × '+l.building.d.toFixed(1)+' m · '+l.building.rooms.length+' room'+(l.building.rooms.length===1?'':'s') :l.room?Math.round(l.room.w*l.room.d)+' m² · ground-floor room':l.stall?l.stall.w.toFixed(1)+' × '+l.stall.d.toFixed(1)+' m · open-front pavilion':['ridge','pass','hamlet','mine'].includes(l.category)?'Elevation '+groundY(l.x,l.z).toFixed(1)+' m · walkable terrain':'Walkable ground')+'</small></button>').join('')+'</div>';}
  html+='<button id="cancelWalk">Cancel route</button><button id="close">Resume</button>';openModal(html);$('zoneMenuLink').onclick=zonePanel;for(let b of $('panel').querySelectorAll('[data-journey]'))b.onclick=()=>{closeModal();if(followRoadJourney(b.dataset.journey))toast('Following the road east')};for(let b of $('panel').querySelectorAll('[data-place]'))b.onclick=()=>{let l=travelPlaces.find(v=>v.id===b.dataset.place);if(l){closeModal();if(setDestination(l,l.name))toast('Walking to '+l.name)}};$('cancelWalk').onclick=()=>{cancelRoute('Route cancelled');closeModal()};$('close').onclick=closeModal}
 function locationLabel(){let p=player();if(p.level==="keep-floor-1"&&!getGallery(p.level).rooms.some(r=>r.id?.startsWith('m011-')&&p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1))return "Stronghold interior · Level 1 · Garrison";if(p.level){let g=getGallery(p.level),room=g.rooms?.find(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1);return (room?room.name:g.name)+(g.subterranean?' · Royal crypt':' · Level '+g.number)}if(p.stair)return getGallery(p.stair).subterranean?(p.stair==='crypt-service-stair'?'North court · Service stairs':'Royal Chapel · Crypt stairs'):getGallery(p.stair).building.name+' · Stairs to level '+getGallery(p.stair).number;let b=insideBuilding(p.x,p.z),r=insideRoom(b,p.x,p.z),stall=insideStall(p.x,p.z);let ham=insideHamlet(p.x,p.z);return ham?ham.name+' · '+hamletRoom(ham,p.x,p.z):b?b.name+(r?' · '+r.name:''):stall?stall.name+' · market pavilion':groundDistrict(p.x,p.z)}
-function roadProjection(e,y=0){let sx=(e.clientX-W/2)*2*camera.halfWidth/W,sy=(H/2-e.clientY)*2*camera.halfHeight/H,r=mul(camera.right,sx),forward=[Math.sin(camera.yaw),0,Math.cos(camera.yaw)],v=add(r,mul(forward,((y-camera.y)*Math.cos(camera.pitch)-sy)/Math.sin(camera.pitch)));return {x:camera.x+v[0],z:camera.z+v[2]}}
+function roadProjection(e,y=0){if(DF_VIEW.g>0){let q=viewRayAt((e.clientX-W/2)/(W/2),(H/2-e.clientY)/(H/2),y);return {x:q[0],z:q[2]}} // M038: the ray of the perspective camera
+ let sx=(e.clientX-W/2)*2*camera.halfWidth/W,sy=(H/2-e.clientY)*2*camera.halfHeight/H,r=mul(camera.right,sx),forward=[Math.sin(camera.yaw),0,Math.cos(camera.yaw)],v=add(r,mul(forward,((y-camera.y)*Math.cos(camera.pitch)-sy)/Math.sin(camera.pitch)));return {x:camera.x+v[0],z:camera.z+v[2]}}
 function terrainProjection(e){
  let p=roadProjection(e,0),hMax=64; // heightfield only; existing upper floors use their own hit testing
  if(p.z>=-108&&camera.z>=-112&&(p.x<=114||p.z>22&&camera.z>22))return {...p,y:groundY(p.x,p.z)};
@@ -20986,9 +21076,9 @@ function drawMapLandmarks(){
  ctx.restore()
 }
 
-function drawOverlay(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);if(strategicPlan())drawStrategicMap();else paintSkyOverlay(ctx);drawTownOverlay();drawCampaignMarker();let p=player(),a=project(V(p.x,(p.y||0)+.035,p.z));ctx.save();ctx.strokeStyle='#d7b675';ctx.lineWidth=1.7;let r=H/(camera.halfHeight*2)*.49;ctx.beginPath();ctx.ellipse(a[0],a[1],strategicPlan()?4.2:r,strategicPlan()?4.2:r*Math.sin(camera.pitch),0,0,TAU);if(strategicPlan()){ctx.fillStyle='#e1c990';ctx.fill()}ctx.stroke();ctx.restore();
- for(let e of enemy){if(!alive(e))continue;let q=project(V(e.x,groundY(e.x,e.z),e.z)),height=(e.def.height+(e.def.flight?1.2:0))*H/(2*camera.halfHeight),y=q[1]-height-10;if(q[0]<-60||q[0]>W+60||y<-30||y>H+30)continue;let b=e.def.boss?94:43;ctx.fillStyle='#1e1915e8';ctx.fillRect(q[0]-b/2,y,b,5);ctx.fillStyle=e.kind==='castellan'&&e.enraged?'#d18f55':'#ae5843';ctx.fillRect(q[0]-b/2+1,y+1,(b-2)*e.hp/e.max,3);ctx.font=(e.def.boss?'bold 12px':'10px')+' Georgia';ctx.textAlign='center';ctx.fillStyle=e===focus?'#ffe2a7':'#e4d8bd';ctx.shadowColor='#10100d';ctx.shadowBlur=4;ctx.fillText(campaignEnemyName(e),q[0],y-4);ctx.shadowBlur=0;if(e.wind){let a=project(V(e.wind.x,.04,e.wind.z));let rr=e.wind.r*H/(camera.halfHeight*2);ctx.fillStyle='#b94f3344';ctx.strokeStyle='#f7b16b';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a[0],a[1],rr,rr*Math.sin(camera.pitch),0,0,TAU);ctx.fill();ctx.stroke()}}
- for(let s of shots){let q=project(V(s.x,s.y,s.z)),col=s.kind==='ice'?'#aee6ff':s.kind==='fire'?'#f7a44c':'#ad96ed';let rr=clamp(H/(camera.halfHeight*2)*.13,3,8);ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(q[0],q[1],rr,0,TAU);ctx.fill();ctx.shadowBlur=0;}
+function drawOverlay(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);if(strategicPlan())drawStrategicMap();else paintSkyOverlay(ctx);drawTownOverlay();drawCampaignMarker();let p=player(),a=project(V(p.x,(p.y||0)+.035,p.z));ctx.save();ctx.strokeStyle='#d7b675';ctx.lineWidth=1.7;let r=H/(camera.halfHeight*2)*.49*(a[3]||1);ctx.beginPath();ctx.ellipse(a[0],a[1],strategicPlan()?4.2:r,strategicPlan()?4.2:r*Math.sin(camera.pitch),0,0,TAU);if(strategicPlan()){ctx.fillStyle='#e1c990';ctx.fill()}ctx.stroke();ctx.restore();
+ for(let e of enemy){if(!alive(e))continue;let q=project(V(e.x,groundY(e.x,e.z),e.z)),height=(e.def.height+(e.def.flight?1.2:0))*H/(2*camera.halfHeight)*(q[3]||1),y=q[1]-height-10;if(q[0]<-60||q[0]>W+60||y<-30||y>H+30)continue;let b=e.def.boss?94:43;ctx.fillStyle='#1e1915e8';ctx.fillRect(q[0]-b/2,y,b,5);ctx.fillStyle=e.kind==='castellan'&&e.enraged?'#d18f55':'#ae5843';ctx.fillRect(q[0]-b/2+1,y+1,(b-2)*e.hp/e.max,3);ctx.font=(e.def.boss?'bold 12px':'10px')+' Georgia';ctx.textAlign='center';ctx.fillStyle=e===focus?'#ffe2a7':'#e4d8bd';ctx.shadowColor='#10100d';ctx.shadowBlur=4;ctx.fillText(campaignEnemyName(e),q[0],y-4);ctx.shadowBlur=0;if(e.wind){let a=project(V(e.wind.x,.04,e.wind.z));let rr=e.wind.r*H/(camera.halfHeight*2)*(a[3]||1);ctx.fillStyle='#b94f3344';ctx.strokeStyle='#f7b16b';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a[0],a[1],rr,rr*Math.sin(camera.pitch),0,0,TAU);ctx.fill();ctx.stroke()}}
+ for(let s of shots){let q=project(V(s.x,s.y,s.z)),col=s.kind==='ice'?'#aee6ff':s.kind==='fire'?'#f7a44c':'#ad96ed';let rr=clamp(H/(camera.halfHeight*2)*.13*(q[3]||1),3,8);ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(q[0],q[1],rr,0,TAU);ctx.fill();ctx.shadowBlur=0;}
  for(let e of effects){let q=project(V(e.x,e.y||0,e.z));ctx.globalAlpha=clamp((e.until-now)*2.8,0,1);ctx.fillStyle=e.colour;ctx.strokeStyle=e.colour;if(e.ring){let r=9+(1-clamp((e.until-now)*2,0,1))*26;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(q[0],q[1],r,r*.58,0,0,TAU);ctx.stroke()}else{ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.shadowColor='#14170f';ctx.shadowBlur=3;ctx.fillText(e.text,q[0],q[1]-(1-(e.until-now))*20);ctx.shadowBlur=0}ctx.globalAlpha=1}
  if(!party.some(alive)){ctx.fillStyle='#152017d9';ctx.fillRect(W/2-135,H/2-50,270,100);ctx.fillStyle='#e6cba2';ctx.font='bold 20px Georgia';ctx.textAlign='center';ctx.fillText('The party has fallen',W/2,H/2-10);ctx.font='13px system-ui';ctx.fillText(CAMPAIGN.play==='idle'?'Menu → Combat tests':'Menu → Journal · rally party',W/2,H/2+19)}
 }
@@ -21042,7 +21132,7 @@ function zoom(d){camera.targetZoom=camera.plan?clamp(camera.targetZoom*(d>0?1.20
 function dodge(){let p=player();if(!alive(p)||p.stun>now)return;let f=p.face;if(Math.hypot(...f)<.1)f=[0,0,1];for(let i=0;i<7;i++)move(p,f[0]*.22,f[2]*.22,.26);p.inv=now+.45;effects.push({x:p.x,z:p.z,y:.05,ring:true,colour:'#d3c6a3',until:now+.2})}
 function heal(){let p=player();if(alive(p)){p.hp=Math.min(p.max,p.hp+45);toast('Test potion · +45 HP')}}
 function focusNext(){let es=enemy.filter(alive).filter(e=>dist(e,player())<15).sort((a,b)=>dist(a,player())-dist(b,player()));if(!es.length){focus=null;return}focus=es[(es.indexOf(focus)+1)%es.length];toast('Focus · '+campaignEnemyName(focus))}
-$('rotL').onclick=()=>{if(!camera.plan)camera.targetYaw-=Math.PI/4};$('rotR').onclick=()=>{if(!camera.plan)camera.targetYaw+=Math.PI/4};$('zoomOut').onclick=()=>zoom(1.5);$('zoomIn').onclick=()=>zoom(-1.5);$('resetCam').onclick=()=>{if(camera.plan){mapFocus('world')}else{camera.targetYaw=.38;camera.targetPitch=.76;camera.targetZoom=W<H?12.0:13.4}};$('plan').onclick=()=>{setMenu(false);togglePlan();refreshHudUI()};$('mapExit').onclick=()=>{if(camera.plan)togglePlan();refreshHudUI()};$('mapScope').onclick=()=>mapFocus(mapScope==='world'?'plains':mapScope==='plains'?'wildwood':'world');$('mapPlaces').onclick=directoryPanel;$('mapZoomOut').onclick=()=>zoom(1.5);$('mapZoomIn').onclick=()=>zoom(-1.5);$('menuToggle').onclick=()=>{setMenu(!HUD_UI.menu)};$('interface').onclick=interfacePanel;$('combatToggle').onclick=()=>{HUD_UI.peek=!HUD_UI.peek;refreshHudUI()};$('places').onclick=directoryPanel;$('journal').onclick=campaignPanel;$('cancelRoute').onclick=()=>{CAMPAIGN.guided=false;cancelRoute('Route cancelled')};$('help').onclick=helpPanel;$('sky').onclick=skyPanel;$('mode').onclick=testPanel;$('skill').onclick=()=>useSkill();$('potion').onclick=heal;$('dodge').onclick=dodge;$('interact').onclick=focusNext;$('defend').onclick=()=>{guardHeld=!guardHeld;player().guardAt=now;if(player().role!=='fighter'){guardHeld=false;toast('Guard belongs to the Fighter')}};
+$('rotL').onclick=()=>{if(!camera.plan)camera.targetYaw-=Math.PI/4};$('rotR').onclick=()=>{if(!camera.plan)camera.targetYaw+=Math.PI/4};$('zoomOut').onclick=()=>zoom(1.5);$('zoomIn').onclick=()=>zoom(-1.5);$('resetCam').onclick=()=>{if(camera.plan){mapFocus('world')}else{camera.targetYaw=.38;camera.targetPitch=.76;camera.targetZoom=W<H?12.0:13.4;DF_TOUCH.panReset()}};$('plan').onclick=()=>{setMenu(false);togglePlan();refreshHudUI()};$('mapExit').onclick=()=>{if(camera.plan)togglePlan();refreshHudUI()};$('mapScope').onclick=()=>mapFocus(mapScope==='world'?'plains':mapScope==='plains'?'wildwood':'world');$('mapPlaces').onclick=directoryPanel;$('mapZoomOut').onclick=()=>zoom(1.5);$('mapZoomIn').onclick=()=>zoom(-1.5);$('menuToggle').onclick=()=>{setMenu(!HUD_UI.menu)};$('interface').onclick=interfacePanel;$('combatToggle').onclick=()=>{HUD_UI.peek=!HUD_UI.peek;refreshHudUI()};$('places').onclick=directoryPanel;$('journal').onclick=campaignPanel;$('cancelRoute').onclick=()=>{CAMPAIGN.guided=false;cancelRoute('Route cancelled')};$('help').onclick=helpPanel;$('sky').onclick=skyPanel;$('mode').onclick=testPanel;$('skill').onclick=()=>useSkill();$('potion').onclick=heal;$('dodge').onclick=dodge;$('interact').onclick=focusNext;$('defend').onclick=()=>{guardHeld=!guardHeld;player().guardAt=now;if(player().role!=='fighter'){guardHeld=false;toast('Guard belongs to the Fighter')}};
 $('attack').onpointerdown=e=>{e.preventDefault();attackHeld=true;attack();try{$('attack').setPointerCapture(e.pointerId)}catch(_){}};
 for(let e of ['pointerup','pointercancel','lostpointercapture'])$('attack').addEventListener(e,()=>attackHeld=false);
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(modalOpen){if(k==='escape')closeModal();return}if(k==='escape'&&HUD_UI.menu){setMenu(false);return}if(k==='o'&&!e.repeat){setMenu(!HUD_UI.menu);return}if([' ','tab','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='t'){let next=HUD_PREFS.speed==='fast'?'normal':'fast';setHudPref('speed',next);toast('Exploration speed · '+(next==='fast'?'150%':'100%'));return}if(k==='1'||k==='2'||k==='3')choose(+k-1);if(k==='f')useSkill();if(k==='r')dodge();if(k==='h')heal();if(k==='tab')focusNext();if(k==='+'||k==='=')zoom(-1);if(k==='-')zoom(1);if(k==='escape')cancelRoute('Route cancelled');if(k==='m'){setMenu(false);togglePlan();refreshHudUI()};if(k==='g')directoryPanel();if(k==='b')skyPanel();if(k==='shift')player().guardAt=now});
@@ -21050,10 +21140,12 @@ window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addE
 let joyId=null;function jupdate(e){let b=$('joystick').getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,r=b.width*.34,n=Math.hypot(x,y);joy.x=x/Math.max(r,n);joy.y=y/Math.max(r,n);$('stick').style.transform='translate('+joy.x*r+'px,'+joy.y*r+'px)'}
 $('joystick').onpointerdown=e=>{e.preventDefault();joyId=e.pointerId;$('joystick').setPointerCapture(joyId);jupdate(e)};$('joystick').onpointermove=e=>{if(e.pointerId===joyId)jupdate(e)};for(let ev of ['pointerup','pointercancel','lostpointercapture'])$('joystick').addEventListener(ev,e=>{if(e.pointerId===joyId){joyId=null;joy.x=joy.y=0;$('stick').style.transform=''}});
 let drag=null;
-$('stage').addEventListener('pointerdown',e=>{if(modalOpen)return;if(HUD_UI.menu){setMenu(false);return}drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};try{$('stage').setPointerCapture(e.pointerId)}catch(_){}});
-$('stage').addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>7)drag.moved=true;if(drag.moved){if(camera.plan){camera.planX=clamp(camera.planX-dx*2*camera.halfWidth/W,keepActive()?KEEP.x-KEEP.w/2:WORLD.minX,keepActive()?KEEP.x+KEEP.w/2:WORLD.maxX);camera.planZ=clamp(camera.planZ-dy*2*camera.halfHeight/H/Math.sin(camera.pitch),keepActive()?KEEP.z-KEEP.d/2:WORLD.minZ,keepActive()?KEEP.z+KEEP.d/2:WORLD.maxZ)}else camera.targetYaw-=dx*.012;}drag.x=e.clientX;drag.y=e.clientY});
-$('stage').addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.moved){let best=enemy.filter(alive).map(t=>{let p=project(V(t.x,0,t.z)),h=t.def.height*H/(2*camera.halfHeight);return {t,d:Math.hypot(e.clientX-p[0],e.clientY-p[1]+h*.48)}}).sort((a,b)=>a.d-b.d)[0];if(best&&best.d<35){focus=best.t;attack(player(),focus)}else{let pt=terrainProjection(e);if(keepActive()){let g=keepLevel();if(player().stair){toast('Finish the staircase before choosing a floor destination');drag=null;return}pt=gallerySnap(g,roadProjection(e,g.height));setDestination(pt,g.name);drag=null;return}if(!camera.plan&&player().level){let g=getGallery(player().level),up=roadProjection(e,g.height);if(g.subterranean||up.x>=g.x0-.75&&up.x<=g.x1+.75&&up.z>=g.z0-.75&&up.z<=g.z1+.75)pt=gallerySnap(g,up)}if(pt.x>=WORLD.minX&&pt.x<=WORLD.maxX&&pt.z>=WORLD.minZ&&pt.z<=WORLD.maxZ){let b=insideBuilding(pt.x,pt.z)||insideStall(pt.x,pt.z);setDestination(pt,pt.level?getGallery(pt.level).name:b?b.name:'Selected ground')}}}drag=null});
-$('stage').addEventListener('pointercancel',()=>drag=null);$('stage').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.sign(e.deltaY)*.9)},{passive:false});
+// M038: the game view's pointers are read by src/game/13-camera-touch.js (one finger turns and tilts, two zoom or slide
+// the view); a tap and the map's one-finger pan are M015's own, below.
+function stagePlanDrag(dx,dy){camera.planX=clamp(camera.planX-dx*2*camera.halfWidth/W,keepActive()?KEEP.x-KEEP.w/2:WORLD.minX,keepActive()?KEEP.x+KEEP.w/2:WORLD.maxX);camera.planZ=clamp(camera.planZ-dy*2*camera.halfHeight/H/Math.sin(camera.pitch),keepActive()?KEEP.z-KEEP.d/2:WORLD.minZ,keepActive()?KEEP.z+KEEP.d/2:WORLD.maxZ)}
+function stageTap(e){let best=enemy.filter(alive).map(t=>{let p=project(V(t.x,0,t.z)),h=t.def.height*H/(2*camera.halfHeight)*(p[3]||1);return {t,d:Math.hypot(e.clientX-p[0],e.clientY-p[1]+h*.48)}}).sort((a,b)=>a.d-b.d)[0];if(best&&best.d<35){focus=best.t;attack(player(),focus)}else{let pt=terrainProjection(e);if(keepActive()){let g=keepLevel();if(player().stair){toast('Finish the staircase before choosing a floor destination');return}pt=gallerySnap(g,roadProjection(e,g.height));setDestination(pt,g.name);return}if(!camera.plan&&player().level){let g=getGallery(player().level),up=roadProjection(e,g.height);if(g.subterranean||up.x>=g.x0-.75&&up.x<=g.x1+.75&&up.z>=g.z0-.75&&up.z<=g.z1+.75)pt=gallerySnap(g,up)}if(pt.x>=WORLD.minX&&pt.x<=WORLD.maxX&&pt.z>=WORLD.minZ&&pt.z<=WORLD.maxZ){let b=insideBuilding(pt.x,pt.z)||insideStall(pt.x,pt.z);setDestination(pt,pt.level?getGallery(pt.level).name:b?b.name:'Selected ground')}}}
+$('stage').addEventListener('pointerdown',e=>DF_TOUCH.down(e));$('stage').addEventListener('pointermove',e=>DF_TOUCH.move(e));$('stage').addEventListener('pointerup',e=>DF_TOUCH.up(e));
+$('stage').addEventListener('pointercancel',e=>DF_TOUCH.cancel(e));$('stage').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.sign(e.deltaY)*.9)},{passive:false});
 let last=0,frameAccum=0,count=0,lastDraw=-1000;
 function loop(t){let wall=last?Math.max(0,(t-last)/1000):0,dt=Math.min(wall,.05);if(last)profileFrame(wall*1000,t);last=t;tickSky(dt);if(!paused){let remain=Math.min(wall,.10);while(remain>1e-5){let step=Math.min(.033,remain);tick(step);remain-=step}}frameAccum+=wall;if(frameAccum>=.8){fps=count/frameAccum;frameAccum=count=0}if((!paused&&(gl||t-lastDraw>=50))||(paused&&t-lastDraw>250)){count++;spriteList=[...party.map(heroSprite),...enemy.map(enemySprite).filter(Boolean)];spriteList.sort((a,b)=>dot(rel(V(a.x,a.y||0,a.z)),camera.back)-dot(rel(V(b.x,b.y||0,b.z)),camera.back));if(!strategicPlan()){if(gl)renderGPU();else renderFallback()}drawOverlay();lastDraw=t}if(t-lastHUD>240){updateHUD();lastHUD=t}requestAnimationFrame(loop)}
 let verification={};
@@ -21145,14 +21237,16 @@ const DF_SCREEN=(()=>{
 // step back does not jerk the view. DF_CAMERA_LEAD.share = how far ahead, as a share of the screen height when the
 // leader faces up the screen (0 = centred, as before M022). It scales with zoom and is off in the plan map.
 const DF_CAMERA_LEAD={share:0.07,ease:2.2,v:[0,0]};
+// M038: the camera's per-frame work of src/game/13-camera-touch.js runs here too (the tilt it should take, the slide of
+// the view): the slide is added to the lead (0 unless the player has slid the view with two fingers).
 function cameraLeadOffset(dt,p){
- const L=DF_CAMERA_LEAD;
- if(camera.plan||!L.share||!p){L.v=[0,0];return L.v}
+ const L=DF_CAMERA_LEAD,P=DF_TOUCH.tick(dt,p);
+ if(camera.plan||!L.share||!p){L.v=[0,0];return !camera.plan&&(P.x||P.z)?[P.x,P.z]:L.v}
  let f=p.face||[0,0,0],n=Math.hypot(f[0],f[2]);
  let s=Math.max(.2,Math.sin(camera.pitch||.8)),d=L.share*2*camera.zoom/s;
  let tx=n>1e-4?f[0]/n*d:0,tz=n>1e-4?f[2]/n*d:0,k=1-Math.exp(-(dt||0)*L.ease);
  L.v=[L.v[0]+(tx-L.v[0])*k,L.v[1]+(tz-L.v[1])*k];
- return L.v;
+ return P.x||P.z?[L.v[0]+P.x,L.v[1]+P.z]:L.v;
 }
 // M029: a performance readout that can be switched on from the Menu (Development → Performance readout), on the phone
 // too. A small panel in the top-left corner: frames per second over the last two seconds and the slowest frame in them,
@@ -21199,6 +21293,129 @@ const DF_PERF=(()=>{
  function boot(){mountButton();set(on);requestAnimationFrame(frame)}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
  return {get on(){return on},set,marks,times};
+})();
+// M038 (step CAM-1): the camera under the fingers — Mark's spec — and the tilt he chooses.
+//
+//   one finger, drag      left / right turns the camera round the party (as before M038); up / down tilts it lower or
+//                         higher, from 44° down to 25° (drag up = lower). A short tap still walks or attacks (M015).
+//   two fingers, one held still while the other slides up / down
+//                         zooms (slide up = in, down = out), within the game's zoom range; a normal pinch zooms too.
+//   two fingers dragged together
+//                         slides the view across the map, away from the party, up to a sensible distance; the view
+//                         eases back to the party as soon as the party moves (and with Reset view).
+// On a PC: dragging with the mouse turns and tilts, the right (or middle) button drag slides the view, the wheel zooms
+// (as before), Page Up / Page Down tilt. In the map (plan view) one finger pans the map as in M015, two fingers zoom.
+// Turn, tilt, zoom and slide are eased like the M015 turn and zoom.
+//
+// The tilt the player chose (DF_VIEW.tilt) is also the slider in Menu → Camera, and it is remembered in this browser
+// (its own key, darkfall-camera-v1: not a game save). Every frame the camera's target tilt is that tilt — raised, if
+// the ground between the party and the eye would hide the party (a hill behind it, the Wildwood's border bank): the
+// camera rises over it like a third-person camera and sinks back when it has passed. Default: 44° (M015's .76 rad).
+const DF_TOUCH=(()=>{
+ const V=DF_VIEW,KEY='darkfall-camera-v1'+(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET);
+ const TILT_SPAN=.36;        // share of the screen height a drag must travel to go from 44° to 25°
+ const ZOOM_SPAN=.70;        // share of the screen height a hold-and-slide travels for the whole zoom range
+ const pts=new Map();        // pointer id -> {x, y, sx, sy, lx, ly}
+ let one=null,two=null,after=false,saveAt=0,lift=0;
+ const clampTilt=p=>Math.min(V.TOP,Math.max(V.MIN,p));
+ // --- the remembered tilt -------------------------------------------------------------------------------------
+ function load(){try{const s=JSON.parse(window.localStorage?.getItem(KEY)||'{}');if(typeof s.tilt==='number'&&isFinite(s.tilt))V.tilt=clampTilt(s.tilt)}catch(_){}
+  if(V.tilt<V.TOP){camera.pitch=camera.targetPitch=V.tilt}slider()}
+ function save(){saveAt=0;try{window.localStorage?.setItem(KEY,JSON.stringify({tilt:+V.tilt.toFixed(4)}))}catch(_){}}
+ function setTilt(p,later){V.tilt=clampTilt(p);slider();if(later)saveAt=performance.now()+600;else save()}
+ const deg=p=>p>=V.TOP-1e-6?44:Math.round(p*180/Math.PI);
+ function slider(){const s=$('tilt'),t=$('tiltValue');if(s&&document.activeElement!==s)s.value=String(deg(V.tilt));if(t)t.textContent=deg(V.tilt)+'°'}
+ // --- the slide of the view ----------------------------------------------------------------------------------
+ function panLimit(){return Math.max(24,2.2*camera.zoom)}
+ function panBy(dx,dz){const P=V.pan;let x=P.x+dx,z=P.z+dz,l=Math.hypot(x,z),m=panLimit();if(l>m){x*=m/l;z*=m/l}
+  camera.x+=x-P.x;camera.z+=z-P.z;P.x=x;P.z=z}
+ function panReset(){V.pan.back=true}
+ // --- every frame (called from cameraLeadOffset, after the party has moved) --------------------------------------
+ // Returns the slide to add to the camera's centre; sets the camera's target tilt.
+ function tick(dt,p){
+  const P=V.pan;dt=dt||0;
+  if(camera.plan)return P;
+  // keyboard tilt (PC)
+  if(keys.has('pageup'))setTilt(V.tilt+dt*.5,true);if(keys.has('pagedown'))setTilt(V.tilt-dt*.5,true);
+  if(saveAt&&performance.now()>saveAt&&!one)save();
+  // the slide eases back to the party when the party moves, or after Reset view
+  const moving=leaderSpeed>.17||Math.hypot(joy.x,joy.y)>.09||(typeof route!=='undefined'&&route.length>0);
+  if((moving||P.back)&&!two){const k=Math.exp(-dt*2.4);P.x*=k;P.z*=k;if(Math.hypot(P.x,P.z)<.02){P.x=P.z=0;P.back=false}}
+  // the tilt: the player's, raised over ground that would hide the party
+  const need=V.tilt<V.TOP-1e-6?liftFor(p):0;
+  lift+=(need-lift)*(1-Math.exp(-dt*(need>lift?7:1.6)));if(dt===0)lift=need;
+  camera.targetPitch=V.tilt<V.TOP-1e-6?Math.min(V.TOP,Math.max(V.tilt,lift)):V.TOP;
+  return P
+ }
+ // The lowest tilt at which the ground between the party and the eye hides neither the party's heads nor the ground
+ // 4 m in front of the party (toward the camera): every sight line from them toward the eye clears the ground by 0.9 m.
+ function liftFor(p){
+  if(!p||p.level||p.stair)return 0;
+  const B=camera.back,bl=Math.hypot(B[0],B[2])||1,fx=B[0]/bl,fz=B[2]/bl,g0=p.y||groundY(p.x,p.z);
+  const reach=Math.min(90,V.g>0?V.dist*Math.cos(camera.pitch):90),near=[[0,g0+1.2],[4,groundY(p.x+fx*4,p.z+fz*4)]];
+  let best=0;
+  for(let d=3;d<=reach;d+=d<20?2:4){const h=groundY(p.x+fx*d,p.z+fz*d)+.9;
+   for(const [s,y] of near){if(d<s+3||h<=y)continue;const a=Math.atan2(h-y,d-s);if(a>best)best=a}}
+  return best
+ }
+ // --- pointers on the game view ------------------------------------------------------------------------------
+ function down(e){
+  if(modalOpen)return;if(HUD_UI.menu){setMenu(false);return}
+  try{$('stage').setPointerCapture(e.pointerId)}catch(_){}
+  const q={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY};pts.set(e.pointerId,q);
+  if(pts.size===1){after=false;two=null;one={id:e.pointerId,moved:false,button:e.button,slide:e.pointerType==='mouse'&&(e.button===1||e.button===2)}}
+  else if(pts.size===2&&!after){one=null;const [a,b]=[...pts.values()];for(const r of [a,b]){r.sx=r.x;r.sy=r.y}
+   two={mode:null,d0:Math.hypot(a.x-b.x,a.y-b.y),z0:camera.targetZoom}}
+ }
+ function move(e){
+  const q=pts.get(e.pointerId);if(!q)return;
+  q.lx=q.x;q.ly=q.y;q.x=e.clientX;q.y=e.clientY;
+  if(one&&e.pointerId===one.id){
+   const dx=q.x-q.lx,dy=q.y-q.ly;if(Math.hypot(q.x-q.sx,q.y-q.sy)>7)one.moved=true;if(!one.moved)return;
+   if(camera.plan){stagePlanDrag(dx,dy);return}
+   if(one.slide){slideBy(q.lx,q.ly,q.x,q.y);return}
+   camera.targetYaw-=dx*.012;
+   if(dy)setTilt(V.tilt+dy/(TILT_SPAN*H)*(V.TOP-V.MIN),true);
+   return
+  }
+  if(!two||pts.size<2)return;
+  const [a,b]=[...pts.values()],A=[a.x-a.sx,a.y-a.sy],Bv=[b.x-b.sx,b.y-b.sy],la=Math.hypot(...A),lb=Math.hypot(...Bv);
+  if(!two.mode){
+   // The phone reports each finger's move on its own, so right after one finger's move the other can look still.
+   // Decide only after 30 px of travel (by then a moving second finger has moved too), then catch up on the way so far.
+   if(Math.max(la,lb)<30)return;
+   const small=Math.min(la,lb),big=Math.max(la,lb),cos=(A[0]*Bv[0]+A[1]*Bv[1])/Math.max(1e-6,la*lb),m=la>=lb?a:b,M=la>=lb?A:Bv;
+   two.mode=small<.25*big&&Math.abs(M[1])>Math.abs(M[0])?'hold':small<.25*big||cos<=.3?'pinch':'slide';
+   two.mover=m;
+   if(two.mode==='hold'){zoomTo(two.z0*Math.exp((m.y-m.sy)/(ZOOM_SPAN*H)*Math.log(32/5.8)));return}
+   if(two.mode==='slide'){const sx=(a.sx+b.sx)/2,sy=(a.sy+b.sy)/2,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;if(camera.plan)stagePlanDrag(cx-sx,cy-sy);else slideBy(sx,sy,cx,cy);return}
+  }
+  // from here on only the finger this event moved counts (the other one's last move was used at its own event)
+  if(two.mode==='hold'){if(q===two.mover&&q.y!==q.ly)zoomTo(camera.targetZoom*Math.exp((q.y-q.ly)/(ZOOM_SPAN*H)*Math.log(32/5.8)))}
+  else if(two.mode==='pinch'){const d=Math.hypot(a.x-b.x,a.y-b.y);if(d>20)zoomTo(two.z0*two.d0/d)}
+  else{const cx1=(a.x+b.x)/2,cy1=(a.y+b.y)/2,cx0=cx1-(q.x-q.lx)/2,cy0=cy1-(q.y-q.ly)/2;
+   if(camera.plan)stagePlanDrag(cx1-cx0,cy1-cy0);else slideBy(cx0,cy0,cx1,cy1)}
+ }
+ // the ground under the fingers moves with them (exact for the camera's own level)
+ function slideBy(x0,y0,x1,y1){
+  const u=x=>(x-W/2)/(W/2),v=y=>(H/2-y)/(H/2),zf=-(40+3*camera.zoom);
+  const a=viewRayAt(u(x0),v(y0),camera.y,zf),b=viewRayAt(u(x1),v(y1),camera.y,zf);
+  V.pan.back=false;panBy(a[0]-b[0],a[2]-b[2])
+ }
+ function zoomTo(z){camera.targetZoom=camera.plan?clamp(z,12,planFit()*1.32):clamp(z,5.8,32)}
+ function up(e){
+  const q=pts.get(e.pointerId);if(!q)return;pts.delete(e.pointerId);
+  if(one&&e.pointerId===one.id){const tap=!one.moved;one=null;if(tap)stageTap(e);if(saveAt)save()}
+  if(two&&pts.size<2){two=null;after=pts.size>0}
+  if(!pts.size){after=false;one=null;two=null}
+ }
+ function cancel(e){pts.delete(e.pointerId);if(one&&e.pointerId===one.id)one=null;if(pts.size<2)two=null;if(!pts.size)after=false}
+ // --- Menu → Camera: the tilt slider -------------------------------------------------------------------------
+ const s=$('tilt');
+ if(s){s.oninput=()=>{const d=+s.value;setTilt(d>=44?V.TOP:d*Math.PI/180,true)};s.onchange=()=>save()}
+ $('stage').addEventListener('contextmenu',e=>e.preventDefault());
+ load();
+ return {down,move,up,cancel,tick,setTilt,panReset,liftFor,get lift(){return lift}}
 })();
 // M016: the only line added to the M015 game script. It does nothing unless the page was
 // opened with ?renderer=next (see src/next/00-next-renderer.js). Any failure keeps M015 behaviour.

@@ -22,6 +22,7 @@
 //   60-sprites-contact.js DFSpriteMaterial (heroes untouched, enemy rim light) and contact shade
 //   70-atmosphere.js      lantern halos and ground mist inside the 3D picture, under the sprites
 //   72-rain.js            M037: rain streaks and splashes in the 3D picture, and the wetness rain brings
+//   74-sky.js             M038: the sky behind the world and the far haze, for the low (perspective) camera
 //   80-assets.js          M018: placed assets (.glb) — collision, instanced copies, levels of detail,
 //                         cut-away fade, per-copy variation, retiring old art     (global DF_ASSETS)
 //   82-asset-scatter.js   M018: natural placement helpers (cluster, scatter)
@@ -537,12 +538,16 @@ const DF_NEXT = (() => {
   }
 
   // Gather the ranges of a set of chunks per group, in buffer order. Chunks must be sorted by .order.
-  function gather(w, chunks) {
+  // M038: `far` (perspective camera only): a chunk farther from the eye than this leaves its fine ground detail out, as
+  // M015 does for the whole view past zoom 24 (the zoom a thing that far away is seen at).
+  function gather(w, chunks, far) {
     stamp++; const active = w.active; active.length = 0;
     for (const chunk of chunks) {
       const ranges = chunk.nextRanges; if (!ranges) continue;
+      const fine = !far || !chunk.center || viewEyeDistance(chunk.center[0], chunk.center[1], chunk.center[2]) - Math.hypot(chunk.extent[0], chunk.extent[2]) * 0.5 < far;
       for (let i = 0; i < ranges.length; i++) {
         const r = ranges[i], g = r.group;
+        if (!fine && g.groundDetail) continue;
         if (g.stamp !== stamp) { g.stamp = stamp; g.n = 0; active.push(g); }
         g.list[g.n++] = r;
       }
@@ -553,7 +558,7 @@ const DF_NEXT = (() => {
 
   // The main view. Same rules as M015 drawPackedWorld(); fills PERF_STATS the same way.
   function selectView(w, chunks, hidden, below, skipDetail) {
-    const active = gather(w, chunks);
+    const active = gather(w, chunks, DF_VIEW.g > 0 ? 24 * DF_VIEW.dist / camera.zoom : 0);
     let draws = 0, vertices = 0;
     for (const mesh of w.live) mesh._multiDrawCount = 0;
     for (const g of active) {
@@ -732,6 +737,10 @@ const DF_NEXT = (() => {
       dfWindA: v4(), dfMossDir: v3(),               // wind: direction x, z; strength (m); time (s). Moss side: up and away from the sun
       dfHero0: v4(), dfHero1: v4(), dfHero2: v4(),  // party members a crown or roof may not hide: chest position, w = 1 when it counts
       dfOpen: v4(),                                 // x = 1: every cover part is open (plan view)
+      // M038 (the low camera, src/engine/03-camera-view.js): all zero at 44°, where the picture is M037's exactly
+      dfEye: v4(),                                  // the eye (perspective camera), w = 1; w = 0: orthographic, the view direction is dfViewBack
+      dfFar: { value: new T.Vector4(1, 2, 0, 0) }, dfFarColor: v3(),                // far haze into the sky: start, end (m from the eye), amount; its colour (the sky at the horizon)
+      dfShadowFar: { value: new T.Vector4(0, 0, 1, 0) },                            // sun shadows fade out far away: centre x, z, start, end (m); end 0 = no fade
     };
     for (let i = 0; i < MAX_LAMPS; i++) { U['dfLampP' + i] = v4(); U['dfLampC' + i] = v3(); }
     return U;
@@ -788,6 +797,7 @@ varying vec4 vInst; varying vec2 vVary;
 #define DF_SPRITE_OPEN 1
 uniform vec4 dfHero0, dfHero1, dfHero2, dfOpen, dfCover;
 uniform vec3 dfViewBack;
+uniform vec4 dfEye;
 varying vec2 vOpen;                          // M032: x = how far this leaf sprite's centre lies in the opening, y = its own threshold
 #endif
 #ifdef DF_WIND
@@ -811,6 +821,7 @@ uniform vec4 dfWindA;
   #ifdef DF_SPRITE
     #ifndef DF_SPRITE_OPEN
 uniform vec3 dfViewBack;
+uniform vec4 dfEye;
     #endif
 attribute vec4 dfCrown;                      // per card: x boss number, y 1 = an outer boss (a copy may leave it out), z warm..cool, w shadow look-up distance / 2 m
   #endif
@@ -845,6 +856,17 @@ void main() {
   vInst.rgb *= 1.0 + (dfCrown.z - 0.5) * dfCrownB.y * vec3(2.0, 0.3, -2.6);      // sprays differ a little, warm to cool
   if (dfCrown.y > 0.5 && fract(dfCrown.x * 61.7 + dfVary.w * 37.3) < dfCrownA.y) corner = vec2(0.0);   // this copy leaves this outer boss out
   if (dfCrownB.z > 0.0) {                    // M035: the stem shows. A leaf card between the camera and the lower stem shrinks away,
+    if (dfEye.w > 0.5) {                     // M038: the perspective camera of the low tilt: the line of sight runs to the eye
+      vec3 vb = normalize(dfEye.xyz - m[3].xyz); vec2 bh = vb.xz; float hb = length(bh);
+      if (hb > 0.05) {
+        bh /= hb; vec2 d = wp.xz - m[3].xz;
+        float t = dot(d, bh), lat = abs(d.x * bh.y - d.y * bh.x), r = 0.6 * length(corner);
+        float yp = wp.y - m[3].y - t * vb.y / hb;
+        float k = smoothstep(-0.2, 0.6, t) * (1.0 - smoothstep(dfCrownB.w, dfCrownB.w + 1.2, lat - r))
+                * (1.0 - smoothstep(dfCrownB.z * length(m[1].xyz), dfCrownB.z * length(m[1].xyz) + 1.4, yp - r));
+        corner *= 1.0 - k;
+      }
+    } else {                                 // (M037's code, unchanged: the orthographic camera)
     vec2 bh = dfViewBack.xz; float hb = length(bh);                              // whichever way the camera is turned
     if (hb > 0.05) {
       bh /= hb; vec2 d = wp.xz - m[3].xz;
@@ -853,6 +875,7 @@ void main() {
       float k = smoothstep(-0.2, 0.6, t) * (1.0 - smoothstep(dfCrownB.w, dfCrownB.w + 1.2, lat - r))
               * (1.0 - smoothstep(dfCrownB.z * length(m[1].xyz), dfCrownB.z * length(m[1].xyz) + 1.4, yp - r));
       corner *= 1.0 - k;
+    }
     }
   }
 #endif
@@ -903,7 +926,9 @@ void main() {
     float open = dfOpen.x;
     float reach = 0.45 * length(corner);       // M033: a large card reaches further than its centre says (fill cards are up to 2.6 m)
     #define DF_OPENING_V(H) if (H.w > 0.5) { vec3 d = wp.xyz - H.xyz; float al = dot(d, dfViewBack); if (al > -0.35) open = max(open, 1.0 - smoothstep(dfCover.x - dfCover.y, dfCover.x, length(d - dfViewBack * al) - reach)); }
-    DF_OPENING_V(dfHero0) DF_OPENING_V(dfHero1) DF_OPENING_V(dfHero2)
+    #define DF_OPENING_P(H) if (H.w > 0.5) { vec3 vb = normalize(dfEye.xyz - H.xyz), d = wp.xyz - H.xyz; float al = dot(d, vb); if (al > -0.35) open = max(open, 1.0 - smoothstep(dfCover.x - dfCover.y, dfCover.x, length(d - vb * al) - reach)); }
+    if (dfEye.w > 0.5) { DF_OPENING_P(dfHero0) DF_OPENING_P(dfHero1) DF_OPENING_P(dfHero2) }     // M038: toward the eye of the perspective camera
+    else { DF_OPENING_V(dfHero0) DF_OPENING_V(dfHero1) DF_OPENING_V(dfHero2) }
     vOpen = vec2(open, fract(sin(dot(position.xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 0.96 + 0.02);
   }
 #endif
@@ -1023,6 +1048,8 @@ uniform sampler2D dfNoise;
 uniform vec4 dfLeaf;                         // x: share of the sun shadow that leaf cards take, y: how much sunlight hides a lamp pool
 uniform vec4 dfFogColor, dfFogRange;         // rgb + amount ; depth start/end, radius start/end
 uniform vec3 dfViewOrigin, dfViewBack;
+uniform vec4 dfEye, dfFar, dfShadowFar;      // M038: the low camera (see uniforms())
+uniform vec3 dfFarColor;
 uniform vec4 dfGradeA;                       // exposure, contrast, pivot, saturation
 uniform vec3 dfGradeLow, dfGradeHigh, dfFloor;
 uniform vec4 dfWet;                          // weather hook: x wetness 0..1, y darkening, z sheen
@@ -1045,7 +1072,9 @@ uniform vec4 dfCover;                        // x: radius of the opening round a
 float coverOpening() {
   float open = dfOpen.x;
   #define DF_OPENING(H) if (H.w > 0.5) { vec3 d = vPos - H.xyz; float along = dot(d, dfViewBack); if (along > -0.35) open = max(open, 1.0 - smoothstep(dfCover.x - dfCover.y, dfCover.x, length(d - dfViewBack * along))); }
-  DF_OPENING(dfHero0) DF_OPENING(dfHero1) DF_OPENING(dfHero2)
+  #define DF_OPENING_P(H) if (H.w > 0.5) { vec3 vb = normalize(dfEye.xyz - H.xyz), d = vPos - H.xyz; float along = dot(d, vb); if (along > -0.35) open = max(open, 1.0 - smoothstep(dfCover.x - dfCover.y, dfCover.x, length(d - vb * along))); }
+  if (dfEye.w > 0.5) { DF_OPENING_P(dfHero0) DF_OPENING_P(dfHero1) DF_OPENING_P(dfHero2) }       // M038: toward the eye of the perspective camera
+  else { DF_OPENING(dfHero0) DF_OPENING(dfHero1) DF_OPENING(dfHero2) }
   return open;
 }
 #endif
@@ -1064,6 +1093,7 @@ float sunShadow() {
   vec3 p = vShadowPos;
   vec2 edge = min(p.xy, 1.0 - p.xy);
   float inside = clamp(min(edge.x, edge.y) * 48.0, 0.0, 1.0) * step(p.z, 1.0);
+  if (dfShadowFar.w > 0.0) inside *= 1.0 - smoothstep(dfShadowFar.z, dfShadowFar.w, length(vPos.xz - dfShadowFar.xy));   // M038: far away (low camera) the sun shadow fades out
   if (inside <= 0.0) return 1.0;
   vec2 t = dfShadowInfo.xy;
 #if DF_PCF >= 9
@@ -1228,6 +1258,9 @@ void main() {
   // one step of ordered noise hides banding in dark gradients
   col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
   gl_FragColor = vec4(col, alpha);
+  // M038: with the low camera the land goes into the haze of the sky toward the horizon (dfFar.z = 0 at 44°). Applied
+  // after the final colour: placed before the dither it changed the compiled 44° shader and moved 5 pixels of M037.
+  if (dfFar.z > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, dfFarColor, dfFar.z * smoothstep(dfFar.x, dfFar.y, length(vPos - dfEye.xyz)));
 }`;
 
   const DEPTH_VERT = `
@@ -1400,6 +1433,7 @@ void main() {
   const N = DF_NEXT;
   const st = { target: null, size: 0, camera: null, key: '', on: false, renders: 0, calls: 0, vertices: 0, chunks: 0, texel: 0, extent: [0, 0], ms: 0, matrix: null };
   const HEIGHT_BELOW = 5, HEIGHT_ABOVE = 26, MARGIN = 2.6, DEPTH = 150;
+  const SHADOW_FAR = 52;                            // M038: perspective camera: sun shadows reach this far beyond the centre (m at zoom 13.4)
 
   function ensureTarget(size) {
     const T = N.THREE;
@@ -1448,11 +1482,24 @@ void main() {
     // The part of the world the game camera can show, between two heights, seen from the light.
     const C = [camera.x, camera.y, camera.z], R = camera.right, Up = camera.up, B = camera.back;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    if (DF_VIEW.g > 0) {
+      // M038, the perspective camera of the low tilt: the view's corners between the two heights, cut at SHADOW_FAR
+      // metres beyond the centre (x zoom / 13.4); beyond that the shadow fades out (dfShadowFar) into the far haze.
+      const zs = Math.max(1, camera.zoom / 13.4), far = -SHADOW_FAR * zs;
+      for (const a of [-1, 1]) for (const b of [-1, 1]) for (const h of [camera.y - HEIGHT_BELOW, camera.y + HEIGHT_ABOVE]) {
+        const p = viewRayAt(a, b, h, far), lx = p[0] * r[0] + p[1] * r[1] + p[2] * r[2], ly = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
+        x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly);
+      }
+      const E = DF_VIEW.eye, reach = (DF_VIEW.dist + SHADOW_FAR * zs) * Math.cos(camera.pitch);
+      U.dfShadowFar.value.set(E[0], E[2], reach - 16 * zs, reach - 2);
+    } else {
+    U.dfShadowFar.value.set(0, 0, 1, 0);                 // off (w = 0); edges apart: no 0 / 0 even where a GPU evaluates it
     for (const a of [-camera.halfWidth, camera.halfWidth]) for (const b of [-camera.halfHeight, camera.halfHeight]) for (const h of [camera.y - HEIGHT_BELOW, camera.y + HEIGHT_ABOVE]) {
       const t = (h - C[1] - b * Up[1]) / Math.max(0.2, B[1]);
       const p = [C[0] + a * R[0] + b * Up[0] + t * B[0], h, C[2] + a * R[2] + b * Up[2] + t * B[2]];
       const lx = dot(p, r), ly = dot(p, u);
       x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly);
+    }
     }
     // Box size in 4 m steps (so small zoom changes keep the texel size), centre in ~3 m whole-texel steps.
     const ex = Math.ceil(((x1 - x0) / 2 + MARGIN) / 4) * 4, ey = Math.ceil(((y1 - y0) / 2 + MARGIN) / 4) * 4;
@@ -1837,12 +1884,18 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
     g.clearGroups();
     stats.mist = stats.lamps = 0;
     const show = !camera.plan && !sky.dungeon;
+    // M038: with the perspective camera of the low tilt the picture reaches farther: mist, halos and smoke are looked
+    // for round the ground the view covers (to 60 m beyond its centre), not round its centre; none right at the eye.
+    const persp = DF_VIEW.g > 0, area = persp ? viewGroundCircle(camera.y - 2, camera.y + 4, -60 * Math.max(1, camera.zoom / 13.4)) : null;
+    const ax = persp ? area.x : camera.x, az = persp ? area.z : camera.z, E = DF_VIEW.eye;
+    const reachOf = extra => persp ? area.r + extra * 0.5 : camera.halfWidth + extra;
+    const atEye = (x, z) => persp && Math.hypot(x - E[0], z - E[2]) < 14;
     // Ground mist: the same drifting patches M015 used (northern highlands), nearest nine.
     if (show && sky.mist > .004) {
       const p = typeof player === 'function' ? player() : null, list = [];
       for (const [i, s] of SKY_MIST_PATCHES.entries()) {
         let [x, z, w, h] = s; x += Math.sin(clock * .065 + i * 1.68) * 1.9; z += Math.cos(clock * .045 + i * 1.35) * .65;
-        if (Math.hypot(x - camera.x, z - camera.z) > camera.halfWidth + 20) continue;
+        if (Math.hypot(x - ax, z - az) > reachOf(20) || atEye(x, z)) continue;
         const y = groundY(x, z) + .60 + .12 * Math.sin(i * 2.1 + clock * .07);
         list.push({ x, y, z, w, h, i, depth: (x - camera.x) * B[0] + (y - camera.y) * B[1] + (z - camera.z) * B[2] });
       }
@@ -1857,19 +1910,20 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
     // round the view (each cell its own place, size and drift), only for the misty preset (the other skies' small mist stays north)
     const vm = (SKY.visual.mist || 0) * (1 - (sky.north || 0)) * Math.min(1, Math.max(0, (SKY.visual.mist - 0.13) / 0.11));
     if (show && !sky.indoor && vm > .004) {
-      const p = typeof player === 'function' ? player() : null, list = [], G = 17, reach = camera.halfWidth + 12;
+      const p = typeof player === 'function' ? player() : null, list = [], G = 17, reach = reachOf(12);
       const hash = (i, j, k) => { let h = Math.imul(i + 1013, 73856093) ^ Math.imul(j + 7919, 19349663) ^ Math.imul(k, 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
-      const ci = Math.floor(camera.x / G), cj = Math.floor(camera.z / G), span = Math.ceil(reach / G) + 1;
+      const ci = Math.floor(ax / G), cj = Math.floor(az / G), span = Math.ceil(reach / G) + 1;
       for (let i = ci - span; i <= ci + span; i++) for (let j = cj - span; j <= cj + span; j++) {
         if (hash(i, j, 1) > 0.62) continue;
         const x = (i + 0.15 + 0.7 * hash(i, j, 2)) * G + Math.sin(clock * .05 + i) * 1.6, z = (j + 0.15 + 0.7 * hash(i, j, 3)) * G + Math.cos(clock * .04 + j) * .6;
-        if (Math.hypot(x - camera.x, z - camera.z) > reach) continue;
+        if (Math.hypot(x - ax, z - az) > reach || atEye(x, z)) continue;
         if (typeof insideBuilding === 'function' && insideBuilding(x, z)) continue;
         const y = groundY(x, z) + .9, w = 18 + 8 * hash(i, j, 4), h = 4.0 + 1.2 * hash(i, j, 5);
         list.push({ x, y, z, w, h, i: i * 31 + j, depth: (x - camera.x) * B[0] + (y - camera.y) * B[1] + (z - camera.z) * B[2] });
       }
+      if (persp) { list.sort((a, b) => Math.hypot(a.x - camera.x, a.z - camera.z) - Math.hypot(b.x - camera.x, b.z - camera.z)); list.length = Math.min(list.length, 14); }
       list.sort((a, b) => a.depth - b.depth);
-      for (const m of list.slice(0, 12)) {
+      for (const m of list.slice(0, persp ? 14 : 12)) {
         let alpha = vm * 0.85 * (.60 + .20 * Math.sin(m.i * 1.91 + clock * .12));
         if (p && Math.hypot(p.x - m.x, p.z - m.z) < 6) alpha *= .35;          // the party's own ground stays clear
         quad(m.x, m.y, m.z, m.w / 2, m.h * .52, m.h * .48, alpha); stats.mist++;
@@ -1879,12 +1933,12 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
     const mistQuads = n;
     // Lantern halos: nearest twelve, wall lanterns only from their open side — as in M015.
     if (show && sky.glow > .04 && !sky.indoor) {
-      const reach = Math.min(34, camera.halfWidth + 10), list = [];
+      const reach = persp ? Math.min(60, reachOf(10)) : Math.min(34, camera.halfWidth + 10), list = [];
       for (const l of SKY_LAMPS) {
-        const d = Math.hypot(l.x - camera.x, l.z - camera.z);
+        const d = Math.hypot(l.x - ax, l.z - az);
         if (d < reach && !l.dfRetired && (!l.normal || dot(l.normal, B) > -.10)) list.push([d, l]);
       }
-      for (const l of N.lights.halos) { const d = Math.hypot(l.x - camera.x, l.z - camera.z); if (d < reach) list.push([d, l]); }      // M019: lanterns that are placed assets
+      for (const l of N.lights.halos) { const d = Math.hypot(l.x - ax, l.z - az); if (d < reach) list.push([d, l]); }      // M019: lanterns that are placed assets
       list.sort((a, b) => a[0] - b[0]);
       for (const [, l] of list.slice(0, 12)) {
         const pulse = .96 + .04 * Math.sin(clock * 3.6 + l.x * .8 + l.z), rad = l.rad || (l.wall ? .74 : .89);
@@ -1898,7 +1952,7 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
     if (show && sources.length && !sky.indoor) {
       const wind = N.weather.wind, wl = Math.hypot(wind.x, wind.z) || 1, wx = wind.x / wl, wz = wind.z / wl;
       for (const src of sources) {
-        if (Math.hypot(src.x - camera.x, src.z - camera.z) > camera.halfWidth + 24) continue;
+        if (Math.hypot(src.x - ax, src.z - az) > reachOf(24)) continue;
         if (src.follow && N.hiddenSet && N.hiddenSet.has(src.follow)) continue;         // the roof is open (the party is inside): no smoke over it
         for (let i = 0; i < 6 && n < MAX * 2; i++) {
           const ph = (clock * 0.075 * src.rate + i / 6 + src.seed) % 1, rise = ph * 4.6, side = Math.sin(clock * 0.3 + i * 2.1 + src.seed * 9) * 0.35 * ph;
@@ -1948,6 +2002,7 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
   'use strict';
   const N = DF_NEXT;
   const DROPS = 7000, SPLASHES = 320;
+  const RAIN_FAR = 70, SPLASH_FAR = 30;            // M038, perspective camera: rain drawn to this far beyond the centre, splashes to this (m, x zoom / 13.4)
   const state = { rain: 0, drops: 0, splashes: 0, live: 0, snap: false, clock: null, box: 0 };
   let rain = null, splash = null;
 
@@ -1958,6 +2013,7 @@ uniform vec4 dfRainA;                         // box: centre x, ground y, centre
 uniform vec4 dfRainB;                         // time (s), fall speed (m/s), wind x, wind z (m/s)
 uniform vec4 dfRainC;                         // share of drops falling 0..1, streak length (m), width (px), height of the box (m)
 uniform vec2 dfRes;
+uniform vec4 dfRainEye;                       // M038: the eye of the perspective camera (w = 1), or w = 0 (orthographic, as before)
 varying float vA;
 void main() {
   if (dfEnd.z > dfRainC.x) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; return; }
@@ -1967,13 +2023,15 @@ void main() {
   vec3 p = lo + mod(vec3(dfSeed.x, dfSeed.z, dfSeed.y) * size + vel * dfRainB.x - lo, size);   // its own place in the world, wrapped into the box
   vec3 tail = p - normalize(vel) * dfRainC.y * k;
   vec4 h = projectionMatrix * viewMatrix * vec4(p, 1.0), t = projectionMatrix * viewMatrix * vec4(tail, 1.0);
-  vec2 d = (h.xy - t.xy) * dfRes; float dl = length(d); d = dl > 0.001 ? d / dl : vec2(0.0, 1.0);
+  if (min(h.w, t.w) < 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; return; }        // M038: behind the eye
+  vec2 d = (h.xy / h.w - t.xy / t.w) * dfRes; float dl = length(d); d = dl > 0.001 ? d / dl : vec2(0.0, 1.0);
   vec4 q = mix(t, h, dfEnd.y);
-  q.xy += vec2(-d.y, d.x) * dfEnd.x * dfRainC.z / dfRes;
+  q.xy += vec2(-d.y, d.x) * dfEnd.x * dfRainC.z / dfRes * q.w;     // about a pixel wide at any depth (w = 1: orthographic)
   gl_Position = q;
   // fade at the box's sides and top (no drop appears or vanishes in view) and along the streak (the head is the drop)
   vec2 e = abs(p.xz - dfRainA.xz) / (0.5 * L);
   vA = dfEnd.y * (1.0 - smoothstep(0.80, 1.0, max(e.x, e.y))) * (1.0 - smoothstep(Hh - 10.0, Hh - 6.0, p.y - lo.y));
+  if (dfRainEye.w > 0.5) { float de = distance(p, dfRainEye.xyz); vA *= smoothstep(3.0, 9.0, de) * (1.0 - smoothstep(0.55, 1.0, de / dfRainEye.w)); }
 }`;
   const RAIN_FRAG = `
 uniform vec4 dfRainColor;                     // rgb, opacity
@@ -2015,7 +2073,8 @@ void main() {
     g.boundingSphere = new T.Sphere(new T.Vector3(), Infinity);
     const color = { value: new T.Vector4(0.78, 0.82, 0.85, 0.3) };
     const mat = new T.ShaderMaterial({ name: 'DFRain', vertexShader: RAIN_VERT, fragmentShader: RAIN_FRAG,
-      uniforms: { dfRainA: { value: new T.Vector4() }, dfRainB: { value: new T.Vector4() }, dfRainC: { value: new T.Vector4() }, dfRes: { value: new T.Vector2(1, 1) }, dfRainColor: color },
+      uniforms: { dfRainA: { value: new T.Vector4() }, dfRainB: { value: new T.Vector4() }, dfRainC: { value: new T.Vector4() }, dfRes: { value: new T.Vector2(1, 1) }, dfRainColor: color,
+        dfRainEye: { value: new T.Vector4() } },
       transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide });
     const mesh = new T.Mesh(g, mat);
     mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 6500; mesh.visible = false;      // after the heroes: rain in front of them shows
@@ -2064,11 +2123,21 @@ void main() {
     state.drops = 0; state.splashes = 0;
     if (!on) { splash.list.length = 0; return; }
     // the box of air: wide enough for the view at this zoom, centred on the ground in the middle of the picture
-    const c = viewCentre(), hw = camera.halfWidth, hh = camera.halfHeight, Hh = 26;
-    const side = 2 * Math.max(hw, hh / Math.max(0.3, camera.back[1])) + 2 * Hh * Math.hypot(camera.back[0], camera.back[2]) / Math.max(0.3, camera.back[1]) + 8;
+    let c = viewCentre(), side;
+    const hw = camera.halfWidth, hh = camera.halfHeight, Hh = 26, persp = DF_VIEW.g > 0, zs = Math.max(1, camera.zoom / 13.4);
+    if (persp) {
+      // M038, the perspective camera of the low tilt: the box holds the air from the eye out to RAIN_FAR beyond the
+      // centre (farther rain is in the haze); the drops thin out near the eye and toward the box's far side
+      const circle = viewGroundCircle(c[1] - 6, c[1] + Hh - 6, -RAIN_FAR * zs);
+      side = Math.min(170, 2 * circle.r + 6); c = [circle.x, c[1], circle.z];
+      rain.mat.uniforms.dfRainEye.value.set(DF_VIEW.eye[0], DF_VIEW.eye[1], DF_VIEW.eye[2], DF_VIEW.dist + RAIN_FAR * zs);
+    } else {
+      side = 2 * Math.max(hw, hh / Math.max(0.3, camera.back[1])) + 2 * Hh * Math.hypot(camera.back[0], camera.back[2]) / Math.max(0.3, camera.back[1]) + 8;
+      rain.mat.uniforms.dfRainEye.value.set(0, 0, 0, 0);
+    }
     state.box = side;
     const wind = N.weather.wind, wl = Math.hypot(wind.x, wind.z) || 1, ws = 1.2 + 9.0 * wind.strength;   // the M032 wind slants the rain
-    const fall = 6.5 + 3.0 * r, share = Math.min(1, 0.10 + 0.95 * r) * Math.min(1, (90 * 90) / (side * side) * 1.6);   // the same density at any zoom, up to the drops we have
+    const fall = 6.5 + 3.0 * r, share = Math.min(1, 0.10 + 0.95 * r) * (persp ? 1 : Math.min(1, (90 * 90) / (side * side) * 1.6));   // the same density at any zoom, up to the drops we have
     const U = rain.mat.uniforms, res = N.renderer.getDrawingBufferSize(rain.res || (rain.res = new N.THREE.Vector2()));
     U.dfRainA.value.set(c[0], c[1], c[2], side);
     U.dfRainB.value.set(typeof now === 'number' ? now : clock, fall, wind.x / wl * ws, wind.z / wl * ws);
@@ -2084,10 +2153,15 @@ void main() {
     splash.spawn += dt * r * 900 * Math.min(1.6, (hw * hh) / (29 * 13.4));
     if (state.snap === false && dt === 0 && list.length === 0) splash.spawn = SPLASHES * 0.6 * r;      // a frozen frame (QA) shows splashes too
     const R = camera.right, fw = [-camera.back[0], 0, -camera.back[2]], fl = Math.hypot(fw[0], fw[2]) || 1, sp = Math.max(0.3, camera.back[1]);
+    const gy = c[1];
     while (splash.spawn >= 1 && list.length < SPLASHES) {
       splash.spawn -= 1;
+      let x, z;
+      if (persp) { const q = viewRayAt(rnd() * 2 - 1, rnd() * 2 - 1, gy, -SPLASH_FAR * zs); x = q[0]; z = q[2]; }    // M038: a point of the picture, on the ground
+      else {
       const u = (rnd() * 2 - 1) * hw, vv = (rnd() * 2 - 1) * hh / sp;
-      const x = c[0] + R[0] * u + fw[0] / fl * vv, z = c[2] + R[2] * u + fw[2] / fl * vv;
+      x = c[0] + R[0] * u + fw[0] / fl * vv; z = c[2] + R[2] * u + fw[2] / fl * vv;
+      }
       if (typeof insideBuilding === 'function' && insideBuilding(x, z)) continue;
       list.push({ x, z, y: groundY(x, z) + 0.035, size: 0.16 + 0.16 * rnd(), age: dt === 0 ? rnd() * 0.9 : 0, life: 0.22 + 0.16 * rnd() });
     }
@@ -2118,6 +2192,121 @@ void main() {
   }
 
   N.rain = { setup, update, install, state, hide() { if (rain) { rain.mesh.visible = false; splash.mesh.visible = false; } } };
+})();
+// Dark Fall 3D — the sky behind the world, and the haze that takes the land into it (M038, step CAM-1).
+//
+// At 44° (M015's camera) the picture never reaches the horizon: the ground fills it to the top, and nothing here is
+// drawn. Below 35° the camera blends into a perspective one (src/engine/03-camera-view.js) whose top edge reaches
+// toward the horizon. Then:
+//   - the SKY: a painted gradient from the horizon to the zenith with soft clouds and a glow toward the sun, its own
+//     colours for every weather preset (Steady rain a low grey, Amber dusk warm at the horizon). One triangle at the
+//     far plane, drawn after the opaque world and only where nothing else was drawn (depth test): no full-screen pass.
+//     It is the base for the night sky of step 2.0b (stars go here).
+//   - the FAR HAZE: the world material mixes the land toward the sky's horizon colour with distance from the eye
+//     (dfFar, dfFarColor; 30-world-material.js), so the world never ends at an edge: it fades into the sky first.
+// Both come in with the perspective share DF_VIEW.k (0 at 35° and above: the picture is the one before M038).
+// Colours change between presets as the weather does (SKY.visual eases; here the same rate).
+(() => {
+  'use strict';
+  const N = DF_NEXT;
+  // zenith, horizon, lit cloud, shaded cloud, sun glow colour; cloud cover 0..1; glow strength
+  const PAINT = {
+    highland: { zenith: [0.43, 0.53, 0.61], horizon: [0.66, 0.70, 0.68], lit: [0.86, 0.85, 0.80], shade: [0.55, 0.59, 0.61], glow: [1.00, 0.90, 0.72], cover: 0.40, sun: 0.22 },
+    clear:    { zenith: [0.35, 0.50, 0.67], horizon: [0.67, 0.74, 0.76], lit: [0.92, 0.92, 0.89], shade: [0.64, 0.69, 0.73], glow: [1.00, 0.95, 0.82], cover: 0.14, sun: 0.30 },
+    overcast: { zenith: [0.53, 0.57, 0.60], horizon: [0.64, 0.67, 0.67], lit: [0.71, 0.73, 0.73], shade: [0.47, 0.51, 0.53], glow: [0.90, 0.90, 0.86], cover: 0.86, sun: 0.05 },
+    mist:     { zenith: [0.60, 0.65, 0.67], horizon: [0.72, 0.75, 0.74], lit: [0.78, 0.80, 0.79], shade: [0.62, 0.66, 0.67], glow: [0.95, 0.93, 0.86], cover: 0.58, sun: 0.10 },
+    drizzle:  { zenith: [0.45, 0.49, 0.52], horizon: [0.58, 0.62, 0.63], lit: [0.60, 0.63, 0.64], shade: [0.40, 0.43, 0.45], glow: [0.85, 0.86, 0.84], cover: 0.92, sun: 0.03 },
+    rain:     { zenith: [0.36, 0.39, 0.41], horizon: [0.50, 0.53, 0.54], lit: [0.48, 0.50, 0.51], shade: [0.31, 0.33, 0.35], glow: [0.80, 0.82, 0.82], cover: 1.00, sun: 0.00 },
+    dusk:     { zenith: [0.28, 0.31, 0.43], horizon: [0.82, 0.60, 0.42], lit: [0.94, 0.69, 0.48], shade: [0.40, 0.34, 0.40], glow: [1.00, 0.64, 0.34], cover: 0.42, sun: 0.55 },
+  };
+  const KEYS = ['zenith', 'horizon', 'lit', 'shade', 'glow'];
+  const now = { zenith: [0, 0, 0], horizon: [0, 0, 0], lit: [0, 0, 0], shade: [0, 0, 0], glow: [0, 0, 0], cover: 0, sun: 0, id: null };
+  const state = { on: false, horizon: [0, 0, 0] };
+  let mesh = null, U = null, clock = null, snap = true;
+
+  const VERT = `
+varying vec2 vNdc;
+void main() { vNdc = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
+  const FRAG = `
+uniform vec3 dfSkyR, dfSkyU, dfSkyB, dfSkyEye, dfSkySun;
+uniform vec3 dfZenith, dfHorizon, dfCloudLit, dfCloudShade, dfGlow;
+uniform vec4 dfSkyA;                          // cloud cover, sun glow strength, cloud drift x, z
+uniform sampler2D dfNoise;
+varying vec2 vNdc;
+void main() {
+  vec3 d = normalize(dfSkyR * vNdc.x + dfSkyU * vNdc.y + dfSkyB);
+  float e = d.y;
+  vec3 col = mix(dfHorizon, dfZenith, pow(smoothstep(0.0, 0.62, e), 0.8));
+  float sd = max(dot(d, dfSkySun), 0.0);
+  col += dfGlow * dfSkyA.y * (0.55 * pow(sd, 5.0) + 0.45 * pow(sd, 36.0)) * smoothstep(-0.08, 0.10, e);
+  if (e > 0.004 && dfSkyA.x > 0.0) {          // soft clouds on a plane 520 m up, thinning into the haze at the horizon
+    vec2 q = (dfSkyEye.xz + d.xz * (520.0 / e)) * 0.00105 + dfSkyA.zw;
+    float n = texture2D(dfNoise, q).r * 0.58 + texture2D(dfNoise, q * 2.37 + 0.31).r * 0.30 + texture2D(dfNoise, q * 5.3 + 0.77).r * 0.12;
+    float c = smoothstep(1.02 - dfSkyA.x - 0.16, 1.02 - dfSkyA.x + 0.30, n) * smoothstep(0.004, 0.16, e);
+    float lit = clamp(smoothstep(0.30, 0.95, n) * 0.75 + 0.35 * sd, 0.0, 1.0);
+    col = mix(col, mix(dfCloudShade, dfCloudLit, lit), c * 0.9);
+  }
+  col = mix(col, dfHorizon, smoothstep(0.004, -0.03, e));     // below the horizon (past the world's end): the haze
+  col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+  function setup() {
+    const T = N.THREE, g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    g.boundingSphere = new T.Sphere(new T.Vector3(), Infinity);
+    const v3 = () => ({ value: new T.Vector3() });
+    U = { dfSkyR: v3(), dfSkyU: v3(), dfSkyB: v3(), dfSkyEye: v3(), dfSkySun: v3(), dfZenith: v3(), dfHorizon: v3(), dfCloudLit: v3(),
+      dfCloudShade: v3(), dfGlow: v3(), dfSkyA: { value: new T.Vector4() }, dfNoise: N.material.uniforms().dfNoise };
+    const mat = new T.ShaderMaterial({ name: 'DFSky', vertexShader: VERT, fragmentShader: FRAG, uniforms: U,
+      depthTest: true, depthWrite: false, depthFunc: T.LessEqualDepth, side: T.DoubleSide });
+    mesh = new T.Mesh(g, mat);
+    mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 9000; mesh.visible = false;   // last of the opaque things
+    N.scene.add(mesh);
+    // setSky(id, true) — at once, as the QA tools and a loaded save use it — sets the sky's colours at once too
+    const real = setSky;
+    setSky = function (id, instant) { const ok = real(id, instant); if (ok && instant) snap = true; return ok; };
+  }
+
+  // The colours of the current weather, eased toward the preset as the game's own sky is (rate 2.65 / s).
+  function ease(dt) {
+    const want = PAINT[SKY.id] || PAINT.highland;
+    if (now.id === null || dt === null) { for (const k of KEYS) now[k] = want[k].slice(); now.cover = want.cover; now.sun = want.sun; now.id = SKY.id; return; }
+    const f = 1 - Math.exp(-Math.max(0, dt) * 2.65);
+    for (const k of KEYS) for (let i = 0; i < 3; i++) now[k][i] += (want[k][i] - now[k][i]) * f;
+    now.cover += (want.cover - now.cover) * f; now.sun += (want.sun - now.sun) * f;
+  }
+
+  // Once per frame, before the world is drawn: the sky's uniforms and the far haze of the world material.
+  function update(look, sky, scene, below) {
+    const W = N.material.uniforms(), V = DF_VIEW, k = V.k;
+    const t = SKY.clock, dt = clock === null ? null : Math.min(0.25, Math.max(0, t - clock)); clock = t;
+    ease(snap ? null : dt); snap = false;
+    const outside = scene === 0 && !below && !camera.plan;
+    state.on = k > 0 && outside;
+    mesh.visible = state.on;
+    if (k <= 0) { W.dfEye.value.set(0, 0, 0, 0); W.dfFar.value.set(1, 2, 0, 0); return; }      // off (edges apart: no 0 / 0 even where a GPU evaluates it)
+    // the horizon: the preset's, drawn a quarter of the way toward the zone's own haze (the Wildwood's sky is duller)
+    const f = look.fog.color, fl = (f[0] + f[1] + f[2]) / 3 || 1, h = now.horizon, hl = (h[0] + h[1] + h[2]) / 3;
+    for (let i = 0; i < 3; i++) state.horizon[i] = h[i] * 0.75 + f[i] / fl * hl * 0.25;
+    const zs = Math.max(1, camera.zoom / 13.4);
+    W.dfEye.value.set(V.eye[0], V.eye[1], V.eye[2], 1);
+    W.dfFar.value.set(V.dist + 48 * zs, V.dist + 185 * zs, k, 0);
+    W.dfFarColor.value.fromArray(state.horizon);
+    if (!state.on) return;
+    const R = camera.right, Up = camera.up, B = camera.back, sx = camera.halfWidth * V.g, sy = camera.halfHeight * V.g;
+    U.dfSkyR.value.set(R[0] * sx, R[1] * sx, R[2] * sx);
+    U.dfSkyU.value.set(Up[0] * sy, Up[1] * sy, Up[2] * sy);
+    U.dfSkyB.value.set(Up[0] * sy * V.shift - B[0], Up[1] * sy * V.shift - B[1], Up[2] * sy * V.shift - B[2]);
+    U.dfSkyEye.value.fromArray(V.eye);
+    U.dfSkySun.value.fromArray(look.sunDir);
+    U.dfZenith.value.fromArray(now.zenith); U.dfHorizon.value.fromArray(state.horizon);
+    U.dfCloudLit.value.fromArray(now.lit); U.dfCloudShade.value.fromArray(now.shade); U.dfGlow.value.fromArray(now.glow);
+    const wind = N.weather.wind, wl = Math.hypot(wind.x, wind.z) || 1;
+    U.dfSkyA.value.set(now.cover, now.sun, t * 0.0016 * wind.x / wl, t * 0.0016 * wind.z / wl);
+  }
+
+  N.sky = { setup, update, state, PAINT, hide() { if (mesh) mesh.visible = false; } };
 })();
 // Dark Fall 3D — next renderer, placed assets (N110, M018, Fable input 3).
 //
@@ -2540,15 +2729,29 @@ const DF_ASSETS = (() => {
     const B = camera.back, U = N.material.uniforms();
     for (let i = 0; i < 3; i++) { const a = heroes[i], h = U['dfHero' + i].value; if (a) h.set(a.x, (a.y || 0) + 1.0, a.z, 1); else h.set(0, 0, 0, 0); }
     U.dfOpen.value.set(camera.plan ? 1 : 0, 0, 0, 0);
+    // M038: the perspective camera of the low tilt: each cell takes the level of detail its distance from the eye gives
+    // (the zoom a cell at that distance is seen at), and far cells leave their fine ground detail out (as zoom > 24
+    // does); a hero's line of sight runs to the eye, not along the view's middle.
+    const persp = DF_VIEW.g > 0, eyeD = DF_VIEW.dist, perfLod = N.qualityName === 'performance' ? 1 : 0;
+    const sight = heroes.map(a => { if (!persp) return B; const E = DF_VIEW.eye, x = E[0] - a.x, y = E[1] - (a.y || 0) - 1.0, z = E[2] - a.z, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
     for (const cell of A.cells.values()) {
       const show = cell.scene === scene && !below && inViewBox(cell, 1.5);
       cell.visible = show;
+      let cellLod = lod, cellSkip = skipDetail;
+      if (persp && show && cell.center) {
+        const c = cell.center, e = cell.extent, d = Math.max(1, viewEyeDistance(c[0], c[1], c[2]) - Math.hypot(e[0], e[2]) * 0.5);
+        const ze = z * d / eyeD; let r = cell.zoomLod ?? raw;
+        if (r === 0) r = ze > up1 ? 2 : ze > up0 ? 1 : 0;
+        else if (r === 1) r = ze > up1 ? 2 : ze < down0 ? 0 : 1;
+        else r = ze < down0 ? 0 : ze < down1 ? 1 : 2;
+        cell.zoomLod = r; cellLod = Math.min(2, r + perfLod); cellSkip = skipDetail || ze > 24;
+      } else cell.zoomLod = null;
       for (const b of cell.buckets) {
-        const on = show && !(b.detail && skipDetail);
+        const on = show && !(b.detail && cellSkip);
         for (const part of b.parts) {
           for (let i = 0; i < 3; i++) part.meshes[i].visible = false;
           if (!on) continue;
-          const mesh = part.meshes[lod]; mesh.visible = true;
+          const mesh = part.meshes[cellLod]; mesh.visible = true;
           st.calls++; st.triangles += mesh.dfTris; st.visibleInstances += part === b.parts[0] ? b.list.length : 0;
           if (!part.fade) continue;
           // Cover: does this copy's crown or roof come between the camera and a party member? Then it
@@ -2559,8 +2762,8 @@ const DF_ASSETS = (() => {
             let cover = camera.plan ? 1 : 0;
             const q_ = b.list[i], follow = (q_.followParts && q_.followParts[part.P.key]) || q_.follow;
             if (follow) cover = Math.max(cover, hidden && hidden.has(follow) ? 1 : 0);
-            else if (!cover) for (const s of part.spheres[i]) for (const a of heroes) {
-              const dx = a.x - s[0], dy = (a.y || 0) + 1.0 - s[1], dz = a.z - s[2], along = dx * B[0] + dy * B[1] + dz * B[2];
+            else if (!cover) for (const s of part.spheres[i]) for (let hi = 0; hi < heroes.length; hi++) {
+              const a = heroes[hi], L = sight[hi], dx = a.x - s[0], dy = (a.y || 0) + 1.0 - s[1], dz = a.z - s[2], along = dx * L[0] + dy * L[1] + dz * L[2];
               if (along > s[3] + 0.4) continue;                        // the hero stands in front of it
               const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along));
               const k = 1 - Math.min(1, Math.max(0, (off - s[3] - hole * 0.35) / (hole * 0.65 + 0.5)));
@@ -3787,10 +3990,21 @@ const DF_ASSETS = (() => {
   // centre. M015 computed  clip = ( q.right / halfWidth , q.up / halfHeight , -q.back / 90 ),  q = p - centre.
   // An orthographic three.js camera with near -90, far +90 and the same basis gives the same clip
   // position, so every pixel and depth value lands where M015 put it (measured in M016).
+  // M038: below 35° of tilt the camera blends into a perspective one (src/engine/03-camera-view.js). The same camera
+  // space, one extra number g:  clip = (x / halfWidth, y / halfHeight - S w, A z + C, w = 1 - g z), near / far planes at
+  // the camera-space depths zn / zf, S the lens shift. g = 0 is the orthographic matrix above, exactly, and that path is kept as it was.
   function syncCamera() {
     const c = N.camera, R = camera.right, U = camera.up, B = camera.back;
-    c.left = -camera.halfWidth; c.right = camera.halfWidth; c.top = camera.halfHeight; c.bottom = -camera.halfHeight;
-    c.near = -90; c.far = 90; c.updateProjectionMatrix();
+    viewUpdate();                                     // the eye for this frame's centre (the party moved after basis())
+    if (DF_VIEW.g > 0) {
+      const g = DF_VIEW.g, zn = DF_VIEW.zn, zf = DF_VIEW.zf, A = (g * (zn + zf) - 2) / (zn - zf), C = -(1 - g * zn) - A * zn;
+      const S = DF_VIEW.shift;                        // lens shift: clip y = y / halfHeight - S w
+      c.projectionMatrix.set(1 / camera.halfWidth, 0, 0, 0, 0, 1 / camera.halfHeight, S * g, -S, 0, 0, A, C, 0, 0, -g, 1);
+      c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    } else {
+      c.left = -camera.halfWidth; c.right = camera.halfWidth; c.top = camera.halfHeight; c.bottom = -camera.halfHeight;
+      c.near = -90; c.far = 90; c.updateProjectionMatrix();
+    }
     c.matrix.set(R[0], U[0], B[0], camera.x, R[1], U[1], B[1], camera.y, R[2], U[2], B[2], camera.z, 0, 0, 0, 1);
     c.matrixWorldNeedsUpdate = true;
   }
@@ -3828,7 +4042,7 @@ const DF_ASSETS = (() => {
       clear = new T.Color();
       setQuality(wantedQuality);
       N.msaa = !!ctx.getContextAttributes().antialias;
-      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup();
+      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup();
       N.assets.setup();                               // retire list first (the pack below asks it), then the models start decoding
       N.terrain.setup();                              // M019: painted ground for the zones' terrain sections (the pack asks it what it covers)
       N.world.build(DF_BUILD_TARGET === 'castle' ? 1 : 0);
@@ -3912,6 +4126,7 @@ const DF_ASSETS = (() => {
     const sky = skyContext(), hidden = N.hiddenSet = hiddenCoverSet(), below = cryptView();
     const look = perf.look = N.look.resolve(scene, below, sky);
     setLook(look);
+    N.sky.update(look, sky, scene, below);            // M038: the sky behind the world and the far haze (low camera only)
     N.world.selectView(world, visibleChunks(), hidden, below, skipFineDetail());
     N.assets.update(scene, below, hidden);            // new art: which cells, which level of detail, which crowns fade (M025: and which roofs follow the game's cut-away)
     N.terrain.update(scene, below || debug.spritesOnly);   // M019: which pages of painted ground are in view
@@ -3920,7 +4135,7 @@ const DF_ASSETS = (() => {
     N.sprites.updateContact(hidden, below, look);
     N.atmosphere.update(sky);
     N.rain.update(sky, look, scene, below);           // M037: rain, splashes, and the wetness it brings
-    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide();
+    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide(), N.sky.hide();
     N.sprites.updateSprites(below, look);
     for (const fn of N.frameHooks) fn(N);
     r.setRenderTarget(null);
