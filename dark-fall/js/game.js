@@ -203,6 +203,10 @@ function rock(x,z,r){let n=6,y=range(.25,.65)*r;for(let i=0;i<n;i++){let a=i*TAU
 // fixed at .76 rad = about 44° above the ground before M038) and a zoom (half the screen height in metres). Every pixel,
 // every tap and every cut-away test goes through basis(), project(), inViewBox() and roadProjection().
 //
+// M042: the tilt goes on down to 15°, the field of view widening from 34° to 38°: at 25° the top of the picture looked
+// about 3° below the horizon, so the sky (its clouds, and since M041 the stars and the moon) was never seen; at 20° it
+// reaches about 3° above the horizon, at 15° about 9°. From 44° to 25° every frame is the frame of M041.
+//
 // Since M038 the tilt can go down to 25°. From 44° to 35° the camera stays orthographic (only the tilt changes). Below
 // 35° it blends into a perspective camera so that distance reads naturally: the field of view grows from 0 at 35° to
 // DF_VIEW.FOV at 25°, and the eye moves back so that things at the centre of the picture (the party) keep the size the
@@ -221,10 +225,12 @@ function rock(x,z,r){let n=6,y=range(.25,.65)*r;for(let i=0;i<n;i++){let a=i*TAU
 // party when the party moves), and the tilt the player chose (remembered in this browser, Menu → Camera).
 const DF_VIEW={
  TOP:.76,                    // the M015 tilt (43.5°): the highest, and the default
- MIN:25*Math.PI/180,         // the lowest tilt
+ MIN:15*Math.PI/180,         // the lowest tilt (M042; 25° in M038–M041)
+ LOW:25*Math.PI/180,         // where M038's blend into perspective is complete (its lowest tilt)
  PERSP:35*Math.PI/180,       // below this the perspective blends in
- FOV:34*Math.PI/180,         // vertical field of view at the lowest tilt (modest: a 16:9 screen's width then spans about 57°)
- SHIFT:.30,                  // lens shift at the lowest tilt: the centre (the party) sits 30 % of the half-height below the middle
+ FOV:34*Math.PI/180,         // vertical field of view at 25° (modest: a 16:9 screen's width then spans about 57°)
+ FOV2:38*Math.PI/180,        // M042: ... widening to this at the lowest tilt, so the top of the picture reaches above the horizon
+ SHIFT:.30,                  // lens shift at 25° and below: the centre (the party) sits 30 % of the half-height below the middle
  NEAR:.6,                    // nearest distance drawn in front of the eye (m)
  FAR:175,                    // perspective: how far beyond the centre the picture reaches at the lowest tilt (m, x zoom / 13.4)
  k:0,fov:0,g:0,shift:0,dist:Infinity,eye:[0,0,0],zn:90,zf:-90,
@@ -236,10 +242,12 @@ const DF_VIEW={
 function viewPerspectiveAllowed(){return typeof DF_NEXT!=='undefined'&&DF_NEXT.active&&!camera.plan}
 // After basis(): the perspective share for this tilt, and the numbers every test below uses.
 function viewUpdate(){
- const V=DF_VIEW;let s=(V.PERSP-camera.pitch)/(V.PERSP-V.MIN);s=s<0?0:s>1?1:s;
+ const V=DF_VIEW;let s=(V.PERSP-camera.pitch)/(V.PERSP-V.LOW);s=s<0?0:s>1?1:s;
  const k=viewPerspectiveAllowed()?s*s*(3-2*s):0;V.k=k;
  if(k<=0){V.g=0;V.fov=0;V.shift=0;V.dist=Infinity;V.zn=90;V.zf=-90;V.eye[0]=camera.x;V.eye[1]=camera.y;V.eye[2]=camera.z;return}
- V.fov=k*V.FOV;V.shift=k*V.SHIFT;V.g=Math.tan(V.fov/2)/camera.halfHeight;V.dist=1/V.g;
+ // M042: below 25° the field of view widens a little more (FOV -> FOV2 at 15°); at 25° and above nothing changes
+ let d=(V.LOW-camera.pitch)/(V.LOW-V.MIN);d=d<0?0:d>1?1:d;d=d*d*(3-2*d);
+ V.fov=k*V.FOV+(d>0?d*(V.FOV2-V.FOV):0);V.shift=k*V.SHIFT;V.g=Math.tan(V.fov/2)/camera.halfHeight;V.dist=1/V.g;
  const B=camera.back;V.eye[0]=camera.x+B[0]*V.dist;V.eye[1]=camera.y+B[1]*V.dist;V.eye[2]=camera.z+B[2]*V.dist;
  V.zn=Math.min(90,V.dist-V.NEAR);V.zf=-(90+k*Math.max(0,V.FAR*Math.max(1,camera.zoom/13.4)-90));
 }
@@ -13392,6 +13400,13 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   for(const [x,z,rot,kind,scale] of [[211.6,129.9,.7,'pebble_a',1.2],[224.6,133.9,2.2,'pebble_b',1.1],[216.4,141.9,4.0,'pebble_a',1.0],[229.4,140.6,5.3,'pebble_b',1.1],
                                       [208.4,136.2,1.1,'bare_a',1.3],[225.8,128.6,3.0,'bare_b',1.2],[213.0,144.4,2.6,'bare_a',1.1]])
    a.decal(kind,{x,z,rot,scale,alpha:.8});
+  //     (M042) the middle of the crossing, where every cart turns: dry, pale, dusty earth with grit and cracks — in M040 it
+  //     read as dark earth like the roads, and with four dark roads in the frame spot 06 was the darkest Plains view
+  for(const [x,z,rot,kind,scale,tint] of [[219.4,136.4,.4,'bare_a',2.7,1.32],[216.2,134.0,2.0,'bare_b',2.3,1.28],[223.2,137.8,3.3,'bare_b',2.4,1.30],
+                                           [220.6,139.8,4.6,'bare_a',2.1,1.26],[216.8,138.8,5.5,'bare_b',1.9,1.24],[222.4,133.6,1.2,'bare_a',2.0,1.27]])
+   a.decal(kind,{x,z,rot,scale,alpha:.9,tint});
+  for(const [x,z,rot,kind,scale] of [[218.0,137.4,1.7,'pebble_a',1.4],[221.6,135.4,4.1,'pebble_b',1.3],[223.9,139.4,.6,'pebble_a',1.2]])
+   a.decal(kind,{x,z,rot,scale,alpha:.85,tint:1.15});                    // (a pale haze of wear decals read as a spotlight: grit, not light)
   a.scatter({area:{circle:[219.5,136.0,9.5]},seed:257,road:-2.6,layers:[{name:'rock_plains_c',count:22,spacing:1.2,scale:[.05,.11],collide:false,contact:false,small:true,clump:.55}]});
   //     the corners further out: a thorn by the meadow loop, a boulder between the farm track and the East road, a birch
   //     by the north field's far corner; tall seeding grass in loose clumps on the sunlit verges round the crossing
@@ -13401,15 +13416,25 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   a.cluster({name:'birch_plains_a',x:247.4,z:124.2,rot:5.4,scale:.88,seed:260,road:false,feet:[{name:sward,count:[10,13],reach:[-.3,2.0],scale:[.8,1.2]},{name:weed,count:[2,4],reach:[-.2,1],scale:[.8,1.2]}]});
   for(const [x,z,r,seed] of [[208.0,138.4,3.2,301],[227.5,142.8,3.0,302],[227.2,126.4,2.6,303],[210.8,124.8,2.6,304]])
    a.scatter({area:{circle:[x,z,r]},seed,road:-.6,layers:[{name:tall,count:9,spacing:.7,scale:[.85,1.2],small:true,clump:.9,fade:.4}]});
+  //     (M042) dry-stone walls round the two wheat fields, a gateway in the side that faces the crossing (kit_fieldwall_a:
+  //     one piece, every run its own stones and its own collision); nettles, dock and long grass along their feet
+  a.place('kit_fieldwall_a',{x:226.0,z:138.0,rot:0,seed:31});
+  for(const [r,seed] of [[[217.2,152.4,228.6,154.0],311],[[227.4,153.2,228.7,159.6],312],[[216.9,153.2,218.3,157.8],313],
+                         [[232.0,121.4,244.2,122.8],314],[[231.8,110.2,233.2,122.2],315]])
+   a.scatter({area:{rect:r},seed,road:.3,layers:[{name:'nettle_a',count:6,spacing:.55,scale:[.7,1.1],small:true,clump:.7},
+    {name:grass,count:22,spacing:.42,scale:[.7,1.2],small:true,clump:.75,fade:.4},{name:sward,count:14,spacing:.4,scale:[.7,1.0],small:true,clump:.6}]});
   //     round the overturned wagon: long grass and nettles have come up round it (it has lain there a while)
   a.scatter({area:{circle:[235.0,129.4,5.2]},seed:256,road:.2,layers:[{name:'nettle_a',count:9,spacing:.6,scale:[.75,1.15],small:true,clump:.6,edge:.6},{name:grass,count:40,spacing:.5,scale:[.8,1.3],small:true,clump:.5,edge:.4}]});
   //     the meadow: patches of long grass with turf between (as section 8), drifts in the open parts, never on the fields
   const MEADOW13=[[189,58,216,129],[222,58,254,103],[222,103,228,126],[246,100,254,118],[189,137,213,149.5],[220,140,236,151],[242,141,254,156],[189,154,216,160]];
+  //     (M042) round the crossing (rects 2, 4–7) the long grass is sparser: more open, sunlit turf between the patches —
+  //     the ground under long grass is painted lush and dark, and in M040 it covered most of spot 06
+  const OPEN13=new Set([2,4,5,6,7]);
   for(const [i,r] of MEADOW13.entries()){
-   const ar=(r[2]-r[0])*(r[3]-r[1]);
+   const ar=(r[2]-r[0])*(r[3]-r[1]),k=OPEN13.has(i)?.6:1;
    a.scatter({area:{rect:r},seed:261+i,road:-.5,layers:[
-    {name:grass,count:Math.round(ar*.12),spacing:.62,scale:[.72,1.3],small:true,clump:.93,fade:.5,sharp:true,feather:4},   // (open turf between patches,
-    {name:weed,count:Math.round(ar*.018),spacing:.8,scale:[.7,1.3],small:true,clump:.9,sharp:true,feather:4}]});            //  as on the east stretch)
+    {name:grass,count:Math.round(ar*.12*k),spacing:.62,scale:[.72,1.3],small:true,clump:.93,fade:.5,sharp:true,feather:4},   // (open turf between patches,
+    {name:weed,count:Math.round(ar*.018*(OPEN13.has(i)?.7:1)),spacing:.8,scale:[.7,1.3],small:true,clump:.9,sharp:true,feather:4}]});            //  as on the east stretch)
   }
   drifts({polygon:[[197,60],[212,60],[212,84],[197,86]]},271,-.3,60);
   drifts({polygon:[[223,60],[252,60],[252,76],[238,80],[223,74]]},272,-.3,70);
@@ -21415,7 +21440,7 @@ const DF_PERF=(()=>{
 // M038 (step CAM-1): the camera under the fingers — Mark's spec — and the tilt he chooses.
 //
 //   one finger, drag      left / right turns the camera round the party (as before M038); up / down tilts it lower or
-//                         higher, from 44° down to 25° (drag up = lower). A short tap still walks or attacks (M015).
+//                         higher, from 44° down to 15° (drag up = lower; M038–M041: 25°). A short tap still walks or attacks (M015).
 //   two fingers, one held still while the other slides up / down
 //                         zooms (M039, Mark's phone test: slide DOWN = in, UP = out), within the game's zoom range. A
 //                         diagonal slide counts too: its travel along the drag zooms, the sign from up / down. A slide
@@ -21496,7 +21521,7 @@ const DF_TOUCH=(()=>{
    if(camera.plan){stagePlanDrag(dx,dy);return}
    if(one.slide){slideBy(q.lx,q.ly,q.x,q.y);return}
    camera.targetYaw-=dx*.012;
-   if(dy)setTilt(V.tilt+dy/(TILT_SPAN*H)*(V.TOP-V.MIN),true);
+   if(dy)setTilt(V.tilt+dy/(TILT_SPAN*H)*(V.TOP-V.LOW),true);      // M042: the same degrees per pixel as M038 (the range now goes on to 15°)
    return
   }
   if(!two||pts.size<2)return;
