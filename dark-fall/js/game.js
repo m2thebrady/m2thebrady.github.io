@@ -8894,6 +8894,7 @@ function epXpBuild() {
  for (const C of X.caves) epXpCave(C);
  { const g = X.caves.find(c => c.id === 'xp-cave-gallery'), y = X.pads.find(p => p.id === 'gallery').y; epXpCurtain(1719.5, 479.5, y - .2, 5.2, 2.4, [0, -1]) }
  if (typeof epScenesBuild === 'function') epScenesBuild();     // (M053) small scenes, milestones and fingerposts (16e)
+ if (typeof epLoreBuild === 'function') epLoreBuild();       // (M054) a stone seat at each viewpoint (16f)
  X.stats.slots = X.slots.length; X.stats.ways = X.ways.length;
  console.log('M051 places', JSON.stringify(X.stats));
 }
@@ -8947,7 +8948,10 @@ function epScenesSpot(S, r) {
  return null;
 }
 
-function epScenesBuild() {
+// (M054) every fingerpost and milestone, and what it says (read by game/17-lore.js: Look, and the words shown near it)
+const EP_SIGNS = [];
+const EP_SIGN_NAMES = { 'xp-crest': 'The Crest Walk', 'xp-stair': 'The Chalk Giant', 'xp-aqueduct': 'The Old Aqueduct', 'xp-tor': 'Hob’s Tor', 'xp-mirewatch': 'Mirewatch', 'xp-mill': 'The Moat Mill', 'xp-knoll': 'Owl Knoll' };
+function epScenesBuild() { EP_SIGNS.length = 0;
  const r = localRandom(530053), stats = { scenes: 0, skipped: [], milestones: 0, fingerposts: 0, posts: [] };
  const Y = (x, z) => groundY(x, z), B = (x, z, w, h, d, mat, tint, a, c = false, sink = .1) => box(x, Y(x, z) - sink, z, w, h + sink, d, mat, tint, a, c);
  const lay = (x, z, a, l, w, mat, tint = 1, lift = .08) => { const dx = Math.cos(a) * l / 2, dz = Math.sin(a) * l / 2; beam(V(x - dx, Y(x - dx, z - dz) + lift, z - dz), V(x + dx, Y(x + dx, z + dz) + lift, z + dz), w, w, mat, tint) };
@@ -9022,10 +9026,11 @@ function epScenesBuild() {
  // milestones: every ~140 m along three roads, 3 m off the edge on the side away from the river
  for (const id of ['drove', 'wend', 'oak']) {
   const R = EP_GEO.routes.find(q => q.id === id), P = R && R.trail && R.trail.points; if (!P) continue;
-  let run = 70; for (let i = 1; i < P.length; i++) {
-   const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); run += l; if (run < 140) continue;
+  let run = 70, along = 0; const fromGate = Math.hypot(P[0][0] - 122, P[0][1] - 20.6) * 1.2;   // (M054) miles counted along the road
+  for (let i = 1; i < P.length; i++) {
+   const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); run += l; along += l; if (run < 140) continue;
    const nx = -(b[1] - a[1]) / (l || 1), nz = (b[0] - a[0]) / (l || 1);
-   for (const s of [1, -1]) { const x = b[0] + nx * s * (R.width / 2 + 2.2), z = b[1] + nz * s * (R.width / 2 + 2.2); if (epXpOnWay(x, z, .5) || isStreet(x, z) && !epXpOnWay(x, z, 2.6) || epLakeS(x, z) < 1.25 || Object.values(EP_GEO.rivers).some(Q => epGeoNear(Q.line, x, z).d < Q.w * .7 + 2) || EP_SCENES.some(S => S.at && Math.hypot(x - S.at[0], z - S.at[1]) < 12)) continue; run = 0; const first = geometry.length; box(x, Y(x, z) - .25, z, .42, 1.15, .3, 'royalStone', .8 + r() * .08, Math.atan2(-nz, nx)); box(x, Y(x, z) + .85, z, .44, .08, .32, 'ridgeMoss', .9, Math.atan2(-nz, nx)); epXpTag('m053-milestone-' + id, first); stats.milestones++; stats.posts.push(['m', Math.round(x), Math.round(z)]); break }
+   for (const s of [1, -1]) { const x = b[0] + nx * s * (R.width / 2 + 2.2), z = b[1] + nz * s * (R.width / 2 + 2.2); if (epXpOnWay(x, z, .5) || isStreet(x, z) && !epXpOnWay(x, z, 2.6) || epLakeS(x, z) < 1.25 || Object.values(EP_GEO.rivers).some(Q => epGeoNear(Q.line, x, z).d < Q.w * .7 + 2) || EP_SCENES.some(S => S.at && Math.hypot(x - S.at[0], z - S.at[1]) < 12)) continue; run = 0; const first = geometry.length; box(x, Y(x, z) - .25, z, .42, 1.15, .3, 'royalStone', .8 + r() * .08, Math.atan2(-nz, nx)); box(x, Y(x, z) + .85, z, .44, .08, .32, 'ridgeMoss', .9, Math.atan2(-nz, nx)); epXpTag('m053-milestone-' + id, first); stats.milestones++; EP_SIGNS.push({ id: 'm:' + id + ':' + stats.milestones, kind: 'mile', x, z, road: R.name, miles: Math.max(1, Math.round((fromGate + along) / 140)) }); stats.posts.push(['m', Math.round(x), Math.round(z)]); break }
   }
  }
  // fingerposts where a footpath or a climb leaves a road (not the traces, not the secret ways)
@@ -9035,14 +9040,143 @@ function epScenesBuild() {
   let spot = null; for (const s of [1, -1]) for (const d of [3.2, 4.2, 5.4, 6.6]) { if (spot) break; const x = j[0] - az / al * d * s + ax / al * 1.5, z = j[1] + ax / al * d * s + az / al * 1.5; if (!epXpOnWay(x, z, .4) && !isStreet(x, z) && !isStreet(x + .5, z) && !isStreet(x, z + .5)) spot = [x, z] }
   if (!spot) continue;
   const [x, z] = spot, y = Y(x, z), first = geometry.length, t = Math.atan2(az, ax);
+  // (M054) the road it stands on, and which way along it is Haven (the East Gate at 122, 20.6)
+  let road = null, best = 9, u = null;
+  for (const R of EP_GEO.routes) { if (R.xp || !R.trail) continue; const P2 = R.trail.points; for (let i = 1; i < P2.length; i++) { const A = P2[i - 1], B = P2[i], ex = B[0] - A[0], ez = B[1] - A[1], el = ex * ex + ez * ez, tt = el ? clamp(((j[0] - A[0]) * ex + (j[1] - A[1]) * ez) / el, 0, 1) : 0, q = { d: Math.hypot(j[0] - A[0] - ex * tt, j[1] - A[1] - ez * tt) }; if (q.d < best) { best = q.d; road = R; const dx = P2[i][0] - P2[i - 1][0], dz = P2[i][1] - P2[i - 1][1], dl = Math.hypot(dx, dz) || 1; u = [dx / dl, dz / dl] } } }
+  if (u && u[0] * (122 - j[0]) + u[1] * (20.6 - j[1]) < 0) u = [-u[0], -u[1]];
+  const t2 = u ? Math.atan2(u[1], u[0]) : t + .9 + Math.PI;
   cylinder(x, y - .3, z, .09, 2.3, 'darkwood', 6, .08, .85);
   beam(V(x, y + 1.85, z), V(x + Math.cos(t) * .9, y + 1.85, z + Math.sin(t) * .9), .16, .05, 'hamletBoards', .95);       // the arm along the new way
-  beam(V(x, y + 1.55, z), V(x - Math.cos(t + .9) * .8, y + 1.55, z - Math.sin(t + .9) * .8), .16, .05, 'hamletBoards', .85);
+  beam(V(x, y + 1.55, z), V(x + Math.cos(t2) * .8, y + 1.55, z + Math.sin(t2) * .8), .16, .05, 'hamletBoards', .85);    // the arm toward Haven
+  EP_SIGNS.push({ id: 'f:' + w.id, kind: 'finger', x, z, road: road ? road.name : null, arms: [{ a: t, y: 1.85, label: EP_SIGN_NAMES[w.id] || w.name }, { a: t2, y: 1.55, label: 'Haven' }] });
   solids.push({ x, z, w: .15, d: .15, angle: 0 });
   epXpTag('m053-fingerpost-' + w.id, first); stats.fingerposts++; stats.posts.push(['f:' + w.id, Math.round(x), Math.round(z)]);
  }
  EP_XP.stats.m053 = stats;
  console.log('M053 scenes', JSON.stringify({ ...stats, posts: stats.posts.length }));
+}
+// M054 — what there is to read and look at in the new south (docs/EXPLORATION-XP001.md: "small scenes everywhere",
+// "some quests unmarked"; Mark, Dec 9: "rewards later" — the stories come first). Data only; game/17-lore.js shows it.
+//
+//   EP_LORE.entries  one per thing you can Look at: the 30 scenes of M053 (by scene id), the 26 places of M051 (by slot
+//                    id), the viewpoints ('vista-' + vista id) and the Southern Pass. t: the title on the card, s: the short
+//                    label on the Look button, d: what you see, note: something written there (h: heading, b: text),
+//                    log: the Journal's line when it is part of a story.
+//   EP_LORE.stories  nine short stories (no rewards: what you learn is the point). Each is a chain of entries; reading
+//                    one marks that step; the Journal shows what you have pieced together. Any order counts.
+//   Signs            fingerposts and milestones are added by world/16e (EP_SIGNS) and read the same way.
+//
+// epLoreBuild() (called from epXpBuild, after the scenes) puts a stone seat at each viewpoint, so it can be noticed.
+// Text: typographic quotes and apostrophes only (’ “ ”), so the strings never need escaping.
+const EP_LORE = {
+ entries: {
+  // ---- the places (M051 slots) ----
+  'chalk-giant': { t: 'The Chalk Giant', d: 'A man two hundred paces tall, cut through the turf of Barrow Down to the white chalk beneath. Someone still scours the lines clean. Where his eye should be, a stone seat is set into the hill.', log: 'A seat is set in the Chalk Giant’s eye, looking north over the Nine Barrows.' },
+  'wyrms-rest': { t: 'Wyrm’s Rest', d: 'Ribs of something vast arch over the road like the beams of a burnt hall. The skull lies further on, half sunk in the turf. One fang is missing — the socket is cut clean, not broken.', log: 'At Wyrm’s Rest one fang was cut from the skull, cleanly.' },
+  'holloway': { t: 'The Holloway', d: 'The Drovers’ Road sinks here between banks of thorn higher than a rider’s head. Ten thousand hooves wore it down. It is a good place for an ambush, and someone has thought so: the bank tops are trodden flat.' },
+  'windmill': { t: 'The Windmill', d: 'The sails still turn, slowly, though no grain comes. The millstone is gone. A furrow in the turf shows where it was rolled out of the door and away to the south.', log: 'The windmill’s millstone was rolled away south.' },
+  'barrow-tomb': { t: 'The Barrow Tomb', d: 'The mound at the sword’s point has a door: one slab of grey stone, fitted so close a knife would not go in. Scratched into the lintel: HE KEEPS IT STILL.', log: 'At the sword’s point, a sealed door. On the lintel: “He keeps it still.”' },
+  'drowned-bell': { t: 'The Drowned Bell', d: 'The crown of a great bronze bell breaks the black water, green with age. A rope hangs from it into the reeds — and the rope is new.', log: 'The Drowned Bell has a new rope. Someone comes to ring it.' },
+  'tinkers-hollow': { t: 'Tinkers’ Hollow', d: 'A hollow among thorn trees where the tinkers camp: a cold hearth, a painted wagon with its shafts down, wares hanging from the branches. A price board is nailed to the wagon.', note: { h: 'The tinkers’ price board', b: 'Pots mended · a penny. Knives ground · two pence. Charms against the walking dead · ask. One wyrm’s fang, polished — SOLD, to the lady in the house on legs.' }, log: 'The tinkers sold a polished wyrm’s fang to “the lady in the house on legs”.' },
+  'kettle': { t: 'The Kettle', d: 'The ground drops into a round pit, and a cave runs in under its far side. The air coming out is cold and smells of wet wool. Grey threads hang across the dark, too thick for any spider you have seen.', log: 'Wool hangs in the webs of the Kettle’s cave.' },
+  'old-aqueduct': { t: 'The Old Aqueduct', d: 'Thirty-nine arches march across the plain carrying a stone channel, and the channel is still wet. The water comes all the way down from the mountains — which is strange, when Millford has a stream of its own.' },
+  'greystone-quarry': { t: 'Greystone Quarry', d: 'Cut blocks lie where they were dropped. In the quarry face a king is half freed from the rock: head, shoulders, one hand on a sword. On his head sits a crown that is really a millstone, half dressed. A hermit’s chisels lie in a dry niche, still sharp.', log: 'The hermit of the quarry is carving the stolen millstone into his stone king’s crown.' },
+  'toll-tower': { t: 'The Toll Tower', d: 'A square tower over the road where it climbs toward the pass. The door is barred from the outside. Through a slit you can see a table, and on it a ledger left open.', note: { h: 'The toll ledger, the last page', b: 'Spring. A salt caravan, eleven mules, paid in coin of a mint I do not know. They asked whether the road north was safe. — Summer: none. — Autumn: none. — The captain says the pass is shut by order, and I am to keep the tower anyway.' }, log: 'The toll ledger: the last caravan came over the pass in spring. Then the pass was shut, by order.' },
+  'kingsbridge-shrine': { t: 'Kingsbridge Shrine', d: 'A small shrine by the bridge, its niche empty. The stone below it is carved with a bell and a column of names. The last name, Edda, was cut by a less practised hand than the rest.', log: 'At Kingsbridge, Edda’s name was added to the bell-ringers last — by someone else.' },
+  'harts-glade': { t: 'Hart’s Glade', d: 'A clearing where the grass is cropped short and the bark is rubbed raw at the height of a stag’s shoulder. Among the hoof-prints are other prints, bigger than any hound’s. They are always fresher.' },
+  'wendhead-grotto': { t: 'Wendhead Grotto', d: 'The River Wend begins here, rising cold and clear from under a lip of rock. On the ledge above the pool lie small gifts: a comb, a ribbon, a coin bent double. Offerings to the river’s lady.' },
+  'hobs-tor': { t: 'Hob’s Tor', d: 'The top of the tor is crowned with a great cairn of carried stones. From here the whole south lies open. Under the newest stones the oldest ones are scratched with the same mark, over and over: an eye.', log: 'On Hob’s Tor the oldest cairn stones are scratched with an eye.' },
+  'hollow-king': { t: 'The Hollow King', d: 'The greatest oak of the Wildwood, its heart rotted out into a room. A bear sleeps in there, curled around something long, pale and curved.', log: 'In the Hollow King a bear sleeps curled around a long, pale, curved tooth.' },
+  'ravens-gallery': { t: 'The Ravens’ Gallery', d: 'A long cave in the cliff, its mouth streaked white. Ravens sit on every ledge inside and watch you come in. Not one of them makes a sound.' },
+  'stilt-house': { t: 'The Stilt House', d: 'A house on legs over the black water, reached by a sagging boardwalk. The shelves hold dried toads, knotted cords and little bags of mushrooms. One stand is empty, shaped for something long and curved. A tag hangs from it.', note: { h: 'A tag on the empty stand', b: 'Fang. Paid for in honey, by the one who sleeps in the hollow tree. Collected.' }, log: 'The Stilt House sold the fang on — to “the one who sleeps in the hollow tree”, for honey.' },
+  'chapel-crypt': { t: 'The Chapel Crypt', d: 'Under the ruined chapel on Chapel Isle, steps go down into the dark. The air is dry and very old. Scratches on the inside of the crypt door say the dead here did not stay where they were put.' },
+  'lantern-grove': { t: 'Lantern Grove', d: 'Stones stand in a ring under the trees, each with a hollow cut for a lamp. The wax in them is years old. When the wind drops you could swear someone is talking, just too quietly to hear.', log: 'The stones of Lantern Grove once held lamps; a voice still speaks there, too quietly to hear.' },
+  'mirewatch': { t: 'Mirewatch', d: 'A watchtower on the only firm ground in the mire, its stair rotten, its beacon cold. In a dry corner, wrapped in leather, the last watchman’s journal.', note: { h: 'The watchman’s journal, the last entry', b: 'Three hundred days and some. The castle lamps have been out a year. The night it fell silent they shut the sluice at the moat mill, and the moat rose over the little door on the south side. No one but me remembers there was a door.' }, log: 'The last watchman wrote of a little door on the castle’s south side, drowned when the mill’s sluice was shut.' },
+  'rootbridge': { t: 'The Rootbridge', d: 'A fallen tree spans the gorge, its roots still gripping the far side. The moss on its back has grown thick enough to walk on. It is the short way to the Hollow King, if you trust it.' },
+  'moat-mill': { t: 'The Moat Mill', d: 'The mill’s great wheel is seized with rust, and its sluice gate is chained shut. Beyond it the moat lies high and still against the castle’s south wall.', log: 'At the Moat Mill the sluice is chained shut and the moat stands high against the south wall.' },
+  'watchers': { t: 'The Watchers', d: 'Figures of oak, taller than men, stand in a line facing the castle. Their faces have been carved away, but their hands still grip their spears.', log: 'The Watchers stand facing the castle. Someone cut their faces away.' },
+  'fairy-ring': { t: 'The Fairy Ring', d: 'A ring of pale mushrooms in the moss, perfectly round. Nothing grows inside it. The lady of the Stilt House would pay for these — but only, they say, if they are picked at night.' },
+  'owl-knoll': { t: 'Owl Knoll', d: 'A mound in the forest, and on top of it a standing stone carved with an owl. Under the owl, old letters: WE KEPT THE WOOD. WHO KEEPS IT NOW?', log: 'On Owl Knoll an old stone asks: “We kept the wood. Who keeps it now?”' },
+  // ---- the scenes (M053) ----
+  'cart': { t: 'An overturned cart', s: 'A cart', d: 'A cart on its side, apples spilled across the grass. Its bed is gouged by something round and very heavy, and the traces were cut, not broken. The apples were only cover.', log: 'An overturned cart had carried something round and very heavy, hidden under apples.' },
+  'skeletons': { t: 'Two at a dead fire', s: 'A dead fire', d: 'Two skeletons sit back to back by a fire that went out long ago, swords across their knees. They were keeping watch. It did not help.' },
+  'boot': { t: 'A boot in the fen', s: 'A boot', d: 'A riding boot stands upright in the fen, still laced. Tucked inside it, wrapped in oilcloth, is a letter.', note: { h: 'A letter, water-stained', b: '…they will not have the bell. Tonight we row it out past the reeds and let the water keep it, as the water keeps everything. If the bell ever rings again, Edda, it will not be one of us ringing it.' }, log: 'A letter in a boot: the bell was sunk in the fen to keep it from raiders. “If it rings again, it will not be one of us.”' },
+  'scarecrow': { t: 'A scarecrow', s: 'A scarecrow', d: 'A scarecrow on its pole, turned away from the field to face the road. Its painted face has been painted again, recently.' },
+  'doll': { t: 'A burnt doll', s: 'A doll', d: 'A rag doll, burnt black, set in a ring of small white stones. Someone made a careful thing out of an awful one.' },
+  'gibbet': { t: 'An empty gibbet', s: 'A gibbet', d: 'An empty gibbet by the road. Its chains were cut, not unlocked. A warning once; now only iron creaking in the wind.' },
+  'hide': { t: 'A hunter’s hide', s: 'A hide', d: 'A hide of woven branches looking out over the valley. Inside: a bedroll, a cold pipe, and tally marks for deer — and a second tally beside it, marked with a different sign.' },
+  'cairn': { t: 'A cairn of ribbons', s: 'A cairn', d: 'A cairn with rags of coloured ribbon tied to a stick at its top. Travellers tie one for each person they have lost on the road. There are a great many.' },
+  'horse': { t: 'A horse’s bones', s: 'Bones', d: 'The bones of a horse, still saddled. The saddlebags were cut open and emptied, but the rider’s cloak pin lies in the grass. It bears the royal crown.' },
+  'wheel': { t: 'A lost wheel', s: 'A wheel', d: 'A cart wheel, alone, a long way from any road. It rolled here, or something carried it.' },
+  'antlers': { t: 'Antlers on a stone', s: 'Antlers', d: 'A great pair of antlers laid carefully on a flat stone — an offering, or a trophy. The stone is worn smooth where many others have lain.' },
+  'toy': { t: 'A child’s toy', s: 'A toy', d: 'A wooden sheep, worn smooth with carrying, left at the very lip of the sinkhole.', log: 'A child’s wooden sheep lies at the lip of the Kettle.' },
+  'creel': { t: 'A fisherman’s creel', s: 'A creel', d: 'A fisherman’s creel, its lid open, empty. A row of tally marks is cut into the handle. The last one is only half cut.' },
+  'head': { t: 'A fallen head', s: 'A stone head', d: 'A crowned stone head as big as a cart, toppled with its face to the sky. It fell from something much bigger. The moss is slowly drawing it back into the ground.' },
+  'fold': { t: 'An open sheepfold', s: 'A sheepfold', d: 'A sheepfold with its roof fallen in and its gate standing open. Tufts of wool hang on the thorns, and every one is on the side toward the Kettle.', log: 'The sheepfold stands open; wool on the thorns leads toward the Kettle.' },
+  'skeps': { t: 'Empty bee skeps', s: 'Bee skeps', d: 'Old straw beehives on a bench. The bees are long gone, but the skeps have been mended. Someone means to bring them back.' },
+  'well': { t: 'A lonely well', s: 'A well', d: 'A stone well with no village around it. Drop a pebble and it falls for a long time, then splashes into water that is running fast.' },
+  'eyestone': { t: 'A holed stone', s: 'A holed stone', d: 'A tall stone with a hole worn clean through it. Look through the hole and Hob’s Tor sits exactly in the ring.', log: 'The holed stone frames Hob’s Tor, like an eye.' },
+  'pilgrims': { t: 'A pilgrims’ cairn', s: 'A cairn', d: 'A cairn at the foot of the tor, every stone carried here by hand. A weathered post beside it is carved: ONE STONE UP · ONE QUESTION ASKED.', log: 'At the foot of Hob’s Tor: carry one stone up, ask one question.' },
+  'arrows': { t: 'Spent arrows', s: 'Arrows', d: 'Spent arrows stand in the turf in a ragged line, all pointing the same way. The archers stood here. Whatever came at them from the other side left no arrows.' },
+  'sword': { t: 'A sword in a stump', s: 'A sword', d: 'A sword driven into an old stump up to the guard, moss on the blade. Not a challenge. A grave marker.' },
+  'camp': { t: 'A cold camp', s: 'A camp', d: 'A ring of stones, a bedroll, a pot with something dried black inside. Whoever slept here left in a hurry, and in the dark.' },
+  'logs': { t: 'A woodpile', s: 'Logs', d: 'A stack of cut logs, neat and weathered grey. The woodcutters never came back for them.' },
+  'snares': { t: 'A snare line', s: 'Snares', d: 'A line of snares across a deer path, all sprung, all empty. Whatever they caught, something else took first.' },
+  'lantern': { t: 'A lantern post', s: 'A lantern', d: 'A lantern on a post in the middle of the forest, far from any road. Its glass has been wiped clean.' },
+  'skullpost': { t: 'A skull on a post', s: 'A skull', d: 'A wolf’s skull wired to a post with copper, at the edge of the deep wood. A boundary mark. Somebody else’s.' },
+  'mossywell': { t: 'A mossy well', s: 'A well', d: 'A well half swallowed by moss and roots. The forest is taking it back, stone by stone.' },
+  'forestcart': { t: 'A broken cart', s: 'A cart', d: 'A charcoal cart on the old forest track, one wheel smashed. Its load spilled and was trodden into the moss.' },
+  'grave': { t: 'A fresh grave', s: 'A grave', d: 'A grave with a sword for a cross. The earth is still loose. Someone buried a friend here, and not long ago.' },
+  'boat': { t: 'A boat on the shore', s: 'A boat', d: 'A boat drawn up on the shore of Wildmere, oars shipped, the bottom dry. Someone means to use it again soon.' },
+  // ---- the viewpoints (M051 vistas) and the pass ----
+  'vista-hobs-tor': { t: 'The view from Hob’s Tor', s: 'The view', d: 'The whole south lies below: the long green downs, the River Wend shining as it winds away, and far off the dark line of the Wildwood.' },
+  'vista-owl-knoll': { t: 'The view from Owl Knoll', s: 'The view', d: 'Through a gap in the trees, Wildmere lies flat and grey, Chapel Isle riding on it like an anchored ship.' },
+  'vista-giant': { t: 'The Giant, from the Wend Path', s: 'The view', d: 'From down here the Chalk Giant stands upright on the down, the way he was cut to be seen.' },
+  'vista-giants-eye': { t: 'From the Giant’s Eye', s: 'The view', d: 'From the seat in the giant’s eye the Nine Barrows line up below you: a pommel, a long blade, a point. The point rests on the mound nearest the road.', log: 'From the Giant’s Eye the Nine Barrows make a sword. Its point marks one mound.' },
+  'vista-windmill': { t: 'The view from the windmill', s: 'The view', d: 'From the windmill’s hill the Drovers’ Road runs south like a thread, all the way to the mountains and the pass.' },
+  'vista-crest': { t: 'The view from the crest', s: 'The view', d: 'Along the crest the downs roll away in long green swells, the barrows dotted on them like knuckles.' },
+  'vista-toll': { t: 'The view up the toll road', s: 'The view', d: 'From the toll road you can see the walled notch of the pass, and nothing beyond it but cloud.' },
+  'pass': { t: 'The Southern Pass', d: 'The road ends at a wall of fitted stone across the notch. Beyond it the mountains climb into cloud. Old cart ruts run under the wall and out the other side.', log: 'The Southern Pass is walled up — but the old road runs on beyond it.' },
+ },
+ // the stories: entries in the order they make sense (any order counts); end: the Journal's closing line when all are read
+ stories: [
+  { id: 'sword', t: 'The Giant’s Sword', steps: ['chalk-giant', 'vista-giants-eye', 'barrow-tomb'], end: 'Whatever the giant keeps lies behind that door.' },
+  { id: 'fang', t: 'The Missing Fang', steps: ['wyrms-rest', 'tinkers-hollow', 'stilt-house', 'hollow-king'], end: 'The wyrm’s fang is in the Hollow King, under a sleeping bear.' },
+  { id: 'stone', t: 'The Miller’s Stone', steps: ['windmill', 'cart', 'greystone-quarry'], end: 'The millstone became a crown for a stone king.' },
+  { id: 'bell', t: 'The Drowned Bell', steps: ['boot', 'drowned-bell', 'kingsbridge-shrine'], end: 'Edda is gone, and someone still rings her bell.' },
+  { id: 'flock', t: 'The Shepherd’s Flock', steps: ['fold', 'toy', 'kettle'], end: 'The flock went into the Kettle, and something in there keeps it.' },
+  { id: 'toll', t: 'The Last Toll', steps: ['toll-tower', 'pass'], end: 'What lies beyond the pass is a question for another day.' },
+  { id: 'tor', t: 'Hob’s Cairn', steps: ['pilgrims', 'hobs-tor', 'eyestone'], end: 'The stone eye watches the tor, and the tor watches the south.' },
+  { id: 'keepers', t: 'The Wildwood’s Keepers', steps: ['lantern-grove', 'watchers', 'owl-knoll'], end: 'The old keepers of the Wildwood are gone. Their stones still ask.' },
+  { id: 'watchman', t: 'The Last Watchman', steps: ['mirewatch', 'moat-mill'], end: 'Somewhere under that water is a forgotten door into the castle.' },
+ ],
+ // the Southern Pass is not a place of M051; its spot (16c's LOCATIONS entry) and how near counts
+ extra: { pass: { x: 520, z: 866, r: 16 } },
+};
+
+// a stone seat at each viewpoint (M054): two blocks and a slab, a step behind the standing spot, facing the view
+function epLoreBuild() {
+ if (!EP_XP || !EP_XP.vistas) return;
+ const r = localRandom(540054), Y = (x, z) => groundY(x, z);
+ let n = 0; const skipped = [];
+ for (const v of EP_XP.vistas) {
+  const [dx, dz] = v.dir, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+  let spot = null;
+  for (const back of [2.4, 3.2, 1.8, 4.2, 5.4]) for (const side of [0, 1.6, -1.6, 2.8, -2.8]) {
+   if (spot) break;
+   const x = v.x - ux * back - uz * side, z = v.z - uz * back + ux * side;
+   if (epXpOnWay(x, z, 1.2) || isStreet(x, z) || !terrainWalkable(x, z)) continue;
+   if (Math.abs(Y(x + ux, z + uz) - Y(x - ux, z - uz)) > 1.4 || Math.abs(Y(x - uz, z + ux) - Y(x + uz, z - ux)) > 1.4) continue;   // not on a steep side
+   spot = [x, z];
+  }
+  if (!spot) { skipped.push(v.id); continue }
+  const [x, z] = spot, y = Y(x, z), a = Math.atan2(-uz, ux), first = geometry.length;
+  for (const s of [-1, 1]) box(x - uz * .62 * s, y - .2, z + ux * .62 * s, .34, .62, .36, 'royalStone', .8 + r() * .1, a);
+  box(x, y + .42, z, .38, .1, 1.7, 'royalStone', .9, a);
+  solids.push({ x, z, w: .5, d: 1.8, angle: a });
+  epXpTag('m054-seat-' + v.id, first); n++;
+ }
+ EP_XP.stats.m054 = { seats: n, skipped };
 }
 // @DFZONE-BEGIN forest:woodland-landmarks
 const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:[],footprints:[]};
@@ -23754,6 +23888,162 @@ const DF_DISCOVER = (() => {
  return { tick, find: id => { const s = slots().find(q => q.id === id); return s ? find(s, true) : false }, snapshot, restore, drawMap,
   count: () => S.found.size, total: () => slots().length, has: id => S.found.has(id), sig: () => S.found.size, state: () => ({ found: [...S.found.keys()], total: slots().length }) };
 })();
+// M054 — Look, read and remember (docs/EXPLORATION-XP001.md: small scenes, unmarked stories; Mark, Dec 9: "rewards
+// later"). The words are in world/16f (EP_LORE) and world/16e (EP_SIGNS); this shows them.
+//
+//   Look     when the party leader stands at a scene, a place, a viewpoint, a fingerpost or a milestone, a Look button
+//            rises at the bottom of the screen (key L). It opens a card: what you see, anything written there, and the
+//            story it belongs to. Nothing on the screen before that: no icons, no markers.
+//   Signs    within ~12 m, a fingerpost's arms carry their words on screen (beside each arm, so they point the right way
+//            whichever way the camera turns) and a milestone shows its carving (HAVEN · III).
+//   Stories  EP_LORE.stories: nine chains of things to read. The Journal (Menu → Journal) gains "The south": places
+//            found, stories pieced together, each story's lines so far, its closing line when every step is read.
+//   Saved    world.lore (id -> the play second it was first read): a new field with a default (cookbook 7c); a first
+//            read is a story event for the autosave.
+const DF_LORE = (() => {
+ const S = { read: new Map(), at: 0, list: null, cur: null, btn: null, stats: { opened: 0 } };
+ const on = () => typeof EP_LORE !== 'undefined' && typeof EP_XP !== 'undefined' && typeof EP_LAYOUT !== 'undefined' && EP_LAYOUT.on;
+ // everything that can be looked at: where, how near counts, what it is
+ function list() {
+  if (S.list) return S.list;
+  const L = [], E = EP_LORE.entries;
+  for (const s of EP_XP.slots) if (E[s.id]) L.push({ id: s.id, x: s.x, z: s.z, r: Math.max(6, s.r * .85 + 2), e: E[s.id], kind: 'place', forest: s.x > EASTERN_LAYOUT.forestGate.x, line: s.id === 'old-aqueduct' ? EP_XP.aqLine : null });
+  for (const S2 of (typeof EP_SCENES !== 'undefined' ? EP_SCENES : [])) if (S2.at && E[S2.id]) L.push({ id: S2.id, x: S2.at[0], z: S2.at[1], r: S2.id === 'fold' ? 8 : 5.5, e: E[S2.id], kind: 'scene', forest: S2.at[0] > EASTERN_LAYOUT.forestGate.x });
+  for (const v of EP_XP.vistas || []) if (E['vista-' + v.id]) L.push({ id: 'vista-' + v.id, x: v.x, z: v.z, r: v.r + 1.5, e: E['vista-' + v.id], kind: 'view', forest: v.x > EASTERN_LAYOUT.forestGate.x });
+  for (const [k, p] of Object.entries(EP_LORE.extra || {})) if (E[k]) L.push({ id: k, x: p.x, z: p.z, r: p.r, e: E[k], kind: 'place', forest: false });
+  for (const g of (typeof EP_SIGNS !== 'undefined' ? EP_SIGNS : [])) L.push({ id: g.id, x: g.x, z: g.z, r: 5, e: signEntry(g), kind: 'sign', sign: g, forest: g.x > EASTERN_LAYOUT.forestGate.x });
+  return (S.list = L);
+ }
+ function roman(n) { let o = ''; for (const [v, c] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { o += c; n -= v } return o }
+ const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+ function signEntry(g) {
+  if (g.kind === 'mile') return { t: 'A milestone', s: 'A milestone', d: 'A squat stone by ' + (g.road || 'the road') + ', its top grown with moss. Carved on its face: HAVEN · ' + roman(g.miles) + '. ' + (WORDS[g.miles] ? WORDS[g.miles][0].toUpperCase() + WORDS[g.miles].slice(1) : g.miles) + ' mile' + (g.miles > 1 ? 's' : '') + ' back to the East Gate.' };
+  return { t: 'A fingerpost', s: 'A fingerpost', d: 'A weathered fingerpost' + (g.road ? ' beside ' + g.road : '') + '. One arm points up the path: ' + g.arms[0].label.toUpperCase() + '. The other points back along the road: HAVEN.' };
+ }
+ // how near the leader is, as a share of the thing's reach (< 1: in reach); the aqueduct counts anywhere along it
+ function nearness(o, x, z) {
+  if (o.line) { const d = epGeoNear(o.line, x, z).d; return d / 8 }
+  const dx = x - o.x, dz = z - o.z; if (Math.abs(dx) > o.r || Math.abs(dz) > o.r) return 9;
+  return Math.hypot(dx, dz) / o.r * (o.kind === 'view' ? .4 : 1);   // a viewpoint inside a bigger place comes first
+ }
+ function blocked() {
+  return !on() || (typeof modalOpen !== 'undefined' && modalOpen) || (typeof strategicPlan === 'function' && strategicPlan()) || (typeof keepActive === 'function' && keepActive());
+ }
+ // the Look button: made here (no M015 file touched), styled to sit with the game's own buttons
+ function button() {
+  if (S.btn || typeof document === 'undefined') return S.btn;
+  const st = document.createElement('style');
+  st.textContent = '#lookBtn{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(8px);z-index:30;min-width:128px;max-width:60vw;padding:7px 16px 8px;border:1px solid #d0ae68;border-radius:20px;background:#2a2419e6;color:#f0dfb4;font:600 14px Georgia,serif;line-height:1.15;box-shadow:0 2px 10px #0008;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+   + '#lookBtn.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}#lookBtn small{display:block;font:500 11px system-ui;color:#c9b88f;letter-spacing:.04em}#lookBtn.read{border-color:#8f7c56}'
+   + '.lore-card blockquote{white-space:normal}.lore-card .lore-story{margin-top:12px;padding-top:9px;border-top:1px solid #b39a6644;font-size:13px;color:#cdbf98}.lore-card .lore-story b{color:#f0d69c}'
+   + '.lore-south h3{margin:16px 0 6px;font:600 17px Georgia;color:#f0d69c}.lore-south .lore-tally{font:600 11px system-ui;letter-spacing:.12em;color:#bba371}.lore-south .lore-s{margin:8px 0;padding:7px 10px;border-left:2px solid #b39a6655}.lore-south .lore-s b{color:#e9d3a0}.lore-south .lore-s p{margin:4px 0;font-size:13px}.lore-south .lore-s .lore-end{color:#f0d69c;font-style:italic}.lore-south .lore-s.done{border-left-color:#d0ae68}';
+  document.head.appendChild(st);
+  const b = document.createElement('button'); b.id = 'lookBtn'; b.type = 'button'; b.setAttribute('aria-label', 'Look');
+  b.addEventListener('click', e => { e.stopPropagation(); look() });
+  b.addEventListener('pointerdown', e => e.stopPropagation());
+  b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+  document.body.appendChild(b);
+  return (S.btn = b);
+ }
+ function show(o) {
+  const b = button(); if (!b) return;
+  if (!o) { if (S.cur) { b.classList.remove('show'); S.cur = null } return }
+  if (S.cur !== o) { S.cur = o; b.innerHTML = 'Look<small>' + esc(o.e.s || o.e.t) + '</small>'; b.classList.toggle('read', S.read.has(o.id)) }
+  b.classList.add('show');
+ }
+ const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+ // every fifth of a second: the nearest thing in reach of the leader
+ function tick(dt) {
+  S.at -= dt; if (S.at > 0) return; S.at = .2;
+  if (blocked()) { show(null); return }
+  const p = typeof player === 'function' ? player() : null;
+  if (!p || !(p.hp > 0) || p.level || p.stair) { show(null); return }
+  let best = null, bn = 1;
+  for (const o of list()) { const n = nearness(o, p.x, p.z); if (n < bn) { bn = n; best = o } }
+  show(best);
+ }
+ function storyOf(id) { return EP_LORE.stories.find(s => s.steps.includes(id)) }
+ function storyCount(s) { return s.steps.filter(k => S.read.has(k)).length }
+ function look(o) {
+  o = o || S.cur; if (!o || blocked()) return;
+  const first = !S.read.has(o.id);
+  if (first) S.read.set(o.id, typeof DF_SAVE !== 'undefined' && DF_SAVE.playSeconds ? Math.round(DF_SAVE.playSeconds()) : 0);
+  S.stats.opened++;
+  const e = o.e, st = storyOf(o.id);
+  let h = '<div class="chronicle lore-card"><div class="chronicle-kicker">' + (o.forest ? 'SHATTERED WILDWOOD' : 'EASTERN PLAINS') + (o.kind === 'view' ? ' · A VIEW' : '') + '</div><h2>' + esc(e.t) + '</h2><p>' + esc(e.d) + '</p>';
+  if (e.note) h += '<blockquote><b>' + esc(e.note.h) + '</b><br>' + esc(e.note.b) + '</blockquote>';
+  if (st) {
+   const n = storyCount(st), done = n === st.steps.length;
+   h += '<div class="lore-story">' + (done ? 'Story pieced together · <b>' + esc(st.t) + '</b><br><i>' + esc(st.end) + '</i>' : 'Part of a story · <b>' + esc(st.t) + '</b> · ' + n + ' of ' + st.steps.length + ' found<br><small>The Journal keeps what you have learned.</small>') + '</div>';
+  }
+  h += '<button id="close">Return to world</button></div>';
+  if (typeof openModal === 'function') { openModal(h); const c = document.getElementById('close'); if (c) c.onclick = closeModal }
+  show(null);
+ }
+ // the Journal's new section (after the Act I chronicle; added to the same panel)
+ function journal() {
+  if (!on()) return;
+  const panel = document.getElementById('panel'); if (!panel) return;
+  const host = panel.querySelector('.chronicle') || panel, close = host.querySelector('#close');
+  const found = typeof DF_DISCOVER !== 'undefined' ? DF_DISCOVER.count() : 0, total = typeof DF_DISCOVER !== 'undefined' ? DF_DISCOVER.total() : 0;
+  const begun = EP_LORE.stories.filter(s => storyCount(s) > 0), done = begun.filter(s => storyCount(s) === s.steps.length);
+  let h = '<div class="lore-south"><h3>The south</h3><div class="lore-tally">PLACES FOUND ' + found + ' OF ' + total + ' · STORIES ' + done.length + ' OF ' + EP_LORE.stories.length + ' PIECED TOGETHER · ' + S.read.size + ' THINGS SEEN</div>';
+  if (!begun.length) h += '<p>The roads south of Haven are old and full of things left behind. Stop and look at what you find; some of it fits together.</p>';
+  for (const s of begun) {
+   const n = storyCount(s), fin = n === s.steps.length;
+   h += '<div class="lore-s' + (fin ? ' done' : '') + '"><b>' + esc(s.t) + '</b> <small>' + (fin ? 'pieced together' : n + ' of ' + s.steps.length) + '</small>';
+   for (const k of s.steps) if (S.read.has(k)) h += '<p>' + esc(EP_LORE.entries[k].log || EP_LORE.entries[k].t) + '</p>';
+   h += fin ? '<p class="lore-end">' + esc(s.end) + '</p>' : '<p><small>…there is more to find.</small></p>';
+   h += '</div>';
+  }
+  h += '</div>';
+  const div = document.createElement('div'); div.innerHTML = h;
+  if (close) host.insertBefore(div.firstChild, close); else host.appendChild(div.firstChild);
+ }
+ // the words on the signs near the party (drawn after the game's own overlay; never on the map or with a panel open)
+ function draw() {
+  if (blocked()) { show(null); return }
+  if (typeof ctx === 'undefined' || typeof project !== 'function') return;
+  const p = player(); if (!p) return;
+  for (const o of list()) {
+   if (o.kind !== 'sign') continue;
+   const d = Math.hypot(p.x - o.x, p.z - o.z); if (d > 13) continue;
+   const g = o.sign, y = groundY(g.x, g.z), A = Math.min(1, (13 - d) / 4);
+   ctx.save(); ctx.globalAlpha = A; ctx.font = '600 12px Georgia'; ctx.fillStyle = '#f1e3bd'; ctx.shadowColor = '#0f0d09'; ctx.shadowBlur = 4; ctx.textBaseline = 'middle';
+   if (g.kind === 'mile') {
+    const q = project(V(g.x, y + 1.2, g.z)); if (q && q[0] > -50 && q[0] < W + 50 && q[1] > -20 && q[1] < H + 20) { ctx.textAlign = 'center'; ctx.fillText('HAVEN · ' + roman(g.miles), q[0], q[1] - 8) }
+   } else {
+    for (const a of g.arms) {
+     const q0 = project(V(g.x, y + a.y, g.z)), q1 = project(V(g.x + Math.cos(a.a) * 1.1, y + a.y, g.z + Math.sin(a.a) * 1.1));
+     if (!q0 || !q1) continue;
+     let dx = q1[0] - q0[0], dy = q1[1] - q0[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+     const right = dx >= 0, tx = q1[0] + dx * 6, ty = q1[1] + dy * 6;
+     if (tx < -80 || tx > W + 80 || ty < -20 || ty > H + 20) continue;
+     ctx.textAlign = right ? 'left' : 'right';
+     ctx.fillText(right ? a.label + ' ›' : '‹ ' + a.label, tx, ty);
+    }
+   }
+   ctx.restore();
+  }
+ }
+ // the save: world.lore (id -> play second); restore keeps only ids that still exist
+ function snapshot() { const o = {}; for (const [k, v] of S.read) o[k] = v; return o }
+ function restore(r) {
+  S.read.clear(); S.cur = null; if (S.btn) S.btn.classList.remove('show');
+  if (r && typeof r === 'object' && !Array.isArray(r)) for (const [k, v] of Object.entries(r)) S.read.set(k, Number.isFinite(v) ? v : 0);
+ }
+ return { tick, look: id => { if (!id) { look(); return !!S.cur } const o = list().find(q => q.id === id); if (o) look(o); return !!o }, journal, draw, snapshot, restore,
+  sig: () => S.read.size, count: () => S.read.size, current: () => S.cur && S.cur.id, has: id => S.read.has(id),
+  state: () => ({ read: [...S.read.keys()], cur: S.cur && S.cur.id, things: list().length, stories: EP_LORE.stories.map(s => [s.id, storyCount(s), s.steps.length]), opened: S.stats.opened }) };
+})();
+
+// wiring (no M015 file edited): the Journal button opens the chronicle and then adds "The south"; L looks; the sign
+// words are drawn after the game's own overlay
+if (typeof document !== 'undefined') {
+ const jb = document.getElementById('journal'); if (jb) jb.onclick = () => { campaignPanel(); DF_LORE.journal() };
+ window.addEventListener('keydown', e => { if (e.key && e.key.toLowerCase() === 'l' && !e.repeat && !(typeof modalOpen !== 'undefined' && modalOpen)) DF_LORE.look() });
+}
+{ const base = drawOverlay; drawOverlay = function () { base(); DF_LORE.draw() } }
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
@@ -23767,6 +24057,7 @@ const DF_DISCOVER = (() => {
 //   gates     GATE_STATE: the Wildwood and castle gates open or shut.
 //   world     the weather setting (SKY.id), the sky clock (SKY.clock), the wetness (DF_NEXT.weather.wet); since M052 the
 //             places of the new south found (`found`: id -> play second; game/16-discovery.js).
+//             (M054) things looked at and read in the south (`lore`: id -> play second; game/17-lore.js).
 //   camera    the turn and the zoom (the tilt has its own key since M038, darkfall-camera-v1).
 //   NOT saved (transient: rebuilt by the game's own rules): enemies and a story encounter in progress (the objective's
 //   pack comes again when the party returns), the encounter-lab test modes, cooldowns, guard, animation, a walking route.
@@ -23837,7 +24128,7 @@ const DF_SAVE=(()=>{
    story:{play:c.play,stage:c.stage,index:c.index,completed:!!c.completed,bossDown:!!c.bossDown,storyKills:c.storyKills,ambushes:c.ambushes,
     cleared:c.cleared,guided:!!c.guided,quests:JSON.parse(JSON.stringify(c.quests))},
    gates:{wood:!!GATE_STATE.wood,castle:!!GATE_STATE.castle},
-   world:{sky:SKY.id,skyClock:r3(SKY.clock),wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0,found:typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.snapshot():{}},
+   world:{sky:SKY.id,skyClock:r3(SKY.clock),wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0,found:typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.snapshot():{},lore:typeof DF_LORE!=='undefined'?DF_LORE.snapshot():{}},
    camera:(vb=>({yaw:+(vb?vb.yaw:camera.plan?camera.normalYaw??camera.targetYaw:camera.targetYaw).toFixed(4),zoom:+(vb?vb.zoom:camera.plan?camera.normalZoom??camera.targetZoom:camera.targetZoom).toFixed(3)}))(typeof DF_VISTA!=='undefined'?DF_VISTA.base():null)};   // (M052: during a viewpoint, the player's own zoom and turn)
  }
  // The start of a new game (what a first start gives, without the Act I record).
@@ -23846,7 +24137,7 @@ const DF_SAVE=(()=>{
    party:{leader:0,heroes:ROLES.map((role,i)=>({role,x:START.x+[0,-1.28,1.28][i],z:START.z+[0,1.45,1.45][i],level:null,hp:META[i].hp,face:[0,1],down:null}))},
    story:{play:'idle',stage:'summons',index:0,completed:false,bossDown:false,storyKills:0,ambushes:0,cleared:0,guided:false,
     quests:{survey:{active:false,stone:false,farm:false,done:false},hunt:{discovered:false,active:false,done:false}}},
-   gates:{wood:true,castle:true},world:{sky:'highland',skyClock:0,wet:0,found:{}},camera:{yaw:.38,zoom:W<H?12.0:13.4}};
+   gates:{wood:true,castle:true},world:{sky:'highland',skyClock:0,wet:0,found:{},lore:{}},camera:{yaw:.38,zoom:W<H?12.0:13.4}};
  }
  // Checks a record (any version this build knows) and brings it up to VERSION. Throws a short reason when it cannot.
  function validate(r){
@@ -23871,6 +24162,7 @@ const DF_SAVE=(()=>{
   r.world=r.world&&typeof r.world==='object'?r.world:{};if(!Object.hasOwn(SKY_PRESETS,r.world.sky))r.world.sky='highland';
   if(!fin(r.world.skyClock))r.world.skyClock=0;if(!fin(r.world.wet))r.world.wet=0;
   if(!r.world.found||typeof r.world.found!=='object'||Array.isArray(r.world.found))r.world.found={};   // (M052: saves before it found nothing)
+  if(!r.world.lore||typeof r.world.lore!=='object'||Array.isArray(r.world.lore))r.world.lore={};      // (M054: saves before it read nothing)
   r.camera=r.camera&&typeof r.camera==='object'?r.camera:{};if(!fin(r.camera.yaw))r.camera.yaw=.38;if(!fin(r.camera.zoom))r.camera.zoom=13.4;
   if(!fin(r.playSeconds))r.playSeconds=0;
   return r;
@@ -23903,6 +24195,7 @@ const DF_SAVE=(()=>{
   // the world and the camera
   setSky(r.world.sky,true);SKY.clock=r.world.skyClock;st.wet={v:Math.max(0,Math.min(1,r.world.wet)),frames:2};
   if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.restore(r.world.found);   // (M052) the places found
+  if(typeof DF_LORE!=='undefined')DF_LORE.restore(r.world.lore);          // (M054) the things looked at and read
   const p=player();camera.targetYaw=camera.yaw=r.camera.yaw;camera.targetZoom=camera.zoom=clamp(r.camera.zoom,5.8,32);
   camera.x=p.x;camera.z=p.z;camera.y=p.y||0;if(typeof DF_VIEW!=='undefined'){DF_VIEW.pan.x=DF_VIEW.pan.z=0;DF_VIEW.pan.back=false}
   mapScope='world';basis();st.play=r.playSeconds;rosterKey='';updateHUD();
@@ -23938,7 +24231,7 @@ const DF_SAVE=(()=>{
   if(!st.ready||loading)return 'The game is still starting';if(!party.some(alive))return 'The party is down';
   if(fightNow())return 'You cannot save during a fight';return '';
  }
- function storySig(){const c=CAMPAIGN;return JSON.stringify([c.play,c.stage,c.index,c.completed,c.bossDown,c.quests,!!GATE_STATE.wood,!!GATE_STATE.castle,typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.sig():0])}   // (M052: a place found autosaves)
+ function storySig(){const c=CAMPAIGN;return JSON.stringify([c.play,c.stage,c.index,c.completed,c.bossDown,c.quests,!!GATE_STATE.wood,!!GATE_STATE.castle,typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.sig():0,typeof DF_LORE!=='undefined'?DF_LORE.sig():0])}   // (M052: a place found autosaves)
  function placeKey(){
   const p=player();if(!p||p.stair)return st.place;            // on a staircase: still the place it came from
   let b='';try{b=p.level||insideBuilding(p.x,p.z)?.id||insideHamlet(p.x,p.z)?.id||insideStall(p.x,p.z)?.id||''}catch(_){}
@@ -23951,6 +24244,7 @@ const DF_SAVE=(()=>{
   if(!st.ready)return;
   st.play+=dt;
   if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.tick(dt);    // (M052) the places of the new south, found by walking there
+  if(typeof DF_LORE!=='undefined')DF_LORE.tick(dt);            // (M054) the Look button
   if(st.wet&&--st.wet.frames<=0){if(typeof DF_NEXT!=='undefined'&&DF_NEXT.weather)DF_NEXT.weather.wet=st.wet.v;st.wet=null}
   st.storyAt-=dt;
   if(st.storyAt<=0){st.storyAt=.25;
