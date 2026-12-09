@@ -24363,6 +24363,29 @@ const DF_HAPPEN = (() => {
 // wiring (no M015 file edited): the hidden set and the overlay are wrapped; the tick rides on DF_SAVE.tick (game/14)
 { const base = hiddenCoverSet; hiddenCoverSet = function () { return DF_HAPPEN.hide(base()) } }
 { const base = drawOverlay; drawOverlay = function () { base(); DF_HAPPEN.draw() } }
+// M057 (step 4.1, the character upgrade): Menu → Development → Hero look.
+// The heroes whose kit ships lit sheets (the Caster, v8) can be drawn three ways, so that they can be compared in the
+// game itself, on the phone: lit by the world with today's crisp finish, lit with the soft finish (a thinner, softer,
+// dark-brown outline and a painterly render), or as before (the baked sheets, unlit). The button steps through them;
+// the choice is remembered on this device (key df-hero-look) and is not part of a save. It changes nothing in the game.
+const DF_HERO_LOOK=(()=>{
+ let btn=null;
+ const L=()=>typeof DF_NEXT!=='undefined'&&DF_NEXT.heroLit&&DF_NEXT.heroLit.has?DF_NEXT.heroLit:null;
+ const NAMES={crisp:'lit · crisp',soft:'lit · soft',paint:'lit · painterly',crispsoft:'lit · soft outline'};
+ function current(){const l=L();if(!l)return -1;const s=l.state(),list=l.looks();
+  return list.findIndex(o=>o.mode===s.mode&&(o.mode==='baked'||o.finish===Object.values(s.finishes)[0]))}
+ function label(){const l=L();if(!btn||!l)return;const list=l.looks(),o=list[Math.max(0,current())];
+  btn.textContent='Hero look: '+(o.mode==='baked'?'as before':NAMES[o.finish]||o.finish);btn.classList.toggle('active',o.mode!=='baked');}
+ function step(){const l=L();if(!l)return;const list=l.looks(),o=list[(current()+1)%list.length];l.set({mode:o.mode,finish:o.finish});label();
+  if(typeof toast==='function')toast(btn.textContent)}
+ function mount(){
+  const grid=document.querySelector('#quickMenu .menu-heading + .menu-grid #zoneMenu')?.parentElement;
+  if(!grid||btn||!L())return;btn=document.createElement('button');btn.id='heroLook';btn.onclick=step;grid.appendChild(btn);label();
+ }
+ function boot(){mount()}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+ return {step,label,mount,get index(){return current()}};
+})();
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
