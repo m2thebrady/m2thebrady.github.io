@@ -23149,6 +23149,7 @@ function drawMapLandmarks(){
  if(mapScope!=='plains'&&GATE_STATE.wood)for(let l of (forest?WILDWOOD.sites:LONG_ROAD.woodlandSites))point(l,'woodland',l.id==='ashen-oak'?-12:12);
  if(local&&!forest&&!small)point(LOCATIONS.find(l=>l.id==='fallen-convoy'),'convoy',-12);
  if(local&&!forest){for(let [id,offset] of [['east-plains-gate',-13],['plains-junction',12],['wildwood-approach',-12]])point(LOCATIONS.find(q=>q.id===id),'route',offset)}
+ if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.drawMap(point,local?forest:null);   // (M052) the places of the new south the party has found
  ctx.restore()
 }
 
@@ -23552,7 +23553,67 @@ const DF_VISTA = (() => {
   S.v = here; S.t = 0; S.base = { zoom: camera.targetZoom, yaw: camera.targetYaw }; S.set = null; S.still = 0; S.stats.shown++;
   if (typeof toast === 'function') toast(here.name);
  }
- return { tick, end, state: () => ({ on: !!S.v, id: S.v && S.v.id, t: S.t, shown: S.stats.shown }) };
+ // base(): the player's own zoom and turn while a view is on (the save keeps those, not the view's)
+ return { tick, end, base: () => S.v && S.base ? { ...S.base } : null, state: () => ({ on: !!S.v, id: S.v && S.v.id, t: S.t, shown: S.stats.shown }) };
+})();
+// M052 — discovery (docs/EXPLORATION-XP001.md, step 3: "the reasons"). The 26 places of the new south (EP_XP.slots,
+// world/16d) are not on the map or in the Places list until the party has been there. Walk into one and it is found: a
+// quiet line ("Discovered · Hob's Tor · 6 of 26"), it joins LOCATIONS (so the Places list can walk you back to it and its
+// name shows when you are near, as Wendford's does) and the world map draws it (game/06 asks DF_DISCOVER.drawMap). No
+// question marks, no icons for what you have not found (XP001's Witcher 3 lesson). Saved in the record as world.found
+// (id -> the play second it was found; a new field with a default: no new save version — cookbook 7c); a find is a
+// story event for the autosave. Ticked from DF_SAVE.tick (game/14).
+//
+// How near counts as "been there": a landmark seen from afar (W) within its footprint + 12 m (at least 16 m), a pocket
+// off the path (P) + 6 m (at least 9 m), a secret (S) + 4 m (at least 6 m); the Old Aqueduct anywhere along its length.
+const DF_DISCOVER = (() => {
+ const S = { found: new Map(), at: 0, stats: { found: 0 } };
+ function slots() { return typeof EP_XP !== 'undefined' && typeof EP_LAYOUT !== 'undefined' && EP_LAYOUT.on ? EP_XP.slots : [] }
+ function reach(s) { return s.kind === 'W' ? Math.max(16, s.r + 12) : s.kind === 'P' ? Math.max(9, s.r + 6) : Math.max(6, s.r + 4) }
+ function near(s, x, z) {
+  if (s.id === 'old-aqueduct' && EP_XP.aqLine) return x > 230 && x < 360 && z > 280 && z < 890 && epGeoNear(EP_XP.aqLine, x, z).d < 14;
+  const R = reach(s); return Math.abs(x - s.x) < R && Math.abs(z - s.z) < R && Math.hypot(x - s.x, z - s.z) < R;
+ }
+ function zoneName(s) { return s.x > EASTERN_LAYOUT.forestGate.x ? 'Shattered Wildwood' : 'Eastern Plains' }
+ function locate(s) {
+  const id = 'xp-' + s.id; if (LOCATIONS.some(l => l.id === id)) return;
+  LOCATIONS.push({ id, name: zoneName(s) + ' · ' + s.name, short: s.name, x: s.x, z: s.z, y: groundY(s.x, s.z), category: s.x > EASTERN_LAYOUT.forestGate.x ? 'woodland-expansion' : 'plains', xp: true, kind: s.kind });
+ }
+ function find(s, quiet) {
+  if (S.found.has(s.id)) return false;
+  S.found.set(s.id, typeof DF_SAVE !== 'undefined' && DF_SAVE.playSeconds ? DF_SAVE.playSeconds() : 0);
+  locate(s); S.stats.found++;
+  if (!quiet && typeof toast === 'function') toast('Discovered · ' + s.name + ' · ' + S.found.size + ' of ' + slots().length);
+  return true;
+ }
+ // every quarter second: where the living heroes stand (on the ground, not inside the keep)
+ function tick(dt) {
+  S.at -= dt; if (S.at > 0) return; S.at = .25;
+  const L = slots(); if (!L.length || S.found.size >= L.length) return;
+  if (typeof keepActive === 'function' && keepActive()) return;
+  for (const a of party) {
+   if (!(a.hp > 0) || a.level || a.stair) continue;
+   for (const s of L) if (!S.found.has(s.id) && near(s, a.x, a.z)) find(s, false);
+  }
+ }
+ // the save: world.found (id -> play second); restore puts LOCATIONS back as the record says (a new game: none)
+ function snapshot() { const o = {}; for (const [k, v] of S.found) o[k] = v; return o }
+ function restore(found) {
+  for (let i = LOCATIONS.length - 1; i >= 0; i--) if (LOCATIONS[i].xp) LOCATIONS.splice(i, 1);
+  S.found.clear();
+  const L = slots(), known = new Set(L.map(s => s.id));
+  if (found && typeof found === 'object') for (const [k, v] of Object.entries(found)) { if (!known.has(k)) continue; S.found.set(k, Number.isFinite(v) ? v : 0); locate(L.find(s => s.id === k)) }
+ }
+ // the world map (game/06 drawMapLandmarks): the found places, with the same point() the map's own landmarks use
+ function drawMap(point, forest) {
+  for (const s of slots()) {
+   if (!S.found.has(s.id)) continue;
+   const inForest = s.x > EASTERN_LAYOUT.forestGate.x; if (forest !== null && forest !== inForest) continue;
+   point({ x: s.x, z: s.z, short: s.name }, s.kind === 'W' ? 'landmark' : 'ruin', s.id === 'barrow-tomb' || s.id === 'fairy-ring' ? -12 : 12);
+  }
+ }
+ return { tick, find: id => { const s = slots().find(q => q.id === id); return s ? find(s, true) : false }, snapshot, restore, drawMap,
+  count: () => S.found.size, total: () => slots().length, has: id => S.found.has(id), sig: () => S.found.size, state: () => ({ found: [...S.found.keys()], total: slots().length }) };
 })();
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
@@ -23565,7 +23626,8 @@ const DF_VISTA = (() => {
 //             index (the objective within the stage), Act I completed, boss down, the story kills, ambushes and
 //             objectives cleared, guided walking, the quests (survey, hunt).
 //   gates     GATE_STATE: the Wildwood and castle gates open or shut.
-//   world     the weather setting (SKY.id), the sky clock (SKY.clock), the wetness (DF_NEXT.weather.wet).
+//   world     the weather setting (SKY.id), the sky clock (SKY.clock), the wetness (DF_NEXT.weather.wet); since M052 the
+//             places of the new south found (`found`: id -> play second; game/16-discovery.js).
 //   camera    the turn and the zoom (the tilt has its own key since M038, darkfall-camera-v1).
 //   NOT saved (transient: rebuilt by the game's own rules): enemies and a story encounter in progress (the objective's
 //   pack comes again when the party returns), the encounter-lab test modes, cooldowns, guard, animation, a walking route.
@@ -23636,8 +23698,8 @@ const DF_SAVE=(()=>{
    story:{play:c.play,stage:c.stage,index:c.index,completed:!!c.completed,bossDown:!!c.bossDown,storyKills:c.storyKills,ambushes:c.ambushes,
     cleared:c.cleared,guided:!!c.guided,quests:JSON.parse(JSON.stringify(c.quests))},
    gates:{wood:!!GATE_STATE.wood,castle:!!GATE_STATE.castle},
-   world:{sky:SKY.id,skyClock:r3(SKY.clock),wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0},
-   camera:{yaw:+(camera.plan?camera.normalYaw??camera.targetYaw:camera.targetYaw).toFixed(4),zoom:+(camera.plan?camera.normalZoom??camera.targetZoom:camera.targetZoom).toFixed(3)}};
+   world:{sky:SKY.id,skyClock:r3(SKY.clock),wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0,found:typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.snapshot():{}},
+   camera:(vb=>({yaw:+(vb?vb.yaw:camera.plan?camera.normalYaw??camera.targetYaw:camera.targetYaw).toFixed(4),zoom:+(vb?vb.zoom:camera.plan?camera.normalZoom??camera.targetZoom:camera.targetZoom).toFixed(3)}))(typeof DF_VISTA!=='undefined'?DF_VISTA.base():null)};   // (M052: during a viewpoint, the player's own zoom and turn)
  }
  // The start of a new game (what a first start gives, without the Act I record).
  function fresh(){
@@ -23645,7 +23707,7 @@ const DF_SAVE=(()=>{
    party:{leader:0,heroes:ROLES.map((role,i)=>({role,x:START.x+[0,-1.28,1.28][i],z:START.z+[0,1.45,1.45][i],level:null,hp:META[i].hp,face:[0,1],down:null}))},
    story:{play:'idle',stage:'summons',index:0,completed:false,bossDown:false,storyKills:0,ambushes:0,cleared:0,guided:false,
     quests:{survey:{active:false,stone:false,farm:false,done:false},hunt:{discovered:false,active:false,done:false}}},
-   gates:{wood:true,castle:true},world:{sky:'highland',skyClock:0,wet:0},camera:{yaw:.38,zoom:W<H?12.0:13.4}};
+   gates:{wood:true,castle:true},world:{sky:'highland',skyClock:0,wet:0,found:{}},camera:{yaw:.38,zoom:W<H?12.0:13.4}};
  }
  // Checks a record (any version this build knows) and brings it up to VERSION. Throws a short reason when it cannot.
  function validate(r){
@@ -23669,6 +23731,7 @@ const DF_SAVE=(()=>{
   if(!r.gates||typeof r.gates!=='object')r.gates={wood:s.stage!=='plains',castle:!['plains','forest'].includes(s.stage)};
   r.world=r.world&&typeof r.world==='object'?r.world:{};if(!Object.hasOwn(SKY_PRESETS,r.world.sky))r.world.sky='highland';
   if(!fin(r.world.skyClock))r.world.skyClock=0;if(!fin(r.world.wet))r.world.wet=0;
+  if(!r.world.found||typeof r.world.found!=='object'||Array.isArray(r.world.found))r.world.found={};   // (M052: saves before it found nothing)
   r.camera=r.camera&&typeof r.camera==='object'?r.camera:{};if(!fin(r.camera.yaw))r.camera.yaw=.38;if(!fin(r.camera.zoom))r.camera.zoom=13.4;
   if(!fin(r.playSeconds))r.playSeconds=0;
   return r;
@@ -23700,6 +23763,7 @@ const DF_SAVE=(()=>{
   selected=alive(party[r.party.leader])?r.party.leader:party.findIndex(alive);
   // the world and the camera
   setSky(r.world.sky,true);SKY.clock=r.world.skyClock;st.wet={v:Math.max(0,Math.min(1,r.world.wet)),frames:2};
+  if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.restore(r.world.found);   // (M052) the places found
   const p=player();camera.targetYaw=camera.yaw=r.camera.yaw;camera.targetZoom=camera.zoom=clamp(r.camera.zoom,5.8,32);
   camera.x=p.x;camera.z=p.z;camera.y=p.y||0;if(typeof DF_VIEW!=='undefined'){DF_VIEW.pan.x=DF_VIEW.pan.z=0;DF_VIEW.pan.back=false}
   mapScope='world';basis();st.play=r.playSeconds;rosterKey='';updateHUD();
@@ -23735,7 +23799,7 @@ const DF_SAVE=(()=>{
   if(!st.ready||loading)return 'The game is still starting';if(!party.some(alive))return 'The party is down';
   if(fightNow())return 'You cannot save during a fight';return '';
  }
- function storySig(){const c=CAMPAIGN;return JSON.stringify([c.play,c.stage,c.index,c.completed,c.bossDown,c.quests,!!GATE_STATE.wood,!!GATE_STATE.castle])}
+ function storySig(){const c=CAMPAIGN;return JSON.stringify([c.play,c.stage,c.index,c.completed,c.bossDown,c.quests,!!GATE_STATE.wood,!!GATE_STATE.castle,typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.sig():0])}   // (M052: a place found autosaves)
  function placeKey(){
   const p=player();if(!p||p.stair)return st.place;            // on a staircase: still the place it came from
   let b='';try{b=p.level||insideBuilding(p.x,p.z)?.id||insideHamlet(p.x,p.z)?.id||insideStall(p.x,p.z)?.id||''}catch(_){}
@@ -23747,6 +23811,7 @@ const DF_SAVE=(()=>{
  function tick(dt){
   if(!st.ready)return;
   st.play+=dt;
+  if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.tick(dt);    // (M052) the places of the new south, found by walking there
   if(st.wet&&--st.wet.frames<=0){if(typeof DF_NEXT!=='undefined'&&DF_NEXT.weather)DF_NEXT.weather.wet=st.wet.v;st.wet=null}
   st.storyAt-=dt;
   if(st.storyAt<=0){st.storyAt=.25;
@@ -23842,7 +23907,7 @@ const DF_SAVE=(()=>{
 
  // Menu entries
  for(const [id,fn] of [['saveGame',saveGame],['loadGame',()=>{setMenu(false);loadPanel()}],['exportSave',()=>{setMenu(false);exportSave()}],['importSave',importSave]]){const b=$(id);if(b)b.onclick=fn}
- const api={FORMAT,VERSION,KEYS,KEPT,MIGRATE,boot,tick,snapshot,validate,apply,fresh,saveGame,loadPanel,exportSave,importSave,importText,newGamePanel,readSlot,keptList,
+ const api={FORMAT,VERSION,KEYS,KEPT,MIGRATE,playSeconds:()=>st.play,boot,tick,snapshot,validate,apply,fresh,saveGame,loadPanel,exportSave,importSave,importText,newGamePanel,readSlot,keptList,
   autoBlock,manualBlock,write,loadRecord,onHide,get state(){return {ready:st.ready,booted:st.booted,pending:st.pending,lastAuto:st.lastAuto,place:st.place,count:st.count,log:st.log.slice(),skipped:{...st.skipped},kept:st.kept.slice(),play:st.play,exported:st.exported||null}}};
  window.DarkFall3D047.save=api;
  return api;
