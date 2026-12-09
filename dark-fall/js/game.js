@@ -8893,6 +8893,7 @@ function epXpBuild() {
  epXpMill(S('moat-mill')); epXpWatchers(); epXpFairy(S('fairy-ring'));
  for (const C of X.caves) epXpCave(C);
  { const g = X.caves.find(c => c.id === 'xp-cave-gallery'), y = X.pads.find(p => p.id === 'gallery').y; epXpCurtain(1719.5, 479.5, y - .2, 5.2, 2.4, [0, -1]) }
+ if (typeof epScenesBuild === 'function') epScenesBuild();     // (M053) small scenes, milestones and fingerposts (16e)
  X.stats.slots = X.slots.length; X.stats.ways = X.ways.length;
  console.log('M051 places', JSON.stringify(X.stats));
 }
@@ -8904,6 +8905,144 @@ function epXpDrawAtlas(g) {
  const S = X.slots.find(s => s.id === 'chalk-giant'); g.strokeStyle = '#e8e6d8'; g.lineWidth = 1.6;
  g.beginPath(); g.arc(S.x, S.z - 17, 3.2, 0, TAU); g.moveTo(S.x, S.z - 13.6); g.lineTo(S.x, S.z + 4); g.moveTo(S.x - 6, S.z - 9); g.lineTo(S.x + 6, S.z - 9); g.moveTo(S.x, S.z + 4.5); g.lineTo(S.x - 8.5, S.z + 20); g.moveTo(S.x, S.z + 4.5); g.lineTo(S.x + 9.5, S.z + 19.5); g.moveTo(S.x + 6, S.z - 9); g.lineTo(S.x + 13, S.z - 19); g.lineTo(S.x + 15.5, S.z - 30); g.stroke();
  g.restore();
+}
+// M053 — small scenes and in-world directions for the new south (docs/EXPLORATION-XP001.md, lessons 5 and 7: "small
+// 'what happened here' scenes everywhere, told in objects, five words not five hundred" — Fallout 3's vignettes;
+// "in-world directions: signposts, milestones, cairns"). Stand-ins in the kit, like M051's places (the graphics pass
+// replaces them by their tags, `m053-<id>`): nothing to read, nothing marked — things to notice on the way.
+//   Scenes      30 of them between the places (EP_SCENES): an overturned cart and its apples, two skeletons at a cold
+//               fire, a boot in the fen, a scarecrow facing the wrong way, a burnt doll in a ring of stones, a gibbet at
+//               the junction, a hunter's hide, a fallen statue's head, a sword in a stump, a beached boat …
+//   Directions  milestones along the Drovers' Road, the Wend Path and Oakhanger Lane; a fingerpost wherever one of
+//               M051's footpaths or climbs leaves a road (never at a deer trail or a secret way: those stay unsigned).
+// Each is moved a little if its spot lies on a way, in water or on a place's footprint; none blocks a way.
+var EP_SCENES = [
+ // the plains
+ { id: 'cart', x: 472, z: 626, a: .6 }, { id: 'skeletons', x: 205, z: 690, a: 1.2 }, { id: 'boot', x: 693, z: 334, a: 0, fen: true },
+ { id: 'scarecrow', x: 420, z: 700, a: 2.6 }, { id: 'doll', x: 230, z: 770, a: 0 }, { id: 'gibbet', x: 366, z: 312, a: .2 },
+ { id: 'hide', x: 868, z: 510, a: -.4 }, { id: 'cairn', x: 765, z: 744, a: 0 }, { id: 'horse', x: 545, z: 505, a: .9 },
+ { id: 'wheel', x: 873, z: 596, a: .3 }, { id: 'antlers', x: 936, z: 398, a: 0 }, { id: 'toy', x: 271, z: 601, a: 0, slot: 'kettle' },
+ { id: 'creel', x: 700, z: 678, a: -.2 }, { id: 'head', x: 520, z: 690, a: -1.5708 }, { id: 'fold', x: 380, z: 805, a: .3 },
+ { id: 'skeps', x: 640, z: 726, a: 0 }, { id: 'well', x: 600, z: 470, a: 0 }, { id: 'eyestone', x: 1010, z: 540, a: .5 },
+ { id: 'pilgrims', x: 940, z: 548, a: 0 }, { id: 'arrows', x: 330, z: 520, a: 1.0 },
+ // the Wildwood
+ { id: 'sword', x: 1600, z: 235, a: 0 }, { id: 'camp', x: 1330, z: 295, a: .4 }, { id: 'logs', x: 1266, z: 330, a: 1.1 },
+ { id: 'snares', x: 1712, z: 290, a: 0 }, { id: 'lantern', x: 1505, z: 274, a: 0 }, { id: 'skullpost', x: 1880, z: 420, a: 0 },
+ { id: 'mossywell', x: 1790, z: 300, a: 0 }, { id: 'forestcart', x: 1555, z: 268, a: -.7 }, { id: 'grave', x: 2040, z: 334, a: .3 },
+ { id: 'boat', x: 1600, z: 317, a: .15, shore: true }
+];
+
+// a spot for a scene of radius r near (x, z): not on a way, not in water, not on a place's footprint (unless its own)
+function epScenesSpot(S, r) {
+ const G = EP_GEO, bad = (x, z) => {
+  if (epXpOnWay(x, z, r + 1.2) || isStreet(x, z)) return true;
+  if (!S.shore && epLakeS(x, z) < 1.25) return true;
+  if (S.shore && (epLakeS(x, z) < 1.02 || epLakeS(x, z) > 1.07)) return true;
+  for (const R of Object.values(G.rivers)) if (epGeoNear(R.line, x, z).d < R.w * .7 + 2.5 + r) return true;
+  for (const s of EP_XP.slots) if (s.r && s.id !== S.slot && Math.hypot(x - s.x, z - s.z) < s.r + r) return true;
+  if (S.fen) return false;
+  return !terrainWalkableIgnoringGate(x, z);
+ };
+ for (let k = 0; k < 40; k++) { const a = k * 2.4, d = k ? 1.5 + k * .45 : 0, x = S.x + Math.cos(a) * d, z = S.z + Math.sin(a) * d; if (!bad(x, z)) return [x, z] }
+ return null;
+}
+
+function epScenesBuild() {
+ const r = localRandom(530053), stats = { scenes: 0, skipped: [], milestones: 0, fingerposts: 0, posts: [] };
+ const Y = (x, z) => groundY(x, z), B = (x, z, w, h, d, mat, tint, a, c = false, sink = .1) => box(x, Y(x, z) - sink, z, w, h + sink, d, mat, tint, a, c);
+ const lay = (x, z, a, l, w, mat, tint = 1, lift = .08) => { const dx = Math.cos(a) * l / 2, dz = Math.sin(a) * l / 2; beam(V(x - dx, Y(x - dx, z - dz) + lift, z - dz), V(x + dx, Y(x + dx, z + dz) + lift, z + dz), w, w, mat, tint) };
+ const skeleton = (x, z, a, sit = false) => {
+  const ca = Math.cos(a), sa = Math.sin(a), P = (u, v, h) => V(x + ca * u - sa * v, Y(x + ca * u - sa * v, z + sa * u + ca * v) + h, z + sa * u + ca * v);
+  box(x + ca * .9, Y(x, z) + (sit ? .55 : .1), z + sa * .9, .24, .26, .28, 'm051Bone', 1, -a);          // the skull
+  beam(P(.75, 0, sit ? .45 : .09), P(-.1, 0, .08), .09, .09, 'm051Bone', .95);                    // the spine
+  for (let k = 0; k < 4; k++) { const u = .55 - k * .13; beam(P(u, -.18, .1), P(u, .18, .1), .05, .05, 'm051Bone', .9) }
+  for (const s of [-1, 1]) { beam(P(-.1, s * .12, .08), P(-.95, s * .22, .06), .07, .07, 'm051Bone', .92); beam(P(.55, s * .2, .1), P(.15, s * .55, .06), .06, .06, 'm051Bone', .9) }
+ };
+ const fire = (x, z, cold = true) => { for (let k = 0; k < 7; k++) { const a = k * TAU / 7; B(x + Math.cos(a) * .6, z + Math.sin(a) * .6, .3, .18, .26, 'ridgeRock', .8, a) } lay(x, z, .4, .9, .12, cold ? 'smithCoal' : 'darkwood', .5, .05); lay(x, z, 2.1, .8, .1, 'smithCoal', .45, .06) };
+ const build = {
+  cart(x, z, a) { // on its side, a wheel off, apples spilt
+   const ca = Math.cos(a), sa = Math.sin(a), y = Y(x, z);
+   box(x, y + .2, z, 3.0, 1.4, .25, 'hamletBoards', .85, -a, true); box(x - sa * .7, y - .05, z + ca * .7, 3.0, .25, 1.4, 'hamletBoards', .8, -a);
+   epXpDisc(x + ca * 1.1 - sa * .2, y + .62, z + sa * 1.1 + ca * .2, -sa, ca, .55, 'darkwood', .8, 8);
+   epXpDisc(x + ca * 2.6 + sa * .8, y + .08, z + sa * 2.6 - ca * .8, 0, 1, .55, 'darkwood', .75, 8);
+   for (let k = 0; k < 16; k++) { const ax = x - sa * (1.2 + r() * 2.2) + (r() - .5) * 2.4, az = z + ca * (1.2 + r() * 2.2) + (r() - .5) * 2.4; box(ax, Y(ax, az) - .02, az, .13, .12, .13, k % 4 ? 'canvasRed' : 'canvasGreen', .9, r()) }
+  },
+  skeletons(x, z, a) { fire(x, z); skeleton(x + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6, a + Math.PI, true); skeleton(x - Math.cos(a + .8) * 1.7, z - Math.sin(a + .8) * 1.7, a + .8); lay(x + .3, z - 1.4, 1.2, 1.3, .3, 'hideCloth', .7, .1) },
+  boot(x, z, a) { const y = Y(x, z); box(x, y - .25, z, .2, .55, .3, 'hideDark', .9, a); box(x + .12, y + .22, z, .36, .12, .3, 'hideDark', .85, a) },
+  scarecrow(x, z, a) {
+   const y = Y(x, z), ca = Math.cos(a), sa = Math.sin(a);
+   cylinder(x, y - .3, z, .07, 2.4, 'darkwood', 6, .06, .85); beam(V(x - ca * .8, y + 1.55, z - sa * .8), V(x + ca * .8, y + 1.55, z + sa * .8), .07, .07, 'darkwood', .85);
+   box(x, y + 1.05, z, .55, .7, .3, 'hideCloth', .8, -a); box(x, y + 1.82, z, .3, .32, .3, 'gardenStraw', .95, -a); box(x, y + 2.1, z, .5, .1, .5, 'hideDark', .8, -a + .3);
+   for (const s of [-1, 1]) box(x + ca * .75 * s, y + 1.4, z + sa * .75 * s, .18, .3, .14, 'gardenStraw', .9, -a);
+  },
+  doll(x, z) { for (let k = 0; k < 9; k++) { const a = k * TAU / 9; B(x + Math.cos(a) * 1.5, z + Math.sin(a) * 1.5, .4, .3, .3, 'ridgeRock', .75, a) } lay(x, z, .3, .6, .14, 'smithCoal', .4, .04); box(x + .1, Y(x, z) + .02, z + .1, .16, .1, .32, 'hideCloth', .45, .6); box(x + .1, Y(x, z) + .05, z - .12, .12, .1, .12, 'hideCloth', .5, .6) },
+  gibbet(x, z, a) {
+   const y = Y(x, z), ca = Math.cos(a), sa = Math.sin(a);
+   beam(V(x, y - .3, z), V(x, y + 4.2, z), .26, .26, 'darkwood', .8); beam(V(x, y + 4.0, z), V(x + ca * 1.6, y + 4.0, z + sa * 1.6), .2, .2, 'darkwood', .8); beam(V(x, y + 3.2, z), V(x + ca * .8, y + 4.0, z + sa * .8), .12, .12, 'darkwood', .75);
+   beam(V(x + ca * 1.5, y + 4.0, z + sa * 1.5), V(x + ca * 1.5, y + 3.3, z + sa * 1.5), .03, .03, 'iron', .6);
+   for (let k = 0; k < 6; k++) { const t = k * TAU / 6, px = x + ca * 1.5 + Math.cos(t) * .32, pz = z + sa * 1.5 + Math.sin(t) * .32; beam(V(px, y + 2.0, pz), V(px, y + 3.3, pz), .04, .04, 'iron', .55) }
+   solids.push({ x, z, w: .25, d: .25, angle: 0 });
+  },
+  hide(x, z, a) { const y = Y(x, z); for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) beam(V(x + dx, y - .2, z + dz), V(x + dx * .3, y + 1.6, z + dz * .3), .1, .1, 'darkwood', .8); for (let k = 0; k < 4; k++) lay(x - 1.2 + k * .8, z + 1.3, Math.PI / 2, 1.6, .18, 'gardenStraw', .75, .3); box(x + .6, y, z - .4, .1, .3, .1, 'royalGlass', .9, 0) },
+  cairn(x, z) { const y = Y(x, z); for (let k = 0; k < 7; k++) box(x + (r() - .5) * .3, y - .1 + k * .32, z + (r() - .5) * .3, 1.2 - k * .14, .34, 1.1 - k * .13, 'ridgeRock', .8 + r() * .1, r() * TAU); beam(V(x, y + 2.2, z), V(x, y + 3.0, z), .06, .06, 'darkwood', .8); for (const [c, d] of [['canvasRed', .3], ['canvasOchre', -.3], ['canvasGreen', 1.2]]) beam(V(x, y + 2.9, z), V(x + Math.cos(d) * .7, y + 2.4, z + Math.sin(d) * .7), .1, .02, c, 1) },
+  horse(x, z, a) { // bones and a saddle
+   const ca = Math.cos(a), sa = Math.sin(a), P = (u, v) => [x + ca * u - sa * v, z + sa * u + ca * v];
+   const [hx, hz] = P(1.3, 0); box(hx, Y(hx, hz) + .05, hz, .7, .3, .28, 'm051Bone', 1, -a);
+   for (let k = 0; k < 6; k++) { const [px, pz] = P(.6 - k * .3, 0); beam(V(px - sa * .45, Y(px, pz) + .1, pz + ca * .45), V(px + sa * .1, Y(px, pz) + .55, pz - ca * .1), .06, .06, 'm051Bone', .9) }
+   lay(...P(-.2, 0), a, 2.0, .12, 'm051Bone', .95, .1);
+   const [sx, sz] = P(-1.3, .8); box(sx, Y(sx, sz), sz, .7, .25, .55, 'hideBrown', .85, -a + .4);
+  },
+  wheel(x, z, a) { epXpDisc(x, Y(x, z) + .5, z, Math.cos(a), Math.sin(a), .65, 'darkwood', .75, 8); lay(x + .9, z + .4, a, 1.2, .1, 'darkwood', .7, .05) },
+  antlers(x, z) { const y = Y(x, z); box(x, y - .2, z, .7, .9, .5, 'ridgeRock', .8, .3); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) beam(V(x + s * .15, y + .75, z), V(x + s * (.5 + k * .15), y + 1.2 + k * .2, z + (k - 1) * .2), .05, .05, 'm051Bone', .95); box(x, y + .72, z + .22, .3, .25, .1, 'm051Bone', 1, 0) },
+  toy(x, z) { const y = Y(x, z); box(x, y, z, .3, .22, .16, 'hideCloth', .9, .4); for (const s of [-1, 1]) epXpDisc(x + s * .12, y + .05, z + .1, 0, 1, .06, 'darkwood', .8, 6); beam(V(x, y + .15, z), V(x - .5, y + .02, z - .4), .02, .02, 'hideBrown', .8) },
+  creel(x, z, a) { const y = Y(x, z); box(x, y, z, .5, .4, .35, 'gardenStraw', .8, a); beam(V(x + .5, y + .05, z), V(x + 2.6, y + .9, z - 1.2), .04, .04, 'darkwood', .8) },
+  head(x, z, a) { const y = Y(x, z); box(x, y - .4, z, 1.5, 1.9, 1.4, 'royalStone', .82, a); box(x, y - .3, z - .95, .8, .9, .7, 'royalStone', .74, a + .3); for (let k = 0; k < 5; k++) box(x - .6 + k * .3, y + 1.5, z - .1, .16, .4, .16, 'royalStone', .86, a); box(x + Math.cos(a) * .76, y + .5, z - Math.sin(a) * .76, .4, .6, .2, 'royalStone', .78, a); for (const s of [-1, 1]) box(x + Math.cos(a) * .72 - Math.sin(a) * .35 * s, y + .9, z - Math.sin(a) * .72 - Math.cos(a) * .35 * s, .26, .12, .1, 'smithCoal', .4, a); box(x, y + 1.4, z, 1.6, .3, 1.5, 'ridgeMoss', .9, a + .2) },
+  fold(x, z, a) { for (let k = 0; k < 12; k++) { if (k === 2 || k === 7 || k === 8) continue; const t = k * TAU / 12, xx = x + Math.cos(t) * 6, zz = z + Math.sin(t) * 4.8; B(xx, zz, 3.0, .5 + r() * .5, .55, 'royalStone', .78 + r() * .1, -t - Math.PI / 2, true) } },
+  skeps(x, z) { const y = Y(x, z); box(x, y - .1, z, 2.6, .5, .7, 'hamletBoards', .75, .2); for (let k = 0; k < 3; k++) { const sx = x - .8 + k * .8; cylinder(sx, y + .4, z, .3, .45, 'gardenStraw', 8, .08, .95) } },
+  well(x, z) { const y = Y(x, z); cylinder(x, y - .2, z, 1.2, .9, 'royalStone', 12, 1.2, .82); cylinder(x, y + .62, z, .95, .04, 'smithCoal', 12, .95, .3); for (const s of [-1, 1]) beam(V(x + s * 1.0, y + .6, z), V(x + s * 1.0, y + 2.2, z), .14, .14, 'darkwood', .8); beam(V(x - 1.1, y + 2.1, z), V(x + 1.1, y + 2.1, z), .14, .14, 'darkwood', .8); solids.push({ x, z, w: 1.2, d: 1.2, angle: 0 }) },
+  eyestone(x, z) { const y = Y(x, z); box(x, y - .3, z, 1.4, 3.2, .6, 'royalStone', .8, .5, true); box(x, y + 1.9, z, .5, .5, .7, 'smithCoal', .3, .5) },
+  pilgrims(x, z) { build.cairn(x, z); for (let k = 0; k < 5; k++) { const a = k * 1.3, xx = x + Math.cos(a) * 1.6, zz = z + Math.sin(a) * 1.6; box(xx, Y(xx, zz) - .05, zz, .3, .2, .25, 'ridgeRock', .85, a) } },
+  arrows(x, z, a) { for (let k = 0; k < 5; k++) { const xx = x + (r() - .5) * 2, zz = z + (r() - .5) * 2, y = Y(xx, zz), t = a + (r() - .5) * .4; beam(V(xx, y - .1, zz), V(xx - Math.cos(t) * .5, y + .55, zz - Math.sin(t) * .5), .03, .03, 'darkwood', .8) } lay(x + 1, z, a, .9, .12, 'iron', .5, .06) },
+  sword(x, z) { const y = Y(x, z); cylinder(x, y - .2, z, .55, .7, 'northBark', 9, .5, .8); beam(V(x, y + .4, z), V(x + .05, y + 1.3, z), .08, .02, 'smithSteel', 1.0); beam(V(x - .2, y + 1.15, z), V(x + .25, y + 1.15, z), .05, .05, 'smithBronze', .9); beam(V(x + .05, y + 1.15, z), V(x + .06, y + 1.5, z), .05, .05, 'hideDark', .9) },
+  camp(x, z, a) { fire(x, z); lay(x + 1.6, z + .4, a, 1.8, .5, 'hideCloth', .65, .06); box(x - 1.2, Y(x - 1.2, z + 1) + .05, z + 1, .35, .3, .35, 'iron', .5, .3); box(x - 1.5, Y(x - 1.5, z - 1) - .05, z - 1, .4, .35, .4, 'hamletBoards', .7, .5) },
+  logs(x, z, a) { const y = Y(x, z), ca = Math.cos(a), sa = Math.sin(a); for (let row = 0; row < 3; row++) for (let k = 0; k < 4 - row; k++) { const off = (k - (3 - row) / 2) * .42, px = x - sa * off, pz = z + ca * off; beam(V(px - ca * 1.6, y + .2 + row * .36, pz - sa * 1.6), V(px + ca * 1.6, y + .2 + row * .36, pz + sa * 1.6), .38, .38, 'northBark', .8) } box(x + ca * 2.4, y, z + sa * 2.4, .9, .6, .9, 'northBark', .7, 0) },
+  snares(x, z) { for (let k = 0; k < 4; k++) { const xx = x - 3.3 + k * 2.2, zz = z + Math.sin(k) * 1.2, y = Y(xx, zz); beam(V(xx, y - .1, zz), V(xx + .3, y + .6, zz), .04, .04, 'darkwood', .8); beam(V(xx + .3, y + .6, zz), V(xx + .5, y + .1, zz + .2), .015, .015, 'hideBrown', .8) } },
+  lantern(x, z) { const y = Y(x, z); beam(V(x, y - .2, z), V(x, y + 2.6, z), .14, .14, 'darkwood', .8); beam(V(x, y + 2.5, z), V(x + .6, y + 2.6, z), .08, .08, 'darkwood', .8); box(x + .55, y + 2.0, z, .22, .35, .22, 'iron', .55); box(x + .55, y + 2.06, z, .14, .2, .14, 'light', .8) },
+  skullpost(x, z) { const y = Y(x, z); beam(V(x, y - .2, z), V(x, y + 1.7, z), .12, .12, 'darkwood', .75); box(x, y + 1.68, z, .3, .32, .4, 'm051Bone', 1, .4); for (const s of [-1, 1]) beam(V(x + s * .1, y + 1.9, z), V(x + s * .5, y + 2.4, z - .1), .04, .04, 'm051Bone', .9) },
+  mossywell(x, z) { build.well(x, z); const y = Y(x, z); box(x + .9, y + .5, z, .5, .3, 1.4, 'ridgeMoss', .9, .4) },
+  forestcart(x, z, a) { const y = Y(x, z); box(x, y + .25, z, 2.8, .7, 1.5, 'hamletBoards', .62, a, true); epXpDisc(x + Math.cos(a) * .9, y + .3, z - Math.sin(a) * .9 + .8, Math.sin(a), Math.cos(a), .5, 'darkwood', .6, 8); for (let k = 0; k < 3; k++) box(x + (r() - .5) * 2, y + .6, z + (r() - .5) * .8, .5, .4, .5, 'gardenSoil', .8, r()) },
+  grave(x, z, a) { const y = Y(x, z); box(x, y - .1, z, 1.0, .25, 2.0, 'gardenSoil', .8, a); beam(V(x, y - .1, z - .9), V(x, y + 1.1, z - .9), .07, .03, 'smithSteel', .9); beam(V(x - .3, y + .75, z - .9), V(x + .3, y + .75, z - .9), .05, .05, 'smithBronze', .85) },
+  boat(x, z, a) { const y = Math.max(Y(x, z), EP_GEO.lakeLevel); const ca = Math.cos(a), sa = Math.sin(a); for (const s of [-1, 1]) { beam(V(x - ca * 1.6 + sa * .6 * s, y + .3, z - sa * 1.6 - ca * .6 * s), V(x + ca * .8 + sa * .6 * s, y + .35, z + sa * .8 - ca * .6 * s), .12, .5, 'hamletBoards', .75); beam(V(x + ca * .8 + sa * .6 * s, y + .35, z + sa * .8 - ca * .6 * s), V(x + ca * 2.1, y + .55, z + sa * 2.1), .12, .5, 'hamletBoards', .75) } box(x - ca * 1.6, y + .3, z - sa * 1.6, .12, .5, 1.3, 'hamletBoards', .72, -a); box(x - ca * .2, y + .08, z - sa * .2, 2.6, .12, 1.1, 'hamletBoards', .6, -a); box(x, y + .45, z, .3, .06, 1.1, 'hamletBoards', .7, -a); beam(V(x, y + .5, z), V(x + 2, y + .3, z + 1.5), .05, .05, 'darkwood', .8) }
+ };
+ for (const S of EP_SCENES) {
+  const p = epScenesSpot(S, S.id === 'fold' ? 6.5 : S.id === 'snares' ? 4 : S.id === 'cart' || S.id === 'camp' || S.id === 'logs' ? 3 : 1.5);
+  if (!p) { stats.skipped.push(S.id); continue }
+  const first = geometry.length; build[S.id](p[0], p[1], S.a || 0); epXpTag('m053-' + S.id, first); S.at = p; stats.scenes++;
+ }
+ // milestones: every ~140 m along three roads, 3 m off the edge on the side away from the river
+ for (const id of ['drove', 'wend', 'oak']) {
+  const R = EP_GEO.routes.find(q => q.id === id), P = R && R.trail && R.trail.points; if (!P) continue;
+  let run = 70; for (let i = 1; i < P.length; i++) {
+   const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); run += l; if (run < 140) continue;
+   const nx = -(b[1] - a[1]) / (l || 1), nz = (b[0] - a[0]) / (l || 1);
+   for (const s of [1, -1]) { const x = b[0] + nx * s * (R.width / 2 + 2.2), z = b[1] + nz * s * (R.width / 2 + 2.2); if (epXpOnWay(x, z, .5) || isStreet(x, z) && !epXpOnWay(x, z, 2.6) || epLakeS(x, z) < 1.25 || Object.values(EP_GEO.rivers).some(Q => epGeoNear(Q.line, x, z).d < Q.w * .7 + 2) || EP_SCENES.some(S => S.at && Math.hypot(x - S.at[0], z - S.at[1]) < 12)) continue; run = 0; const first = geometry.length; box(x, Y(x, z) - .25, z, .42, 1.15, .3, 'royalStone', .8 + r() * .08, Math.atan2(-nz, nx)); box(x, Y(x, z) + .85, z, .44, .08, .32, 'ridgeMoss', .9, Math.atan2(-nz, nx)); epXpTag('m053-milestone-' + id, first); stats.milestones++; stats.posts.push(['m', Math.round(x), Math.round(z)]); break }
+  }
+ }
+ // fingerposts where a footpath or a climb leaves a road (not the traces, not the secret ways)
+ for (const w of EP_GEO.routes) {
+  if (!w.xp || !w.trail || !w.snap || !w.snap[0] || !['foot', 'crest'].includes(w.kind)) continue;
+  const P = w.trail.points, j = P[0], k = P[Math.min(4, P.length - 1)], ax = k[0] - j[0], az = k[1] - j[1], al = Math.hypot(ax, az) || 1;
+  let spot = null; for (const s of [1, -1]) for (const d of [3.2, 4.2, 5.4, 6.6]) { if (spot) break; const x = j[0] - az / al * d * s + ax / al * 1.5, z = j[1] + ax / al * d * s + az / al * 1.5; if (!epXpOnWay(x, z, .4) && !isStreet(x, z) && !isStreet(x + .5, z) && !isStreet(x, z + .5)) spot = [x, z] }
+  if (!spot) continue;
+  const [x, z] = spot, y = Y(x, z), first = geometry.length, t = Math.atan2(az, ax);
+  cylinder(x, y - .3, z, .09, 2.3, 'darkwood', 6, .08, .85);
+  beam(V(x, y + 1.85, z), V(x + Math.cos(t) * .9, y + 1.85, z + Math.sin(t) * .9), .16, .05, 'hamletBoards', .95);       // the arm along the new way
+  beam(V(x, y + 1.55, z), V(x - Math.cos(t + .9) * .8, y + 1.55, z - Math.sin(t + .9) * .8), .16, .05, 'hamletBoards', .85);
+  solids.push({ x, z, w: .15, d: .15, angle: 0 });
+  epXpTag('m053-fingerpost-' + w.id, first); stats.fingerposts++; stats.posts.push(['f:' + w.id, Math.round(x), Math.round(z)]);
+ }
+ EP_XP.stats.m053 = stats;
+ console.log('M053 scenes', JSON.stringify({ ...stats, posts: stats.posts.length }));
 }
 // @DFZONE-BEGIN forest:woodland-landmarks
 const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:[],footprints:[]};
