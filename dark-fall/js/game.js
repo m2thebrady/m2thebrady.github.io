@@ -8595,9 +8595,9 @@ function epXpTomb(S) {
  const first = geometry.length, x = 528, z = 591.6, y = groundY(x, z + 1.2);
  box(x - 1.45, y - .4, z, .8, 3.0, .9, 'royalStone', .8, 0, true); box(x + 1.45, y - .4, z, .8, 3.0, .9, 'royalStone', .82, 0, true);
  box(x, y + 2.5, z, 4.0, .75, 1.1, 'royalStone', .78);
- box(x, y - .3, z + .2, 2.2, 2.75, .45, 'ridgeRock', .62, 0, true);                       // the sealing slab
+ const slab = geometry.length; box(x, y - .3, z + .2, 2.2, 2.75, .45, 'ridgeRock', .62, 0, true); epXpTag('m051-barrow-tomb-door', slab);   // the sealing slab (its own part since M055)
  for (let k = 0; k < 7; k++) { const fx = x - 2 + (k % 3) * 2, fz = z + 1.8 + Math.floor(k / 3) * 1.7; box(fx, groundY(fx, fz) - .1, fz, 1.6 + (k % 2) * .3, .14, 1.3, 'royalStone', .74 + (k % 3) * .04, k * .2) }
- epXpTag('m051-barrow-tomb', first);
+ for (let k = first; k < geometry.length; k++) if (geometry[k].roofId !== 'm051-barrow-tomb-door') geometry[k].roofId = 'm051-barrow-tomb';
 }
 // 6 the Drowned Bell: a fen pool with the belfry leaning out of it on its islet; the boardwalk's planks
 function epXpBell(S) {
@@ -8895,6 +8895,7 @@ function epXpBuild() {
  { const g = X.caves.find(c => c.id === 'xp-cave-gallery'), y = X.pads.find(p => p.id === 'gallery').y; epXpCurtain(1719.5, 479.5, y - .2, 5.2, 2.4, [0, -1]) }
  if (typeof epScenesBuild === 'function') epScenesBuild();     // (M053) small scenes, milestones and fingerposts (16e)
  if (typeof epLoreBuild === 'function') epLoreBuild();       // (M054) a stone seat at each viewpoint (16f)
+ if (typeof epHappenBuild === 'function') epHappenBuild();   // (M055) Lantern Grove's flames, the dark behind the tomb's slab (16g)
  X.stats.slots = X.slots.length; X.stats.ways = X.ways.length;
  console.log('M051 places', JSON.stringify(X.stats));
 }
@@ -9177,6 +9178,82 @@ function epLoreBuild() {
   epXpTag('m054-seat-' + v.id, first); n++;
  }
  EP_XP.stats.m054 = { seats: n, skipped };
+}
+// M055 — things that happen only at certain times, and the heroes' own ways in (docs/EXPLORATION-XP001.md: "the
+// world changes with the hour and the weather"; "hero-specific ways in": the Fighter forces, the Warden reads the wild,
+// the Caster reads and kindles). Data and the few pieces of world they need; game/18-happenings.js runs them.
+//
+//   EP_HAPPEN.sky     a line added to a Look card (world/16f) under one sky: night (Moonlit night), rain (Steady rain or
+//                     Light drizzle), mist (Veiled morning), dusk (Amber dusk).
+//   EP_HAPPEN.deeds   one thing one hero can do at one place, when that hero leads: the Look card offers it ("Force the
+//                     door") or, with another hero leading, says who might. Done once, for good; saved (world.deeds).
+//   EP_HAPPEN.ends    a story's closing line once its deed is done.
+//   epHappenBuild()   the pieces the deeds change: the flames of Lantern Grove (hidden until the Caster lights them; a
+//                     flame is a light at night, 50-light-pools.js) and the dark behind the Barrow Tomb's slab (seen
+//                     once the Fighter has forced it; the slab is its own part, 'm051-barrow-tomb-door', world/16d).
+const EP_HAPPEN = {
+ sky: {
+  'drowned-bell': { rain: 'In the rain the new rope jerks and sways, though no one holds it, and under the water the bell speaks: one deep stroke, then another.' },
+  'lantern-grove': { night: 'At night the voice is louder — almost words. It seems to be asking for light.' },
+  'fairy-ring': { night: 'By night the mushrooms glow a pale green, and the air inside the ring is as warm as a kitchen.', mist: 'In the mist the ring glows faintly, as if it were lit from underneath.' },
+  'harts-glade': { night: 'Eyes, low among the trees at the edge of the glade. They do not come closer while you stand in the open.' },
+  'wendhead-grotto': { mist: 'In the mist something stands in the pool: a woman’s shape, made of the mist itself. Look straight at her and she is only fog.' },
+  'eyestone': { dusk: 'The low sun shines through the hole and lays a coin of light on the cairn at the top of the tor.' },
+  'owl-knoll': { night: 'An owl calls from the top of the stone — then again, from somewhere behind you.' },
+  'chapel-crypt': { night: 'Below, something scrapes stone on stone, slowly, as if it were counting.' },
+  'chalk-giant': { night: 'By moonlight the chalk glows, and the giant can be seen for miles. Perhaps that was the point of him.' },
+  'watchers': { dusk: 'At dusk the Watchers’ shadows stretch toward the castle, all the way to the moat.' },
+  'well': { rain: 'In the rain the well hums: one low note, rising from far below.' },
+  'boat': { mist: 'In the mist the boat looks further up the shore than you remember.' },
+  'vista-hobs-tor': { dusk: 'At dusk the downs turn gold and the river burns like a wire. Far off, no lamps are lit in the castle.' },
+ },
+ deeds: {
+  'tomb-door': { at: 'barrow-tomb', role: 'fighter', act: 'Force the door', hint: 'The slab is fitted tight. It would take a strong shoulder to shift it — the Fighter’s, perhaps.',
+   done: 'The Fighter sets a shoulder to the slab and heaves until it grinds aside. Beyond, the dark goes down into the barrow. In the light from the door you can make out a stone bier, and on it a sword as long as a man is tall, its blade as white as chalk. Nothing stirs. Not yet.',
+   toast: 'The Fighter forces the Barrow Tomb' },
+  'bear-calm': { at: 'hollow-king', role: 'warden', act: 'Calm the bear', hint: 'The bear sleeps lightly. Someone who knows the wild — the Warden — might get close.',
+   done: 'The Warden hums low and steady until the bear sighs and rolls over in its sleep. Under it lies the fang: yellow, curved, longer than your arm. You leave it where it is. It is the bear’s now.',
+   toast: 'The Warden calms the bear of the Hollow King' },
+  'grove-lit': { at: 'lantern-grove', role: 'caster', act: 'Light the stones', hint: 'The wax is cold and very old. An ordinary flame will not take — a Caster’s might.',
+   done: 'The Caster touches each hollow in turn, and the old wax catches with a pale flame that gives no smoke. In their light the voice is clear at last: “We kept the wood until the castle went dark. Since then, the wood has kept us.”',
+   toast: 'The Caster lights the stones of Lantern Grove' },
+  'giant-runes': { at: 'vista-giants-eye', role: 'caster', act: 'Read the runes', hint: 'Worn runes run round the seat. A scholar — the Caster — could read them.',
+   done: 'The Caster traces the worn runes with a finger: HERE SAT THE KEEPER, AND THE SWORD SLEPT. Someone once kept watch over the tomb from the giant’s eye.',
+   toast: 'The Caster reads the runes of the Giant’s Eye' },
+  'hart-tracks': { at: 'harts-glade', role: 'warden', act: 'Read the tracks', hint: 'The ground is a mess of prints. A tracker — the Warden — could read them.',
+   done: 'The Warden kneels and reads the ground. A hart comes every morning to drink. Wolves come every night from the east — four of them, one lame. They are patient. They have not caught it yet.',
+   toast: 'The Warden reads the tracks of Hart’s Glade' },
+ },
+ ends: {
+  sword: { deed: 'tomb-door', end: 'The giant’s sword lies on its bier in the open tomb. Whatever kept it has not come back — yet.' },
+  fang: { deed: 'bear-calm', end: 'The fang lies under the Hollow King’s bear, and the Warden has left it there.' },
+  keepers: { deed: 'grove-lit', end: 'Lit again, Lantern Grove has spoken: the old keepers became the wood itself.' },
+ },
+ // where the timed happenings show (game/18): the bell's ripples, the ring's lights, the eyes at the glade, the lady
+ spots: { bell: 'drowned-bell', ring: 'fairy-ring', glade: 'harts-glade', lady: 'wendhead-grotto', owl: 'owl-knoll' },
+};
+
+function epHappenBuild() {
+ const S = id => EP_XP.slots.find(s => s.id === id);
+ // Lantern Grove: a flame in the hollow on top of each of the seven stones (epXpGrove: radius 5.5, cap at y + 1.4)
+ const G = S('lantern-grove'); let flames = 0;
+ if (G) {
+  const first = geometry.length;
+  for (let k = 0; k < 7; k++) {
+   const a = k * TAU / 7, x = G.x + Math.cos(a) * 5.5, z = G.z + Math.sin(a) * 5.5, y = groundY(x, z);
+   box(x, y + 1.62, z, .12, .26, .12, 'smithFlame', 1, -a); box(x, y + 1.6, z, .2, .14, .2, 'smithFlame', 1, -a + .8); flames++;
+  }
+  epXpTag('m055-grove-flames', first);
+ }
+ // the Barrow Tomb: the dark behind the slab (epXpTomb: the door at x 528, z 591.8, facing south)
+ const T = S('barrow-tomb');
+ if (T) {
+  const x = 528, z = 591.6, y = groundY(x, z + 1.2), first = geometry.length;
+  box(x, y - .3, z - .25, 2.05, 2.6, .5, 'smithCoal', .12);
+  box(x, y + 2.25, z - .05, 2.1, .1, .3, 'smithCoal', .2);
+  epXpTag('m055-barrow-tomb-dark', first);
+ }
+ EP_XP.stats.m055 = { flames };
 }
 // @DFZONE-BEGIN forest:woodland-landmarks
 const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:[],footprints:[]};
@@ -23936,6 +24013,7 @@ const DF_LORE = (() => {
   st.textContent = '#lookBtn{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(8px);z-index:30;min-width:128px;max-width:60vw;padding:7px 16px 8px;border:1px solid #d0ae68;border-radius:20px;background:#2a2419e6;color:#f0dfb4;font:600 14px Georgia,serif;line-height:1.15;box-shadow:0 2px 10px #0008;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
    + '#lookBtn.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}#lookBtn small{display:block;font:500 11px system-ui;color:#c9b88f;letter-spacing:.04em}#lookBtn.read{border-color:#8f7c56}'
    + '.lore-card blockquote{white-space:normal}.lore-card .lore-story{margin-top:12px;padding-top:9px;border-top:1px solid #b39a6644;font-size:13px;color:#cdbf98}.lore-card .lore-story b{color:#f0d69c}'
+   + '.lore-card .lore-sky{color:#cfd7e0}.lore-card .lore-deed-btn{margin:6px 0 4px;border-color:#d0ae68;background:#6c512ce8}.lore-card .lore-deed.hint{color:#b9ab86;font-size:13px}.lore-card .lore-deed.done{color:#ecdcae;border-left:2px solid #d0ae68;padding-left:10px}'
    + '.lore-south h3{margin:16px 0 6px;font:600 17px Georgia;color:#f0d69c}.lore-south .lore-tally{font:600 11px system-ui;letter-spacing:.12em;color:#bba371}.lore-south .lore-s{margin:8px 0;padding:7px 10px;border-left:2px solid #b39a6655}.lore-south .lore-s b{color:#e9d3a0}.lore-south .lore-s p{margin:4px 0;font-size:13px}.lore-south .lore-s .lore-end{color:#f0d69c;font-style:italic}.lore-south .lore-s.done{border-left-color:#d0ae68}';
   document.head.appendChild(st);
   const b = document.createElement('button'); b.id = 'lookBtn'; b.type = 'button'; b.setAttribute('aria-label', 'Look');
@@ -23972,12 +24050,15 @@ const DF_LORE = (() => {
   const e = o.e, st = storyOf(o.id);
   let h = '<div class="chronicle lore-card"><div class="chronicle-kicker">' + (o.forest ? 'SHATTERED WILDWOOD' : 'EASTERN PLAINS') + (o.kind === 'view' ? ' · A VIEW' : '') + '</div><h2>' + esc(e.t) + '</h2><p>' + esc(e.d) + '</p>';
   if (e.note) h += '<blockquote><b>' + esc(e.note.h) + '</b><br>' + esc(e.note.b) + '</blockquote>';
+  const H = typeof DF_HAPPEN !== 'undefined' ? DF_HAPPEN : null, sl = H && H.skyLine(o.id);   // (M055) this sky's line; the deed
+  if (sl) h += '<p class="lore-sky"><i>' + esc(sl) + '</i></p>';
+  if (H) h += H.deedHtml(o.id);
   if (st) {
    const n = storyCount(st), done = n === st.steps.length;
-   h += '<div class="lore-story">' + (done ? 'Story pieced together · <b>' + esc(st.t) + '</b><br><i>' + esc(st.end) + '</i>' : 'Part of a story · <b>' + esc(st.t) + '</b> · ' + n + ' of ' + st.steps.length + ' found<br><small>The Journal keeps what you have learned.</small>') + '</div>';
+   h += '<div class="lore-story">' + (done ? 'Story pieced together · <b>' + esc(st.t) + '</b><br><i>' + esc(H ? H.storyEnd(st) : st.end) + '</i>' : 'Part of a story · <b>' + esc(st.t) + '</b> · ' + n + ' of ' + st.steps.length + ' found<br><small>The Journal keeps what you have learned.</small>') + '</div>';
   }
   h += '<button id="close">Return to world</button></div>';
-  if (typeof openModal === 'function') { openModal(h); const c = document.getElementById('close'); if (c) c.onclick = closeModal }
+  if (typeof openModal === 'function') { openModal(h); const c = document.getElementById('close'); if (c) c.onclick = closeModal; if (H) H.deedBind(o.id) }
   show(null);
  }
  // the Journal's new section (after the Act I chronicle; added to the same panel)
@@ -23993,7 +24074,7 @@ const DF_LORE = (() => {
    const n = storyCount(s), fin = n === s.steps.length;
    h += '<div class="lore-s' + (fin ? ' done' : '') + '"><b>' + esc(s.t) + '</b> <small>' + (fin ? 'pieced together' : n + ' of ' + s.steps.length) + '</small>';
    for (const k of s.steps) if (S.read.has(k)) h += '<p>' + esc(EP_LORE.entries[k].log || EP_LORE.entries[k].t) + '</p>';
-   h += fin ? '<p class="lore-end">' + esc(s.end) + '</p>' : '<p><small>…there is more to find.</small></p>';
+   h += fin ? '<p class="lore-end">' + esc(typeof DF_HAPPEN !== 'undefined' ? DF_HAPPEN.storyEnd(s) : s.end) + '</p>' : '<p><small>…there is more to find.</small></p>';
    h += '</div>';
   }
   h += '</div>';
@@ -24044,6 +24125,164 @@ if (typeof document !== 'undefined') {
  window.addEventListener('keydown', e => { if (e.key && e.key.toLowerCase() === 'l' && !e.repeat && !(typeof modalOpen !== 'undefined' && modalOpen)) DF_LORE.look() });
 }
 { const base = drawOverlay; drawOverlay = function () { base(); DF_LORE.draw() } }
+// M055 — what happens only at certain times, and what only one hero can do (data: world/16g EP_HAPPEN).
+//
+//   Times    under rain the Drowned Bell's water rings out from the belfry and a bell is heard (once a spell); at night
+//            and in the Veiled morning the Fairy Ring's lights rise; at night eyes watch from the edge of Hart's Glade
+//            and an owl calls on Owl Knoll; in mist a pale shape stands in Wendhead's pool. A Look card adds its line for
+//            the sky it is read under (EP_HAPPEN.sky; game/17 asks skyLine).
+//   Deeds    the hero who leads decides: at the Barrow Tomb the Fighter forces the door (the slab goes, the dark shows),
+//            at the Hollow King the Warden calms the bear, at Lantern Grove the Caster lights the stones (flames, and
+//            light at night), at the Giant's Eye the Caster reads the runes, at Hart's Glade the Warden reads the tracks.
+//            Another hero leading: the card says who might. Saved as world.deeds (id -> play second; cookbook 7c).
+//   Warden   with the Warden leading, the faint deer trails and sheep tracks show their prints on the ground ahead.
+//
+// Parts are shown and hidden through the game's own hidden set (hiddenCoverSet, read every frame by both renderers).
+const DF_HAPPEN = (() => {
+ const S = { deeds: new Map(), heard: {}, ringAt: 0, motes: null, trails: null, stats: { rings: 0, deeds: 0 } };
+ const on = () => typeof EP_HAPPEN !== 'undefined' && typeof EP_XP !== 'undefined' && typeof EP_LAYOUT !== 'undefined' && EP_LAYOUT.on;
+ const slot = id => EP_XP.slots.find(s => s.id === id);
+ function sky() {
+  const id = typeof SKY !== 'undefined' ? SKY.id : '';
+  return id === 'night' ? 'night' : id === 'rain' || id === 'drizzle' ? 'rain' : id === 'mist' ? 'mist' : id === 'dusk' ? 'dusk' : '';
+ }
+ const done = id => S.deeds.has(id);
+ const playSec = () => typeof DF_SAVE !== 'undefined' && DF_SAVE.playSeconds ? Math.round(DF_SAVE.playSeconds()) : 0;
+ const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+ const ROLE = { fighter: 'the Fighter', warden: 'the Warden', caster: 'the Caster' };
+ // ---- the Look card's extra lines (game/17 asks) ----
+ function skyLine(id) { if (!on()) return null; const t = EP_HAPPEN.sky[id], k = sky(); return t && k && t[k] ? t[k] : null }
+ function deedFor(id) { if (!on()) return null; for (const [k, d] of Object.entries(EP_HAPPEN.deeds)) if (d.at === id) return [k, d]; return null }
+ function deedHtml(id) {
+  const D = deedFor(id); if (!D) return '';
+  const [k, d] = D;
+  if (done(k)) return '<p class="lore-deed done">' + esc(d.done) + '</p>';
+  const lead = typeof player === 'function' ? player() : null;
+  if (lead && lead.role === d.role && lead.hp > 0) return '<button id="loreDeed" class="lore-deed-btn">' + esc(d.act) + '</button>';
+  return '<p class="lore-deed hint"><i>' + esc(d.hint) + '</i></p>';
+ }
+ function deedBind(id) {
+  const D = deedFor(id), b = document.getElementById('loreDeed'); if (!D || !b) return;
+  b.onclick = () => {
+   const [k, d] = D; if (done(k)) return;
+   S.deeds.set(k, playSec()); S.stats.deeds++;
+   b.outerHTML = '<p class="lore-deed done">' + esc(d.done) + '</p>';
+   if (typeof toast === 'function') toast(d.toast);
+  };
+ }
+ function storyEnd(st) { const e = on() && EP_HAPPEN.ends[st.id]; return e && done(e.deed) ? e.end : st.end }
+ // ---- parts shown and hidden ----
+ function hide(set) {
+  if (!on()) return set;
+  if (!done('grove-lit')) set.add('m055-grove-flames');
+  if (done('tomb-door')) set.add('m051-barrow-tomb-door');
+  return set;
+ }
+ // ---- the timed happenings ----
+ function near(id, R) { const s = slot(id), p = player(); if (!s || !p) return null; const d = Math.hypot(p.x - s.x, p.z - s.z); return d < R ? { s, d } : null }
+ function once(key, text) { if (S.heard[key]) return; S.heard[key] = true; if (typeof toast === 'function') toast(text) }
+ function tick(dt) {
+  if (!on() || (typeof keepActive === 'function' && keepActive())) return;
+  const k = sky();
+  for (const key of Object.keys(S.heard)) if (!key.endsWith(':' + k)) delete S.heard[key];   // a new spell of weather, a new night
+  // the Drowned Bell in rain: rings on the water at the belfry, and the bell heard once a spell
+  if (k === 'rain') {
+   const n = near(EP_HAPPEN.spots.bell, 70);
+   if (n) {
+    once('bell:rain', 'Somewhere in the fen, a bell tolls under the water.');
+    S.ringAt -= dt;
+    if (S.ringAt <= 0 && typeof effects !== 'undefined') {
+     S.ringAt = 1.7; const B = EP_XP.bowls && EP_XP.bowls.find(b => b.id === 'fen'), x = B ? B.x + 1.4 : n.s.x, z = B ? B.z - .7 : n.s.z;
+     for (const r of [0, 1.6]) effects.push({ x: x + r * .3, y: (B ? B.level : groundY(x, z)) + .05, z: z - r * .2, ring: true, colour: '#cfe0dc', until: now + .55 + r * .1 });
+     S.stats.rings++;
+    }
+   }
+  }
+  if (k === 'night' && near(EP_HAPPEN.spots.owl, 22)) once('owl:night', 'An owl calls on Owl Knoll.');
+  if (k === 'mist' && EP_GEO.rivers && EP_GEO.rivers.wend && Math.hypot(player().x - EP_GEO.rivers.wend.pts[0][0], player().z - EP_GEO.rivers.wend.pts[0][1]) < 30) once('lady:mist', 'For a moment, a pale shape stands in Wendhead’s pool.');
+ }
+ // drawn after the game's overlay: the ring's lights, the eyes at the glade, the lady in the mist, the Warden's prints
+ function glow(x, y, r, rgb, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+ }
+ function onScreen(q) { return q && q[0] > -40 && q[0] < W + 40 && q[1] > -40 && q[1] < H + 40 }
+ function draw() {
+  if (!on() || (typeof modalOpen !== 'undefined' && modalOpen) || (typeof strategicPlan === 'function' && strategicPlan()) || (typeof keepActive === 'function' && keepActive())) return;
+  const p = player(); if (!p) return;
+  const k = sky(), t = typeof now === 'number' ? now : 0, px = H / (camera.halfHeight * 2);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  // the Fairy Ring's lights (night, mist)
+  let n = (k === 'night' || k === 'mist') && near(EP_HAPPEN.spots.ring, 45);
+  if (n) {
+   if (!S.motes) { const r = localRandom(550055); S.motes = Array.from({ length: 16 }, () => ({ a: r() * TAU, d: .6 + r() * 2.6, h: .25 + r() * 1.3, s: .2 + r() * .5, ph: r() * TAU })) }
+   const fade = Math.min(1, (45 - n.d) / 10);
+   for (const m of S.motes) {
+    const a = m.a + t * m.s * .35, q = project(V(n.s.x + Math.cos(a) * m.d, groundY(n.s.x, n.s.z) + m.h + Math.sin(t * 1.3 + m.ph) * .18, n.s.z + Math.sin(a) * m.d));
+    if (!onScreen(q)) continue; const sc = (q[3] || 1) * px;
+    glow(q[0], q[1], Math.max(3, .16 * sc), '170,240,170', (.55 + .45 * Math.sin(t * 2.1 + m.ph)) * fade * (k === 'mist' ? .55 : .9));
+   }
+  }
+  // eyes at the edge of Hart's Glade (night)
+  n = k === 'night' && near(EP_HAPPEN.spots.glade, 50);
+  if (n) {
+   const fade = Math.min(1, (50 - n.d) / 10);
+   for (let i = 0; i < 4; i++) {
+    const a = 1.9 + i * .55, d = n.s.r + 3 + (i % 2) * 2.5, x = n.s.x + Math.cos(a) * d, z = n.s.z + Math.sin(a) * d;
+    if (Math.sin(t * .7 + i * 2.3) > .82) continue;                   // a blink
+    const q = project(V(x, groundY(x, z) + .65, z)); if (!onScreen(q)) continue;
+    const sc = (q[3] || 1) * px, gap = Math.max(2.5, .13 * sc);
+    for (const s of [-1, 1]) glow(q[0] + s * gap, q[1], Math.max(2.5, .09 * sc), '255,190,90', .85 * fade);
+   }
+  }
+  ctx.restore();
+  // the lady of Wendhead (mist): a pale standing shape over the spring's pool (the River Wend's first point)
+  const W0 = k === 'mist' && EP_GEO.rivers && EP_GEO.rivers.wend;
+  if (W0) {
+   const [lx, lz] = W0.pts[0], d = Math.hypot(p.x - lx, p.z - lz);
+   if (d < 40) {
+    const ly = W0.B ? W0.B[0] : groundY(lx, lz), q = project(V(lx, ly + .95, lz)), qh = project(V(lx, ly + 1.75, lz));
+    if (onScreen(q) && qh) {
+     const sc = (q[3] || 1) * px, a = (.5 + .18 * Math.sin(t * .8)) * Math.min(1, (40 - d) / 8) * (.75 + .25 * Math.sin(t * .37));
+     ctx.save(); ctx.translate(q[0], q[1]); ctx.scale(.3, 1); glow(0, 0, Math.max(16, .95 * sc), '236,242,248', a); ctx.restore();
+     glow(qh[0], qh[1], Math.max(5, .3 * sc), '244,248,252', a * .9);
+    }
+   }
+  }
+  // the Warden's prints along the faint trails, ahead and around (the Warden leading)
+  if (p.role === 'warden' && p.hp > 0) {
+   if (!S.trails) S.trails = EP_GEO.routes.filter(r => r.xp && r.trail && (r.kind === 'trace' || /^xp-sheep/.test(r.id))).map(r => ({ id: r.id, pts: r.trail.points }));
+   ctx.save(); ctx.fillStyle = '#2b2116';
+   for (const T of S.trails) {
+    let run = 0;
+    for (let i = 1; i < T.pts.length; i++) {
+     const A = T.pts[i - 1], B = T.pts[i], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l < .01) continue;
+     if (Math.min(Math.hypot(A[0] - p.x, A[1] - p.z), Math.hypot(B[0] - p.x, B[1] - p.z)) > 26 + l) { run += l; continue }
+     const ux = (B[0] - A[0]) / l, uz = (B[1] - A[1]) / l;
+     for (let s = (1.3 - run % 1.3) % 1.3; s < l; s += 1.3) {
+      const k2 = Math.round((run + s) / 1.3), side = k2 % 2 ? .22 : -.22, x = A[0] + ux * s - uz * side, z = A[1] + uz * s + ux * side;
+      const d = Math.hypot(x - p.x, z - p.z); if (d > 24) continue;
+      const q = project(V(x, groundY(x, z) + .03, z)); if (!onScreen(q)) continue;
+      const sc = (q[3] || 1) * px, rr = Math.max(1.6, .09 * sc);
+      ctx.globalAlpha = .55 * Math.min(1, (24 - d) / 6);
+      ctx.beginPath(); ctx.ellipse(q[0], q[1], rr, rr * Math.max(.35, Math.sin(camera.pitch)), 0, 0, TAU); ctx.fill();
+     }
+     run += l;
+    }
+   }
+   ctx.restore();
+  }
+ }
+ // the save: world.deeds (id -> play second)
+ function snapshot() { const o = {}; for (const [k, v] of S.deeds) o[k] = v; return o }
+ function restore(r) { S.deeds.clear(); if (r && typeof r === 'object' && !Array.isArray(r)) for (const [k, v] of Object.entries(r)) if (EP_HAPPEN.deeds[k]) S.deeds.set(k, Number.isFinite(v) ? v : 0) }
+ return { tick, draw, hide, skyLine, deedHtml, deedBind, storyEnd, snapshot, restore, done, sky,
+  sig: () => S.deeds.size, state: () => ({ deeds: [...S.deeds.keys()], sky: sky(), heard: Object.keys(S.heard), rings: S.stats.rings }) };
+})();
+
+// wiring (no M015 file edited): the hidden set and the overlay are wrapped; the tick rides on DF_SAVE.tick (game/14)
+{ const base = hiddenCoverSet; hiddenCoverSet = function () { return DF_HAPPEN.hide(base()) } }
+{ const base = drawOverlay; drawOverlay = function () { base(); DF_HAPPEN.draw() } }
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
@@ -24058,6 +24297,7 @@ if (typeof document !== 'undefined') {
 //   world     the weather setting (SKY.id), the sky clock (SKY.clock), the wetness (DF_NEXT.weather.wet); since M052 the
 //             places of the new south found (`found`: id -> play second; game/16-discovery.js).
 //             (M054) things looked at and read in the south (`lore`: id -> play second; game/17-lore.js).
+//             (M055) what the heroes have done there (`deeds`: id -> play second; game/18-happenings.js).
 //   camera    the turn and the zoom (the tilt has its own key since M038, darkfall-camera-v1).
 //   NOT saved (transient: rebuilt by the game's own rules): enemies and a story encounter in progress (the objective's
 //   pack comes again when the party returns), the encounter-lab test modes, cooldowns, guard, animation, a walking route.
@@ -24128,7 +24368,7 @@ const DF_SAVE=(()=>{
    story:{play:c.play,stage:c.stage,index:c.index,completed:!!c.completed,bossDown:!!c.bossDown,storyKills:c.storyKills,ambushes:c.ambushes,
     cleared:c.cleared,guided:!!c.guided,quests:JSON.parse(JSON.stringify(c.quests))},
    gates:{wood:!!GATE_STATE.wood,castle:!!GATE_STATE.castle},
-   world:{sky:SKY.id,skyClock:r3(SKY.clock),wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0,found:typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.snapshot():{},lore:typeof DF_LORE!=='undefined'?DF_LORE.snapshot():{}},
+   world:{sky:SKY.id,skyClock:r3(SKY.clock),wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0,found:typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.snapshot():{},lore:typeof DF_LORE!=='undefined'?DF_LORE.snapshot():{},deeds:typeof DF_HAPPEN!=='undefined'?DF_HAPPEN.snapshot():{}},
    camera:(vb=>({yaw:+(vb?vb.yaw:camera.plan?camera.normalYaw??camera.targetYaw:camera.targetYaw).toFixed(4),zoom:+(vb?vb.zoom:camera.plan?camera.normalZoom??camera.targetZoom:camera.targetZoom).toFixed(3)}))(typeof DF_VISTA!=='undefined'?DF_VISTA.base():null)};   // (M052: during a viewpoint, the player's own zoom and turn)
  }
  // The start of a new game (what a first start gives, without the Act I record).
@@ -24137,7 +24377,7 @@ const DF_SAVE=(()=>{
    party:{leader:0,heroes:ROLES.map((role,i)=>({role,x:START.x+[0,-1.28,1.28][i],z:START.z+[0,1.45,1.45][i],level:null,hp:META[i].hp,face:[0,1],down:null}))},
    story:{play:'idle',stage:'summons',index:0,completed:false,bossDown:false,storyKills:0,ambushes:0,cleared:0,guided:false,
     quests:{survey:{active:false,stone:false,farm:false,done:false},hunt:{discovered:false,active:false,done:false}}},
-   gates:{wood:true,castle:true},world:{sky:'highland',skyClock:0,wet:0,found:{},lore:{}},camera:{yaw:.38,zoom:W<H?12.0:13.4}};
+   gates:{wood:true,castle:true},world:{sky:'highland',skyClock:0,wet:0,found:{},lore:{},deeds:{}},camera:{yaw:.38,zoom:W<H?12.0:13.4}};
  }
  // Checks a record (any version this build knows) and brings it up to VERSION. Throws a short reason when it cannot.
  function validate(r){
@@ -24163,6 +24403,7 @@ const DF_SAVE=(()=>{
   if(!fin(r.world.skyClock))r.world.skyClock=0;if(!fin(r.world.wet))r.world.wet=0;
   if(!r.world.found||typeof r.world.found!=='object'||Array.isArray(r.world.found))r.world.found={};   // (M052: saves before it found nothing)
   if(!r.world.lore||typeof r.world.lore!=='object'||Array.isArray(r.world.lore))r.world.lore={};      // (M054: saves before it read nothing)
+  if(!r.world.deeds||typeof r.world.deeds!=='object'||Array.isArray(r.world.deeds))r.world.deeds={};   // (M055: saves before it, no deeds)
   r.camera=r.camera&&typeof r.camera==='object'?r.camera:{};if(!fin(r.camera.yaw))r.camera.yaw=.38;if(!fin(r.camera.zoom))r.camera.zoom=13.4;
   if(!fin(r.playSeconds))r.playSeconds=0;
   return r;
@@ -24196,6 +24437,7 @@ const DF_SAVE=(()=>{
   setSky(r.world.sky,true);SKY.clock=r.world.skyClock;st.wet={v:Math.max(0,Math.min(1,r.world.wet)),frames:2};
   if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.restore(r.world.found);   // (M052) the places found
   if(typeof DF_LORE!=='undefined')DF_LORE.restore(r.world.lore);          // (M054) the things looked at and read
+  if(typeof DF_HAPPEN!=='undefined')DF_HAPPEN.restore(r.world.deeds);     // (M055) what the heroes have done
   const p=player();camera.targetYaw=camera.yaw=r.camera.yaw;camera.targetZoom=camera.zoom=clamp(r.camera.zoom,5.8,32);
   camera.x=p.x;camera.z=p.z;camera.y=p.y||0;if(typeof DF_VIEW!=='undefined'){DF_VIEW.pan.x=DF_VIEW.pan.z=0;DF_VIEW.pan.back=false}
   mapScope='world';basis();st.play=r.playSeconds;rosterKey='';updateHUD();
@@ -24231,7 +24473,7 @@ const DF_SAVE=(()=>{
   if(!st.ready||loading)return 'The game is still starting';if(!party.some(alive))return 'The party is down';
   if(fightNow())return 'You cannot save during a fight';return '';
  }
- function storySig(){const c=CAMPAIGN;return JSON.stringify([c.play,c.stage,c.index,c.completed,c.bossDown,c.quests,!!GATE_STATE.wood,!!GATE_STATE.castle,typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.sig():0,typeof DF_LORE!=='undefined'?DF_LORE.sig():0])}   // (M052: a place found autosaves)
+ function storySig(){const c=CAMPAIGN;return JSON.stringify([c.play,c.stage,c.index,c.completed,c.bossDown,c.quests,!!GATE_STATE.wood,!!GATE_STATE.castle,typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.sig():0,typeof DF_LORE!=='undefined'?DF_LORE.sig():0,typeof DF_HAPPEN!=='undefined'?DF_HAPPEN.sig():0])}   // (M052: a place found autosaves)
  function placeKey(){
   const p=player();if(!p||p.stair)return st.place;            // on a staircase: still the place it came from
   let b='';try{b=p.level||insideBuilding(p.x,p.z)?.id||insideHamlet(p.x,p.z)?.id||insideStall(p.x,p.z)?.id||''}catch(_){}
@@ -24245,6 +24487,7 @@ const DF_SAVE=(()=>{
   st.play+=dt;
   if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.tick(dt);    // (M052) the places of the new south, found by walking there
   if(typeof DF_LORE!=='undefined')DF_LORE.tick(dt);            // (M054) the Look button
+  if(typeof DF_HAPPEN!=='undefined')DF_HAPPEN.tick(dt);        // (M055) the bell in the rain, the owl, the lady
   if(st.wet&&--st.wet.frames<=0){if(typeof DF_NEXT!=='undefined'&&DF_NEXT.weather)DF_NEXT.weather.wet=st.wet.v;st.wet=null}
   st.storyAt-=dt;
   if(st.storyAt<=0){st.storyAt=.25;
