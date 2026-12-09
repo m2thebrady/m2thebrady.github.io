@@ -2557,7 +2557,7 @@ const DF_ASSETS = (() => {
   function allowed(c, x, z, o) {
     const border = Math.min(BORDER_MAX, +(o && o.border) || 0), outline = Math.min(OUTLINE_MAX, +(o && o.outline) || 0);
     if (!border && !outline) return c.heightAt(x, z);                                      // the M018 rule, unchanged
-    const d = outside(c.bounds, x, z);
+    const d = Math.max(outside(c.bounds, x, z), c.southEdge ? z - c.southEdge(x) : 0);   // (M048) beyond the valley's south edge counts as unowned land too
     if (d <= 1e-6) return c.heightAt(x, z);
     if (!zoneBounds) zoneBounds = boundsOfZones();
     const own = zoneBounds[c.zone];
@@ -3091,7 +3091,8 @@ const DF_ASSETS = (() => {
 
   A.helpers = function (a, c) {
     const B = c.bounds;
-    const inZone = (x, z, m) => x > B.x0 + m && x < B.x1 - m && z > B.z0 + m && z < B.z1 - m;
+    const edge = c.southEdge || null;                                   // (M048) the valley's south edge, where the zone has one (the game refuses points beyond it)
+    const inZone = (x, z, m) => x > B.x0 + m && x < B.x1 - m && z > B.z0 + m && z < B.z1 - m && (!edge || z < edge(x) - m);
     const radiusOf = (name, scale) => { const f = A.table[name].footprint || { w: 0.5, d: 0.5 }; return Math.max(f.w, f.d) * scale; };
 
     // Small things at the foot of a big one: on one or two sides, close in, sizes falling off outward.

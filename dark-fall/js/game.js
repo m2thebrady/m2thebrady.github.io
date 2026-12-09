@@ -1367,7 +1367,7 @@ function buildLand(){
  c.putImageData(data,0,0);LAND.mask=mask;LAND.data=data.data;for(let t of src){t.bakedLand=true;t.preBakeFallbackSkip=t.fallbackSkip;t.gpuSkip=true;t.fallbackSkip=true}
  // Ground is drawn once per visible chunk, not a stack of coplanar overlays.
  palette.terrain=palette.earth;worldTexture.terrain=worldTexture.earth;
- for(let x=LAND.minX;x<LAND.maxX;x+=16)for(let z=LAND.minZ;z<(EP_LAYOUT&&EP_LAYOUT.on&&x>=120&&x<EP_LAYOUT.x1?EP_LAYOUT.landMaxZ:LAND.maxZ);z+=16){
+ for(let x=LAND.minX;x<LAND.maxX;x+=16)for(let z=LAND.minZ;z<(EP_LAYOUT&&EP_LAYOUT.on&&x>=64&&x<EP_LAYOUT.x1?(x>=120?EP_LAYOUT.landMaxZ:Math.max(LAND.maxZ,EP_LAYOUT.landMaxZ-64)):LAND.maxZ);z+=16){
   // The distant, inaccessible ridge is covered by the heightfield atlas; it is outside the maximum normal camera view.
   let dx0=nativeEastX(x);if(EP_LAYOUT&&EP_LAYOUT.on&&x>=120&&x<EP_LAYOUT.x1){if(z< -112)continue}else if(extensionSpan(x+8)&&z< -96)continue;else if(EAST_EXTENSION.ready&&x+16>=CASTLE_GROUNDS.moatWest){if(z< -32)continue}else if(dx0>=224&&z< -112||dx0>=384&&z<48||dx0>=176&&z< -240)continue;
   for(let r of subtractCryptHole(x,x+16,z,z+16)){if(z<RIDGE_START||isEasternMountainTile(x,z)){ridgeTerrainTile(x,z,r);continue}let begin=geometry.length,w=r.x1-r.x0,d=r.z1-r.z0;ground((r.x0+r.x1)/2,(r.z0+r.z1)/2,w,d,'terrain',-.027,16,1);
@@ -7298,12 +7298,23 @@ function dressLongRoad(){
 //     old mountain slopes and would now sit on the meadow is taken away (decor, its shadow and collision).
 //   - Low walls close the plains where no hills do: across the valley at the Wildwood gate (it stays the story's gate)
 //     and along the south-west border with Haven's closed southern land.
+//
+// M048 (Mark, Dec 8: "I need the eastern plains to be much bigger from north to south. Let it narrow up as it gets to the
+// forest as it does now but make it about 2.5 as big extending the south in general. This needs to be a huge zone"):
+// the south edge runs on south to z ~888 (the plains about 2.5 times their M047 area); in the south-west it climbs
+// steeply to the Haven strip (the range there runs nearly north-south, below Haven's eastern edge), in the south-east it closes in diagonally on the Wildwood gate. The foothills are
+// measured square to the edge now (a distance field, epSouthDistance), so a slanting edge gets the same gentle foothills
+// as a level one. The land south of the old plains: the Southern Downs, long low swells. The far southern mountains
+// get terrain tiles (landMaxZ) and the world map reaches them; the land mask keeps its bounds (beyond it: grass).
 // `var` (not const): easternSouthEdge() and the terrain call this before this file's own lines have run.
 var EP_LAYOUT = {
- on: false, x0: 60, x1: 1216, z0: -140, z1: 444, foot: 35, worldMaxZ: 352, landMaxZ: 432, plainsZ1: 336,
+ on: false, x0: 60, x1: 1216, z0: -140, z1: 1040, foot: 35, worldMaxZ: 930, landMaxZ: 1008, plainsZ1: 920,
  // the walk edges (where the foothills reach 7.5 m), west to east; Catmull-Rom through these points
  north: [[60, 8], [122, 8], [240, 8], [330, 8], [420, 14], [520, 30], [640, 50], [760, 68], [880, 82], [1000, 92], [1100, 98], [1150, 100], [1216, 90]],
- south: [[60, 302], [160, 308], [240, 314], [300, 318], [420, 330], [560, 332], [700, 322], [820, 305], [940, 282], [1040, 258], [1110, 240], [1150, 236], [1216, 246]],
+ // (M047's south edge: [60,302] [160,308] [240,314] [300,318] [420,330] [560,332] [700,322] [820,305] [940,282] [1040,258]
+ //  [1110,240] [1150,236] [1216,246]; M048 keeps its two ends — the Haven strip and the Wildwood gate)
+ south: [[60, 302], [110, 306], [128, 360], [145, 460], [170, 580], [210, 690], [270, 780], [350, 845], [450, 878], [560, 888], [650, 876], [740, 830], [820, 755], [900, 655], [970, 548], [1030, 435], [1075, 332], [1110, 262], [1150, 236], [1216, 246]],
+ downs: { x: 540, z: 640 },
  // finished sections keep their ground exactly (x0, z0, x1, z1): the East Gate slice, the road east, the road south and
  // the crossroads, the bend, Silverreed Mere (its water is a flat surface)
  keep: [[89, -13, 164, 56], [156, -13, 222, 66], [186, 56, 258, 162], [214, 24, 232, 60], [340, 146, 400, 194], [60, 40, 122, 170], [1138, 116, 1200, 146]],
@@ -7320,7 +7331,8 @@ var EP_LAYOUT = {
  places: [
   { id: 'eastern-plains-old-beacon', name: 'Eastern Plains · The Old Beacon', short: 'The Old Beacon', x: 466, z: 36 },
   { id: 'eastern-plains-millford', name: 'Eastern Plains · Millford', short: 'Millford', x: 338, z: 269 },
-  { id: 'eastern-plains-willow-fen', name: 'Eastern Plains · Willow Fen', short: 'Willow Fen', x: 646, z: 288 }
+  { id: 'eastern-plains-willow-fen', name: 'Eastern Plains · Willow Fen', short: 'Willow Fen', x: 646, z: 288 },
+  { id: 'eastern-plains-southern-downs', name: 'Eastern Plains · The Southern Downs', short: 'The Southern Downs', x: 540, z: 640 }
  ],
  tables: null, oldLattice: null,
  stats: { shiftedVertices: 0, removedTriangles: 0, removedSolids: 0, removedShadows: 0, removedTrees: 0, wallPieces: 0, renamed: 0 }
@@ -7352,12 +7364,38 @@ function epEdgeTable(pts) {
 }
 function epTables() {
  const E = EP_LAYOUT;
- if (!E.tables) E.tables = { north: epEdgeTable(E.north), south: epEdgeTable(E.south), stream: epSpline(E.stream, 2) };
+ if (!E.tables) { E.tables = { north: epEdgeTable(E.north), south: epEdgeTable(E.south), stream: epSpline(E.stream, 2) }; E.tables.southD = epSouthField() }
  return E.tables;
+}
+// (M048) distance beyond the south edge, square to it (signed: < 0 inside the plains), on a 4 m grid; clamped to ±CAP
+// (further than that nothing depends on it: the foothills start 35 m inside, the mountains go back to the old ground
+// 90-150 m beyond). The side comes from the edge table (single-valued in x), the distance from the edge's own polyline.
+function epSouthField() {
+ const E = EP_LAYOUT, CAP = 170, G = 4, line = epSpline(E.south, 4), x0 = E.x0, z0 = 120, nx = Math.ceil((E.x1 - x0) / G) + 1, nz = Math.ceil((E.z1 - z0) / G) + 1;
+ const a = new Float32Array(nx * nz), south = epEdgeTable(E.south), at = x => epAt(south, x);
+ const segs = []; for (let i = 1; i < line.length; i++) { const p = line[i - 1], q = line[i]; segs.push([p, q, Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1])]) }
+ for (let i = 0; i < nx; i++) {
+  const x = x0 + i * G, near = segs.filter(s => s[3] >= x - CAP && s[2] <= x + CAP), sx = at(x);
+  for (let j = 0; j < nz; j++) {
+   const z = z0 + j * G, v = z - sx, sign = v > 0 ? 1 : -1; let d = CAP;
+   for (const s of near) if (s[5] >= z - d && s[4] <= z + d) { const e = epSegDist(x, z, s[0], s[1]); if (e < d) d = e }
+   a[j * nx + i] = sign * Math.min(d, CAP);
+  }
+ }
+ return { x0, z0, nx, nz, G, a };
+}
+function epSouthDistance(x, z) {
+ const F = epTables().southD, fx = (x - F.x0) / F.G, fz = (z - F.z0) / F.G;
+ if (fx < 0 || fz < 0 || fx > F.nx - 1.001 || fz > F.nz - 1.001) return z - epSouth(x);
+ const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * F.nx + i, a = F.a;
+ return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + F.nx] * (1 - u) + a[k + F.nx + 1] * u) * v;
 }
 function epAt(a, x) { const E = EP_LAYOUT, u = clamp(x - E.x0, 0, a.length - 1.001), i = Math.floor(u), t = u - i; return a[i] + (a[i + 1] - a[i]) * t }
 function epNorth(x) { return epAt(epTables().north, x) }
 function epSouth(x) { return epAt(epTables().south, x) }
+// (M048) how far south the plains zone may place things: 30 m beyond the walk edge, so the foothills can carry growth
+// (the walk edge itself stays epSouth(); below Haven's fields the two are the same)
+function epSouthEdge(x) { return epSouth(x) + 30 * smooth01((x - 110) / 20) }
 // (west of the East Gate only the south-west corner, below Haven's southern fields: Haven itself is never touched)
 function epInRegion(x, z) { const E = EP_LAYOUT; return x >= E.x0 && x <= E.x1 && z >= E.z0 && z <= E.z1 && (x >= 120 || z > 165) }
 // 1 inside a finished section (old ground kept), 0 beyond its feather
@@ -7392,7 +7430,7 @@ function epWobble(x, z) { return 7 * Math.sin(x * .023 + z * .011) + 4 * Math.si
 // signed distance beyond the walk edge (m; < 0 inside the plains), north or south, whichever is nearer
 function epBeyond(x, z) {
  const w = epWobble(x, z);
- return Math.max(epNorth(x) - z + w * .9, z - epSouth(x) + w);
+ return Math.max(epNorth(x) - z + w * .9, epSouthDistance(x, z) + w);
 }
 // the foothills and the mountains behind them
 function epRise(d, x, z) {
@@ -7406,10 +7444,16 @@ function epRise(d, x, z) {
 function epMeadow(x, z) {
  return .25 + .85 * Math.sin(x * .0105 + z * .0172 + .3) ** 2 + .55 * Math.sin(x * .027 - z * .019 + 1.1) ** 2;
 }
+// (M048) the Southern Downs: long low swells south of the old plains (0 north of z ~330, up to about 3.4 m)
+function epDowns(x, z) {
+ const k = smooth01((z - 330) / 140);
+ if (k <= 0) return 0;
+ return k * (1.9 * Math.sin(x * .0068 + z * .0101 + .6) ** 2 + 1.2 * Math.sin(x * .0149 - z * .0087 + 2.2) ** 2 + .35 * Math.sin(x * .031 + z * .024 + 1.3));
+}
 // the new ground, from the old ground at the same place
 function epDesign(x, z, old) {
  const E = EP_LAYOUT, keepOld = 1 - smooth01((old - 2.6) / 3.4);
- let base = keepOld * old + (1 - keepOld) * epMeadow(x, z);
+ let base = keepOld * old + (1 - keepOld) * epMeadow(x, z) + epDowns(x, z);
  // Haven's flat southern fields and the south-west wall: the ground settles to Haven's level toward them
  if (x < 150) base *= smooth01((x - 78) / 24);
  if (x < 150 && z < 200) base *= smooth01((z - 172) / 18);
@@ -7425,7 +7469,7 @@ function epDesign(x, z, old) {
  if (bd < 40) base += 3.0 * Math.exp(-(bd * bd) / (2 * 11 * 11));
  const d = epBeyond(x, z);
  let rise = epRise(d, x, z);
- if (x < 140) rise *= smooth01((x - 64) / 30);               // no hills against the south-west wall (Haven's land lies flat beyond it)
+ if (x < 140) rise *= smooth01((x - 64) / 30) + (1 - smooth01((x - 64) / 30)) * smooth01((z - 322) / 30);   // no hills against the south-west wall (Haven's land lies flat beyond it); south of the wall's end (M048) the south-west range runs on west
  return base + rise;
 }
 function epHeight(x, z, old) {
@@ -7575,6 +7619,48 @@ function epWalls() {
  epWall('south-meadow-edge-south', 'x', 78, 181.5, E.south[0][1] + 8, []);
 }
 // stand-ins for the new places (the graphics pass replaces them with kit pieces)
+// (M048) the Millstream's and the pond's water: painted, not the garden basin's flat green. The brook's runs along u (one
+// tile = 3 m of stream, v across it): dark water, shallower and browner at both edges, pale streaks drawn out by the
+// current; the pond's is one picture (u, v = 0..1 across it): darker deep middle, sky in broken bands, a muddy margin.
+function epWaterArt() {
+ const paint = (key, w, h, col, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), cv); worldTexture[key] = cv; palette[key] = col };
+ const rnd = localRandom(480480), fade = t => t * t * (3 - 2 * t);
+ paint('m047BrookWater', 256, 64, '#3f5551', (g, c) => {
+  const im = g.createImageData(c.width, c.height), W = c.width, H = c.height;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+   const v = y / (H - 1), edge = 1 - fade(Math.min(1, Math.min(v, 1 - v) / .3)), u = x / W * TAU;
+   const flow = .5 + .25 * Math.sin(u * 2 + v * 9 + Math.sin(u * 3 + v * 4) * 1.3) + .25 * Math.sin(u * 5 - v * 17 + 1.7), i = (y * W + x) * 4;
+   const deep = [46, 66, 63], shallow = [88, 88, 66], sky = [128, 144, 138], k = fade(Math.max(0, flow - .62) / .38) * (1 - edge) * .3;
+   for (let j = 0; j < 3; j++) im.data[i + j] = Math.round((deep[j] * (1 - edge) + shallow[j] * edge) * (1 - k) + sky[j] * k + (rnd() - .5) * 6);
+   im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  for (let n = 0; n < 70; n++) {                                         // streaks: long thin pale lines along the current (wrapped in u)
+   const y = 10 + rnd() * (H - 20), x = rnd() * W, l = 20 + rnd() * 70; g.globalAlpha = .04 + rnd() * .08; g.strokeStyle = n % 3 ? '#a9bab2' : '#26393a'; g.lineWidth = .8 + rnd() * 1.4;
+   for (const o of [0, -W]) { g.beginPath(); g.moveTo(x + o, y); g.quadraticCurveTo(x + o + l / 2, y + (rnd() - .5) * 3, x + o + l, y + (rnd() - .5) * 2); g.stroke() }
+  }
+  g.globalAlpha = 1;
+ });
+ paint('m047PondWater', 256, 256, '#3a514e', (g, c) => {
+  // still water: dark, a shade lighter toward the margin; the sky in it as soft, slow patches (never bands), a few
+  // faint short marks where a breath of wind touches it
+  const im = g.createImageData(c.width, c.height), W = c.width;
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+   const dx = x / (W - 1) * 2 - 1, dz = y / (W - 1) * 2 - 1, r = Math.min(1, Math.hypot(dx, dz)), edge = fade(Math.max(0, r - .7) / .3), i = (y * W + x) * 4;
+   const soft = .5 + .3 * Math.sin(dx * 2.3 + dz * 1.1 + .8) * Math.sin(dz * 1.7 - dx * .6 + 2.1) + .2 * Math.sin(dx * 4.1 - dz * 3.3), k = fade(Math.max(0, soft - .55) / .45) * .22 * (1 - edge);
+   const deep = [40, 58, 56], margin = [74, 80, 62], sky = [118, 134, 128];
+   for (let j = 0; j < 3; j++) im.data[i + j] = Math.round((deep[j] * (1 - edge) + margin[j] * edge) * (1 - k) + sky[j] * k + (rnd() - .5) * 3);
+   im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  for (let n = 0; n < 40; n++) {
+   const x = 40 + rnd() * 176, y = 40 + rnd() * 176, l = 4 + rnd() * 14; if (Math.hypot(x - 128, y - 128) > 90) continue;
+   g.globalAlpha = .05 + rnd() * .07; g.strokeStyle = n % 3 ? '#9fb1a8' : '#2a3c3a'; g.lineWidth = .6 + rnd() * .8;
+   g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (rnd() - .5)); g.stroke();
+  }
+  g.globalAlpha = 1;
+ });
+}
 function epPlaces() {
  const E = EP_LAYOUT, r = localRandom(470480);
  // the Old Beacon: the stump of a round watch tower on its knoll, a fallen course, the iron fire basket on a post
@@ -7589,20 +7675,22 @@ function epPlaces() {
   solids.push({ x, z, w: 2.9, d: 2.9, angle: 0 }, { x: px, z: pz, w: .3, d: .3, angle: 0 });
   shadows.push({ x: x + .4, z: z - .4, y: groundY(x, z), ground: true, rx: 3.6, rz: 3.0, alpha: .28 });
  }
- // the Millstream and Millford's pond: water ribbons a little above the stream's bed
+ // the Millstream and Millford's pond: water ribbons a little above the stream's bed (M048: a brook's water by name, so the
+ // terrain painter gives it a wet bank like the mere's; the texture is the garden water's)
+ if (!worldTexture.m047BrookWater) epWaterArt();
  { const s = epTables().stream, n = geometry.length;
   for (let i = 1; i < s.length; i++) {
    const a = s[i - 1], b = s[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < .01) continue;
    const t = a[0] < 300 ? smooth01((a[0] - 92) / 60) : 1, w = (1.1 + 1.3 * t) / 2, nx = -dz / l * w, nz = dx / l * w;
    const ya = groundY(a[0], a[1]) + .16, yb = groundY(b[0], b[1]) + .16;
-   quad(V(a[0] + nx, ya, a[1] + nz), V(b[0] + nx, yb, b[1] + nz), V(b[0] - nx, yb, b[1] - nz), V(a[0] - nx, ya, a[1] - nz), 'gardenWater', l / 3, 1, 1.0, true);
+   quad(V(a[0] + nx, ya, a[1] + nz), V(b[0] + nx, yb, b[1] + nz), V(b[0] - nx, yb, b[1] - nz), V(a[0] - nx, ya, a[1] - nz), 'm047BrookWater', l / 3, 1, 1.0, true);
   }
   const P = E.pond; let rim = Infinity;
   for (let k = 0; k < 24; k++) { const u = k * TAU / 24; rim = Math.min(rim, groundY(P.x + Math.cos(u) * P.r * 1.04, P.z + Math.sin(u) * P.r * 1.04)) }
   const wy = rim - .06;                                    // the water stands just below the lowest point of its bank
   for (let k = 0; k < 20; k++) {
    const u = k * TAU / 20, v = (k + 1) * TAU / 20, ru = P.r * (1 + .08 * Math.sin(u * 3 + 1)), rv = P.r * (1 + .08 * Math.sin(v * 3 + 1));
-   tri(V(P.x, wy, P.z), V(P.x + Math.cos(v) * rv, wy, P.z + Math.sin(v) * rv), V(P.x + Math.cos(u) * ru, wy, P.z + Math.sin(u) * ru), 'gardenWater', [[.5, .5], [.5 + Math.cos(v) * .5, .5 + Math.sin(v) * .5], [.5 + Math.cos(u) * .5, .5 + Math.sin(u) * .5]], 1.0, true);
+   tri(V(P.x, wy, P.z), V(P.x + Math.cos(v) * rv, wy, P.z + Math.sin(v) * rv), V(P.x + Math.cos(u) * ru, wy, P.z + Math.sin(u) * ru), 'm047PondWater', [[.5, .5], [.5 + Math.cos(v) * .5, .5 + Math.sin(v) * .5], [.5 + Math.cos(u) * .5, .5 + Math.sin(u) * .5]], 1.0, true);
   }
   for (let i = n; i < geometry.length; i++) { geometry[i].roofId = 'm047-millstream'; geometry[i].m047Water = true }
   solids.push({ x: P.x, z: P.z, w: P.r * .62, d: P.r * .62, angle: 0, kind: 'deep-water' });
@@ -7630,6 +7718,8 @@ function epRenameZone() {
  const fix = s => typeof s === 'string' ? s.replace(/Royal Plains/g, 'Eastern Plains') : s;
  for (const list of [LOCATIONS, WORLD_LAYOUT.regions, PLAINS_FEATURES.places || [], EAST_REACH.sites || []])
   for (const q of list) for (const k of ['name', 'short', 'label', 'title']) if (typeof q[k] === 'string' && q[k].includes('Royal Plains')) { q[k] = fix(q[k]); EP_LAYOUT.stats.renamed++ }
+ // (M048) the map's region label in the middle of the bigger plains
+ for (const q of WORLD_LAYOUT.regions) if (q.short === 'Eastern Plains' && EP_LAYOUT.on) { q.x = 560; q.z = 440 }
 }
 // @DFZONE-BEGIN forest:woodland-landmarks
 const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:[],footprints:[]};
@@ -20544,11 +20634,12 @@ function runRuntimeZoneHooks(){
  function context(zone){
   const B=bounds[zone];
   const gallery=level=>{let g=KEEP.floors.find(q=>q.id===level);if(zone!=='castle'||!g)throw Error('Only the castle branch may add keep-floor geometry');return g};
+  const valleyEdge=zone==='plains'||zone==='forest'?(x=>zone==='plains'&&EP_LAYOUT.on&&x<=EASTERN_LAYOUT.forestGate.x?epSouthEdge(x):easternSouthEdge(x)):null;   // (M048: the plains place up their foothills)
   const assertPoint=(x,z,level=null)=>{
    if(!Number.isFinite(x)||!Number.isFinite(z))throw Error(zone+' runtime point is not finite');
    let b=level?gallery(level):B;
    if(x<b.x0-1e-6||x>b.x1+1e-6||z<b.z0-1e-6||z>b.z1+1e-6)throw Error(zone+' runtime point outside its region: '+x+', '+z);
-   if(!level&&(zone==='plains'||zone==='forest')&&z>easternSouthEdge(x)+1e-6)throw Error(zone+' runtime point beyond valley edge');
+   if(!level&&valleyEdge&&z>valleyEdge(x)+1e-6)throw Error(zone+' runtime point beyond valley edge');
   };
   const checkRect=(o)=>{let {x,z,w,d,level}=o;if(!Number.isFinite(w)||!Number.isFinite(d)||w<=0||d<=0)throw Error('Invalid runtime footprint');
    let a=o.angle||0,c=Math.cos(a),s=Math.sin(a);
@@ -20556,7 +20647,7 @@ function runRuntimeZoneHooks(){
   };
   const matCheck=mat=>{if(!worldTexture[mat]&&!palette[mat])throw Error('Unknown runtime material: '+mat)};
   return Object.freeze({
-   zone,bounds:Object.freeze({...B}),keep:zone==='castle'?Object.freeze({x:KEEP.x,z:KEEP.z,width:KEEP.w,depth:KEEP.d,floors:Object.freeze(KEEP.floors.map(g=>Object.freeze({id:g.id,x0:g.x0,x1:g.x1,z0:g.z0,z1:g.z1,height:g.height})))}):null,
+   zone,bounds:Object.freeze({...B}),southEdge:valleyEdge,keep:zone==='castle'?Object.freeze({x:KEEP.x,z:KEEP.z,width:KEEP.w,depth:KEEP.d,floors:Object.freeze(KEEP.floors.map(g=>Object.freeze({id:g.id,x0:g.x0,x1:g.x1,z0:g.z0,z1:g.z1,height:g.height})))}):null,
    heightAt:(x,z,level=null)=>{assertPoint(x,z,level);return level?gallery(level).height:groundY(x,z)},
    box(o){checkRect(o);matCheck(o.mat);let {x,z,w,d,h,level}=o;if(!(h>0&&Number.isFinite(h)))throw Error('Invalid runtime height');let first=geometry.length,g=level?gallery(level):null,y=g?g.height+(o.offset||0):groundY(x,z)+(o.offset||0),a=o.angle||0;
     if(g&&o.collide&&Math.abs(a)>1e-6)throw Error('Runtime interior collision rectangles must be axis-aligned');
@@ -21350,8 +21441,8 @@ function followRoadJourney(kind){
 }
 
 let mapScope="world";
-function mapFocus(scope="world"){if(keepActive()){mapScope="keep";camera.planX=KEEP.x;camera.planZ=KEEP.z;camera.targetZoom=planFit();$("mapScope").textContent="Floor";return mapScope}mapScope=scope;let q=$("mapScope");if(q){q.textContent=scope==="world"?"Plains":scope==="plains"?"Wildwood":"World";q.setAttribute("aria-label","Focus map: "+q.textContent)}if(scope==="wildwood"){camera.planX=(EASTERN_LAYOUT.forestGate.x+CASTLE_GROUNDS.moatWest)/2;camera.planZ=133;camera.targetZoom=Math.max(96,(expandedX(357)-EASTERN_LAYOUT.forestGate.x+76)/(2*Math.max(camera.aspect,.10)));}else if(scope==="plains"){camera.planX=(122+EASTERN_LAYOUT.forestGate.x)/2;camera.planZ=96;camera.targetZoom=Math.max(125,(EASTERN_LAYOUT.forestGate.x-122+36)/(2*Math.max(camera.aspect,.10)));}else{camera.planX=(LAND.minX+LAND.maxX)/2;camera.planZ=(LAND.minZ+LAND.maxZ)/2;camera.targetZoom=planFit()}return mapScope}
-function planFit(){if(keepActive())return Math.max(KEEP.d*.55,KEEP.w*.55/Math.max(camera.aspect,.1));return Math.max((LAND.maxZ-LAND.minZ)*.5,(LAND.maxX-LAND.minX)/(2*Math.max(camera.aspect,.10)))}
+function mapFocus(scope="world"){if(keepActive()){mapScope="keep";camera.planX=KEEP.x;camera.planZ=KEEP.z;camera.targetZoom=planFit();$("mapScope").textContent="Floor";return mapScope}mapScope=scope;let q=$("mapScope");if(q){q.textContent=scope==="world"?"Plains":scope==="plains"?"Wildwood":"World";q.setAttribute("aria-label","Focus map: "+q.textContent)}if(scope==="wildwood"){camera.planX=(EASTERN_LAYOUT.forestGate.x+CASTLE_GROUNDS.moatWest)/2;camera.planZ=133;camera.targetZoom=Math.max(96,(expandedX(357)-EASTERN_LAYOUT.forestGate.x+76)/(2*Math.max(camera.aspect,.10)));}else if(scope==="plains"){camera.planX=(122+EASTERN_LAYOUT.forestGate.x)/2;camera.planZ=EP_LAYOUT.on?(8+EP_LAYOUT.plainsZ1-30)/2:96;camera.targetZoom=Math.max(125,(EASTERN_LAYOUT.forestGate.x-122+36)/(2*Math.max(camera.aspect,.10)),EP_LAYOUT.on?(EP_LAYOUT.plainsZ1-30-8+40)/2:0);}else{let B=strategicBounds();camera.planX=(B.l+B.r)/2;camera.planZ=(B.n+B.s)/2;camera.targetZoom=planFit()}return mapScope}
+function planFit(){if(keepActive())return Math.max(KEEP.d*.55,KEEP.w*.55/Math.max(camera.aspect,.1));let B=strategicBounds();return Math.max((B.s-B.n)*.5,(B.r-B.l)/(2*Math.max(camera.aspect,.10)))}
 function togglePlan(){if(!camera.plan){camera.normalYaw=camera.targetYaw;camera.normalZoom=camera.targetZoom;camera.plan=true;document.body?.classList.add('plan-view');$('caption').textContent='PLAN · tap to walk · drag to pan · +/− zoom · Places for routes';camera.targetPitch=Math.PI/2-.001;camera.targetYaw=0;mapFocus("world");$('plan').classList.add('active');$('plan').textContent='Play view';toast('Plan view — tap anywhere to walk')}else{camera.plan=false;document.body?.classList.remove('plan-view');$('caption').textContent='WASD / joystick · Q/E turn · M map · G places · tap to walk';camera.targetPitch=.76;camera.targetYaw=camera.normalYaw??.38;camera.targetZoom=camera.normalZoom??(W<H?12.0:13.4);$('plan').classList.remove('active');$('plan').textContent='Map';toast('Rotating play view')}}
 let leaderHeading=[0,0,1],leaderSpeed=0;
 function sameFloor(a,b){return (a.level||null)===(b.level||null)&&(a.stair||null)===(b.stair||null)}
@@ -21740,31 +21831,36 @@ function tick(dt){now+=dt;DF_SAVE.tick(dt);let p=player();if(!alive(p))return;
 // Close zoom still uses the original rotatable, depth-tested 3D plan renderer.
 const STRATEGIC_MAP={image:null,pixels:0,draws:0,builds:0,contours:true};
 function strategicPlan(){return camera.plan&&(keepActive()||camera.zoom>90)}
+// M048: the map reaches as far south as the land does (the Eastern Plains run south past the land mask's own bounds;
+// beyond the mask the ground is grass)
+function strategicBounds(){return {l:LAND.minX,r:LAND.maxX,n:LAND.minZ,s:typeof EP_LAYOUT!=='undefined'&&EP_LAYOUT.on?Math.max(LAND.maxZ,EP_LAYOUT.landMaxZ):LAND.maxZ}}
 function strategicAtlas(){
  if(STRATEGIC_MAP.image)return STRATEGIC_MAP.image;
- const c=document.createElement('canvas'),w=2048,h=768;
+ const B=strategicBounds(),c=document.createElement('canvas'),w=2048,h=Math.round(768*(B.s-B.n)/(LAND.maxZ-LAND.minZ));
  c.width=w;c.height=h;let g=c.getContext('2d'),im=g.createImageData(w,h),d=im.data;
- const l=LAND.minX,r=LAND.maxX,n=LAND.minZ,s=LAND.maxZ,sx=(r-l)/w,sz=(s-n)/h,heights=new Float32Array(w*h),
+ const l=B.l,r=B.r,n=B.n,s=B.s,sx=(r-l)/w,sz=(s-n)/h,heights=new Float32Array(w*h),
        colors=[[95,119,80],[135,119,85],[133,128,111],[158,149,128]],bg=[25,34,28];
  const lattice=(x,y)=>{let v=Math.imul(x+1024,374761393)+Math.imul(y+1024,668265263);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967295};
  const mapNoise=(x,y)=>{let i=Math.floor(x),j=Math.floor(y),u=smooth01(x-i),v=smooth01(y-j);return lerp(lerp(lattice(i,j),lattice(i+1,j),u),lerp(lattice(i,j+1),lattice(i+1,j+1),u),v)};
  for(let j=0;j<h;j++){let z=n+(j+.5)*sz;for(let i=0;i<w;i++)heights[j*w+i]=groundY(l+(i+.5)*sx,z)}
  for(let j=0;j<h;j++){
-  let z=n+(j+.5)*sz,mz=clamp(Math.floor((z-n)/(s-n)*LAND.N),0,LAND.N-1);
+  let z=n+(j+.5)*sz,mz=clamp(Math.floor((z-LAND.minZ)/(LAND.maxZ-LAND.minZ)*LAND.N),0,LAND.N-1),offMask=z>LAND.maxZ;
   for(let i=0;i<w;i++){
-   let x=l+(i+.5)*sx,k=j*w+i,b=k*4,ht=heights[k],mx=clamp(Math.floor((x-l)/(r-l)*LAND.N),0,LAND.N-1),q=(mz*LAND.N+mx)*4;
-   let rw=LAND.data[q]/255,gw=LAND.data[q+1]/255,bw=LAND.data[q+2]/255,aw=Math.max(0,1-rw-gw-bw);
+   let x=l+(i+.5)*sx,k=j*w+i,b=k*4,ht=heights[k],mx=clamp(Math.floor((x-LAND.minX)/(LAND.maxX-LAND.minX)*LAND.N),0,LAND.N-1),q=(mz*LAND.N+mx)*4;
+   let rw=offMask?0:LAND.data[q]/255,gw=offMask?0:LAND.data[q+1]/255,bw=offMask?0:LAND.data[q+2]/255,aw=Math.max(0,1-rw-gw-bw);
    // Hillshade from actual surface gradients, with soft scree transitions and shaded valleys.
    let dx=(heights[j*w+Math.min(w-1,i+4)]-heights[j*w+Math.max(0,i-4)])/(8*sx),dz=(heights[Math.min(h-1,j+4)*w+i]-heights[Math.max(0,j-4)*w+i])/(8*sz),
        slope=Math.hypot(dx,dz),light=(.77+.54*dx-.42*dz)/Math.sqrt(1+dx*dx+dz*dz),
        relief=clamp(.61+.51*light,.53,1.29),rock=smooth01((ht-4.6+slope*1.9)/18),f=forestDensity(x,z)*(1-smooth01((ht-4)/14)),
-       field=smooth01((x-76)/30)*smooth01((plainsEastLimit(z)-x)/14)*smooth01((z-48)/30)*smooth01((184-widenedSourceZ(x,z))/18)*(1-smooth01((ht-3)/8)),
+       field=smooth01((x-76)/30)*smooth01((plainsEastLimit(z)-x)/14)*smooth01((z-48)/30)*smooth01((typeof EP_LAYOUT!=='undefined'&&EP_LAYOUT.on&&x>=EP_LAYOUT.x0&&x<=EP_LAYOUT.x1&&z>150?epSouth(x)+4-z:184-widenedSourceZ(x,z))/18)*(1-smooth01((ht-3)/8)),
        rough=.94+.07*mapNoise(x*.16,z*.16)+.033*mapNoise(x*.61+120,z*.61+120),
        cr=[141,139,125],woods=[45,75,48],meadow=[133,143,87];
    // 6m contour ink only on slopes, avoiding hard stripes across settlement floors.
    let spacing=field>.52&&ht<5?1.5:6,level=Math.abs(ht/spacing-Math.round(ht/spacing))*spacing,contour=(ht>.7&&slope>.08)?(1-smooth01(level/Math.max(.19,slope*.50)))*(spacing===6?.16:.11):0;
    // Soft cartographic vignette around the continuous landscape, instead of square zone cutouts.
-   let edge=Math.min(x-l,r-x,z-n,s-z),fade=smooth01((edge+4+4*Math.sin(x*.048+z*.061))/24);
+   // (M048) south of the land mask the map shows the Eastern Plains' land only; beyond it (south of the Wildwood and the
+   // castle, where the world has no ground) it fades out
+   let edge=Math.min(x-l,r-x,z-n,s-z,z>LAND.maxZ&&EP_LAYOUT.on?Math.max(Math.min(x-64,EP_LAYOUT.x1-x),LAND.maxZ+20-z):1e9),fade=smooth01((edge+4+4*Math.sin(x*.048+z*.061))/24);
    for(let v=0;v<3;v++){let base=aw*colors[0][v]+rw*colors[1][v]+gw*colors[2][v]+bw*colors[3][v];base=lerp(base,meadow[v],field*aw*.65);base=lerp(base,woods[v],f*aw*.77);let high=lerp(base,cr[v]+ht*.42,rock);d[b+v]=clamp(lerp(bg[v],high*relief*rough*(1-contour),fade),0,255)}
    d[b+3]=255
   }
@@ -21825,7 +21921,7 @@ function strategicAtlas(){
  drawWildwoodAtlas(g);STRATEGIC_MAP.image=c;STRATEGIC_MAP.pixels=w*h;STRATEGIC_MAP.builds++;return c
 }
 function drawStrategicMap(){if(keepActive()){drawKeepPlan();return}
- let im=strategicAtlas(),a=project(V(LAND.minX,0,LAND.minZ)),b=project(V(LAND.maxX,0,LAND.minZ)),d=project(V(LAND.minX,0,LAND.maxZ));
+ let im=strategicAtlas(),B=strategicBounds(),a=project(V(B.l,0,B.n)),b=project(V(B.r,0,B.n)),d=project(V(B.l,0,B.s));
  ctx.fillStyle='#1a231d';ctx.fillRect(0,0,W,H);ctx.save();ctx.transform((b[0]-a[0])/im.width,(b[1]-a[1])/im.width,(d[0]-a[0])/im.height,(d[1]-a[1])/im.height,a[0],a[1]);ctx.drawImage(im,0,0);ctx.restore();
  STRATEGIC_MAP.draws++
 }
