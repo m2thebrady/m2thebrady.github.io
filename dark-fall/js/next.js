@@ -2550,7 +2550,7 @@ const DF_ASSETS = (() => {
   let zoneBounds = null;
   function boundsOfZones() {                         // the same numbers runRuntimeZoneHooks() gives each hook (checked against c.bounds below)
     const C = CASTLE_GROUNDS, gate = EASTERN_LAYOUT.forestGate.x;
-    return { haven: { x0: WORLD.minX, x1: 122, z0: WORLD.minZ, z1: WORLD.maxZ }, plains: { x0: 122, x1: gate, z0: 8, z1: easternSouthEdge(gate - 40) },
+    return { haven: { x0: WORLD.minX, x1: 122, z0: WORLD.minZ, z1: WORLD.maxZ }, plains: { x0: 122, x1: gate, z0: 8, z1: EP_LAYOUT.on ? EP_LAYOUT.plainsZ1 : easternSouthEdge(gate - 40) },
              forest: { x0: gate, x1: C.moatWest, z0: 84, z1: easternSouthEdge(C.moatWest - 40) }, castle: { x0: C.moatWest, x1: C.east, z0: C.north, z1: C.south } };
   }
   const outside = (B, x, z) => Math.max(B.x0 - x, x - B.x1, B.z0 - z, z - B.z1, 0);        // 0 = inside

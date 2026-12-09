@@ -310,7 +310,7 @@ function priorWorldX(x){if(!EAST_EXTENSION.ready)return x;let E=EAST_EXTENSION,a
 // Keep existing terrain, architecture, main road and collisions aligned. Preserve the city and main road elevations. Blend where the
 // zones meet; no abrupt change of elevation or collision at the Wildwood threshold.
 function easternSouthExtra(x){if(!EAST_EXTENSION.ready||x<=122)return 0;let gate=EAST_EXTENSION.spans[0].east+8;return smooth01((x-122)/25)*lerp(80.52135,65.61384375,smooth01((x-(gate-32))/32))}
-function easternSouthEdge(x){return EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest?CASTLE_GROUNDS.south:181.5+easternSouthExtra(x)}
+function easternSouthEdge(x){if(EP_LAYOUT&&EP_LAYOUT.on&&x>=EP_LAYOUT.x0&&x<=EASTERN_LAYOUT.forestGate.x)return epSouth(x);return EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest?CASTLE_GROUNDS.south:181.5+easternSouthExtra(x)}
 function widenedSourceZ(x,z){let d=easternSouthExtra(x),a=174,b=181.5;if(!d||z<=a)return z;return z<=b+d?a+(z-a)*(b-a)/(b+d-a):z-d}
 function extensionSpan(x){return EAST_EXTENSION.ready?EAST_EXTENSION.spans.find(s=>x>=s.west&&x<s.east):null}
 function extensionRoadZ(s,x){let p=s.nodes;if(!p.length)return 130.15;for(let i=1;i<p.length;i++){let a=p[i-1],b=p[i];if(x<=b[0])return lerp(a[1],b[1],clamp((x-a[0])/(b[0]-a[0]),0,1))}return p.at(-1)[1]}
@@ -1315,7 +1315,7 @@ function isStreet(x,z){for(let r of STREET_RECTS)if(Math.abs(x-r.x)<r.w*.5&&Math
 function insideBuilding(x,z){return BUILDINGS.find(b=>b.footprint?pointInPoly(b.footprint,x,z):Math.abs(x-b.x)<b.w/2-.14&&Math.abs(z-b.z)<b.d/2-.14)||null}
 function insideStall(x,z){return MARKET_STALLS.find(b=>Math.abs(x-b.x)<b.w/2-.24&&Math.abs(z-b.z)<b.d/2-.20)||null}
 function insideRoom(b,x,z){return b?.rooms.find(r=>Math.abs(x-r.x)<r.w/2&&Math.abs(z-r.z)<r.d/2)||null}
-function groundDistrict(x,z){if(EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest)return x<CASTLE_GROUNDS.moatEast?"Stone moat bridge · Castle approach":"Sorcerer’s Stronghold · Castle grounds";let civic=CIVIC_AREAS.find(a=>Math.abs(a.x-x)<a.w/2&&Math.abs(a.z-z)<a.d/2);if(civic)return civic.name;if(x<-40.8&&x>-50.0&&Math.abs(z+297)<3.1)return 'Slate Vein Mine · timber gallery';if(z<-264)return 'Greywatch · mountain settlement';if(z<-232)return 'Frostgate · northern frontier';if(z<-207&&z>-223)return 'High Pass · wayfarer shelter';if(z<-176)return 'High Pass · mountain road';if(z<-125)return z<-153&&Math.abs(x)<39?'Royal Ridge · elevated terrace':'Northern highlands';if(x>-68&&x<-38&&z>-120&&z<-86)return 'Royal Gardens';if(x>38&&x<69&&z>-119&&z<-86)return 'Royal Bailey';if(x>=expandedX(357)&&z>=110&&z<=159)return 'Shattered Wildwood · Stronghold courtyard';if(x>=expandedX(222)&&z>=84&&z<=easternSouthEdge(x)){let p=WILDWOOD.sites.find(q=>Math.hypot(x-q.objectX,z-q.objectZ)<q.radius+1.1);return 'Shattered Wildwood'+(p?' · '+p.short:'')}if(x>=280&&x<=282+EAST_REACH.extra&&z>=84&&z<=181.5)return 'Royal Plains · East Reach';if(x>122&&x<plainsEastLimit(z)&&z>=4||x>78&&z>60&&x<plainsEastLimit(z))return 'Royal Plains · '+(z<64?'Eastern foothills':x>expandedX(152)?'Eastfield Downs':x>140&&z<95?'Kingsward Meadows':'Open grasslands');if(z>60&&Math.hypot(x-1.2,z-81.2)<12)return 'South Haven · Three Roads';if(z>60&&x>45)return 'East Road · Royal Plains approach';if(z>100&&x>-12&&x<25)return 'South Road · future frontier';x/=LAYOUT_SCALE;z/=LAYOUT_SCALE;if(z>30)return 'South Haven · open outskirts';if(x>41)return 'East Haven';if(z<-16)return 'High Quarter';if(z>14)return 'South Haven';if(z>=-1&&z<=9&&Math.abs(x)<10)return 'Royal Square';return 'Trade Quarter'}
+function groundDistrict(x,z){if(EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest)return x<CASTLE_GROUNDS.moatEast?"Stone moat bridge · Castle approach":"Sorcerer’s Stronghold · Castle grounds";let civic=CIVIC_AREAS.find(a=>Math.abs(a.x-x)<a.w/2&&Math.abs(a.z-z)<a.d/2);if(civic)return civic.name;if(x<-40.8&&x>-50.0&&Math.abs(z+297)<3.1)return 'Slate Vein Mine · timber gallery';if(z<-264)return 'Greywatch · mountain settlement';if(z<-232)return 'Frostgate · northern frontier';if(z<-207&&z>-223)return 'High Pass · wayfarer shelter';if(z<-176)return 'High Pass · mountain road';if(z<-125)return z<-153&&Math.abs(x)<39?'Royal Ridge · elevated terrace':'Northern highlands';if(x>-68&&x<-38&&z>-120&&z<-86)return 'Royal Gardens';if(x>38&&x<69&&z>-119&&z<-86)return 'Royal Bailey';if(x>=expandedX(357)&&z>=110&&z<=159)return 'Shattered Wildwood · Stronghold courtyard';if(x>=expandedX(222)&&z>=84&&z<=easternSouthEdge(x)){let p=WILDWOOD.sites.find(q=>Math.hypot(x-q.objectX,z-q.objectZ)<q.radius+1.1);return 'Shattered Wildwood'+(p?' · '+p.short:'')}if(x>=280&&x<=282+EAST_REACH.extra&&z>=84&&z<=181.5)return 'Eastern Plains · East Reach';if(x>122&&x<plainsEastLimit(z)&&z>=4||x>78&&z>60&&x<plainsEastLimit(z))return 'Eastern Plains · '+(z<64?'Eastern foothills':x>expandedX(152)?'Eastfield Downs':x>140&&z<95?'Kingsward Meadows':'Open grasslands');if(z>60&&Math.hypot(x-1.2,z-81.2)<12)return 'South Haven · Three Roads';if(z>60&&x>45)return 'East Road · Eastern Plains approach';if(z>100&&x>-12&&x<25)return 'South Road · future frontier';x/=LAYOUT_SCALE;z/=LAYOUT_SCALE;if(z>30)return 'South Haven · open outskirts';if(x>41)return 'East Haven';if(z<-16)return 'High Quarter';if(z>14)return 'South Haven';if(z>=-1&&z<=9&&Math.abs(x)<10)return 'Royal Square';return 'Trade Quarter'}
 
 // Reusable seamless ground materials. Each uses angular stone, fine surface wear, and restrained natural colors.
 function landMaterial(name){
@@ -1367,9 +1367,9 @@ function buildLand(){
  c.putImageData(data,0,0);LAND.mask=mask;LAND.data=data.data;for(let t of src){t.bakedLand=true;t.preBakeFallbackSkip=t.fallbackSkip;t.gpuSkip=true;t.fallbackSkip=true}
  // Ground is drawn once per visible chunk, not a stack of coplanar overlays.
  palette.terrain=palette.earth;worldTexture.terrain=worldTexture.earth;
- for(let x=LAND.minX;x<LAND.maxX;x+=16)for(let z=LAND.minZ;z<LAND.maxZ;z+=16){
+ for(let x=LAND.minX;x<LAND.maxX;x+=16)for(let z=LAND.minZ;z<(EP_LAYOUT&&EP_LAYOUT.on&&x>=120&&x<EP_LAYOUT.x1?EP_LAYOUT.landMaxZ:LAND.maxZ);z+=16){
   // The distant, inaccessible ridge is covered by the heightfield atlas; it is outside the maximum normal camera view.
-  let dx0=nativeEastX(x);if(extensionSpan(x+8)&&z< -96)continue;if(EAST_EXTENSION.ready&&x+16>=CASTLE_GROUNDS.moatWest){if(z< -32)continue}else if(dx0>=224&&z< -112||dx0>=384&&z<48||dx0>=176&&z< -240)continue;
+  let dx0=nativeEastX(x);if(EP_LAYOUT&&EP_LAYOUT.on&&x>=120&&x<EP_LAYOUT.x1){if(z< -112)continue}else if(extensionSpan(x+8)&&z< -96)continue;else if(EAST_EXTENSION.ready&&x+16>=CASTLE_GROUNDS.moatWest){if(z< -32)continue}else if(dx0>=224&&z< -112||dx0>=384&&z<48||dx0>=176&&z< -240)continue;
   for(let r of subtractCryptHole(x,x+16,z,z+16)){if(z<RIDGE_START||isEasternMountainTile(x,z)){ridgeTerrainTile(x,z,r);continue}let begin=geometry.length,w=r.x1-r.x0,d=r.z1-r.z0;ground((r.x0+r.x1)/2,(r.z0+r.z1)/2,w,d,'terrain',-.027,16,1);
    for(let i=begin;i<geometry.length;i++)geometry[i].terrain={x,z,dx:r.x0-x,dz:r.z0-z,w,d}}
 
@@ -3123,7 +3123,9 @@ function ridgeHeightDesign(x,z){
  }
  return Math.max((base+shoulder+rolls)*(1-smooth01((x-136)/78)),east)
 }
-function ridgeHeightRaw(x,z){if(EAST_EXTENSION.ready&&x>=2191)return castleGroundHeight(x,z);z=widenedSourceZ(x,z);let span=extensionSpan(x);return span?longValleyHeight(x,z,span):legacyRidgeHeight(priorWorldX(x),z)}
+// M047: inside the Eastern Plains layout region the ground is epHeight() (16b-eastern-plains-layout.js) of the M015 ground
+function ridgeHeightRaw(x,z){let h=ridgeHeightRawM015(x,z);return EP_LAYOUT&&EP_LAYOUT.on&&epInRegion(x,z)?epHeight(x,z,h):h}
+function ridgeHeightRawM015(x,z){if(EAST_EXTENSION.ready&&x>=2191)return castleGroundHeight(x,z);z=widenedSourceZ(x,z);let span=extensionSpan(x);return span?longValleyHeight(x,z,span):legacyRidgeHeight(priorWorldX(x),z)}
 function legacyRidgeHeight(x,z){let base=Math.max(ridgeHeightDesign(EAST_RELOCATED?designXBase(x):x,z),havenNEHeight(x,z));
  if(EAST_REACH_READY&&x>322&&x<448&&z<90){let e=smooth01((x-322)/16)*smooth01((448-x)/16),ridge=smooth01((base-4)/15);base+=e*ridge*(2.5*Math.sin(x*.037+z*.047)+1.5*Math.cos(x*.087-z*.07))}
  return base+meadowRelief(x,z)+eastReachRelief(x,z)}
@@ -3138,7 +3140,7 @@ function groundY(x,z){
 }
 function ridgeGrade(x,z){if(z>=RIDGE_START+1&&(x<=75||x<=119&&z<159))return 0;return Math.hypot(groundY(x+.35,z)-groundY(x-.35,z),groundY(x,z+.35)-groundY(x,z-.35))/.70}
 function plainsEastLimitDesign(z){return 158+64*smooth01((z-34)/55)}
-function plainsEastLimit(z){let x=plainsEastLimitDesign(z);return EAST_RELOCATED?expandedX(x):x}
+function plainsEastLimit(z){if(EP_LAYOUT&&EP_LAYOUT.on)return EASTERN_LAYOUT.forestGate.x;let x=plainsEastLimitDesign(z);return EAST_RELOCATED?expandedX(x):x}
 function terrainWalkable(x,z,r=.30){
  if(EAST_EXTENSION.ready&&x+r>=CASTLE_GROUNDS.moatWest){
   const C=CASTLE_GROUNDS;
@@ -3176,11 +3178,11 @@ function ridgeMaterials(){
  
 }
 function ridgeTerrainTile(x,z,r){
- let first=null,planItems=[],mixed=false,signature=null,step=extensionSpan(x+8)&&(z<80||z>188)?8:RIDGE_GRID;
+ let first=null,planItems=[],mixed=false,signature=null,step=extensionSpan(x+8)&&(z<80||z>188)?8:RIDGE_GRID;if(EP_LAYOUT&&EP_LAYOUT.on)step=epTileStep(x,z,step);
  for(let xx=r.x0;xx<r.x1-.001;xx+=step)for(let zz=r.z0;zz<r.z1-.001;zz+=step){
   let xr=Math.min(xx+step,r.x1),zr=Math.min(zz+step,r.z1),p=[terrainVertex(xx,zr),terrainVertex(xr,zr),terrainVertex(xr,zz),terrainVertex(xx,zz)];
   // The tall escarpment begins beyond the playable ridge; muted scree at its base, layered rock above.
-  let mx=(xx+xr)/2,mz=(zz+zr)/2,dist=passDistance(mx,mz),northRock=zr<=-176&&dist>passWidth(mz)+1.6,eastHeight=eastMountainHeight(mx,mz),eastRock=(eastHeight>4.2+.8*Math.sin(mx*.17+mz*.13))&&!northRock,rocky=northRock||eastRock,mat=rocky?(eastRock?(eastHeight<12+1.5*Math.sin(mx*.11-mz*.15)?'ridgeScree':'ridgeRock'):(dist<passWidth(mz)+9||zr>-184?'passScree':'passRock')):'terrain',uv=p.map(v=>rocky?[v[2]/6.5+v[0]/12,(v[1]+v[0]*.28+v[2]*.11)/6.5]:[v[0]/5.8,v[2]/5.8]),key=mat+(northRock?passCliffSide(mx,mz):eastRock?'east':'');if(signature!==null&&signature!==key)mixed=true;signature=key;
+  let mx=(xx+xr)/2,mz=(zz+zr)/2,dist=passDistance(mx,mz),northRock=zr<=-176&&dist>passWidth(mz)+1.6,eastHeight=eastMountainHeight(mx,mz),eastRock=(eastHeight>(EP_LAYOUT&&EP_LAYOUT.on?epRockLine(mx,mz):4.2)+.8*Math.sin(mx*.17+mz*.13))&&!northRock,rocky=northRock||eastRock,mat=rocky?(eastRock?(eastHeight<12+1.5*Math.sin(mx*.11-mz*.15)?'ridgeScree':'ridgeRock'):(dist<passWidth(mz)+9||zr>-184?'passScree':'passRock')):'terrain',uv=p.map(v=>rocky?[v[2]/6.5+v[0]/12,(v[1]+v[0]*.28+v[2]*.11)/6.5]:[v[0]/5.8,v[2]/5.8]),key=mat+(northRock?passCliffSide(mx,mz):eastRock?'east':'');if(signature!==null&&signature!==key)mixed=true;signature=key;
   for(let ids of [[0,1,2],[0,2,3]]){
    let a=ids.map(i=>p[i]),t=tri(...a,mat,ids.map(i=>uv[i]),rocky?.92+.08*Math.sin(xx*.09+zz*.14):1);
    t.ridgeGround=true;if(northRock){
@@ -7277,6 +7279,358 @@ function dressLongRoad(){
 
 // 3D041 — the Wildwood is a place, not simply a longer road.
 // All coordinates are post-3D041, and the main campaign road is left intact.
+// M047 — the Eastern Plains layout (Mark, Dec 8 2026).
+//
+// Mark: "the map for the eastern plains is kind of crude ... I want to be able to go out a little further east from
+// East Gate without hitting mountains. Let mountains gradually come in and make it more narrow. Make the eastern plains
+// extend down south about 30% ... a few creative paths besides the main one." Then, on the proposed layout: "build it as
+// drawn but also eliminate the mountains on the western border" and "also remove the rock walls along the forest
+// entrance". Routes chosen: the Shepherd's Climb & Ridge Path, the Millstream Way. The six M008/M009 loop trails go.
+//
+// How it works (one switch, thrown once, after the world has its final coordinates and the M012-M015 zone packs have
+// built on the old ground; before the M019+ packs and the final terrain bake):
+//   (Switched on in runRuntimeZoneHooks(), between the M012-M015 zone packs and the M019+ ones.)
+//   - ridgeHeightRaw() (10-terrain-heightfield.js) returns epHeight() inside the layout region: the old ground where a
+//     finished section stands (EP_LAYOUT.keep), elsewhere a new design — the old low plains relief kept, open meadow where
+//     the old mountains stood, and foothills that start FOOT m inside the walk edge and rise gradually into mountains.
+//   - easternSouthEdge(), plainsEastLimit() and the tile step / rock line of the terrain follow the new edges.
+//   - Everything already built on the old ground is moved up or down with the ground (epActivate); what stood on the
+//     old mountain slopes and would now sit on the meadow is taken away (decor, its shadow and collision).
+//   - Low walls close the plains where no hills do: across the valley at the Wildwood gate (it stays the story's gate)
+//     and along the south-west border with Haven's closed southern land.
+// `var` (not const): easternSouthEdge() and the terrain call this before this file's own lines have run.
+var EP_LAYOUT = {
+ on: false, x0: 60, x1: 1216, z0: -140, z1: 444, foot: 35, worldMaxZ: 352, landMaxZ: 432, plainsZ1: 336,
+ // the walk edges (where the foothills reach 7.5 m), west to east; Catmull-Rom through these points
+ north: [[60, 8], [122, 8], [240, 8], [330, 8], [420, 14], [520, 30], [640, 50], [760, 68], [880, 82], [1000, 92], [1100, 98], [1150, 100], [1216, 90]],
+ south: [[60, 302], [160, 308], [240, 314], [300, 318], [420, 330], [560, 332], [700, 322], [820, 305], [940, 282], [1040, 258], [1110, 240], [1150, 236], [1216, 246]],
+ // finished sections keep their ground exactly (x0, z0, x1, z1): the East Gate slice, the road east, the road south and
+ // the crossroads, the bend, Silverreed Mere (its water is a flat surface)
+ keep: [[89, -13, 164, 56], [156, -13, 222, 66], [186, 56, 258, 162], [214, 24, 232, 60], [340, 146, 400, 194], [60, 40, 122, 170], [1138, 116, 1200, 146]],
+ keepFeather: 10,
+ // the Millstream: rises in the south-west foothills, through Millford's pond, out into Willow Fen
+ stream: [[92, 296], [150, 292], [210, 290], [270, 288], [322, 287], [338, 289], [380, 293], [440, 298], [500, 300], [560, 298], [610, 292], [650, 283]],
+ pond: { x: 336, z: 289, r: 8.5 }, fen: { x: 652, z: 280, rx: 16, rz: 9 },
+ beacon: { x: 466, z: 34 },
+ routes: [
+  { name: 'The Shepherd’s Climb', width: 3.2, points: [[222, 36], [250, 33], [285, 30], [320, 28], [355, 28], [390, 30], [420, 34], [440, 40], [453, 45], [461, 40], [466, 36]] },
+  { name: 'The Ridge Path', width: 2.8, points: [[466, 36], [480, 41], [510, 50], [545, 58], [585, 66], [630, 74], [680, 84], [730, 90], [780, 96], [830, 100], [860, 100], [880, 99], [898, 101], [915, 108], [932, 118], [946, 130], [955, 146], [962, 160], [964, 166]] },
+  { name: 'The Millstream Way', width: 3.0, points: [[244, 157], [252, 175], [262, 198], [272, 222], [286, 246], [304, 263], [320, 266], [336, 268], [346, 276], [350, 286], [353, 294], [362, 299], [380, 302], [430, 307], [480, 309], [530, 307], [580, 303], [620, 296], [640, 286], [652, 268], [660, 244], [665, 220], [665, 199]] }
+ ],
+ places: [
+  { id: 'eastern-plains-old-beacon', name: 'Eastern Plains · The Old Beacon', short: 'The Old Beacon', x: 466, z: 36 },
+  { id: 'eastern-plains-millford', name: 'Eastern Plains · Millford', short: 'Millford', x: 338, z: 269 },
+  { id: 'eastern-plains-willow-fen', name: 'Eastern Plains · Willow Fen', short: 'Willow Fen', x: 646, z: 288 }
+ ],
+ tables: null, oldLattice: null,
+ stats: { shiftedVertices: 0, removedTriangles: 0, removedSolids: 0, removedShadows: 0, removedTrees: 0, wallPieces: 0, renamed: 0 }
+};
+
+function epSpline(pts, step) {
+ const out = [], P = [pts[0], ...pts, pts[pts.length - 1]];
+ for (let i = 1; i < P.length - 2; i++) {
+  const p0 = P[i - 1], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2], n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+  for (let k = 0; k < n; k++) {
+   const t = k / n, t2 = t * t, t3 = t2 * t;
+   out.push([0, 1].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+  }
+ }
+ out.push(pts[pts.length - 1].slice());
+ return out;
+}
+// an edge as a 1 m table over x
+function epEdgeTable(pts) {
+ const E = EP_LAYOUT, s = epSpline(pts, 2), n = E.x1 - E.x0 + 1, a = new Float32Array(n);
+ let k = 0;
+ for (let i = 0; i < n; i++) {
+  const x = E.x0 + i;
+  while (k < s.length - 2 && s[k + 1][0] < x) k++;
+  const p = s[k], q = s[k + 1], t = clamp((x - p[0]) / Math.max(1e-6, q[0] - p[0]), 0, 1);
+  a[i] = p[1] + (q[1] - p[1]) * t;
+ }
+ return a;
+}
+function epTables() {
+ const E = EP_LAYOUT;
+ if (!E.tables) E.tables = { north: epEdgeTable(E.north), south: epEdgeTable(E.south), stream: epSpline(E.stream, 2) };
+ return E.tables;
+}
+function epAt(a, x) { const E = EP_LAYOUT, u = clamp(x - E.x0, 0, a.length - 1.001), i = Math.floor(u), t = u - i; return a[i] + (a[i + 1] - a[i]) * t }
+function epNorth(x) { return epAt(epTables().north, x) }
+function epSouth(x) { return epAt(epTables().south, x) }
+// (west of the East Gate only the south-west corner, below Haven's southern fields: Haven itself is never touched)
+function epInRegion(x, z) { const E = EP_LAYOUT; return x >= E.x0 && x <= E.x1 && z >= E.z0 && z <= E.z1 && (x >= 120 || z > 165) }
+// 1 inside a finished section (old ground kept), 0 beyond its feather
+function epKeep(x, z) {
+ const E = EP_LAYOUT, f = E.keepFeather; let w = 0;
+ for (const r of E.keep) {
+  const d = Math.max(r[0] - x, x - r[2], r[1] - z, z - r[3]);
+  if (d < f) w = Math.max(w, 1 - smooth01(d / f));
+ }
+ return w;
+}
+// the layout region's own fade (x: into Haven's flat land on the west, into the Wildwood's old ground on the east)
+function epRegionWeight(x, z) {
+ const E = EP_LAYOUT;
+ // (north of the road east, up to x ~250, the mountain shoulder behind Haven's north-east stays as it is: it is the
+ //  backdrop of the city, the Dark Guild's grotto is cut into it, and the East Gate's sections stand at its foot)
+ const shoulder = (1 - smooth01((x - 250) / 80)) * (1 - smooth01((z + 5) / 25));
+ return smooth01((x - E.x0) / 6) * smooth01((E.x1 - x) / 20) * smooth01((z - E.z0) / 30) * smooth01((E.z1 - z) / 6) * (x >= 120 ? 1 : smooth01((z - 165) / 12)) * (1 - shoulder);
+}
+function epStreamDistance(x, z) {
+ const s = epTables().stream; let best = 1e9;
+ if (x < s[0][0] - 20 || x > s[s.length - 1][0] + 20) return best;
+ for (let i = 1; i < s.length; i++) {
+  const a = s[i - 1], b = s[i];
+  if (Math.min(a[0], b[0]) > x + 20 || Math.max(a[0], b[0]) < x - 20) continue;
+  best = Math.min(best, epSegDist(x, z, a, b));
+ }
+ return best;
+}
+function epSegDist(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0; return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) }
+function epWobble(x, z) { return 7 * Math.sin(x * .023 + z * .011) + 4 * Math.sin(x * .061 - z * .03 + 1.7) + 2.5 * Math.sin(x * .13 + z * .09 + .4) }
+// signed distance beyond the walk edge (m; < 0 inside the plains), north or south, whichever is nearer
+function epBeyond(x, z) {
+ const w = epWobble(x, z);
+ return Math.max(epNorth(x) - z + w * .9, z - epSouth(x) + w);
+}
+// the foothills and the mountains behind them
+function epRise(d, x, z) {
+ const F = EP_LAYOUT.foot;
+ if (d <= -F) return 0;
+ if (d <= 0) return 7.5 * Math.pow((d + F) / F, 1.7);
+ const rough = 2.6 * Math.sin(x * .047 + z * .063) + 1.8 * Math.cos(x * .093 - z * .071) + 1.1 * Math.sin(x * .19 + z * .17);
+ return Math.min(38, 7.5 + .38 * d + .006 * d * d) + rough * smooth01(d / 25);
+}
+// the open meadow where old mountains stood: broad low swells (0.25 - 1.65 m)
+function epMeadow(x, z) {
+ return .25 + .85 * Math.sin(x * .0105 + z * .0172 + .3) ** 2 + .55 * Math.sin(x * .027 - z * .019 + 1.1) ** 2;
+}
+// the new ground, from the old ground at the same place
+function epDesign(x, z, old) {
+ const E = EP_LAYOUT, keepOld = 1 - smooth01((old - 2.6) / 3.4);
+ let base = keepOld * old + (1 - keepOld) * epMeadow(x, z);
+ // Haven's flat southern fields and the south-west wall: the ground settles to Haven's level toward them
+ if (x < 150) base *= smooth01((x - 78) / 24);
+ if (x < 150 && z < 200) base *= smooth01((z - 172) / 18);
+ // the Millstream's shallow valley, Millford's pond, Willow Fen's wet hollow
+ const sd = epStreamDistance(x, z);
+ if (sd < 14) base -= 1.15 * (1 - smooth01((sd - 1.3) / 11));
+ const pd = Math.hypot(x - E.pond.x, z - E.pond.z);
+ if (pd < E.pond.r + 6) base -= 1.5 * (1 - smooth01((pd - E.pond.r + 3) / 6.5));
+ const fd = Math.hypot((x - E.fen.x) / E.fen.rx, (z - E.fen.z) / E.fen.rz);
+ if (fd < 1.8) base -= .55 * (1 - smooth01((fd - .6) / 1.1));
+ // the Old Beacon's knoll on the northern foothills
+ const bd = Math.hypot(x - E.beacon.x, z - E.beacon.z);
+ if (bd < 40) base += 3.0 * Math.exp(-(bd * bd) / (2 * 11 * 11));
+ const d = epBeyond(x, z);
+ let rise = epRise(d, x, z);
+ if (x < 140) rise *= smooth01((x - 64) / 30);               // no hills against the south-west wall (Haven's land lies flat beyond it)
+ return base + rise;
+}
+function epHeight(x, z, old) {
+ // far behind the new mountain crests (90-150 m beyond the walk edge) the ground returns to the old world's, so the
+ // world's own far mountains and the land beyond them meet the new range without a seam
+ const beyond = epBeyond(x, z), w = epRegionWeight(x, z) * (1 - smooth01((beyond - 90) / 60));
+ if (w <= 0) return old;
+ const d = epDesign(x, z, old), k = epKeep(x, z);
+ // a finished section keeps its low ground exactly; old mountain ground at its edges (the rock shoulder by the bend)
+ // goes down to the new ground instead of standing on as a hump
+ const target = k > 0 ? d + (Math.min(old, Math.max(d, 3)) - d) * k : d;
+ return old + (target - old) * w;
+}
+// terrain tiles: 8 m cells only out in the mountains, 4 m wherever the party can walk or see the foothills up close
+function epActiveAt(x, z) { return epInRegion(x, z) && epRegionWeight(x, z) > .02 }
+function epTileStep(x, z, step) { return epActiveAt(x + 8, z + 8) ? (epBeyond(x + 8, z + 8) > 30 ? 8 : RIDGE_GRID) : step }
+// the rock line: grass up the foothills, scree and rock only on the mountains proper
+function epRockLine(x, z) { return epActiveAt(x, z) ? 11.5 + 1.5 * Math.sin(x * .11 - z * .07) : 4.2 }
+
+// --- the switch ----------------------------------------------------------------------------------------------------
+function epOldGround(x, z) {
+ const L = EP_LAYOUT.oldLattice;
+ if (z >= RIDGE_START && x <= 76) return 0;
+ if (z >= RIDGE_START && x <= 120 && z < 160) return 0;
+ const fx = (x - L.x0) / RIDGE_GRID, fz = (z - L.z0) / RIDGE_GRID, i = Math.floor(fx), j = Math.floor(fz);
+ if (i < 0 || j < 0 || i >= L.nx - 1 || j >= L.nz - 1) return groundY(x, z);
+ const tx = fx - i, tz = fz - j, a = L.a, n = L.nx;
+ const A = a[(j + 1) * n + i], B = a[(j + 1) * n + i + 1], C = a[j * n + i + 1], D = a[j * n + i];
+ return tx + tz >= 1 ? A * (1 - tx) + B * (tx + tz - 1) + C * (1 - tz) : A * tz + C * tx + D * (1 - tx - tz);
+}
+function epActivate() {
+ const E = EP_LAYOUT; if (E.on) return;
+ // 1. the old ground, on groundY()'s own 4 m lattice (exact: groundY interpolates this lattice)
+ const x0 = Math.floor(E.x0 / RIDGE_GRID) * RIDGE_GRID - 8, z0 = Math.floor(E.z0 / RIDGE_GRID) * RIDGE_GRID - 8;
+ const nx = Math.ceil((E.x1 + 16 - x0) / RIDGE_GRID) + 1, nz = Math.ceil((E.z1 + 16 - z0) / RIDGE_GRID) + 1, a = new Float32Array(nx * nz);
+ for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) a[j * nx + i] = ridgeVertexHeight(x0 + i * RIDGE_GRID, z0 + j * RIDGE_GRID);
+ E.oldLattice = { x0, z0, nx, nz, a };
+ // 2. the switch; the height cache starts again and reaches the new southern mountains
+ E.on = true; epTables();
+ const T = TERRAIN_CACHE; T.nz = Math.max(T.nz, Math.ceil((E.z1 + 16 - T.z0) / 4) + 1); T.a = new Float64Array(T.nx * T.nz).fill(NaN);
+ // the land mask keeps its bounds (its texels stay where they were in every zone); the terrain tiles of the layout
+ // region run on past it to landMaxZ (buildLand), the far southern mountains (rock, or the mask's edge: grass)
+ WORLD.maxZ = Math.max(WORLD.maxZ, E.worldMaxZ);
+ LAND.tiles.clear(); LAND.cachePixels = 0; LAND.preview = null;
+ ZONE_FOUNDATION.outdoorWorld.maxZ = WORLD.maxZ;
+ // 3. what stands on the ground moves with it; decor of the old mountain slopes goes
+ const S = E.stats, delta = (x, z) => epInRegion(x, z) ? groundY(x, z) - epOldGround(x, z) : 0;
+ const slopeDecor = (x, z) => epInRegion(x, z) && epOldGround(x, z) > 9 && Math.abs(delta(x, z)) > 3;
+ const flatBake = { grass: 1, earth: 1, dirt: 1, cobble: 1, paver: 1, stone: 1, brick: 1 };
+ const groups = new Map(), BUILT = /^(royal|darkwood|iron|roof|wood|furn|castle|keep)/;
+ for (const t of geometry) {
+  if (!t.roofId || t.keepInterior) continue;
+  let g = groups.get(t.roofId); if (!g) groups.set(t.roofId, g = [Infinity, -Infinity, Infinity, -Infinity, 0]);
+  for (const p of t.v) { if (p[0] < g[0]) g[0] = p[0]; if (p[0] > g[1]) g[1] = p[0]; if (p[2] < g[2]) g[2] = p[2]; if (p[2] > g[3]) g[3] = p[2] }
+ }
+ for (const [id, g] of groups) {
+  const x = (g[0] + g[1]) / 2, z = (g[2] + g[3]) / 2, big = g[1] - g[0] > 24 || g[3] - g[2] > 24;
+  g[4] = big || !epInRegion(x, z) ? null : slopeDecor(x, z) ? 'drop' : delta(x, z);
+ }
+ const seen = new Set(), kept = [];
+ for (const t of geometry) {
+  if (t.keepInterior || t.trailMesh) { kept.push(t); continue }
+  if (t.plainsR11Role === 'surface') { S.removedTriangles++; continue }    // R011 patched low scree cells of the old slopes with land surface: no old slopes now
+  if (flatBake[t.mat] && t.n[1] > .9 && t.v.every(v => v[1] < .0139 && Math.abs(v[1] - t.v[0][1]) < .00001)) { kept.push(t); continue }   // flat ground art: baked into the land mask, stays at 0
+  const cx = (t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3, cz = (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3;
+  if (!epInRegion(cx, cz)) { kept.push(t); continue }
+  const gd = t.roofId ? groups.get(t.roofId)?.[4] : null;
+  if (gd === 'drop' || gd == null && !BUILT.test(t.mat) && slopeDecor(cx, cz)) { S.removedTriangles++; continue }
+  for (const p of [...t.v, ...(t.fallbackV || []), ...(t.ridgeCutV || [])]) {
+   if (seen.has(p)) continue; seen.add(p);
+   const dy = typeof gd === 'number' ? gd : delta(p[0], p[2]);
+   if (dy) { p[1] += dy; S.shiftedVertices++ }
+  }
+  kept.push(t);
+ }
+ geometry = kept;
+ for (let i = solids.length - 1; i >= 0; i--) {
+  const q = solids[i];
+  if (q.dfAsset || q.campaignGate || q.roadClosure || Math.max(q.w, q.d) > 12 || !slopeDecor(q.x, q.z)) continue;
+  solids.splice(i, 1); S.removedSolids++;
+ }
+ for (let i = shadows.length - 1; i >= 0; i--) {
+  const s = shadows[i]; if (!epInRegion(s.x, s.z)) continue;
+  if (slopeDecor(s.x, s.z) && !/^campaign-gate/.test(s.roofId || '')) { shadows.splice(i, 1); S.removedShadows++; continue }
+  if (Number.isFinite(s.y)) s.y += delta(s.x, s.z);
+ }
+ for (let i = ROYAL_GREENERY.length - 1; i >= 0; i--) {
+  const q = ROYAL_GREENERY[i]; if (!Number.isFinite(q.x) || !epInRegion(q.x, q.z)) continue;
+  if (slopeDecor(q.x, q.z)) { ROYAL_GREENERY.splice(i, 1); S.removedTrees++; continue }
+  if (Number.isFinite(q.baseY)) q.baseY += delta(q.x, q.z);
+ }
+ for (const q of SKY_LAMPS) if (Number.isFinite(q.y) && epInRegion(q.x, q.z)) q.y += delta(q.x, q.z);
+ for (const q of LOCATIONS) if (!q.level && Number.isFinite(q.y) && epInRegion(q.x, q.z)) q.y += delta(q.x, q.z);
+ // 4. the six loop trails go (their landmarks stay: the stones, the shelter, the cairn, the ruins); the new routes come in
+ const LOOPS = /^(Windward Ridge Trail|Highgrass Meadow Loop|Longmile Cairn Trail|Amberfield Circuit|Southfield Wander|Ridgeway Passage)$/;
+ const loops = TRAILS.filter(t => LOOPS.test(t.name)), others = TRAILS.filter(t => !LOOPS.test(t.name));
+ const near = (list, x, z, m) => list.some(t => { for (let i = 1; i < t.points.length; i++) if (epSegDist(x, z, t.points[i - 1], t.points[i]) < t.width / 2 + m) return true; return false });
+ const TRAILART = /R12A1Road14|R14Road|R10(Shoulder|Wear)/;      // the R010-R014 road art laid along every trail
+ geometry = geometry.filter(t => {
+  const art = TRAILART.test(t.mat); if (!t.trailMesh && !art) return true;
+  const x = (t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3, z = (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3;
+  if (x < 400 || !near(loops, x, z, art ? 1.6 : .8) || near(others, x, z, art ? 2.0 : .3)) return true;
+  S.removedTriangles++; return false;
+ });
+ for (let i = TRAILS.length - 1; i >= 0; i--) if (LOOPS.test(TRAILS[i].name)) TRAILS.splice(i, 1);
+ E.removedLoops = loops;
+ E.stats.loopsRemoved = loops.length;
+ for (const r of E.routes) { const t = { name: r.name, points: epSpline(r.points, 3.5).map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), width: r.width, mat: 'dirt', scenic: true, zone: 'plains', m047: true }; TRAILS.push(t); paintTrail(t) }
+ for (const p of E.places) LOCATIONS.push({ ...p, y: groundY(p.x, p.z), category: 'plains' });
+ // 5. low walls where no hills close the plains, and the stand-ins for the new places
+ epWalls(); epPlaces();
+ console.log('M047 Eastern Plains layout', { ...S });
+}
+
+// a low dry-stone wall that follows the ground, in pieces of about 3 m (each with its own collision)
+function epWall(id, axis, fixed, lo, hi, gaps) {
+ const S = EP_LAYOUT.stats, r = localRandom(470470 + Math.round(fixed * 7 + lo));
+ let cursor = lo;
+ for (const gap of [...gaps, { u: hi, w: 0 }].sort((a, b) => a.u - b.u)) {
+  const end = gap.u - gap.w / 2;
+  for (let u = cursor; u < end - .05;) {
+   const len = Math.min(end - u, 2.6 + r() * .8), c = u + len / 2, x = axis === 'x' ? fixed : c, z = axis === 'x' ? c : fixed;
+   const ya = groundY(axis === 'x' ? x : u, axis === 'x' ? u : z), yb = groundY(axis === 'x' ? x : u + len, axis === 'x' ? u + len : z), y0 = Math.min(ya, yb) - .22, top = Math.max(ya, yb) + .78 + r() * .12;
+   const w = axis === 'x' ? .78 : len + .02, d = axis === 'x' ? len + .02 : .78;
+   let first = geometry.length;
+   box(x, y0, z, w, top - y0, d, 'royalStone', .86 + r() * .14, 0, true);
+   box(x, top, z, axis === 'x' ? .9 : len + .06, .13, axis === 'x' ? len + .06 : .9, 'royalTrim', .98 + r() * .1);
+   for (let i = first; i < geometry.length; i++) geometry[i].roofId = id;
+   S.wallPieces++; u += len;
+  }
+  cursor = gap.u + gap.w / 2;
+ }
+}
+function epWalls() {
+ const gate = EASTERN_LAYOUT.forestGate, E = EP_LAYOUT;
+ // across the valley at the Wildwood gate: the M015 wings (z 104-158, built flat at y 0, partly buried in the rock walls
+ // that stood here) are replaced by one wall that follows the ground from foothill to foothill, the gate's gap kept
+ const keepGeo = [];
+ for (const t of geometry) {
+  const inWing = /^(royalStone|royalTrim)$/.test(t.mat) && !t.roofId && t.v.every(v => Math.abs(v[0] - gate.x) < 1.2 && v[2] > 103 && v[2] < 159);
+  if (inWing) E.stats.removedTriangles++; else keepGeo.push(t);
+ }
+ geometry = keepGeo;
+ for (let i = solids.length - 1; i >= 0; i--) { const q = solids[i]; if (!q.campaignGate && !q.roadClosure && Math.abs(q.x - gate.x) < 1.2 && q.z > 103 && q.z < 159) solids.splice(i, 1) }
+ epWall('wildwood-frontier', 'x', gate.x, epNorth(gate.x) - 6, epSouth(gate.x) + 6, [{ u: gate.z, w: 8.9 }]);
+ // the south-west border with Haven's closed southern land (the M015 wall stops at z 181.5)
+ epWall('south-meadow-edge-south', 'x', 78, 181.5, E.south[0][1] + 8, []);
+}
+// stand-ins for the new places (the graphics pass replaces them with kit pieces)
+function epPlaces() {
+ const E = EP_LAYOUT, r = localRandom(470480);
+ // the Old Beacon: the stump of a round watch tower on its knoll, a fallen course, the iron fire basket on a post
+ { const { x, z } = E.beacon, y = groundY(x, z) - .3, n = geometry.length;
+  cylinder(x, y, z, 2.6, 1.6, 'ridgeRock', 14, 2.5, .9);
+  cylinder(x, y + 1.6, z, 2.5, 1.9, 'royalStone', 14, 2.42, .84);
+  for (let k = 0; k < 9; k++) { const a = k * TAU / 9 + .3, h = .4 + r() * 1.6; box(x + Math.cos(a) * 2.25, y + 3.5, z + Math.sin(a) * 2.25, 1.05, h, .7, 'royalStone', .82 + r() * .12, -a) }
+  for (let k = 0; k < 6; k++) { const a = 2.4 + k * .35 + r() * .2, d = 4 + r() * 3.5, xx = x + Math.cos(a) * d, zz = z + Math.sin(a) * d; box(xx, groundY(xx, zz) - .1, zz, .9 + r() * .5, .45 + r() * .3, .6 + r() * .3, 'royalStone', .8 + r() * .1, r() * TAU) }
+  const px = x + 4.4, pz = z + 2.0, py = groundY(px, pz);
+  box(px, py - .1, pz, .26, 3.1, .26, 'darkwood', .9); cylinder(px, py + 3.0, pz, .55, .45, 'iron', 8, .7, .95);
+  for (let i = n; i < geometry.length; i++) geometry[i].roofId = 'm047-old-beacon';
+  solids.push({ x, z, w: 2.9, d: 2.9, angle: 0 }, { x: px, z: pz, w: .3, d: .3, angle: 0 });
+  shadows.push({ x: x + .4, z: z - .4, y: groundY(x, z), ground: true, rx: 3.6, rz: 3.0, alpha: .28 });
+ }
+ // the Millstream and Millford's pond: water ribbons a little above the stream's bed
+ { const s = epTables().stream, n = geometry.length;
+  for (let i = 1; i < s.length; i++) {
+   const a = s[i - 1], b = s[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < .01) continue;
+   const t = a[0] < 300 ? smooth01((a[0] - 92) / 60) : 1, w = (1.1 + 1.3 * t) / 2, nx = -dz / l * w, nz = dx / l * w;
+   const ya = groundY(a[0], a[1]) + .16, yb = groundY(b[0], b[1]) + .16;
+   quad(V(a[0] + nx, ya, a[1] + nz), V(b[0] + nx, yb, b[1] + nz), V(b[0] - nx, yb, b[1] - nz), V(a[0] - nx, ya, a[1] - nz), 'gardenWater', l / 3, 1, 1.0, true);
+  }
+  const P = E.pond; let rim = Infinity;
+  for (let k = 0; k < 24; k++) { const u = k * TAU / 24; rim = Math.min(rim, groundY(P.x + Math.cos(u) * P.r * 1.04, P.z + Math.sin(u) * P.r * 1.04)) }
+  const wy = rim - .06;                                    // the water stands just below the lowest point of its bank
+  for (let k = 0; k < 20; k++) {
+   const u = k * TAU / 20, v = (k + 1) * TAU / 20, ru = P.r * (1 + .08 * Math.sin(u * 3 + 1)), rv = P.r * (1 + .08 * Math.sin(v * 3 + 1));
+   tri(V(P.x, wy, P.z), V(P.x + Math.cos(v) * rv, wy, P.z + Math.sin(v) * rv), V(P.x + Math.cos(u) * ru, wy, P.z + Math.sin(u) * ru), 'gardenWater', [[.5, .5], [.5 + Math.cos(v) * .5, .5 + Math.sin(v) * .5], [.5 + Math.cos(u) * .5, .5 + Math.sin(u) * .5]], 1.0, true);
+  }
+  for (let i = n; i < geometry.length; i++) { geometry[i].roofId = 'm047-millstream'; geometry[i].m047Water = true }
+  solids.push({ x: P.x, z: P.z, w: P.r * .62, d: P.r * .62, angle: 0, kind: 'deep-water' });
+ }
+ // Millford: the mill on the pond's north bank, its wheel in the race, the ford's stepping stones downstream
+ { const x = 330, z = 274, y = groundY(x, z) - .25, a = .18, n = geometry.length;
+  box(x, y, z, 7.2, 3.6, 5.4, 'royalStone', .9, a, true);
+  box(x, y + 3.6, z, 7.6, .25, 5.8, 'royalTrim', 1.0, a);
+  const c = Math.cos(a), s = Math.sin(a), R = (u, v) => [x + u * c + v * s, z - u * s + v * c];
+  for (const k of [-1, 1]) { const [rx, rz] = R(0, k * 1.5); box(rx, y + 3.85, rz, 7.9, .3, 3.3, 'roof', .85 - .05 * k, a) }
+  { const [rx, rz] = R(0, 0); box(rx, y + 4.15, rz, 7.9, 1.3, 1.0, 'roof', .8, a) }
+  { const [cx, cz] = R(2.2, 0); box(cx, y + 3.6, cz, .8, 2.0, .8, 'royalStone', .86, a) }
+  { const [dx, dz] = R(-1.2, 2.75); box(dx, y + .25, dz, 1.2, 2.1, .12, 'darkwood', .9, a) }
+  const [wx, wz] = R(3.9, 2.0), wy = groundY(wx, wz) + 1.4;
+  for (let k = 0; k < 8; k++) { const u = k * TAU / 8; beam(V(wx, wy + Math.cos(u) * 1.5, wz + Math.sin(u) * 1.5), V(wx, wy - Math.cos(u) * 1.5, wz - Math.sin(u) * 1.5), .14, .14, 'royalOak', .9) }
+  cylinder(wx - .25, wy, wz, .25, .5, 'iron', 8, .25, .9);
+  for (let i = n; i < geometry.length; i++) geometry[i].roofId = 'm047-millford';
+  shadows.push({ x: x + .5, z: z - .5, y: groundY(x, z), ground: true, rx: 4.6, rz: 3.6, alpha: .3 });
+  for (let k = 0; k < 5; k++) { const sx = 349.2 + k * .45, sz = 287.4 + k * 1.0, sy = groundY(sx, sz); box(sx, sy - .05, sz, .62, .3, .52, 'ridgeRock', .85 + r() * .1, r() * TAU) }
+ }
+}
+// the zone's name (Mark: "for now it's just going to be the eastern plains"): every place and label that says
+// Royal Plains says Eastern Plains, once the world is built (code that looks places up by name has run by then)
+function epRenameZone() {
+ const fix = s => typeof s === 'string' ? s.replace(/Royal Plains/g, 'Eastern Plains') : s;
+ for (const list of [LOCATIONS, WORLD_LAYOUT.regions, PLAINS_FEATURES.places || [], EAST_REACH.sites || []])
+  for (const q of list) for (const k of ['name', 'short', 'label', 'title']) if (typeof q[k] === 'string' && q[k].includes('Royal Plains')) { q[k] = fix(q[k]); EP_LAYOUT.stats.renamed++ }
+}
 // @DFZONE-BEGIN forest:woodland-landmarks
 const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:[],footprints:[]};
 function wildwoodTrailcraft(){
@@ -20225,9 +20579,16 @@ function runRuntimeZoneHooks(){
  let oldWood=GATE_STATE.wood,oldCastle=GATE_STATE.castle;
  GATE_STATE.wood=GATE_STATE.castle=true;
  try{
-  for(let zone of ['haven','plains','forest','castle'])for(let fn of RUNTIME_ZONE_HOOKS[zone]){
+  // M047: two passes. The M012-M015 zone packs build on the M015 ground exactly as before; then the Eastern Plains layout
+  // (16b-eastern-plains-layout.js) reshapes the ground and moves what they built with it; then the M019+ packs
+  // (DF_ASSETS) build on the new ground, with the zones' new bounds.
+  const run=late=>{for(let zone of ['haven','plains','forest','castle'])for(let fn of RUNTIME_ZONE_HOOKS[zone]){
+   if(/DF_ASSETS/.test(String(fn))!==late)continue;
    const oldSeed=seed,first=geometry.length;try{fn(context(zone));RUNTIME_ZONE_STATUS.hooks[zone]++;RUNTIME_ZONE_STATUS.faces+=geometry.length-first}finally{seed=oldSeed}
-  }
+  }};
+  run(false);
+  epActivate();bounds.plains.z1=EP_LAYOUT.plainsZ1;bounds.haven.z1=WORLD.maxZ;
+  run(true);
  }finally{GATE_STATE.wood=oldWood;GATE_STATE.castle=oldCastle}
  // Runtime castle additions must participate in both collision and navigation.
  for(let g of KEEP.floors){
@@ -20556,7 +20917,7 @@ function sharedGroundFinish(){
 
 sharedGroundBase();
 // Bake material/trail changes and rug overlays after all extensions.
-buildLand();prepareRugOverlays();
+buildLand();prepareRugOverlays();epRenameZone();
 // 3D034 — original seamless architectural material kit. These replace existing
 // image slots, not geometry or gameplay. Family variations preserve local palettes.
 const ARCH_SURFACES=Object.freeze({
@@ -21041,7 +21402,7 @@ function tickRoute(p,manual){if(manual){if(CAMPAIGN.play==='story')CAMPAIGN.guid
  while(route.length&&waypointClose(p,route[0],.15))route.shift();if(!route.length){let arrived=destination?.name;destination=null;goal=null;routeNotice=arrived?'Reached '+arrived:'';if(arrived)note('Reached '+arrived);if(pendingTest&&dist(p,TRAINING)<2.0){let t=pendingTest;pendingTest=null;beginTestMode(t.mode,t.boss)}return null}
  goal=route[0];if(!p.level&&!p.stair&&!goal.level&&!goal.stair&&now-lastRouteRequest>1.5&&!lineClear(p,goal)&&destination){let newRoute=findPath(p,destination);if(newRoute?.length){route=newRoute;goal=route[0]}lastRouteRequest=now}
  return directionTo(p,goal)}
-function directoryPanel(){if(keepActive()){keepPlaces();return}let travelPlaces=LOCATIONS.concat(GATE_STATE.castle?[{id:'keep-entry-door',name:'Stronghold interior doorway',short:'Interior doorway',category:'stronghold-trail',...KEEP.outside}]:[],GATE_STATE.wood?LONG_ROAD.woodlandSites:[],GATE_STATE.wood?ACT_TRACE.forest.map(l=>({...l,name:'Shattered Wildwood · '+l.label,short:l.label,category:'woodland-trail'})):[],GATE_STATE.castle?ACT_TRACE.castle.map(l=>({...l,name:'Castle Stronghold · '+(l.boss?'Ritual court':l.label),short:l.label,category:'stronghold-trail'})):[]);let groups=[['landmark','Civic buildings'],['civic','Royal Haven · public places'],['military','Royal Castle · garrison wing'],['household','Royal Castle · household wing'],['chapel','Royal Chapel'],['royal-ground','Royal gardens, gateways & bailey'],['ridge','Northern highlands · elevated terrain'],['pass','High Pass · Frostgate frontier'],['hamlet','Greywatch · mountain settlement'],['mine','Slate Vein Mine'],['crypt-level','Royal crypt, treasury & dungeon'],['upper','Upper floors · walk up stairs'],['trade','Shops and professions'],['market','Market stalls'],['home','Residences'],['cave','Eastern cave'],['plains','Royal Plains · eastern approach'],['woodland-expansion','Shattered Wildwood · exploration'],['woodland-trail','Shattered Wildwood · main road'],['stronghold-trail','Stronghold exterior'],['outdoors','Streets and outdoors']];let html='<h2>Royal Haven · connected places</h2><p>Royal Haven has two exits: South Gate → Three Roads (south and east branch closed), and East Gate → Royal Plains. Walk the foothill road southeast to the Forest Road Junction. '+(GATE_STATE.wood?'The Wildwood road is open.':'The Wildwood gate opens when the story patrols are cleared.')+'</p><p>Every destination uses an actual walking route through the same world. The stronghold interior is a separate three-storey zone reached through its doorway.</p><p><b>'+BUILDINGS.length+' accessible building footprints</b> · '+BUILDINGS.reduce((n,b)=>n+b.rooms.length,0)+' rooms · '+MARKET_STALLS.length+' market pavilions · '+HAMLET_BUILDINGS.length+' Greywatch buildings · continuous world.</p>';
+function directoryPanel(){if(keepActive()){keepPlaces();return}let travelPlaces=LOCATIONS.concat(GATE_STATE.castle?[{id:'keep-entry-door',name:'Stronghold interior doorway',short:'Interior doorway',category:'stronghold-trail',...KEEP.outside}]:[],GATE_STATE.wood?LONG_ROAD.woodlandSites:[],GATE_STATE.wood?ACT_TRACE.forest.map(l=>({...l,name:'Shattered Wildwood · '+l.label,short:l.label,category:'woodland-trail'})):[],GATE_STATE.castle?ACT_TRACE.castle.map(l=>({...l,name:'Castle Stronghold · '+(l.boss?'Ritual court':l.label),short:l.label,category:'stronghold-trail'})):[]);let groups=[['landmark','Civic buildings'],['civic','Royal Haven · public places'],['military','Royal Castle · garrison wing'],['household','Royal Castle · household wing'],['chapel','Royal Chapel'],['royal-ground','Royal gardens, gateways & bailey'],['ridge','Northern highlands · elevated terrain'],['pass','High Pass · Frostgate frontier'],['hamlet','Greywatch · mountain settlement'],['mine','Slate Vein Mine'],['crypt-level','Royal crypt, treasury & dungeon'],['upper','Upper floors · walk up stairs'],['trade','Shops and professions'],['market','Market stalls'],['home','Residences'],['cave','Eastern cave'],['plains','Eastern Plains'],['woodland-expansion','Shattered Wildwood · exploration'],['woodland-trail','Shattered Wildwood · main road'],['stronghold-trail','Stronghold exterior'],['outdoors','Streets and outdoors']];let html='<h2>Royal Haven · connected places</h2><p>Royal Haven has two exits: South Gate → Three Roads (south and east branch closed), and East Gate → Eastern Plains. Walk the foothill road southeast to the Forest Road Junction. '+(GATE_STATE.wood?'The Wildwood road is open.':'The Wildwood gate opens when the story patrols are cleared.')+'</p><p>Every destination uses an actual walking route through the same world. The stronghold interior is a separate three-storey zone reached through its doorway.</p><p><b>'+BUILDINGS.length+' accessible building footprints</b> · '+BUILDINGS.reduce((n,b)=>n+b.rooms.length,0)+' rooms · '+MARKET_STALLS.length+' market pavilions · '+HAMLET_BUILDINGS.length+' Greywatch buildings · continuous world.</p>';
  html+='<h3>Zone foundations</h3><p>The Wildwood ends at the moat. Cross the bridge to the castle grounds, then enter the three-storey keep.</p><button id="zoneMenuLink">Zone development</button>';let jm=journeyMetrics();html+='<h3>Road journeys</h3><p>Follow the actual road and its bends instead of using the shortest available walking route.</p><div class="places"><button data-journey="plains"><span>Follow the Eastward March</span><small>Eastfield to Wildwood · '+Math.round(jm.plains.length)+' world units</small></button>'+(GATE_STATE.wood?'<button data-journey="forest"><span>Follow the Woodland Road</span><small>Wildwood to stronghold · '+Math.round(jm.forest.length)+' world units</small></button>':'<p>Woodland Road unlocks when the Wildwood story gate opens.</p>')+'</div>';
  for(let [key,label]of groups){let rows=travelPlaces.filter(l=>l.category===key);if(!rows.length)continue;html+='<h3>'+label+'</h3><div class="places">'+rows.map(l=>'<button data-place="'+l.id+'"><span>'+l.name+'</span><small>'+(l.gallery?(l.gallery.subterranean?'Crypt · '+Math.abs(l.gallery.height).toFixed(1)+' m below ground':'Level '+l.gallery.number+' · '+l.gallery.height.toFixed(1)+' m above ground')+' · '+Math.round(l.gallery.area)+' m²':l.building?l.building.w.toFixed(1)+' × '+l.building.d.toFixed(1)+' m · '+l.building.rooms.length+' room'+(l.building.rooms.length===1?'':'s') :l.room?Math.round(l.room.w*l.room.d)+' m² · ground-floor room':l.stall?l.stall.w.toFixed(1)+' × '+l.stall.d.toFixed(1)+' m · open-front pavilion':['ridge','pass','hamlet','mine'].includes(l.category)?'Elevation '+groundY(l.x,l.z).toFixed(1)+' m · walkable terrain':'Walkable ground')+'</small></button>').join('')+'</div>';}
  html+='<button id="cancelWalk">Cancel route</button><button id="close">Resume</button>';openModal(html);$('zoneMenuLink').onclick=zonePanel;for(let b of $('panel').querySelectorAll('[data-journey]'))b.onclick=()=>{closeModal();if(followRoadJourney(b.dataset.journey))toast('Following the road east')};for(let b of $('panel').querySelectorAll('[data-place]'))b.onclick=()=>{let l=travelPlaces.find(v=>v.id===b.dataset.place);if(l){closeModal();if(setDestination(l,l.name))toast('Walking to '+l.name)}};$('cancelWalk').onclick=()=>{cancelRoute('Route cancelled');closeModal()};$('close').onclick=closeModal}
@@ -21265,7 +21626,7 @@ function campaignAdvance(){
  let c=CAMPAIGN,l=storyObjective();c.wave=null;c.cleared++;c.index++;c.nextWave=now+4.2;
  if(c.index<ACT_TRACE[c.stage].length){toast('Objective · '+storyObjective().label);if(c.guided)campaignWalkObjective();return}
  clearCampaignEnemies();c.index=0;
- if(c.stage==='plains'){c.stage='forest';campaignGates(true,false);toast('Royal Plains secured · the Wildwood gate is open.')}
+ if(c.stage==='plains'){c.stage='forest';campaignGates(true,false);toast('Eastern Plains secured · the Wildwood gate is open.')}
  else if(c.stage==='forest'){c.stage='castle';campaignGates(true,true);toast('Shattered Wildwood secured · the castle gate is open.')}
  else if(c.stage==='castle'&&c.bossDown){completeAct();return}
  if(c.guided)campaignWalkObjective()
@@ -21330,7 +21691,7 @@ function campaignPanel(){
  let html='<div class="chronicle"><div class="chronicle-kicker">DARK FALL · ACT I PROTOTYPE</div><h2>'+ (exp?'After the fall':story?'The royal charge':'The summoning')+'</h2>';
  if(!story&&!exp)html+='<p>Undead are rising throughout the lands of Royal Haven. The king fears the plague will reach the city; he summons the heroes to follow the royal road through the plains and Shattered Wildwood, and slay the sorcerer in his stronghold.</p><p>Story play: follow the objectives and face regular undead assaults. Victory unlocks peaceful exploration, localized rare threats and optional missions.</p>';
  if(story&&c.stage==='briefing')html+='<blockquote>“The dead rise beneath a sorcerer’s command. If his host reaches our walls, Royal Haven will fall. Follow the road through the plains and the Wildwood. Find the stronghold and end his summoning.”</blockquote><p>The king’s charge: protect the land and slay the sorcerer.</p>';
- if(story)html+='<div class="chronicle-stages">'+[['summons','Royal Haven'],['plains','Royal Plains'],['forest','Shattered Wildwood'],['castle','Castle stronghold']].map(([s,n])=>'<div class="'+(s===c.stage||s==='summons'&&c.stage==='briefing'?'here':phase.indexOf(s)<step?'done':'')+'">'+n+'</div>').join('')+'</div><p><b>'+ (c.wave?'Encounter · '+(c.wave.boss?'The Sorcerer':'Undead roadblock'):l?l.label:'Accept the king’s charge')+'</b></p><small>Undead defeated '+c.storyKills+' · road objectives '+c.cleared+'</small>';
+ if(story)html+='<div class="chronicle-stages">'+[['summons','Royal Haven'],['plains','Eastern Plains'],['forest','Shattered Wildwood'],['castle','Castle stronghold']].map(([s,n])=>'<div class="'+(s===c.stage||s==='summons'&&c.stage==='briefing'?'here':phase.indexOf(s)<step?'done':'')+'">'+n+'</div>').join('')+'</div><p><b>'+ (c.wave?'Encounter · '+(c.wave.boss?'The Sorcerer':'Undead roadblock'):l?l.label:'Accept the king’s charge')+'</b></p><small>Undead defeated '+c.storyKills+' · road objectives '+c.cleared+'</small>';
  if(exp)html+='<p>The sorcerer has fallen. The main roads are safe from recurring assaults. The lands are open for discovery; rare enemies remain in hidden places.</p><div class="chronicle-mission"><b>Signs of the past</b><p>Visit Crownstone Hill and the abandoned farmstead. Learn what remains of the old kingdom.</p><small>'+ (q.done?'Complete':(Number(q.stone)+Number(q.farm))+'/2 sites surveyed')+'</small>'+(!q.active&&!q.done?'<button id="surveyAccept">Accept survey mission</button>':'')+'</div><div class="chronicle-mission"><b>The Hollow Bear</b><p>Rumors speak of a rare remnant in the wooded hills south of the old forest road. Search off the beaten track.</p><small>'+ (h.done?'Complete':h.discovered?'Discovered · defeat the rare enemy':'Undiscovered · optional hunt')+'</small></div>';
  if(!story)html+='<button id="storyBegin">'+(c.completed?'Replay Act I (return to town first)':'Begin Act I prototype')+'</button>';
  if(story&&c.stage==='briefing')html+='<button id="chargeAccept">Accept the king’s charge</button>';
@@ -21473,8 +21834,8 @@ function drawMapRegions(){
  let small=W<600,unit=H/(2*camera.halfHeight),font=small?11:15,local=mapScope==='plains';
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
  for(let l of WORLD_LAYOUT.regions){
-  if(local&&l.short==='Royal Plains')continue;
-  let q=project(V(l.x,0,l.z)),lines=small&&l.short==='Northern Mountains'?['Northern','Mountains']:small&&l.short==='Shattered Wildwood'?['Shattered','Wildwood']:small&&l.short==='Royal Plains'?['Royal Plains']:[l.short==='Castle Level'?'Stronghold exterior':l.short];
+  if(local&&l.short==='Eastern Plains')continue;
+  let q=project(V(l.x,0,l.z)),lines=small&&l.short==='Northern Mountains'?['Northern','Mountains']:small&&l.short==='Shattered Wildwood'?['Shattered','Wildwood']:small&&l.short==='Eastern Plains'?['Eastern Plains']:[l.short==='Castle Level'?'Stronghold exterior':l.short];
   if(q[0]<18||q[0]>W-18||q[1]<25||q[1]>H-40)continue;
   ctx.font='600 '+font+'px Georgia';ctx.lineWidth=3;ctx.strokeStyle='#243025ed';ctx.fillStyle=l.locked?'#dacda9':'#f4deb0';
   for(let i=0;i<lines.length;i++){let y=q[1]+(i-(lines.length-1)/2)*(font+1);ctx.strokeText(lines[i],q[0],y);ctx.fillText(lines[i],q[0],y)}
@@ -21582,7 +21943,7 @@ $('stage').addEventListener('pointercancel',e=>DF_TOUCH.cancel(e));$('stage').ad
 let last=0,frameAccum=0,count=0,lastDraw=-1000;
 function loop(t){let wall=last?Math.max(0,(t-last)/1000):0,dt=Math.min(wall,.05);if(last)profileFrame(wall*1000,t);last=t;tickSky(dt);if(!paused){let remain=Math.min(wall,.10);while(remain>1e-5){let step=Math.min(.033,remain);tick(step);remain-=step}}frameAccum+=wall;if(frameAccum>=.8){fps=count/frameAccum;frameAccum=count=0}if((!paused&&(gl||t-lastDraw>=50))||(paused&&t-lastDraw>250)){count++;spriteList=[...party.map(heroSprite),...enemy.map(enemySprite).filter(Boolean)];spriteList.sort((a,b)=>dot(rel(V(a.x,a.y||0,a.z)),camera.back)-dot(rel(V(b.x,b.y||0,b.z)),camera.back));if(!strategicPlan()){if(gl)renderGPU();else renderFallback()}drawOverlay();lastDraw=t}if(t-lastHUD>240){updateHUD();lastHUD=t}requestAnimationFrame(loop)}
 let verification={};
-async function start(){try{$('branchBadge').textContent=DF_BUILD_TARGET==='master'?'3D047 '+(DF_BUILD.master_revision||'M012'):'3D047 '+DF_BUILD_TARGET;document.title='Dark Fall — 3D047 | '+({master:'Zone Master',haven:'Royal Haven Branch',plains:'Royal Plains Branch',forest:'Shattered Wildwood Branch',castle:'Castle Interior Branch'}[DF_BUILD_TARGET]);let northVerification=await loadNorthArt(),materialVerification=await loadArchitectureArt(),furnVerification=await loadFurnitureArt();sharedGroundFinish();try{initGPU()}catch(e){console.warn(e.message);initFallback()}if(DF_BUILD_TARGET==='master'){restoreCampaign();campaignGates(true,true)}resize();if(W<H){camera.zoom=camera.targetZoom=12.0;basis()}camera.x=player().x;camera.z=player().z;verification=await loadArtwork();verification.northArtwork=northVerification;verification.architectureArtwork=materialVerification;verification.furnitureArtwork=furnVerification;$('loading').classList.add('hide');loading=false;if(DF_BUILD_TARGET!=='master'){previewZone(DF_BUILD_TARGET);note('Zone branch · '+DF_BUILD_TARGET)}DF_SAVE.boot();updateHUD();requestAnimationFrame(loop)}catch(e){$('loadtext').textContent='Unable to start: '+e.message;console.error(e)}}
+async function start(){try{$('branchBadge').textContent=DF_BUILD_TARGET==='master'?'3D047 '+(DF_BUILD.master_revision||'M012'):'3D047 '+DF_BUILD_TARGET;document.title='Dark Fall — 3D047 | '+({master:'Zone Master',haven:'Royal Haven Branch',plains:'Eastern Plains Branch',forest:'Shattered Wildwood Branch',castle:'Castle Interior Branch'}[DF_BUILD_TARGET]);let northVerification=await loadNorthArt(),materialVerification=await loadArchitectureArt(),furnVerification=await loadFurnitureArt();sharedGroundFinish();try{initGPU()}catch(e){console.warn(e.message);initFallback()}if(DF_BUILD_TARGET==='master'){restoreCampaign();campaignGates(true,true)}resize();if(W<H){camera.zoom=camera.targetZoom=12.0;basis()}camera.x=player().x;camera.z=player().z;verification=await loadArtwork();verification.northArtwork=northVerification;verification.architectureArtwork=materialVerification;verification.furnitureArtwork=furnVerification;$('loading').classList.add('hide');loading=false;if(DF_BUILD_TARGET!=='master'){previewZone(DF_BUILD_TARGET);note('Zone branch · '+DF_BUILD_TARGET)}DF_SAVE.boot();updateHUD();requestAnimationFrame(loop)}catch(e){$('loadtext').textContent='Unable to start: '+e.message;console.error(e)}}
 function movePartyTo(pt){
  if(camera.plan)togglePlan();
  cancelRoute('');pendingTest=null;keys.clear();joy.x=joy.y=0;attackHeld=false;focus=null;leaderSpeed=0;leaderHeading=[1,0,0];
@@ -21613,10 +21974,10 @@ function previewZone(id){
  closeModal();beginTestMode('haven');CAMPAIGN.play='idle';campaignGates(true,true);
  const points={haven:START,plains:{x:124,z:20.6},forest:{x:EASTERN_LAYOUT.forestGate.x+3,z:129},exterior:{x:2225,z:135},castle:KEEP.entry};
  let pt=points[id];if(!pt.level&&!free(pt.x,pt.z,.30))pt=nearWalkable(pt,START);
- movePartyTo(pt);toast('Development preview · '+({haven:'Royal Haven',plains:'Royal Plains',forest:'Shattered Wildwood',exterior:'Stronghold exterior',castle:'Castle interior'}[id]));return true
+ movePartyTo(pt);toast('Development preview · '+({haven:'Royal Haven',plains:'Eastern Plains',forest:'Shattered Wildwood',exterior:'Stronghold exterior',castle:'Castle interior'}[id]));return true
 }
 function zonePanel(){
- openModal('<h2>Act I · Zone foundations</h2><p>Separate development starting points. These previews open the story gates and do not change campaign completion.</p><div class="places"><button data-zone="haven"><span>Royal Haven</span><small>Original city hub</small></button><button data-zone="plains"><span>01 · Royal Plains</span><small>East Gate to Wildwood · extended Eastward March</small></button><button data-zone="forest"><span>02 · Shattered Wildwood</span><small>Forest gate to moat bridge · retains all trails</small></button><button data-zone="exterior"><span>03A · Castle grounds</span><small>Moat crossing · outer bailey · inner stronghold</small></button><button data-zone="castle"><span>03B · Castle interior</span><small>335 × 200 units · 3 floors · working staircases</small></button></div><p>Preview mode is peaceful. The original courtyard boss remains a temporary campaign endpoint until the interior combat rework.</p><button id="close">Return to game</button>');
+ openModal('<h2>Act I · Zone foundations</h2><p>Separate development starting points. These previews open the story gates and do not change campaign completion.</p><div class="places"><button data-zone="haven"><span>Royal Haven</span><small>Original city hub</small></button><button data-zone="plains"><span>01 · Eastern Plains</span><small>East Gate to Wildwood · extended Eastward March</small></button><button data-zone="forest"><span>02 · Shattered Wildwood</span><small>Forest gate to moat bridge · retains all trails</small></button><button data-zone="exterior"><span>03A · Castle grounds</span><small>Moat crossing · outer bailey · inner stronghold</small></button><button data-zone="castle"><span>03B · Castle interior</span><small>335 × 200 units · 3 floors · working staircases</small></button></div><p>Preview mode is peaceful. The original courtyard boss remains a temporary campaign endpoint until the interior combat rework.</p><button id="close">Return to game</button>');
  for(let b of $('panel').querySelectorAll('[data-zone]'))b.onclick=()=>previewZone(b.dataset.zone);$('close').onclick=closeModal
 }
 function keepPlaces(){
