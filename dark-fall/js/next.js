@@ -986,13 +986,29 @@ void main() {
 
   // The terrain branch of the M015 shader, moved across unchanged (plan: "move it as-is, replace it
   // in input 4"). It returns the ground colour M015 showed before sky tint and fog.
+  // M049: the Wildwood runs on south (src/world/16b-eastern-plains-layout.js): its woodland floor fades out 22 m inside
+  // the new south edge (a piecewise-linear copy of epSouth() along the forest, every 32 m) instead of at z 220-242, and
+  // the new land is woodland too (from z 172 between the Wildwood gate and x 1375, where the old band had open ground; from
+  // z 228 east of it). Without the layout: M015's.
+  const woodEdge = () => {
+    if (typeof EP_LAYOUT === 'undefined' || !EP_LAYOUT.on) return null;
+    const x0 = EASTERN_LAYOUT.forestGate.x, x1 = EP_LAYOUT.x1, pts = [];
+    for (let x = x0; x < x1; x += 32) pts.push([x, epSouth(x) - 5]); pts.push([x1, epSouth(x1) - 5]);
+    let e = pts[pts.length - 1][1].toFixed(1);
+    for (let i = pts.length - 2; i >= 0; i--) { const [a, za] = pts[i], [b, zb] = pts[i + 1]; e = `p.x<${b.toFixed(1)}?mix(${za.toFixed(1)},${zb.toFixed(1)},(p.x-${a.toFixed(1)})/${(b - a).toFixed(1)}):(${e})` }
+    return e;
+  };
+  // M049: south of the land mask (the Eastern Plains and the Wildwood run on past it) the ground is grass: the mask's last
+  // row, stretched south by the texture's edge clamp, drew long straight streaks wherever it had a road or earth.
+  const woodSouth = () => { const e = woodEdge(); return e ? `(${e})-22.0,${e}` : '220.0,242.0'; };
+  const woodNew = () => { const e = woodEdge(); return e ? `float zs=mix(172.0,228.0,smoothstep(1375.0,1395.0,p.x));woods=max(woods,.92*smoothstep(${EASTERN_LAYOUT.forestGate.x.toFixed(1)},${(EASTERN_LAYOUT.forestGate.x + 22).toFixed(1)},p.x)*(1.0-smoothstep(2171.0,2195.0,p.x))*smoothstep(zs,zs+22.0,p.y)*(1.0-smoothstep((${e})-22.0,${e},p.y)));` : ''; };
   const landGLSL = () => `
 uniform sampler2D landMask, landGrass, landEarth, landCobble, landPaver, northAtlas, northLight;
 vec3 northTile(vec2 p,vec2 cell){vec2 f=fract(p);return texture2D(northAtlas,(cell*512.0+vec2(1.0)+f*510.0)/1024.0).rgb;}
 vec3 landColor(vec2 p){
- vec3 m=texture2D(landMask,(p-vec2(${LAND.minX.toFixed(1)},${LAND.minZ.toFixed(1)}))/vec2(${(LAND.maxX - LAND.minX).toFixed(1)},${(LAND.maxZ - LAND.minZ).toFixed(1)})).rgb;float a=max(0.0,1.0-m.r-m.g-m.b);vec3 turfColor=texture2D(landGrass,p/6.4).rgb,earthColor=texture2D(landEarth,p/4.6).rgb;vec3 c=turfColor*a+earthColor*m.r+texture2D(landCobble,p/4.0).rgb*m.g+texture2D(landPaver,p/5.1).rgb*m.b;float shade=.95+.051*sin(p.x*.071+sin(p.y*.061)*1.9)+.036*sin(p.y*.14+p.x*.091)+.025*sin(p.x*.193+sin(p.y*.157)*2.1)+.012*sin(p.x*1.02-p.y*.89);float wx=p.x>=2403.0?p.x-1708.0:p.x>=2191.0?695.0:p.x>=1375.0?695.0:p.x>=1142.0?p.x-680.0:p.x>=462.0?462.0:p.x;float widen=smoothstep(122.0,147.0,p.x)*mix(80.52135,65.61384375,smoothstep(1118.0,1150.0,p.x));float wz=p.y<=174.0?p.y:p.y<=181.5+widen?174.0+(p.y-174.0)*7.5/(7.5+widen):p.y-widen;float ex=wx<=${EAST_REACH.west.toFixed(1)}?wx:wx<${(EAST_REACH.east + EAST_REACH.extra).toFixed(1)}?${EAST_REACH.west.toFixed(1)}+(wx-${EAST_REACH.west.toFixed(1)})*${(EAST_REACH.east - EAST_REACH.west).toFixed(1)}/${(EAST_REACH.east - EAST_REACH.west + EAST_REACH.extra).toFixed(1)}:wx-${EAST_REACH.extra.toFixed(1)};
+ vec3 m=texture2D(landMask,(p-vec2(${LAND.minX.toFixed(1)},${LAND.minZ.toFixed(1)}))/vec2(${(LAND.maxX - LAND.minX).toFixed(1)},${(LAND.maxZ - LAND.minZ).toFixed(1)})).rgb;m*=1.0-smoothstep(${(LAND.maxZ - 6).toFixed(1)},${LAND.maxZ.toFixed(1)},p.y);float a=max(0.0,1.0-m.r-m.g-m.b);vec3 turfColor=texture2D(landGrass,p/6.4).rgb,earthColor=texture2D(landEarth,p/4.6).rgb;vec3 c=turfColor*a+earthColor*m.r+texture2D(landCobble,p/4.0).rgb*m.g+texture2D(landPaver,p/5.1).rgb*m.b;float shade=.95+.051*sin(p.x*.071+sin(p.y*.061)*1.9)+.036*sin(p.y*.14+p.x*.091)+.025*sin(p.x*.193+sin(p.y*.157)*2.1)+.012*sin(p.x*1.02-p.y*.89);float wx=p.x>=2403.0?p.x-1708.0:p.x>=2191.0?695.0:p.x>=1375.0?695.0:p.x>=1142.0?p.x-680.0:p.x>=462.0?462.0:p.x;float widen=smoothstep(122.0,147.0,p.x)*mix(80.52135,65.61384375,smoothstep(1118.0,1150.0,p.x));float wz=p.y<=174.0?p.y:p.y<=181.5+widen?174.0+(p.y-174.0)*7.5/(7.5+widen):p.y-widen;float ex=wx<=${EAST_REACH.west.toFixed(1)}?wx:wx<${(EAST_REACH.east + EAST_REACH.extra).toFixed(1)}?${EAST_REACH.west.toFixed(1)}+(wx-${EAST_REACH.west.toFixed(1)})*${(EAST_REACH.east - EAST_REACH.west).toFixed(1)}/${(EAST_REACH.east - EAST_REACH.west + EAST_REACH.extra).toFixed(1)}:wx-${EAST_REACH.extra.toFixed(1)};
  float ox=ex<=124.0?ex:ex<212.0?124.0+(ex-124.0)/11.0:ex<=358.0?ex-80.0:ex<462.0?278.0+(ex-358.0)/13.0:ex-176.0;float localX=ox-64.0,edge=222.0+4.0*sin(wz*.085)+2.1*sin(wz*.19+1.0),fn=72.0+8.0*sin(localX*.052)+3.5*sin(localX*.17),fs=183.0+4.0*cos(localX*.069);float woods=smoothstep(edge,edge+17.0,ox)*(1.0-smoothstep(335.0,352.0,ox))*smoothstep(fn,fn+18.0,wz)*(1.0-smoothstep(fs-14.0,fs,wz));float verge=.24*smoothstep(0.0,26.0,p.x-313.0-${MARCH_EXTRA.toFixed(1)}-3.0*sin(p.y*.16))*(1.0-smoothstep(343.0+${MARCH_EXTRA.toFixed(1)},355.0+${MARCH_EXTRA.toFixed(1)},p.x))*smoothstep(94.0,108.0,p.y)*(1.0-smoothstep(161.0,173.0,p.y));
- woods=max(woods,verge);float extendedWood=smoothstep(1373.0,1395.0,p.x)*(1.0-smoothstep(2171.0,2195.0,p.x))*smoothstep(86.0,101.0,p.y)*(1.0-smoothstep(220.0,242.0,p.y));woods=max(woods,extendedWood*.92);float dap=smoothstep(0.0,1.0,.5+.35*sin(p.x*.23+sin(p.y*.19)*2.0)+.15*sin(p.x*.69-p.y*.41));
+ woods=max(woods,verge);float extendedWood=smoothstep(1373.0,1395.0,p.x)*(1.0-smoothstep(2171.0,2195.0,p.x))*smoothstep(86.0,101.0,p.y)*(1.0-smoothstep(${woodSouth()},p.y));woods=max(woods,extendedWood*.92);${woodNew()}float dap=smoothstep(0.0,1.0,.5+.35*sin(p.x*.23+sin(p.y*.19)*2.0)+.15*sin(p.x*.69-p.y*.41));
  c+=(earthColor-turfColor)*a*woods*(.25+.22*dap);shade*=1.0-.27*woods-.085*woods*dap;float nMix=smoothstep(128.0,144.0,-p.y);if(nMix>0.0){vec3 field=texture2D(northLight,clamp((p-vec2(-144.0,-384.0))/vec2(288.0,256.0),0.0,1.0)).rgb;
  vec3 ng=northTile(p/6.4,vec2(0.0,0.0)),ne=northTile(p/4.6,vec2(1.0,0.0)),nk=northTile(p/4.0,vec2(0.0,1.0)),np=northTile(p/5.1,vec2(1.0,1.0));
  float bare=clamp((1.0-field.g)*.68+field.b*.115,0.0,.49);
@@ -2551,7 +2567,7 @@ const DF_ASSETS = (() => {
   function boundsOfZones() {                         // the same numbers runRuntimeZoneHooks() gives each hook (checked against c.bounds below)
     const C = CASTLE_GROUNDS, gate = EASTERN_LAYOUT.forestGate.x;
     return { haven: { x0: WORLD.minX, x1: 122, z0: WORLD.minZ, z1: WORLD.maxZ }, plains: { x0: 122, x1: gate, z0: 8, z1: EP_LAYOUT.on ? EP_LAYOUT.plainsZ1 : easternSouthEdge(gate - 40) },
-             forest: { x0: gate, x1: C.moatWest, z0: 84, z1: easternSouthEdge(C.moatWest - 40) }, castle: { x0: C.moatWest, x1: C.east, z0: C.north, z1: C.south } };
+             forest: { x0: gate, x1: C.moatWest, z0: 84, z1: EP_LAYOUT.on ? EP_LAYOUT.forestZ1 : easternSouthEdge(C.moatWest - 40) }, castle: { x0: C.moatWest, x1: C.east, z0: C.north, z1: C.south } };
   }
   const outside = (B, x, z) => Math.max(B.x0 - x, x - B.x1, B.z0 - z, z - B.z1, 0);        // 0 = inside
   function allowed(c, x, z, o) {

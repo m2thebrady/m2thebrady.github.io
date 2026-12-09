@@ -310,7 +310,7 @@ function priorWorldX(x){if(!EAST_EXTENSION.ready)return x;let E=EAST_EXTENSION,a
 // Keep existing terrain, architecture, main road and collisions aligned. Preserve the city and main road elevations. Blend where the
 // zones meet; no abrupt change of elevation or collision at the Wildwood threshold.
 function easternSouthExtra(x){if(!EAST_EXTENSION.ready||x<=122)return 0;let gate=EAST_EXTENSION.spans[0].east+8;return smooth01((x-122)/25)*lerp(80.52135,65.61384375,smooth01((x-(gate-32))/32))}
-function easternSouthEdge(x){if(EP_LAYOUT&&EP_LAYOUT.on&&x>=EP_LAYOUT.x0&&x<=EASTERN_LAYOUT.forestGate.x)return epSouth(x);return EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest?CASTLE_GROUNDS.south:181.5+easternSouthExtra(x)}
+function easternSouthEdge(x){if(EP_LAYOUT&&EP_LAYOUT.on&&x>=EP_LAYOUT.x0&&x<=EP_LAYOUT.x1)return epSouth(x);return EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest?CASTLE_GROUNDS.south:181.5+easternSouthExtra(x)}
 function widenedSourceZ(x,z){let d=easternSouthExtra(x),a=174,b=181.5;if(!d||z<=a)return z;return z<=b+d?a+(z-a)*(b-a)/(b+d-a):z-d}
 function extensionSpan(x){return EAST_EXTENSION.ready?EAST_EXTENSION.spans.find(s=>x>=s.west&&x<s.east):null}
 function extensionRoadZ(s,x){let p=s.nodes;if(!p.length)return 130.15;for(let i=1;i<p.length;i++){let a=p[i-1],b=p[i];if(x<=b[0])return lerp(a[1],b[1],clamp((x-a[0])/(b[0]-a[0]),0,1))}return p.at(-1)[1]}
@@ -1367,10 +1367,10 @@ function buildLand(){
  c.putImageData(data,0,0);LAND.mask=mask;LAND.data=data.data;for(let t of src){t.bakedLand=true;t.preBakeFallbackSkip=t.fallbackSkip;t.gpuSkip=true;t.fallbackSkip=true}
  // Ground is drawn once per visible chunk, not a stack of coplanar overlays.
  palette.terrain=palette.earth;worldTexture.terrain=worldTexture.earth;
- for(let x=LAND.minX;x<LAND.maxX;x+=16)for(let z=LAND.minZ;z<(EP_LAYOUT&&EP_LAYOUT.on&&x>=64&&x<EP_LAYOUT.x1?(x>=120?EP_LAYOUT.landMaxZ:Math.max(LAND.maxZ,EP_LAYOUT.landMaxZ-64)):LAND.maxZ);z+=16){
+ for(let x=LAND.minX;x<LAND.maxX;x+=16)for(let z=LAND.minZ;z<(EP_LAYOUT&&EP_LAYOUT.on?epLandMaxZ(x):LAND.maxZ);z+=16){
   // The distant, inaccessible ridge is covered by the heightfield atlas; it is outside the maximum normal camera view.
   let dx0=nativeEastX(x);if(EP_LAYOUT&&EP_LAYOUT.on&&x>=120&&x<EP_LAYOUT.x1){if(z< -112)continue}else if(extensionSpan(x+8)&&z< -96)continue;else if(EAST_EXTENSION.ready&&x+16>=CASTLE_GROUNDS.moatWest){if(z< -32)continue}else if(dx0>=224&&z< -112||dx0>=384&&z<48||dx0>=176&&z< -240)continue;
-  for(let r of subtractCryptHole(x,x+16,z,z+16)){if(z<RIDGE_START||isEasternMountainTile(x,z)){ridgeTerrainTile(x,z,r);continue}let begin=geometry.length,w=r.x1-r.x0,d=r.z1-r.z0;ground((r.x0+r.x1)/2,(r.z0+r.z1)/2,w,d,'terrain',-.027,16,1);
+  for(let r of subtractCryptHole(x,x+16,z,z+16)){if(z<RIDGE_START||isEasternMountainTile(x,z)||EP_LAYOUT&&EP_LAYOUT.on&&z>=LAND.maxZ){ridgeTerrainTile(x,z,r);continue}let begin=geometry.length,w=r.x1-r.x0,d=r.z1-r.z0;ground((r.x0+r.x1)/2,(r.z0+r.z1)/2,w,d,'terrain',-.027,16,1);
    for(let i=begin;i<geometry.length;i++)geometry[i].terrain={x,z,dx:r.x0-x,dz:r.z0-z,w,d}}
 
  }
@@ -1378,6 +1378,11 @@ function buildLand(){
 }
 // The woodland edge undulates toward sheltered valleys and recedes over exposed ridges.
 function forestDensity(x,z){if(EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest)return 0;
+ // (M049) the Wildwood's deeper south: woodland from its old southern fringe to the new edge, gate to moat
+ if(EP_LAYOUT&&EP_LAYOUT.on&&x>=EASTERN_LAYOUT.forestGate.x&&x<=EP_LAYOUT.x1&&z>172){let zs=lerp(172,228,smooth01((x-1375)/20)),d=.92*smooth01((x-EASTERN_LAYOUT.forestGate.x)/22)*smooth01((EP_LAYOUT.x1-x)/20)*smooth01((z-zs)/22)*smooth01((easternSouthEdge(x)-z-5)/22)*(.82+.18*woodlandDapple(x*.37,z*.37));if(z>250)return d;return Math.max(d,forestDensityM015(x,z))}
+ return forestDensityM015(x,z)
+}
+function forestDensityM015(x,z){
  let actualZ=z;z=widenedSourceZ(x,z);let span=extensionSpan(x);if(span&&span.id==="forest"){let road=extensionRoadZ(span,x),edge=smooth01((x-span.west)/20)*smooth01((span.east-x)/20);return Math.max(.45,edge)*smooth01((z-86)/15)*smooth01((easternSouthEdge(x)-actualZ-5)/22)*(.82+.18*Math.sin(x*.05+actualZ*.09)**2)}let worldX=priorWorldX(x);x=nativeEastX(x);let local=x-64,edge=222+4*Math.sin(z*.085)+2.1*Math.sin(z*.19+1),north=72+8*Math.sin(local*.052)+3.5*Math.sin(local*.17),south=183+4*Math.cos(local*.069);
  let density=smooth01((x-edge)/17)*smooth01((352-x)/17)*smooth01((z-north)/18)*smooth01((south-z)/14);
  // Gentle, irregular gradient across the last stretch of the East Reach.
@@ -3132,13 +3137,13 @@ function legacyRidgeHeight(x,z){let base=Math.max(ridgeHeightDesign(EAST_RELOCAT
 const TERRAIN_CACHE={x0:-160,z0:-400,nx:157,nz:157,a:new Float64Array(157*157).fill(NaN)};
 function ridgeVertexHeight(x,z){let c=TERRAIN_CACHE,i=(x-c.x0)/4,j=(z-c.z0)/4;if(i<0||i>=c.nx||j<0||j>=c.nz)return ridgeHeightRaw(x,z);let k=j*c.nx+i;if(Number.isNaN(c.a[k]))c.a[k]=ridgeHeightRaw(x,z);return c.a[k]}
 function groundY(x,z){
- if(z>=RIDGE_START&&x<=76)return 0;
+ if(z>=RIDGE_START&&x<=76&&!(z>340&&EP_LAYOUT&&EP_LAYOUT.on))return 0;          // (M049: south of Haven's land the southern mountains run on west)
  if(z>=RIDGE_START&&x<=120&&z<160)return 0;
  let ix=Math.floor(x/RIDGE_GRID)*RIDGE_GRID,iz=Math.floor(z/RIDGE_GRID)*RIDGE_GRID,tx=(x-ix)/RIDGE_GRID,tz=(z-iz)/RIDGE_GRID;
  let A=ridgeVertexHeight(ix,iz+RIDGE_GRID),B=ridgeVertexHeight(ix+RIDGE_GRID,iz+RIDGE_GRID),C=ridgeVertexHeight(ix+RIDGE_GRID,iz),D=ridgeVertexHeight(ix,iz);
  return tx+tz>=1?A*(1-tx)+B*(tx+tz-1)+C*(1-tz):A*tz+C*tx+D*(1-tx-tz)
 }
-function ridgeGrade(x,z){if(z>=RIDGE_START+1&&(x<=75||x<=119&&z<159))return 0;return Math.hypot(groundY(x+.35,z)-groundY(x-.35,z),groundY(x,z+.35)-groundY(x,z-.35))/.70}
+function ridgeGrade(x,z){if(z>=RIDGE_START+1&&(x<=75&&!(z>341&&EP_LAYOUT&&EP_LAYOUT.on)||x<=119&&z<159))return 0;return Math.hypot(groundY(x+.35,z)-groundY(x-.35,z),groundY(x,z+.35)-groundY(x,z-.35))/.70}
 function plainsEastLimitDesign(z){return 158+64*smooth01((z-34)/55)}
 function plainsEastLimit(z){if(EP_LAYOUT&&EP_LAYOUT.on)return EASTERN_LAYOUT.forestGate.x;let x=plainsEastLimitDesign(z);return EAST_RELOCATED?expandedX(x):x}
 function terrainWalkable(x,z,r=.30){
@@ -7306,14 +7311,27 @@ function dressLongRoad(){
 // measured square to the edge now (a distance field, epSouthDistance), so a slanting edge gets the same gentle foothills
 // as a level one. The land south of the old plains: the Southern Downs, long low swells. The far southern mountains
 // get terrain tiles (landMaxZ) and the world map reaches them; the land mask keeps its bounds (beyond it: grass).
+//
+// M049 (Mark, Dec 8: "I want the forest to extend 2.5x its current length (I mean length vs width) to the south so it's
+// bigger and keep it open between the plains and forest so there's no blocking with mountains. Remove the mountains that
+// touch the western border of the map."): the same south edge runs on east under the Shattered Wildwood (its walkable
+// depth z 84-247 -> 84-~495, 2.5x), coming up to the castle's south side at the moat; the plains meet it at the Wildwood
+// gate with no hills between (the low frontier wall with the story's gate runs the whole border); the south-west range is
+// gone: the plains run west to Haven's low wall at x 78 all the way south, Haven's closed land lies flat beyond it and
+// the southern mountains run on west across it. The new forest land gets M015-style forest trees (epForestTrees), the
+// forest floor (forestDensity, the ground shader's woods) follows the new edge. Only the forest's southern part is
+// reshaped (z > 150): its valley, road, glades and north slopes keep their M015 ground.
 // `var` (not const): easternSouthEdge() and the terrain call this before this file's own lines have run.
 var EP_LAYOUT = {
- on: false, x0: 60, x1: 1216, z0: -140, z1: 1040, foot: 35, worldMaxZ: 930, landMaxZ: 1008, plainsZ1: 920,
+ on: false, x0: 60, x1: 2191, westX: -144, z0: -140, z1: 1040, foot: 35, worldMaxZ: 930, landMaxZ: 1008, plainsZ1: 920, forestZ1: 530,
  // the walk edges (where the foothills reach 7.5 m), west to east; Catmull-Rom through these points
  north: [[60, 8], [122, 8], [240, 8], [330, 8], [420, 14], [520, 30], [640, 50], [760, 68], [880, 82], [1000, 92], [1100, 98], [1150, 100], [1216, 90]],
  // (M047's south edge: [60,302] [160,308] [240,314] [300,318] [420,330] [560,332] [700,322] [820,305] [940,282] [1040,258]
  //  [1110,240] [1150,236] [1216,246]; M048 keeps its two ends — the Haven strip and the Wildwood gate)
- south: [[60, 302], [110, 306], [128, 360], [145, 460], [170, 580], [210, 690], [270, 780], [350, 845], [450, 878], [560, 888], [650, 876], [740, 830], [820, 755], [900, 655], [970, 548], [1030, 435], [1075, 332], [1110, 262], [1150, 236], [1216, 246]],
+ // (M048's: [60,302] [110,306] [128,360] [145,460] [170,580] [210,690] [270,780] [350,845] [450,878] [560,888] [650,876]
+ //  [740,830] [820,755] [900,655] [970,548] [1030,435] [1075,332] [1110,262] [1150,236] [1216,246]; M049: no south-west
+ //  range, the plains open to the forest, the forest's own south edge from the Wildwood gate to the moat)
+ south: [[60, 860], [150, 874], [250, 884], [350, 888], [450, 890], [560, 888], [650, 878], [740, 852], [820, 812], [900, 752], [980, 676], [1050, 600], [1110, 540], [1160, 506], [1230, 496], [1350, 494], [1500, 496], [1650, 493], [1800, 495], [1950, 490], [2040, 478], [2100, 450], [2140, 405], [2165, 350], [2180, 300], [2191, 268]],
  downs: { x: 540, z: 640 },
  // finished sections keep their ground exactly (x0, z0, x1, z1): the East Gate slice, the road east, the road south and
  // the crossroads, the bend, Silverreed Mere (its water is a flat surface)
@@ -7397,7 +7415,16 @@ function epSouth(x) { return epAt(epTables().south, x) }
 // (the walk edge itself stays epSouth(); below Haven's fields the two are the same)
 function epSouthEdge(x) { return epSouth(x) + 30 * smooth01((x - 110) / 20) }
 // (west of the East Gate only the south-west corner, below Haven's southern fields: Haven itself is never touched)
-function epInRegion(x, z) { const E = EP_LAYOUT; return x >= E.x0 && x <= E.x1 && z >= E.z0 && z <= E.z1 && (x >= 120 || z > 165) }
+function epInRegion(x, z) { const E = EP_LAYOUT; return (x >= E.x0 || z > 340 && x >= E.westX) && x <= E.x1 && z >= E.z0 && z <= E.z1 && (x >= 120 || z > 165) && (x <= 1216 || z > 150) }
+// (M049) how far south the terrain tiles (and the world map) reach at x: 130 m beyond the nearest south edge; the castle's
+// first 64 m too (its southern hills, seen from the forest's south-east corner)
+function epLandMaxZ(x, exact = false) {
+ const E = EP_LAYOUT;
+ if (!E.on || x < E.westX) return LAND.maxZ;
+ if (x >= E.x1) return x < E.x1 + 64 ? Math.max(LAND.maxZ, 432) : LAND.maxZ;
+ let m = -1e9; for (let u = x - 24; u <= x + 40; u += 8) m = Math.max(m, epSouth(u));
+ return Math.min(E.landMaxZ, Math.max(LAND.maxZ, exact ? m + 124 : Math.ceil((m + 130 - LAND.minZ) / 16) * 16 + LAND.minZ));   // (exact: the world map's soft edge)
+}
 // 1 inside a finished section (old ground kept), 0 beyond its feather
 function epKeep(x, z) {
  const E = EP_LAYOUT, f = E.keepFeather; let w = 0;
@@ -7413,7 +7440,10 @@ function epRegionWeight(x, z) {
  // (north of the road east, up to x ~250, the mountain shoulder behind Haven's north-east stays as it is: it is the
  //  backdrop of the city, the Dark Guild's grotto is cut into it, and the East Gate's sections stand at its foot)
  const shoulder = (1 - smooth01((x - 250) / 80)) * (1 - smooth01((z + 5) / 25));
- return smooth01((x - E.x0) / 6) * smooth01((E.x1 - x) / 20) * smooth01((z - E.z0) / 30) * smooth01((E.z1 - z) / 6) * (x >= 120 ? 1 : smooth01((z - 165) / 12)) * (1 - shoulder);
+ // (M049) under the Wildwood only the southern part (z > 160): its valley, road and north slopes keep their ground; west
+ // of x 60 only south of Haven's land (z > 340, where nothing stood: Haven's closed land runs on south flat)
+ const forest = x <= 1196 ? 1 : Math.max(smooth01((1216 - x) / 20), smooth01((z - 160) / 30));
+ return smooth01((x - (z > 340 ? E.westX : E.x0)) / 6) * smooth01((E.x1 - x) / 20) * smooth01((z - E.z0) / 30) * smooth01((E.z1 - z) / 6) * (x >= 120 ? 1 : smooth01((z - 165) / 12)) * (1 - shoulder) * forest;
 }
 function epStreamDistance(x, z) {
  const s = epTables().stream; let best = 1e9;
@@ -7485,7 +7515,7 @@ function epHeight(x, z, old) {
 }
 // terrain tiles: 8 m cells only out in the mountains, 4 m wherever the party can walk or see the foothills up close
 function epActiveAt(x, z) { return epInRegion(x, z) && epRegionWeight(x, z) > .02 }
-function epTileStep(x, z, step) { return epActiveAt(x + 8, z + 8) ? (epBeyond(x + 8, z + 8) > 30 ? 8 : RIDGE_GRID) : step }
+function epTileStep(x, z, step) { return epActiveAt(x + 8, z + 8) ? (epBeyond(x + 8, z + 8) > 30 || x + 16 < 76 ? 8 : RIDGE_GRID) : step }
 // the rock line: grass up the foothills, scree and rock only on the mountains proper
 function epRockLine(x, z) { return epActiveAt(x, z) ? 11.5 + 1.5 * Math.sin(x * .11 - z * .07) : 4.2 }
 
@@ -7496,16 +7526,17 @@ function epOldGround(x, z) {
  if (z >= RIDGE_START && x <= 120 && z < 160) return 0;
  const fx = (x - L.x0) / RIDGE_GRID, fz = (z - L.z0) / RIDGE_GRID, i = Math.floor(fx), j = Math.floor(fz);
  if (i < 0 || j < 0 || i >= L.nx - 1 || j >= L.nz - 1) return groundY(x, z);
- const tx = fx - i, tz = fz - j, a = L.a, n = L.nx;
- const A = a[(j + 1) * n + i], B = a[(j + 1) * n + i + 1], C = a[j * n + i + 1], D = a[j * n + i];
+ const tx = fx - i, tz = fz - j, a = L.a, n = L.nx, at = (ii, jj) => { const k = jj * n + ii; let v = a[k]; if (v !== v) v = a[k] = ridgeHeightRawM015(L.x0 + ii * RIDGE_GRID, L.z0 + jj * RIDGE_GRID); return v };
+ const A = at(i, j + 1), B = at(i + 1, j + 1), C = at(i + 1, j), D = at(i, j);
  return tx + tz >= 1 ? A * (1 - tx) + B * (tx + tz - 1) + C * (1 - tz) : A * tz + C * tx + D * (1 - tx - tz);
 }
 function epActivate() {
  const E = EP_LAYOUT; if (E.on) return;
  // 1. the old ground, on groundY()'s own 4 m lattice (exact: groundY interpolates this lattice)
  const x0 = Math.floor(E.x0 / RIDGE_GRID) * RIDGE_GRID - 8, z0 = Math.floor(E.z0 / RIDGE_GRID) * RIDGE_GRID - 8;
- const nx = Math.ceil((E.x1 + 16 - x0) / RIDGE_GRID) + 1, nz = Math.ceil((E.z1 + 16 - z0) / RIDGE_GRID) + 1, a = new Float32Array(nx * nz);
- for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) a[j * nx + i] = ridgeVertexHeight(x0 + i * RIDGE_GRID, z0 + j * RIDGE_GRID);
+ //    (M049: filled as asked — the region now spans the forest too; with the switch off ridgeVertexHeight() is exactly
+ //    ridgeHeightRawM015() at a lattice vertex, so a vertex computed later is the same number)
+ const nx = Math.ceil((E.x1 + 16 - x0) / RIDGE_GRID) + 1, nz = Math.ceil((E.z1 + 16 - z0) / RIDGE_GRID) + 1, a = new Float32Array(nx * nz).fill(NaN);
  E.oldLattice = { x0, z0, nx, nz, a };
  // 2. the switch; the height cache starts again and reaches the new southern mountains
  E.on = true; epTables();
@@ -7580,10 +7611,40 @@ function epActivate() {
  for (const r of E.routes) { const t = { name: r.name, points: epSpline(r.points, 3.5).map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), width: r.width, mat: 'dirt', scenic: true, zone: 'plains', m047: true }; TRAILS.push(t); paintTrail(t) }
  for (const p of E.places) LOCATIONS.push({ ...p, y: groundY(p.x, p.z), category: 'plains' });
  // 5. low walls where no hills close the plains, and the stand-ins for the new places
- epWalls(); epPlaces();
+ epWalls(); epPlaces(); epForestTrees();
  console.log('M047 Eastern Plains layout', { ...S });
 }
 
+// (M049) the Wildwood's new southern land: forest trees as the M015 extension planted them along the valley (the same
+// card trees, trunk, collider, blob shadow and tree record as makeTree() in 19-zone-hooks-routes-remap.js; tagged
+// 'foliage-ep-forest-*'), with the same glades, about twice as dense as that pass (a 12 m column, one tree per ~12 m of
+// depth: the old band also has the R007-R015 woods); from the old band's southern edge (z 236; west of x 1375, z 178)
+// to 14 m inside the new edge. The graphics pass grows them like the plains' card trees.
+function epForestTrees() {
+ const E = EP_LAYOUT, rng = localRandom(490017); let n = 0;
+ const clear = (x, z, r) => terrainWalkableIgnoringGate(x, z) && ridgeGrade(x, z) < .48 && ![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => isStreet(x + a, z + b)) && freeNorthProp(x, z, r);
+ const tree = (x, z, size, kind) => {
+  const y = groundY(x, z), h = (kind === 'Cypress' ? 6.6 : 5.15) * size, a = rng() * TAU, tag = 'foliage-ep-forest-' + n, mat = kind === 'Cypress' ? 'gardenCanopyNorthPine' : kind === 'Yew' ? 'gardenCanopyForestYew47' : 'gardenCanopyForestOak47', bark = 'northBark', spread = (kind === 'Cypress' ? 3.0 : 4.6) * size;
+  const base = V(x, y - .06, z), fork = V(x + .12 * size, y + h * .45, z - .10 * size), top = V(x - .09 * size, y + h * .91, z + .10 * size);
+  organicTrunk(base, fork, .27 * size, .15 * size, 4401, bark); organicTrunk(fork, top, .15 * size, .037 * size, 4402, bark);
+  for (let k = 0; k < 3; k++) { const ang = a + k * TAU / 3, xx = x + Math.cos(ang) * size * .79, zz = z + Math.sin(ang) * size * .79; organicTrunk(fork, V(xx, y + h * .61, zz), .09 * size, .025 * size, 4403 + k, bark); gardenCard(xx, y + h * .72, zz, spread, h * .63, ang, .20 + k * .11, mat, .93 + k * .04, tag) }
+  for (let k = 0; k < 2; k++) gardenCard(x, y + h * .82, z, spread * .82, h * .49, a + k * Math.PI / 2, .25, mat, .96, tag);
+  for (let k = 0; k < 3; k++) { const ang = a + k * TAU / 3, rx = x + Math.cos(ang) * size * .67, rz = z + Math.sin(ang) * size * .67; organicTrunk(V(x, y + .16, z), V(rx, groundY(rx, rz) - .04, rz), .09 * size, .016 * size, 4421 + k, bark) }
+  solids.push({ x, z, w: .35 * size, d: .32 * size, angle: a }); ROYAL_GREENERY.push({ x, z, size, H: h, kind, tag, baseY: y }); shadows.push({ x, z, y, ground: true, rx: spread * .43, rz: spread * .27, alpha: .26 }); n++;
+ };
+ for (let x = EASTERN_LAYOUT.forestGate.x + 10; x < E.x1 - 10; x += 12) {
+  const top = x < 1375 ? 178 : 236, bottom = epSouth(x) - 14; if (bottom - top < 20) continue;      // (west of x 1375 the old band's open southern ground too)
+  const k = Math.round((bottom - top) / 12);
+  for (let i = 0; i < k; i++) {
+   const xx = x + (rng() - .5) * 9, z = top + (bottom - top) * (i + .25 + .5 * rng()) / k, sz = .74 + rng() * .66;
+   if (xx < EASTERN_LAYOUT.forestGate.x + 4 || !clear(xx, z, 2.25) || Math.sin(xx * .031 + z * .05) > .82 && rng() < .68) continue;
+   tree(xx, z, sz, i % 4 === 0 ? 'Cypress' : i % 5 === 0 ? 'Yew' : 'Oak');
+  }
+ }
+ E.stats.forestTrees = n;
+}
+// walkable as if the Wildwood's gate stood open (its land is closed until the story opens it)
+function terrainWalkableIgnoringGate(x, z) { const w = GATE_STATE.wood; GATE_STATE.wood = true; try { return terrainWalkable(x, z, .3) } finally { GATE_STATE.wood = w } }
 // a low dry-stone wall that follows the ground, in pieces of about 3 m (each with its own collision)
 function epWall(id, axis, fixed, lo, hi, gaps) {
  const S = EP_LAYOUT.stats, r = localRandom(470470 + Math.round(fixed * 7 + lo));
@@ -7720,6 +7781,8 @@ function epRenameZone() {
   for (const q of list) for (const k of ['name', 'short', 'label', 'title']) if (typeof q[k] === 'string' && q[k].includes('Royal Plains')) { q[k] = fix(q[k]); EP_LAYOUT.stats.renamed++ }
  // (M048) the map's region label in the middle of the bigger plains
  for (const q of WORLD_LAYOUT.regions) if (q.short === 'Eastern Plains' && EP_LAYOUT.on) { q.x = 560; q.z = 440 }
+ // (M049) and the Wildwood's in the middle of its deeper valley
+ for (const q of WORLD_LAYOUT.regions) if (q.short === 'Shattered Wildwood' && EP_LAYOUT.on) q.z = 290
 }
 // @DFZONE-BEGIN forest:woodland-landmarks
 const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:[],footprints:[]};
@@ -7985,7 +8048,7 @@ function keepActive(p=player()){return !!p&&(keepGallery(p.level)||keepGallery(p
 function zoneForPosition(p=player()){
  if(keepActive(p)||EAST_EXTENSION.ready&&p.x>=CASTLE_GROUNDS.moatEast&&p.x<=CASTLE_GROUNDS.east&&p.z>=CASTLE_GROUNDS.north&&p.z<=CASTLE_GROUNDS.south)return 'castle';
  if(p.x>=EASTERN_LAYOUT.forestGate.x-1e-6&&p.x<=WORLD.maxX&&p.z>=84&&p.z<=easternSouthEdge(p.x))return 'forest';
- if(p.x>122&&p.x<EASTERN_LAYOUT.forestGate.x-1e-6&&p.z>=8&&p.z<=easternSouthEdge(p.x)||p.x>78&&p.x<=122&&p.z>60&&p.z<=181.5)return 'plains';
+ if(p.x>122&&p.x<EASTERN_LAYOUT.forestGate.x-1e-6&&p.z>=8&&p.z<=easternSouthEdge(p.x)||p.x>78&&p.x<=122&&p.z>60&&p.z<=(EP_LAYOUT.on?easternSouthEdge(p.x):181.5))return 'plains';      // (M049: the strip below Haven's fields runs on south into the plains)
  return 'hub';
 }
 function keepLevel(p=player()){return keepActive(p)?getGallery(p.level||p.stair):null}
@@ -20634,7 +20697,7 @@ function runRuntimeZoneHooks(){
  function context(zone){
   const B=bounds[zone];
   const gallery=level=>{let g=KEEP.floors.find(q=>q.id===level);if(zone!=='castle'||!g)throw Error('Only the castle branch may add keep-floor geometry');return g};
-  const valleyEdge=zone==='plains'||zone==='forest'?(x=>zone==='plains'&&EP_LAYOUT.on&&x<=EASTERN_LAYOUT.forestGate.x?epSouthEdge(x):easternSouthEdge(x)):null;   // (M048: the plains place up their foothills)
+  const valleyEdge=zone==='plains'||zone==='forest'?(x=>EP_LAYOUT.on&&x>=EP_LAYOUT.x0&&x<=EP_LAYOUT.x1?epSouthEdge(x):easternSouthEdge(x)):null;   // (M048: the plains place up their foothills; M049: the forest too)
   const assertPoint=(x,z,level=null)=>{
    if(!Number.isFinite(x)||!Number.isFinite(z))throw Error(zone+' runtime point is not finite');
    let b=level?gallery(level):B;
@@ -20678,7 +20741,7 @@ function runRuntimeZoneHooks(){
    const oldSeed=seed,first=geometry.length;try{fn(context(zone));RUNTIME_ZONE_STATUS.hooks[zone]++;RUNTIME_ZONE_STATUS.faces+=geometry.length-first}finally{seed=oldSeed}
   }};
   run(false);
-  epActivate();bounds.plains.z1=EP_LAYOUT.plainsZ1;bounds.haven.z1=WORLD.maxZ;
+  epActivate();bounds.plains.z1=EP_LAYOUT.plainsZ1;bounds.haven.z1=WORLD.maxZ;bounds.forest.z1=EP_LAYOUT.forestZ1;
   run(true);
  }finally{GATE_STATE.wood=oldWood;GATE_STATE.castle=oldCastle}
  // Runtime castle additions must participate in both collision and navigation.
@@ -21441,7 +21504,7 @@ function followRoadJourney(kind){
 }
 
 let mapScope="world";
-function mapFocus(scope="world"){if(keepActive()){mapScope="keep";camera.planX=KEEP.x;camera.planZ=KEEP.z;camera.targetZoom=planFit();$("mapScope").textContent="Floor";return mapScope}mapScope=scope;let q=$("mapScope");if(q){q.textContent=scope==="world"?"Plains":scope==="plains"?"Wildwood":"World";q.setAttribute("aria-label","Focus map: "+q.textContent)}if(scope==="wildwood"){camera.planX=(EASTERN_LAYOUT.forestGate.x+CASTLE_GROUNDS.moatWest)/2;camera.planZ=133;camera.targetZoom=Math.max(96,(expandedX(357)-EASTERN_LAYOUT.forestGate.x+76)/(2*Math.max(camera.aspect,.10)));}else if(scope==="plains"){camera.planX=(122+EASTERN_LAYOUT.forestGate.x)/2;camera.planZ=EP_LAYOUT.on?(8+EP_LAYOUT.plainsZ1-30)/2:96;camera.targetZoom=Math.max(125,(EASTERN_LAYOUT.forestGate.x-122+36)/(2*Math.max(camera.aspect,.10)),EP_LAYOUT.on?(EP_LAYOUT.plainsZ1-30-8+40)/2:0);}else{let B=strategicBounds();camera.planX=(B.l+B.r)/2;camera.planZ=(B.n+B.s)/2;camera.targetZoom=planFit()}return mapScope}
+function mapFocus(scope="world"){if(keepActive()){mapScope="keep";camera.planX=KEEP.x;camera.planZ=KEEP.z;camera.targetZoom=planFit();$("mapScope").textContent="Floor";return mapScope}mapScope=scope;let q=$("mapScope");if(q){q.textContent=scope==="world"?"Plains":scope==="plains"?"Wildwood":"World";q.setAttribute("aria-label","Focus map: "+q.textContent)}if(scope==="wildwood"){camera.planX=(EASTERN_LAYOUT.forestGate.x+CASTLE_GROUNDS.moatWest)/2;camera.planZ=EP_LAYOUT.on?(84+EP_LAYOUT.forestZ1-30)/2:133;camera.targetZoom=Math.max(96,(expandedX(357)-EASTERN_LAYOUT.forestGate.x+76)/(2*Math.max(camera.aspect,.10)),EP_LAYOUT.on?(EP_LAYOUT.forestZ1-30-84+60)/2:0);}else if(scope==="plains"){camera.planX=(122+EASTERN_LAYOUT.forestGate.x)/2;camera.planZ=EP_LAYOUT.on?(8+EP_LAYOUT.plainsZ1-30)/2:96;camera.targetZoom=Math.max(125,(EASTERN_LAYOUT.forestGate.x-122+36)/(2*Math.max(camera.aspect,.10)),EP_LAYOUT.on?(EP_LAYOUT.plainsZ1-30-8+40)/2:0);}else{let B=strategicBounds();camera.planX=(B.l+B.r)/2;camera.planZ=(B.n+B.s)/2;camera.targetZoom=planFit()}return mapScope}
 function planFit(){if(keepActive())return Math.max(KEEP.d*.55,KEEP.w*.55/Math.max(camera.aspect,.1));let B=strategicBounds();return Math.max((B.s-B.n)*.5,(B.r-B.l)/(2*Math.max(camera.aspect,.10)))}
 function togglePlan(){if(!camera.plan){camera.normalYaw=camera.targetYaw;camera.normalZoom=camera.targetZoom;camera.plan=true;document.body?.classList.add('plan-view');$('caption').textContent='PLAN · tap to walk · drag to pan · +/− zoom · Places for routes';camera.targetPitch=Math.PI/2-.001;camera.targetYaw=0;mapFocus("world");$('plan').classList.add('active');$('plan').textContent='Play view';toast('Plan view — tap anywhere to walk')}else{camera.plan=false;document.body?.classList.remove('plan-view');$('caption').textContent='WASD / joystick · Q/E turn · M map · G places · tap to walk';camera.targetPitch=.76;camera.targetYaw=camera.normalYaw??.38;camera.targetZoom=camera.normalZoom??(W<H?12.0:13.4);$('plan').classList.remove('active');$('plan').textContent='Map';toast('Rotating play view')}}
 let leaderHeading=[0,0,1],leaderSpeed=0;
@@ -21843,6 +21906,7 @@ function strategicAtlas(){
  const lattice=(x,y)=>{let v=Math.imul(x+1024,374761393)+Math.imul(y+1024,668265263);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967295};
  const mapNoise=(x,y)=>{let i=Math.floor(x),j=Math.floor(y),u=smooth01(x-i),v=smooth01(y-j);return lerp(lerp(lattice(i,j),lattice(i+1,j),u),lerp(lattice(i,j+1),lattice(i+1,j+1),u),v)};
  for(let j=0;j<h;j++){let z=n+(j+.5)*sz;for(let i=0;i<w;i++)heights[j*w+i]=groundY(l+(i+.5)*sx,z)}
+ const limZ=new Float32Array(w);for(let i=0;i<w;i++)limZ[i]=typeof EP_LAYOUT!=='undefined'&&EP_LAYOUT.on?epLandMaxZ(l+(i+.5)*sx,true):s;
  for(let j=0;j<h;j++){
   let z=n+(j+.5)*sz,mz=clamp(Math.floor((z-LAND.minZ)/(LAND.maxZ-LAND.minZ)*LAND.N),0,LAND.N-1),offMask=z>LAND.maxZ;
   for(let i=0;i<w;i++){
@@ -21852,15 +21916,15 @@ function strategicAtlas(){
    let dx=(heights[j*w+Math.min(w-1,i+4)]-heights[j*w+Math.max(0,i-4)])/(8*sx),dz=(heights[Math.min(h-1,j+4)*w+i]-heights[Math.max(0,j-4)*w+i])/(8*sz),
        slope=Math.hypot(dx,dz),light=(.77+.54*dx-.42*dz)/Math.sqrt(1+dx*dx+dz*dz),
        relief=clamp(.61+.51*light,.53,1.29),rock=smooth01((ht-4.6+slope*1.9)/18),f=forestDensity(x,z)*(1-smooth01((ht-4)/14)),
-       field=smooth01((x-76)/30)*smooth01((plainsEastLimit(z)-x)/14)*smooth01((z-48)/30)*smooth01((typeof EP_LAYOUT!=='undefined'&&EP_LAYOUT.on&&x>=EP_LAYOUT.x0&&x<=EP_LAYOUT.x1&&z>150?epSouth(x)+4-z:184-widenedSourceZ(x,z))/18)*(1-smooth01((ht-3)/8)),
+       field=smooth01((x-76)/30)*smooth01((plainsEastLimit(z)-x)/14)*smooth01((z-48)/30)*smooth01((typeof EP_LAYOUT!=='undefined'&&EP_LAYOUT.on&&x>=EP_LAYOUT.x0&&x<=EASTERN_LAYOUT.forestGate.x&&z>150?epSouth(x)+4-z:184-widenedSourceZ(x,z))/18)*(1-smooth01((ht-3)/8)),
        rough=.94+.07*mapNoise(x*.16,z*.16)+.033*mapNoise(x*.61+120,z*.61+120),
        cr=[141,139,125],woods=[45,75,48],meadow=[133,143,87];
    // 6m contour ink only on slopes, avoiding hard stripes across settlement floors.
    let spacing=field>.52&&ht<5?1.5:6,level=Math.abs(ht/spacing-Math.round(ht/spacing))*spacing,contour=(ht>.7&&slope>.08)?(1-smooth01(level/Math.max(.19,slope*.50)))*(spacing===6?.16:.11):0;
    // Soft cartographic vignette around the continuous landscape, instead of square zone cutouts.
-   // (M048) south of the land mask the map shows the Eastern Plains' land only; beyond it (south of the Wildwood and the
-   // castle, where the world has no ground) it fades out
-   let edge=Math.min(x-l,r-x,z-n,s-z,z>LAND.maxZ&&EP_LAYOUT.on?Math.max(Math.min(x-64,EP_LAYOUT.x1-x),LAND.maxZ+20-z):1e9),fade=smooth01((edge+4+4*Math.sin(x*.048+z*.061))/24);
+   // (M048) south of the land mask the map shows only the land the world has there (the Eastern Plains, the Wildwood's
+   // south, Haven's closed land: epLandMaxZ, M049); beyond it it fades out
+   let edge=Math.min(x-l,r-x,z-n,s-z,z>LAND.maxZ&&EP_LAYOUT.on?limZ[i]-z-6:1e9),fade=smooth01((edge+4+4*Math.sin(x*.048+z*.061))/24);
    for(let v=0;v<3;v++){let base=aw*colors[0][v]+rw*colors[1][v]+gw*colors[2][v]+bw*colors[3][v];base=lerp(base,meadow[v],field*aw*.65);base=lerp(base,woods[v],f*aw*.77);let high=lerp(base,cr[v]+ht*.42,rock);d[b+v]=clamp(lerp(bg[v],high*relief*rough*(1-contour),fade),0,255)}
    d[b+3]=255
   }
