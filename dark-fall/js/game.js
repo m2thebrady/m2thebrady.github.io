@@ -3157,8 +3157,9 @@ function terrainWalkable(x,z,r=.30){
  // North of the East Gate, the mountain shoulder and city wall prevent a bypass.
  if(z+r>126&&x-r<78||z+r>easternSouthEdge(x)||x+r>128&&z-r<8)return false;
  if(x+r>plainsEastLimit(z)&&z-r> -4&&(!GATE_STATE.wood||z-r<84||x+r>(GATE_STATE.castle?WORLD.maxX:EAST_RELOCATED?expandedX(357):357)))return false;
- if(x>120&&z>RIDGE_START&&groundY(x,z)>7.5)return false;
+ if(x>120&&z>RIDGE_START&&groundY(x,z)>7.5&&!(EP_LAYOUT&&EP_LAYOUT.on&&epActiveAt(x,z)&&epBeyond(x,z)< -40))return false;   // (M050: deep inside the Eastern Plains the downs may rise past 7.5 m)
  if(z<-176&&passDistance(x,z)+r>passWidth(z)+5.2+30*(1-smooth01((-z-176)/15)))return false;
+ if(EP_LAYOUT&&EP_LAYOUT.on&&epGeoDeep(x,z,r))return false;          // (M050) not into Wildmere's deep water
  return ridgeGrade(x,z)<.68
 }
 function terrainVertex(x,z){return V(x,groundY(x,z)-.027,z)}
@@ -7323,7 +7324,7 @@ function dressLongRoad(){
 // reshaped (z > 150): its valley, road, glades and north slopes keep their M015 ground.
 // `var` (not const): easternSouthEdge() and the terrain call this before this file's own lines have run.
 var EP_LAYOUT = {
- on: false, x0: 60, x1: 2191, westX: -144, z0: -140, z1: 1040, foot: 35, worldMaxZ: 930, landMaxZ: 1008, plainsZ1: 920, forestZ1: 530,
+ on: false, x0: 60, x1: 2199, westX: -144, z0: -140, z1: 1040, foot: 35, worldMaxZ: 930, landMaxZ: 1008, plainsZ1: 920, forestZ1: 530,
  // the walk edges (where the foothills reach 7.5 m), west to east; Catmull-Rom through these points
  north: [[60, 8], [122, 8], [240, 8], [330, 8], [420, 14], [520, 30], [640, 50], [760, 68], [880, 82], [1000, 92], [1100, 98], [1150, 100], [1216, 90]],
  // (M047's south edge: [60,302] [160,308] [240,314] [300,318] [420,330] [560,332] [700,322] [820,305] [940,282] [1040,258]
@@ -7331,7 +7332,7 @@ var EP_LAYOUT = {
  // (M048's: [60,302] [110,306] [128,360] [145,460] [170,580] [210,690] [270,780] [350,845] [450,878] [560,888] [650,876]
  //  [740,830] [820,755] [900,655] [970,548] [1030,435] [1075,332] [1110,262] [1150,236] [1216,246]; M049: no south-west
  //  range, the plains open to the forest, the forest's own south edge from the Wildwood gate to the moat)
- south: [[60, 860], [150, 874], [250, 884], [350, 888], [450, 890], [560, 888], [650, 878], [740, 852], [820, 812], [900, 752], [980, 676], [1050, 600], [1110, 540], [1160, 506], [1230, 496], [1350, 494], [1500, 496], [1650, 493], [1800, 495], [1950, 490], [2040, 478], [2100, 450], [2140, 405], [2165, 350], [2180, 300], [2191, 268]],
+ south: [[60, 860], [150, 874], [250, 884], [350, 888], [450, 890], [560, 888], [650, 878], [740, 852], [820, 812], [900, 752], [980, 676], [1050, 600], [1110, 540], [1160, 506], [1230, 496], [1350, 494], [1500, 496], [1650, 493], [1800, 495], [1950, 490], [2040, 478], [2100, 450], [2140, 405], [2165, 350], [2180, 300], [2191, 268], [2199, 260]],
  downs: { x: 540, z: 640 },
  // finished sections keep their ground exactly (x0, z0, x1, z1): the East Gate slice, the road east, the road south and
  // the crossroads, the bend, Silverreed Mere (its water is a flat surface)
@@ -7443,7 +7444,7 @@ function epRegionWeight(x, z) {
  // (M049) under the Wildwood only the southern part (z > 160): its valley, road and north slopes keep their ground; west
  // of x 60 only south of Haven's land (z > 340, where nothing stood: Haven's closed land runs on south flat)
  const forest = x <= 1196 ? 1 : Math.max(smooth01((1216 - x) / 20), smooth01((z - 160) / 30));
- return smooth01((x - (z > 340 ? E.westX : E.x0)) / 6) * smooth01((E.x1 - x) / 20) * smooth01((z - E.z0) / 30) * smooth01((E.z1 - z) / 6) * (x >= 120 ? 1 : smooth01((z - 165) / 12)) * (1 - shoulder) * forest;
+ return smooth01((x - (z > 340 ? E.westX : E.x0)) / 6) * smooth01((E.x1 - x) / 5) * smooth01((z - E.z0) / 30) * smooth01((E.z1 - z) / 6) * (x >= 120 ? 1 : smooth01((z - 165) / 12)) * (1 - shoulder) * forest;
 }
 function epStreamDistance(x, z) {
  const s = epTables().stream; let best = 1e9;
@@ -7511,7 +7512,7 @@ function epHeight(x, z, old) {
  // a finished section keeps its low ground exactly; old mountain ground at its edges (the rock shoulder by the bend)
  // goes down to the new ground instead of standing on as a hump
  const target = k > 0 ? d + (Math.min(old, Math.max(d, 3)) - d) * k : d;
- return old + (target - old) * w;
+ return epGeoHeight(x, z, old + (target - old) * w);           // (M050: the downs, the rivers, Wildmere ... 16c)
 }
 // terrain tiles: 8 m cells only out in the mountains, 4 m wherever the party can walk or see the foothills up close
 function epActiveAt(x, z) { return epInRegion(x, z) && epRegionWeight(x, z) > .02 }
@@ -7544,6 +7545,7 @@ function epActivate() {
  // the land mask keeps its bounds (its texels stay where they were in every zone); the terrain tiles of the layout
  // region run on past it to landMaxZ (buildLand), the far southern mountains (rock, or the mask's edge: grass)
  WORLD.maxZ = Math.max(WORLD.maxZ, E.worldMaxZ);
+ epGeoPrepare();                                                 // (M050) the rivers' levels and the bridges, before the ground is asked
  LAND.tiles.clear(); LAND.cachePixels = 0; LAND.preview = null;
  ZONE_FOUNDATION.outdoorWorld.maxZ = WORLD.maxZ;
  // 3. what stands on the ground moves with it; decor of the old mountain slopes goes
@@ -7611,7 +7613,7 @@ function epActivate() {
  for (const r of E.routes) { const t = { name: r.name, points: epSpline(r.points, 3.5).map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), width: r.width, mat: 'dirt', scenic: true, zone: 'plains', m047: true }; TRAILS.push(t); paintTrail(t) }
  for (const p of E.places) LOCATIONS.push({ ...p, y: groundY(p.x, p.z), category: 'plains' });
  // 5. low walls where no hills close the plains, and the stand-ins for the new places
- epWalls(); epPlaces(); epForestTrees();
+ epWalls(); epPlaces(); epGeoBuild(); epForestTrees();
  console.log('M047 Eastern Plains layout', { ...S });
 }
 
@@ -7622,16 +7624,8 @@ function epActivate() {
 // to 14 m inside the new edge. The graphics pass grows them like the plains' card trees.
 function epForestTrees() {
  const E = EP_LAYOUT, rng = localRandom(490017); let n = 0;
- const clear = (x, z, r) => terrainWalkableIgnoringGate(x, z) && ridgeGrade(x, z) < .48 && ![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => isStreet(x + a, z + b)) && freeNorthProp(x, z, r);
- const tree = (x, z, size, kind) => {
-  const y = groundY(x, z), h = (kind === 'Cypress' ? 6.6 : 5.15) * size, a = rng() * TAU, tag = 'foliage-ep-forest-' + n, mat = kind === 'Cypress' ? 'gardenCanopyNorthPine' : kind === 'Yew' ? 'gardenCanopyForestYew47' : 'gardenCanopyForestOak47', bark = 'northBark', spread = (kind === 'Cypress' ? 3.0 : 4.6) * size;
-  const base = V(x, y - .06, z), fork = V(x + .12 * size, y + h * .45, z - .10 * size), top = V(x - .09 * size, y + h * .91, z + .10 * size);
-  organicTrunk(base, fork, .27 * size, .15 * size, 4401, bark); organicTrunk(fork, top, .15 * size, .037 * size, 4402, bark);
-  for (let k = 0; k < 3; k++) { const ang = a + k * TAU / 3, xx = x + Math.cos(ang) * size * .79, zz = z + Math.sin(ang) * size * .79; organicTrunk(fork, V(xx, y + h * .61, zz), .09 * size, .025 * size, 4403 + k, bark); gardenCard(xx, y + h * .72, zz, spread, h * .63, ang, .20 + k * .11, mat, .93 + k * .04, tag) }
-  for (let k = 0; k < 2; k++) gardenCard(x, y + h * .82, z, spread * .82, h * .49, a + k * Math.PI / 2, .25, mat, .96, tag);
-  for (let k = 0; k < 3; k++) { const ang = a + k * TAU / 3, rx = x + Math.cos(ang) * size * .67, rz = z + Math.sin(ang) * size * .67; organicTrunk(V(x, y + .16, z), V(rx, groundY(rx, rz) - .04, rz), .09 * size, .016 * size, 4421 + k, bark) }
-  solids.push({ x, z, w: .35 * size, d: .32 * size, angle: a }); ROYAL_GREENERY.push({ x, z, size, H: h, kind, tag, baseY: y }); shadows.push({ x, z, y, ground: true, rx: spread * .43, rz: spread * .27, alpha: .26 }); n++;
- };
+ const clear = (x, z, r) => terrainWalkableIgnoringGate(x, z) && ridgeGrade(x, z) < .48 && ![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => isStreet(x + a, z + b)) && freeNorthProp(x, z, r) && !epGeoBlocks(x, z, 1.5);
+ const tree = (x, z, size, kind) => { epCardTree(rng, x, z, size, kind, 'foliage-ep-forest-' + n); n++ };
  for (let x = EASTERN_LAYOUT.forestGate.x + 10; x < E.x1 - 10; x += 12) {
   const top = x < 1375 ? 178 : 236, bottom = epSouth(x) - 14; if (bottom - top < 20) continue;      // (west of x 1375 the old band's open southern ground too)
   const k = Math.round((bottom - top) / 12);
@@ -7642,6 +7636,16 @@ function epForestTrees() {
   }
  }
  E.stats.forestTrees = n;
+}
+// (M050) one M015-style card tree (the extension's makeTree(); also the Elder Oak and Oakhanger Wood)
+function epCardTree(rng, x, z, size, kind, tag) {
+  const y = groundY(x, z), h = (kind === 'Cypress' ? 6.6 : 5.15) * size, a = rng() * TAU, mat = kind === 'Cypress' ? 'gardenCanopyNorthPine' : kind === 'Yew' ? 'gardenCanopyForestYew47' : 'gardenCanopyForestOak47', bark = 'northBark', spread = (kind === 'Cypress' ? 3.0 : 4.6) * size;
+  const base = V(x, y - .06, z), fork = V(x + .12 * size, y + h * .45, z - .10 * size), top = V(x - .09 * size, y + h * .91, z + .10 * size);
+  organicTrunk(base, fork, .27 * size, .15 * size, 4401, bark); organicTrunk(fork, top, .15 * size, .037 * size, 4402, bark);
+  for (let k = 0; k < 3; k++) { const ang = a + k * TAU / 3, xx = x + Math.cos(ang) * size * .79, zz = z + Math.sin(ang) * size * .79; organicTrunk(fork, V(xx, y + h * .61, zz), .09 * size, .025 * size, 4403 + k, bark); gardenCard(xx, y + h * .72, zz, spread, h * .63, ang, .20 + k * .11, mat, .93 + k * .04, tag) }
+  for (let k = 0; k < 2; k++) gardenCard(x, y + h * .82, z, spread * .82, h * .49, a + k * Math.PI / 2, .25, mat, .96, tag);
+  for (let k = 0; k < 3; k++) { const ang = a + k * TAU / 3, rx = x + Math.cos(ang) * size * .67, rz = z + Math.sin(ang) * size * .67; organicTrunk(V(x, y + .16, z), V(rx, groundY(rx, rz) - .04, rz), .09 * size, .016 * size, 4421 + k, bark) }
+  solids.push({ x, z, w: .35 * size, d: .32 * size, angle: a }); ROYAL_GREENERY.push({ x, z, size, H: h, kind, tag, baseY: y }); shadows.push({ x, z, y, ground: true, rx: spread * .43, rz: spread * .27, alpha: .26 });
 }
 // walkable as if the Wildwood's gate stood open (its land is closed until the story opens it)
 function terrainWalkableIgnoringGate(x, z) { const w = GATE_STATE.wood; GATE_STATE.wood = true; try { return terrainWalkable(x, z, .3) } finally { GATE_STATE.wood = w } }
@@ -7675,7 +7679,7 @@ function epWalls() {
  }
  geometry = keepGeo;
  for (let i = solids.length - 1; i >= 0; i--) { const q = solids[i]; if (!q.campaignGate && !q.roadClosure && Math.abs(q.x - gate.x) < 1.2 && q.z > 103 && q.z < 159) solids.splice(i, 1) }
- epWall('wildwood-frontier', 'x', gate.x, epNorth(gate.x) - 6, epSouth(gate.x) + 6, [{ u: gate.z, w: 8.9 }]);
+ epWall('wildwood-frontier', 'x', gate.x, epNorth(gate.x) - 6, epSouth(gate.x) + 6, [{ u: gate.z, w: 8.9 }, { u: epGeoRiverZAt('wend', gate.x), w: 7.2 }]);   // (M050: the water gate's gap for the Wend)
  // the south-west border with Haven's closed southern land (the M015 wall stops at z 181.5)
  epWall('south-meadow-edge-south', 'x', 78, 181.5, E.south[0][1] + 8, []);
 }
@@ -7783,6 +7787,430 @@ function epRenameZone() {
  for (const q of WORLD_LAYOUT.regions) if (q.short === 'Eastern Plains' && EP_LAYOUT.on) { q.x = 560; q.z = 440 }
  // (M049) and the Wildwood's in the middle of its deeper valley
  for (const q of WORLD_LAYOUT.regions) if (q.short === 'Shattered Wildwood' && EP_LAYOUT.on) q.z = 290
+}
+// M050 — paths and geography for the new south (Mark, Dec 8: "before we do the graphics start mapping out some interesting
+// paths for these areas and geography ... you could put a lake in the forest"). The proposal Mark answered
+// (docs/maps/proposal-south-M050.jpg): every path drawn, one river linking the two areas, the lake large as drawn.
+//
+//   Water   The River Wend rises at Wendhead under the southern mountains, winds between Barrow Down and Long Down past
+//           Wendford (a ford) and Kingsbridge, goes under the frontier wall at a water gate and fills Wildmere, the
+//           Wildwood's lake (~340 x 130 m, Chapel Isle in it, stepping stones from the north shore). Ravenfall drops into
+//           it from the southern cliffs; the Gloam runs out of it east and into the castle moat's south end.
+//   Ground  Two downs (long low ridges, ~4 m), the Nine Barrows on Barrow Down, Greystone Quarry cut into the south-west
+//           hills, the Southern Pass (a notch in the southern mountains, closed). Rivers run in valleys carved to a level
+//           that only ever falls downstream (EP_GEO.profile); bridges keep the ground across (the M015 moat bridge's way).
+//   Paths   The Drovers' Road, the Barrow Way, the Wend Path, Oakhanger Lane, the Quarry Track (plains); the Mere Path, the
+//           Lakeshore Loop, the Charcoal Road, the Gloam Path (Wildwood). Each end snaps onto the trail it meets. (The
+//           Charcoal Road leaves the forest road east of the Wildwood entry stand: M018's scatter there avoids roads.) South of
+//           the land mask (z > LAND.maxZ) a path is drawn as a dirt ribbon lying on the ground (the mask cannot carry it).
+//   Places  Wendhead, Wendford (a hamlet), the Nine Barrows, Kingsbridge, the Shepherd's Hut, Wendwatch (a ruined tower by
+//           the water gate), Greystone Quarry, the Southern Pass, Chapel Isle, Ravenfall, Charcoal Hollow, the Elder Oak,
+//           Oakhanger Wood — stand-ins of the M015 kit (the graphics pass builds them properly).
+// All of it is drawn from epActivate() (16b) after the switch; the ground through epGeoHeight(), called by epHeight().
+var EP_GEO = {
+ lakeLevel: .35,
+ lake: { x: 1640, z: 380, rx: 172, rz: 66 },
+ isle: { x: 1676, z: 372, r: 22 },
+ causeway: [[1684, 304], [1683, 322], [1681, 340], [1679, 356]],
+ rivers: {
+  wend: { w: 3.0, pts: [[255, 862], [285, 820], [325, 775], [380, 735], [440, 705], [470, 692], [520, 684], [580, 676], [650, 670], [720, 662], [760, 646], [810, 630], [860, 606], [910, 576], [955, 546], [1000, 516], [1050, 488], [1100, 462], [1150, 442], [1200, 437], [1280, 430], [1350, 418], [1420, 402], [1478, 390], [1500, 388]] },
+  gloam: { w: 2.2, pts: [[1790, 384], [1830, 380], [1870, 378], [1940, 362], [2010, 342], [2075, 320], [2125, 302], [2165, 284], [2186, 270], [2200, 264]], from: 'lake' },
+  raven: { w: 1.4, pts: [[1728, 512], [1724, 496], [1716, 476], [1708, 458], [1702, 446], [1697, 434], [1692, 424]], falls: true }
+ },
+ downs: [{ name: 'Barrow Down', crest: [[360, 612], [440, 600], [520, 590], [600, 580], [680, 562], [740, 542]], h: 4.2, w: 40 },
+         { name: 'Long Down', crest: [[560, 782], [640, 772], [720, 754], [800, 722], [860, 684]], h: 3.6, w: 36 }],
+ barrows: [[512, 592, 7, 1.8], [528, 584, 8.5, 2.3], [546, 590, 6.5, 1.6], [563, 579, 9, 2.4], [580, 586, 7, 1.7], [596, 576, 8, 2.1], [612, 582, 6, 1.4], [628, 570, 7.5, 1.9], [646, 574, 6.5, 1.5]],
+ quarry: { x: 176, z: 858, r: 20, floor: 1.0 },
+ pass: { x: 520, w: 24 },
+ hollow: { x: 1300, z: 342, r: 17 },
+ elderOak: { x: 1960, z: 428 },
+ oakhanger: [[850, 395], [905, 372], [965, 385], [985, 430], [960, 478], [905, 492], [860, 470], [838, 430]],
+ routes: [
+  { id: 'drove', name: 'The Drovers’ Road', width: 4.0, pts: [[349, 290], [352, 320], [362, 370], [380, 430], [405, 490], [430, 545], [448, 600], [462, 650], [470, 692], [482, 740], [500, 800], [513, 850], [520, 876]], snap: [true, false], ford: true },
+  { id: 'quarry', name: 'The Quarry Track', width: 3.4, pts: [[354, 318], [320, 350], [280, 400], [245, 460], [215, 530], [195, 600], [182, 670], [176, 730], [176, 790], [176, 838]], snap: [true, false] },
+  { id: 'barrow', name: 'The Barrow Way', width: 2.8, pts: [[652, 292], [648, 330], [640, 390], [624, 450], [604, 512], [590, 548], [568, 566], [530, 572], [490, 582], [452, 596]], snap: [true, true] },
+  { id: 'wend', name: 'The Wend Path', width: 2.8, pts: [[474, 678], [520, 671], [580, 663], [650, 657], [720, 649], [752, 632], [800, 616], [850, 594], [900, 564], [945, 534], [990, 504], [1040, 476], [1080, 452], [1104, 438]], snap: [true, false] },
+  { id: 'oak', name: 'Oakhanger Lane', width: 3.2, snapR: 80, pts: [[1032, 236], [1006, 280], [978, 330], [946, 380], [912, 428], [876, 472], [840, 522], [804, 575], [774, 622], [762, 646], [770, 680], [786, 704]], snap: [true, false] },
+  { id: 'loop', name: 'The Lakeshore Loop', width: 2.6, loop: true },
+  { id: 'mere', name: 'The Mere Path', width: 2.8, pts: [[1652, 223], [1650, 250], [1646, 270], [1642, 288]], snap: [true, true] },
+  { id: 'charcoal', name: 'The Charcoal Road', width: 3.2, pts: [[1240, 142], [1236, 178], [1222, 220], [1222, 262], [1250, 306], [1300, 336], [1352, 362], [1400, 374], [1436, 372]], snap: [true, true] },
+  { id: 'gloam', name: 'The Gloam Path', width: 2.6, pts: [[1838, 360], [1880, 360], [1950, 344], [2020, 324], [2078, 304], [2124, 288], [2156, 272], [2172, 252], [2174, 222], [2170, 190], [2164, 162], [2162, 146]], snap: [true, true] }
+ ],
+ places: [
+  { id: 'eastern-plains-wendhead', name: 'Eastern Plains · Wendhead', short: 'Wendhead', x: 258, z: 856 },
+  { id: 'eastern-plains-wendford', name: 'Eastern Plains · Wendford', short: 'Wendford', x: 472, z: 680 },
+  { id: 'eastern-plains-nine-barrows', name: 'Eastern Plains · The Nine Barrows', short: 'The Nine Barrows', x: 570, z: 586 },
+  { id: 'eastern-plains-kingsbridge', name: 'Eastern Plains · Kingsbridge', short: 'Kingsbridge', x: 762, z: 646 },
+  { id: 'eastern-plains-shepherds-hut', name: 'Eastern Plains · The Shepherd’s Hut', short: 'The Shepherd’s Hut', x: 792, z: 712 },
+  { id: 'eastern-plains-wendwatch', name: 'Eastern Plains · Wendwatch', short: 'Wendwatch', x: 1108, z: 428 },
+  { id: 'eastern-plains-greystone-quarry', name: 'Eastern Plains · Greystone Quarry', short: 'Greystone Quarry', x: 176, z: 846 },
+  { id: 'eastern-plains-southern-pass', name: 'Eastern Plains · The Southern Pass (closed)', short: 'The Southern Pass', x: 520, z: 872 },
+  { id: 'eastern-plains-oakhanger-wood', name: 'Eastern Plains · Oakhanger Wood', short: 'Oakhanger Wood', x: 912, z: 432 },
+  { id: 'wildwood-wildmere', name: 'Shattered Wildwood · Wildmere', short: 'Wildmere', x: 1600, z: 296 },
+  { id: 'wildwood-chapel-isle', name: 'Shattered Wildwood · Chapel Isle', short: 'Chapel Isle', x: 1676, z: 372 },
+  { id: 'wildwood-ravenfall', name: 'Shattered Wildwood · Ravenfall', short: 'Ravenfall', x: 1708, z: 470 },
+  { id: 'wildwood-charcoal-hollow', name: 'Shattered Wildwood · Charcoal Hollow', short: 'Charcoal Hollow', x: 1300, z: 342 },
+  { id: 'wildwood-elder-oak', name: 'Shattered Wildwood · The Elder Oak', short: 'The Elder Oak', x: 1960, z: 436 }
+ ],
+ noCarve: false, ready: false, stats: {}
+};
+
+// --- shapes ----------------------------------------------------------------------------------------------------------
+function epGeoSpline(pts, step, closed = false) {
+ const P = closed ? [pts[pts.length - 1], ...pts, pts[0], pts[1]] : [pts[0], ...pts, pts[pts.length - 1]], out = [];
+ for (let i = 1; i < P.length - 2; i++) {
+  const p0 = P[i - 1], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2], n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+  for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3))) }
+ }
+ if (!closed) out.push(pts[pts.length - 1].slice());
+ return out;
+}
+// a polyline with a coarse cell index: nearest point, distance, the index along it
+function epGeoLine(pts) {
+ const L = { pts, cells: new Map(), C: 24 };
+ for (let i = 1; i < pts.length; i++) {
+  const a = pts[i - 1], b = pts[i];
+  for (let cx = Math.floor((Math.min(a[0], b[0]) - 40) / L.C); cx <= Math.floor((Math.max(a[0], b[0]) + 40) / L.C); cx++)
+   for (let cz = Math.floor((Math.min(a[1], b[1]) - 40) / L.C); cz <= Math.floor((Math.max(a[1], b[1]) + 40) / L.C); cz++) { const k = cx * 65536 + cz; let s = L.cells.get(k); if (!s) L.cells.set(k, s = []); s.push(i) }
+ }
+ return L;
+}
+function epGeoNear(L, x, z) {               // { d, i, t } (t: 0..1 along segment i-1 -> i); d = Infinity beyond 40 m
+ const s = L.cells.get(Math.floor(x / L.C) * 65536 + Math.floor(z / L.C)); let best = { d: Infinity, i: 0, t: 0 };
+ if (!s) return best;
+ for (const i of s) {
+  const a = L.pts[i - 1], b = L.pts[i], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0, d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+  if (d < best.d) best = { d, i, t };
+ }
+ return best;
+}
+function epLakeR(a) { return 1 + .13 * Math.sin(3 * a + 1.0) + .08 * Math.sin(5 * a + .3) + .05 * Math.sin(8 * a + 2.0) }
+// the lake's normalized radius: 1 on the outline (the water's polygon), < 1 inside
+function epLakeS(x, z) { const L = EP_GEO.lake, u = (x - L.x) / L.rx, v = (z - L.z) / L.rz; return Math.hypot(u, v) / epLakeR(Math.atan2(v, u)) }
+function epLakeOutline(scale = 1, n = 96) { const L = EP_GEO.lake, out = []; for (let k = 0; k < n; k++) { const a = k / n * TAU, r = epLakeR(a) * scale; out.push([L.x + L.rx * r * Math.cos(a), L.z + L.rz * r * Math.sin(a)]) } return out }
+
+// --- the ground ------------------------------------------------------------------------------------------------------
+function epGeoInit() {
+ const G = EP_GEO; if (G.lines) return G;
+ G.lines = {};
+ for (const [k, R] of Object.entries(G.rivers)) { R.line = epGeoLine(epGeoSpline(R.pts, 3)); G.lines[k] = R.line }
+ for (const D of G.downs) D.line = epGeoLine(epGeoSpline(D.crest, 4));
+ G.isleLine = null;
+ G.causewayLine = epGeoLine(epGeoSpline(G.causeway, 2));
+ G.crossings = [];                          // filled when the paths are laid (epGeoBuild): strips where a river is not carved
+ return G;
+}
+// bridges (and fords) across a river: { x, z, tx, tz (the path's direction), half (along the river), ford }
+function epGeoCrossing(x, z) {
+ for (const c of EP_GEO.crossings) {
+  const dx = x - c.x, dz = z - c.z, along = dx * c.tx + dz * c.tz, across = -dx * c.tz + dz * c.tx;
+  if (Math.abs(across) < c.half && Math.abs(along) < c.len) return c;
+ }
+ return null;
+}
+// the river's water level along it: never rising downstream, .45 m under the ground it runs through (.3 for the falls).
+// The Wend fixes Wildmere's level: it reaches the lake's shore at the level the plains let it keep (the lake 5 cm under
+// it), then runs level into the lake; the Gloam leaves at the lake's level and falls toward the moat (not below -.62).
+function epGeoProfile(R, key) {
+ const G = EP_GEO, P = R.line.pts, B = new Float32Array(P.length);
+ G.noCarve = true;
+ try {
+  const want = i => { const [x, z] = P[i]; return epHeight(x, z, ridgeHeightRawM015(x, z)) - (R.falls ? .3 : .45) };
+  if (key === 'wend') {
+   G.noLake = true; let k = P.length;
+   for (let i = 0; i < P.length; i++) { if (epLakeS(P[i][0], P[i][1]) < 1.6) { k = i; break } B[i] = i ? Math.min(B[i - 1] - .002, want(i)) : want(i) }
+   G.noLake = false;
+   G.lakeLevel = Math.min(.35, (k ? B[k - 1] : .4) - .05);
+   for (let i = k; i < P.length; i++) B[i] = Math.max(G.lakeLevel, Math.min(i ? B[i - 1] : G.lakeLevel, want(i)));
+  } else if (key === 'gloam') {
+   for (let i = 0; i < P.length; i++) B[i] = i ? Math.max(Math.min(B[i - 1] - .001, want(i)), -.62) : G.lakeLevel - .02;
+  } else for (let i = 0; i < P.length; i++) B[i] = i ? Math.min(B[i - 1], want(i)) : want(i);
+ } finally { G.noCarve = false; G.noLake = false }
+ return B;
+}
+function epGeoLevel(R, n) { const B = R.B, i = n.i, t = n.t; return B[i - 1] + (B[i] - B[i - 1]) * t }
+// the finished ground at (x, z) from the layout's ground h (16b epHeight calls this inside the layout region)
+function epGeoHeight(x, z, h) {
+ const G = epGeoInit();
+ // the downs: long low ridges across the crest lines; the barrows on Barrow Down
+ for (const D of G.downs) { const n = epGeoNear(D.line, x, z); if (n.d < D.w * 1.6) { const e = Math.min(n.i === 1 ? n.t : 1, n.i === D.line.pts.length - 1 ? 1 - n.t : 1); h += D.h * Math.exp(-(n.d * n.d) / (2 * (D.w * .45) ** 2)) * smooth01((n.i - 1 + n.t) / 6) * smooth01((D.line.pts.length - 1 - (n.i - 1 + n.t)) / 6) } }
+ if (x > 480 && x < 680 && z > 545 && z < 620) for (const [bx, bz, r, bh] of G.barrows) { const d = Math.hypot(x - bx, z - bz); if (d < r) h += bh * (1 - smooth01(d / r)) }
+ // the Southern Pass: a notch in the mountains south of the Drovers' Road's end
+ if (z > 820 && Math.abs(x - G.pass.x) < G.pass.w * 2) { const k = (1 - smooth01((Math.abs(x - G.pass.x) - G.pass.w * .35) / G.pass.w)) * smooth01((z - 850) / 30); h = h - (h - Math.min(h, 3 + (z - 880) * .12)) * k }
+ // Greystone Quarry: a pit with a flat floor cut into the south-west foothills
+ { const Q = G.quarry, d = Math.hypot((x - Q.x) / 1.4, z - Q.z); if (d < Q.r * 1.3) { const k = 1 - smooth01((d - Q.r * .75) / (Q.r * .45)); h = h + (Math.min(h, Q.floor) - h) * k } }
+ // Wildmere: shore flattened toward the lake level, the bed down to ~2.6 m; Chapel Isle; the stepping-stone ridge
+ const Lw = G.lakeLevel, s = epLakeS(x, z);
+ if (s < 1.6 && !G.noLake) {
+  const shore = Lw + .22 + 1.2 * Math.max(0, s - 1);
+  if (s >= 1) h = shore + (h - shore) * smooth01((s - 1) / .6);
+  else {
+   h = Lw + .22 - 2.6 * smooth01((1 - s) / .45);
+   const I = G.isle, di = Math.hypot(x - I.x, (z - I.z) * 1.35);
+   if (di < I.r) h = Math.max(h, Lw - .3 + 1.6 * smooth01((I.r - di) / (.6 * I.r)));
+   const c = epGeoNear(G.causewayLine, x, z); if (c.d < 2.4) h = Math.max(h, Lw - .14 + .02 * (1 - c.d / 2.4));
+  }
+ }
+ // the rivers, carved to their levels (not across a bridge; a ford only shallow)
+ if (!G.noCarve && G.ready) for (const R of Object.values(G.rivers)) {
+  const n = epGeoNear(R.line, x, z); if (n.d > 16) continue;
+  const c = epGeoCrossing(x, z); if (c && !c.ford) continue;
+  const lvl = epGeoLevel(R, n), bed = lvl - (c ? .22 : R.falls ? .3 : .5), k = smooth01((n.d - R.w * .7) / (R.falls ? 4 : 9));
+  h = Math.min(h, bed + (h - bed) * k);
+ }
+ return h;
+}
+// walking: not into Wildmere's deep water (the stepping stones and the isle are fine; the rivers are waded)
+function epGeoDeep(x, z, r = 0) {
+ const G = EP_GEO; if (!G.ready) return false;
+ const s = epLakeS(x, z); if (s > .95) return false;
+ const I = G.isle; if (Math.hypot(x - I.x, (z - I.z) * 1.35) < I.r * .82) return false;
+ if (epGeoNear(G.causewayLine, x, z).d < 1.6) return false;
+ return s < .93 - r * .004;
+}
+function epGeoRiverZAt(key, x) { const P = EP_GEO.rivers[key].line.pts; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) } return null }
+// the loop round Wildmere: the outline pushed out to s ~1.3 (on the flattened shore, clear of the water)
+function epGeoLoopPts() { const L = EP_GEO.lake; return epLakeOutline(1, 36).map(([x, z]) => [L.x + (x - L.x) * 1.14, L.z + (z - L.z) * 1.36]) }
+
+// Called right after the switch (16b epActivate), before anything asks for the ground: each river's level, the places
+// where a path crosses a river (a bridge keeps the ground; the Drovers' Road fords the Wend)
+function epGeoPrepare() {
+ const G = epGeoInit();
+ for (const k of ['wend', 'gloam', 'raven']) G.rivers[k].B = epGeoProfile(G.rivers[k], k);
+ const segX = (a, b, c, d) => { const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null; const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + r[0] * t, a[1] + r[1] * t] : null };
+ for (const r of G.routes) {
+  r.line = r.loop ? epGeoSpline(epGeoLoopPts(), 3.5, true).concat([]) : epGeoSpline(r.pts, 3.5);
+  if (r.loop) r.line.push(r.line[0].slice());
+  for (const [k, R] of Object.entries(G.rivers)) {
+   const P = R.line.pts;
+   for (let i = 1; i < r.line.length; i++) for (let j = 1; j < P.length; j++) {
+    const p = segX(r.line[i - 1], r.line[i], P[j - 1], P[j]); if (!p || G.crossings.some(c => c.route === r.id && c.river === k && Math.hypot(c.x - p[0], c.z - p[1]) < 12)) continue;
+    const dx = r.line[i][0] - r.line[i - 1][0], dz = r.line[i][1] - r.line[i - 1][1], l = Math.hypot(dx, dz) || 1;
+    G.crossings.push({ x: p[0], z: p[1], tx: dx / l, tz: dz / l, half: r.width / 2 + 1.6, len: R.w * .7 + 6.5, ford: !!r.ford, route: r.id, river: k, wood: !/^(oak|wend)$/.test(r.id) });
+   }
+  }
+ }
+ G.ready = true;
+ G.stats.crossings = G.crossings.map(c => c.route + '/' + c.river + (c.ford ? ' ford' : ''));
+}
+
+// --- what is built -----------------------------------------------------------------------------------------------------
+// water as ribbons along a river (y = its level), the lake as one flat sheet
+function epGeoWaterArt() {
+ if (worldTexture.m050LakeWater) return;
+ const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'), im = g.createImageData(256, 256), r = localRandom(500050);
+ for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+  const u = x / 256 * TAU, v = y / 256 * TAU, soft = .5 + .3 * Math.sin(u + 1.5 * Math.sin(v)) * Math.sin(v + .7) + .2 * Math.sin(u - v * 2 + 1.3), k = Math.max(0, soft - .5) / .5 * .12, i = (y * 256 + x) * 4;
+  const deep = [40, 58, 57], sky = [118, 134, 128];
+  for (let j = 0; j < 3; j++) im.data[i + j] = Math.round(deep[j] * (1 - k) + sky[j] * k + (r() - .5) * 3);
+  im.data[i + 3] = 255;
+ }
+ g.putImageData(im, 0, 0);
+ for (let n = 0; n < 70; n++) { const x = r() * 256, y = r() * 256, l = 5 + r() * 20; g.globalAlpha = .05 + r() * .08; g.strokeStyle = n % 3 ? '#a3b5ac' : '#26393a'; g.lineWidth = .6 + r() * .8; for (const o of [0, -256]) { g.beginPath(); g.moveTo(x + o, y); g.lineTo(x + o + l, y + (r() - .5)); g.stroke() } }
+ g.globalAlpha = 1; worldTexture.m050LakeWater = cv; palette.m050LakeWater = '#3a514e';
+}
+function epGeoWater() {
+ const G = EP_GEO, n = geometry.length; epGeoWaterArt();
+ for (const [k, R] of Object.entries(G.rivers)) {
+  const P = R.line.pts;
+  for (let i = 1; i < P.length; i++) {
+   const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < .01) continue;
+   if (epLakeS(a[0], a[1]) < .9 && epLakeS(b[0], b[1]) < .9) continue;           // under the lake's own sheet
+   const w = R.w / 2 * (k === 'wend' ? .7 + .3 * smooth01((a[0] - 255) / 120) : 1), nx = -dz / l * w, nz = dx / l * w, ya = R.B[i - 1], yb = R.B[i];
+   quad(V(a[0] + nx, ya, a[1] + nz), V(b[0] + nx, yb, b[1] + nz), V(b[0] - nx, yb, b[1] - nz), V(a[0] - nx, ya, a[1] - nz), 'm047BrookWater', l / 8, 1, 1.0, true);
+  }
+ }
+ const O = epLakeOutline(1, 120), L = G.lake, y = G.lakeLevel, U = p => [p[0] / 40, p[1] / 40];
+ for (let i = 0; i < O.length; i++) { const a = O[i], b = O[(i + 1) % O.length]; tri(V(L.x, y, L.z), V(b[0], y, b[1]), V(a[0], y, a[1]), 'm050LakeWater', [U([L.x, L.z]), U(b), U(a)], 1.0, true) }
+ for (let i = n; i < geometry.length; i++) { geometry[i].roofId = 'm050-water'; geometry[i].m047Water = true }
+ // Wendhead: a spring under the mountains (a small pool and a ring of stones)
+ { const [x, z] = G.rivers.wend.pts[0], wy = G.rivers.wend.B[0], r = localRandom(500101);
+  for (let k = 0; k < 14; k++) { const a = k * TAU / 14, xx = x + Math.cos(a) * 3.3, zz = z + Math.sin(a) * 2.6; tri(V(x, wy, z), V(x + Math.cos(a + TAU / 14) * 3.3, wy, z + Math.sin(a + TAU / 14) * 2.6), V(xx, wy, zz), 'm047BrookWater', [[.5, .5], [1, 0], [0, 1]], 1, true) }
+  for (let k = 0; k < 8; k++) { const a = k * TAU / 8 + r() * .3, xx = x + Math.cos(a) * 4.0, zz = z + Math.sin(a) * 3.3; box(xx, groundY(xx, zz) - .15, zz, .7 + r() * .6, .35 + r() * .4, .6 + r() * .5, 'ridgeRock', .85 + r() * .15, r() * TAU) } }
+}
+// a dirt ribbon lying on the ground (south of the land mask a path cannot be baked into it)
+function epGeoDrape(line, width) {
+ const n0 = geometry.length, h = width / 2, lift = .06;
+ for (let i = 1; i < line.length; i++) {
+  const a = line[i - 1], b = line[i]; if (Math.max(a[1], b[1]) < LAND.maxZ - 3) continue;
+  const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < .01) continue;
+  const parts = Math.ceil(l / 1.8), nx = -dz / l * h, nz = dx / l * h;
+  for (let k = 0; k < parts; k++) {
+   const p = [a[0] + dx * k / parts, a[1] + dz * k / parts], q = [a[0] + dx * (k + 1) / parts, a[1] + dz * (k + 1) / parts], Y = (x, z) => groundY(x, z) + lift;
+   quad(V(p[0] + nx, Y(p[0] + nx, p[1] + nz), p[1] + nz), V(q[0] + nx, Y(q[0] + nx, q[1] + nz), q[1] + nz), V(q[0] - nx, Y(q[0] - nx, q[1] - nz), q[1] - nz), V(p[0] - nx, Y(p[0] - nx, p[1] - nz), p[1] - nz), 'dirt', l / parts / 3, width / 3, 1);
+  }
+ }
+ for (let i = n0; i < geometry.length; i++) geometry[i].m050Path = true;
+}
+// a tree record and everything that is it: its cards (its tag), its untagged bark near its foot, collider, blob shadow
+function epGeoClearTrees(list) {
+ if (!list.length) return 0;
+ const tags = new Set(list.map(q => q.tag).filter(Boolean));
+ geometry = geometry.filter(t => {
+  if (t.roofId && tags.has(t.roofId)) return false;
+  if (t.roofId || !/Bark/.test(t.mat)) return true;
+  const x = (t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3, z = (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3;
+  return !list.some(q => Math.hypot(x - q.x, z - q.z) < 1.25 * (q.size || 1) + .35);
+ });
+ for (const q of list) {
+  for (let i = solids.length - 1; i >= 0; i--) { const s = solids[i]; if (!s.dfAsset && Math.abs(s.x - q.x) < .3 && Math.abs(s.z - q.z) < .3) solids.splice(i, 1) }
+  for (let i = shadows.length - 1; i >= 0; i--) { const s = shadows[i]; if (Math.abs(s.x - q.x) < .4 && Math.abs(s.z - q.z) < .4) shadows.splice(i, 1) }
+  const i = ROYAL_GREENERY.indexOf(q); if (i >= 0) ROYAL_GREENERY.splice(i, 1);
+ }
+ return list.length;
+}
+// the paths: snapped to the trail each end meets (on its own side of the frontier wall), laid into TRAILS and painted,
+// draped south of the mask, old trees on their way taken out
+function epGeoRoutes() {
+ const G = EP_GEO, gx = EASTERN_LAYOUT.forestGate.x, segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0; return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) };
+ const dist = (P, x, z) => { let d = Infinity; for (let i = 1; i < P.length; i++) { if (Math.abs(P[i][0] - x) > 40 && Math.abs(P[i - 1][0] - x) > 40) continue; d = Math.min(d, segD(x, z, P[i - 1], P[i])) } return d };
+ const snap = (p, forest, own, R = 30) => { let best = null, bd = R; for (const t of TRAILS) { if (t === own) continue; for (const q of t.points) { if (forest ? q[0] < gx + 3 : q[0] > gx - 3) continue; const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q } } } return best ? [best[0], best[1]] : p };
+ const clear = [], report = [];
+ for (const r of G.routes) {
+  const forest = r.loop || (r.pts[0][0] > gx);
+  let line = r.line.map(p => p.slice());
+  if (!r.loop) {
+   if (r.snap[0]) { const s = snap(line[0], forest, null, r.snapR || 30); if (r.snapR && s !== line[0] && Math.hypot(s[0] - line[0][0], s[1] - line[0][1]) > 6) line.unshift(s); else line[0] = s }
+   if (r.snap[1]) { const s = snap(line[line.length - 1], forest, null); line[line.length - 1] = s }
+  }
+  line = line.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]);
+  const t = { name: r.name, points: line, width: r.width, mat: 'dirt', scenic: true, zone: forest ? 'forest' : 'plains', m050: true };
+  TRAILS.push(t); paintTrail(t); epGeoDrape(line, r.width); r.trail = t;
+  for (const q of ROYAL_GREENERY) if (Number.isFinite(q.x) && dist(line, q.x, q.z) < r.width / 2 + 1.6) clear.push(q);
+ }
+ G.stats.treesCleared = epGeoClearTrees([...new Set(clear)]);
+ G.dist = dist;
+}
+// anything that blocks a new path (reported, to be moved by hand): colliders within the path's width
+function epGeoCheckPaths() {
+ const G = EP_GEO, report = [];
+ for (const r of G.routes) { const line = r.trail.points;
+  for (const s of solids) if (!s.dfAsset && !s.campaignGate && G.dist(line, s.x, s.z) < r.width / 2 + Math.min(Math.max(s.w, s.d), 4) * .6) report.push(r.id + ' ' + s.x.toFixed(1) + ',' + s.z.toFixed(1) + ' ' + s.w.toFixed(2) + 'x' + s.d.toFixed(2)) }
+ G.stats.pathObstacles = report;
+}
+// bridges where a path crosses a river (the ground runs on across; stone faces and parapets, or a wooden footbridge's),
+// stepping stones at the ford
+function epGeoBridges() {
+ const G = EP_GEO, r = localRandom(500202);
+ for (const c of G.crossings) {
+  const R = G.rivers[c.river], n = epGeoNear(R.line, c.x, c.z), lvl = epGeoLevel(R, n), a = Math.atan2(-c.tz, c.tx), deck = groundY(c.x, c.z), first = geometry.length;
+  if (c.ford) {
+   for (let k = -3; k <= 3; k++) { const x = c.x + c.tx * k * 1.15 + (r() - .5) * .3, z = c.z + c.tz * k * 1.15 + (r() - .5) * .3; box(x, lvl - .22, z, .8 + r() * .3, .32, .65 + r() * .25, 'ridgeRock', .9 + r() * .1, r() * TAU) }
+   continue;
+  }
+  // the river's direction here, for the faces across it
+  const P = R.line.pts, i = n.i, rx = P[i][0] - P[i - 1][0], rz = P[i][1] - P[i - 1][1], rl = Math.hypot(rx, rz) || 1, ux = rx / rl, uz = rz / rl;
+  const along = 2 * (R.w * .7 + 2.6), side = c.half - .35, mat = c.wood ? 'darkwood' : 'royalStone';
+  for (const s of [-1, 1]) {        // parapets / rails along the path, both sides
+   const px = c.x - c.tz * side * s, pz = c.z + c.tx * side * s;
+   if (c.wood) { for (let k = -2; k <= 2; k++) { const x = px + c.tx * k * along / 5, z = pz + c.tz * k * along / 5; box(x, groundY(x, z) - .1, z, .16, 1.15, .16, mat, .9) } box(px, deck + .85, pz, along, .12, .14, mat, .95, a) }
+   else box(px, deck - .1, pz, along, 1.0, .5, mat, .9 + r() * .06, a, true);
+   if (c.wood) solids.push({ x: px, z: pz, w: along / 2, d: .2, angle: a });
+  }
+  for (const s of [-1, 1]) {        // the faces over the water, up- and downstream
+   const fx = c.x + ux * c.half * s * .98, fz = c.z + uz * c.half * s * .98;
+   box(fx, lvl - .55, fz, along * .82, deck - lvl + .5, .5, mat, c.wood ? .8 : .86, Math.atan2(-c.tz, c.tx));
+   if (!c.wood) box(fx + ux * s * .05, lvl - .1, fz + uz * s * .05, 2.4, Math.max(.4, deck - lvl - .1), .5, 'iron', .35, Math.atan2(-c.tz, c.tx));   // the arch's dark
+  }
+  for (let k = first; k < geometry.length; k++) geometry[k].roofId = 'm050-bridge-' + c.route + '-' + c.river;
+ }
+ // the water gate in the frontier wall: two piers, a lintel, iron bars; nobody passes
+ { const gx = EASTERN_LAYOUT.forestGate.x, gz = epGeoRiverZAt('wend', gx), n = epGeoNear(G.rivers.wend.line, gx, gz), lvl = epGeoLevel(G.rivers.wend, n), top = Math.max(groundY(gx, gz - 4.6), groundY(gx, gz + 4.6)) + 1.4, first = geometry.length;
+  for (const s of [-1, 1]) box(gx, lvl - .6, gz + s * 4.2, 1.3, top - lvl + .6, 1.3, 'royalStone', .9, 0, true);
+  box(gx, top - .1, gz, 1.0, .7, 9.7, 'royalStone', .86);
+  for (let k = -3; k <= 3; k++) box(gx, lvl - .5, gz + k * .95, .12, top - lvl + .4, .12, 'iron', .8);
+  box(gx, lvl + .9, gz, .14, .12, 7.0, 'iron', .8);
+  solids.push({ x: gx, z: gz, w: .3, d: 3.7, angle: 0 });
+  for (let k = first; k < geometry.length; k++) geometry[k].roofId = 'm050-water-gate';
+  G.stats.waterGate = [gx, Math.round(gz * 10) / 10]; }
+}
+
+// the places: stand-ins in the M015 kit (the graphics pass builds them properly)
+function epGeoPlaces() {
+ const G = EP_GEO, r = localRandom(500303), tag = (id, first) => { for (let k = first; k < geometry.length; k++) geometry[k].roofId = id };
+ const Y = (x, z) => groundY(x, z);
+ // Wendford: three cottages by the ford
+ for (const [x, z, w, d] of [[446, 667, 6.2, 4.6], [497, 660, 5.4, 4.2], [452, 723, 6.6, 4.8]]) {
+  const first = geometry.length, y = Math.min(Y(x - w / 2, z - d / 2), Y(x + w / 2, z - d / 2), Y(x - w / 2, z + d / 2), Y(x + w / 2, z + d / 2)) - .15;
+  box(x, y, z, w, 2.9, d, 'plaster', .92 + r() * .06, 0, true); roof(x, z, w, d, y + 2.9, 1.9, 'roof');
+  box(x - w * .2, y + .1, z + d / 2 + .04, 1.0, 1.9, .1, 'darkwood', .9); box(x + w * .25, y + 1.3, z + d / 2 + .04, .8, .7, .1, 'iron', .6);
+  tag('m050-wendford-' + Math.round(x), first);
+ }
+ // the Nine Barrows: a short row of standing stones on the crest beside them
+ { const first = geometry.length; for (const [x, z] of [[521, 603], [528, 605], [535, 606]]) box(x, Y(x, z) - .3, z, .7, 1.8 + r() * .8, .5, 'royalStone', .82 + r() * .1, r() * .6 - .3, true); tag('m050-barrow-stones', first) }
+ // the Shepherd's Hut on Long Down and its fold
+ { const first = geometry.length, x = 793, z = 713, y = Y(x, z) - .15; box(x, y, z, 4.0, 2.3, 3.4, 'royalStone', .88, 0, true); roof(x, z, 4.0, 3.4, y + 2.3, 1.4, 'roof');
+  const fx = 806, fz = 721; for (let k = 0; k < 12; k++) { if (k === 7) continue; const a = k * TAU / 12, xx = fx + Math.cos(a) * 6.5, zz = fz + Math.sin(a) * 5.5; box(xx, Y(xx, zz) - .2, zz, 3.3, 1.0, .6, 'royalStone', .85 + r() * .1, -a - Math.PI / 2, true) }
+  tag('m050-shepherds-hut', first) }
+ // Wendwatch: the stump of a round tower over the water gate
+ { const first = geometry.length, x = 1108, z = 428, y = Y(x, z) - .3; cylinder(x, y, z, 2.5, 2.2, 'royalStone', 14, 2.4, .86); cylinder(x, y + 2.2, z, 2.4, 1.6, 'royalStone', 14, 2.3, .8);
+  for (let k = 0; k < 7; k++) { const a = k * TAU / 7 + .4, h = .3 + r() * 1.8; box(x + Math.cos(a) * 2.15, y + 3.8, z + Math.sin(a) * 2.15, .95, h, .65, 'royalStone', .8 + r() * .1, -a) }
+  for (let k = 0; k < 5; k++) { const a = 3.6 + k * .4, d = 4 + r() * 3, xx = x + Math.cos(a) * d, zz = z + Math.sin(a) * d; box(xx, Y(xx, zz) - .1, zz, .9, .5, .6, 'royalStone', .82, r() * TAU) }
+  solids.push({ x, z, w: 2.6, d: 2.6, angle: 0 }); tag('m050-wendwatch', first) }
+ // Greystone Quarry: cut blocks on the floor, a pile, a timber crane
+ { const first = geometry.length, Q = G.quarry;
+  for (let k = 0; k < 7; k++) { const x = Q.x - 9 + r() * 18, z = Q.z - 3 + r() * 10; box(x, Y(x, z) - .05, z, 1.2 + r() * .8, .7 + r() * .4, .9 + r() * .5, 'royalStone', .86 + r() * .1, r() * .4, true) }
+  for (let k = 0; k < 4; k++) box(Q.x + 7, Y(Q.x + 7, Q.z - 2) - .05 + k * .7, Q.z - 2, 2.4 - k * .4, .7, 1.4, 'royalStone', .9);
+  const cx = Q.x - 6, cz = Q.z - 6, cy = Y(cx, cz); beam(V(cx, cy, cz), V(cx, cy + 5.5, cz), .3, .3, 'darkwood', .9); beam(V(cx, cy + 5.2, cz), V(cx + 5, cy + 4.4, cz + 1), .22, .22, 'darkwood', .9); beam(V(cx, cy, cz + 2.5), V(cx, cy + 4.2, cz + .2), .2, .2, 'darkwood', .85);
+  solids.push({ x: cx, z: cz, w: .35, d: .35, angle: 0 }); tag('m050-quarry', first) }
+ // the Southern Pass: a barricade of felled trunks and rocks across the notch (closed for now)
+ { const first = geometry.length, x = G.pass.x, z = 880;
+  for (const [dx, dy, a] of [[0, .35, .08], [.4, .9, -.06], [-.3, 1.4, .12]]) { const y = Y(x, z) + dy; beam(V(x - 6, y, z + a * 6), V(x + 6, y, z - a * 6), .55, .5, 'darkwood', .85) }
+  for (let k = 0; k < 6; k++) { const xx = x - 8 + r() * 16, zz = z + 1 + r() * 3; box(xx, Y(xx, zz) - .2, zz, 1.0 + r(), .7 + r() * .6, .9 + r() * .6, 'ridgeRock', .85, r() * TAU) }
+  solids.push({ x, z, w: 7, d: .8, angle: 0 }); tag('m050-southern-pass', first) }
+ // Chapel Isle: the drowned chapel's ruin, stepping stones from the north shore
+ { const first = geometry.length, I = G.isle, x = I.x + 1, z = I.z, y = Y(x, z) - .3;
+  for (const [dx, dz, w, d, h] of [[-3.6, 0, .7, 9.2, 3.4], [3.6, 0, .7, 9.2, 2.2], [0, 4.4, 7.9, .7, 4.4], [-2.4, -4.4, 3.1, .7, 1.6], [2.6, -4.4, 2.7, .7, 2.6]]) box(x + dx, y, z + dz, w, h, d, 'royalStone', .78 + r() * .1, 0, true);
+  for (let k = 0; k < 6; k++) { const xx = x - 4 + r() * 8, zz = z - 8 + r() * 4; box(xx, Y(xx, zz) - .1, zz, .9, .45, .6, 'royalStone', .78, r() * TAU) }
+  const C = G.causewayLine.pts, lw = G.lakeLevel;
+  for (let k = 0; k < C.length; k += 1) { const [cx, cz] = C[k]; if (k % 1 === 0 && epLakeS(cx, cz) < .97) box(cx + (r() - .5) * .3, lw - .2, cz, 1.0 + r() * .3, .34, .8 + r() * .2, 'ridgeRock', .9, r() * .5) }
+  tag('m050-chapel-isle', first) }
+ // Ravenfall: rocks either side of the falls
+ { const first = geometry.length, P = G.rivers.raven.line.pts;
+  for (let k = 0; k < P.length; k += 3) for (const s of [-1, 1]) { const [x, z] = P[k], xx = x + s * (1.6 + r()), zz = z + (r() - .5); box(xx, Y(xx, zz) - .3, zz, 1.0 + r() * .9, .8 + r() * .9, .9 + r() * .6, 'ridgeRock', .85 + r() * .1, r() * TAU) }
+  tag('m050-ravenfall', first) }
+ // Charcoal Hollow: three charcoal stacks, a log pile, a lean-to
+ { const first = geometry.length, H = G.hollow;
+  for (const [dx, dz] of [[-8, 10], [4, -14], [12, 14]]) { const x = H.x + dx, z = H.z + dz; cylinder(x, Y(x, z) - .1, z, 2.3, 1.3, 'dirt', 10, .5, .55); solids.push({ x, z, w: 1.8, d: 1.8, angle: 0 }) }
+  for (let k = 0; k < 5; k++) { const x = H.x + 18, z = H.z - 8 + k * .5, y = Y(x, z) + .25 + (k % 2) * .4; beam(V(x - 2, y, z), V(x + 2, y, z), .35, .35, 'darkwood', .8) }
+  { const x = H.x - 10, z = H.z - 16, y = Y(x, z); beam(V(x - 1.5, y, z - 1.5), V(x - 1.5, y + 2.2, z), .14, .14, 'darkwood'); beam(V(x + 1.5, y, z - 1.5), V(x + 1.5, y + 2.2, z), .14, .14, 'darkwood'); box(x, y + 1.0, z - .7, 3.3, .1, 2.6, 'roof', .85, 0) }
+  tag('m050-charcoal-hollow', first) }
+ // the Elder Oak
+ epCardTree(r, G.elderOak.x, G.elderOak.z, 2.7, 'Oak', 'foliage-ep-elder-oak');
+ // Oakhanger Wood: oaks out on the plains
+ { const poly = G.oakhanger, inside = (x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > z) !== (poly[j][1] > z) && x < (poly[j][0] - poly[i][0]) * (z - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c; return c };
+  let n = 0; for (let x = 840; x < 990; x += 10) for (let z = 374; z < 494; z += 10) { const xx = x + (r() - .5) * 7, zz = z + (r() - .5) * 7; if (!inside(xx, zz) || epGeoBlocks(xx, zz, 2.5) || !freeNorthProp(xx, zz, 2.2)) continue; epCardTree(r, xx, zz, .9 + r() * .55, r() < .2 ? 'Yew' : 'Oak', 'foliage-ep-oakhanger-' + n++) }
+  G.stats.oakhanger = n }
+ for (const p of G.places) LOCATIONS.push({ ...p, y: groundY(p.x, p.z), category: p.id.startsWith('wildwood') ? 'woodland-expansion' : 'plains' });
+}
+// where nothing grows: water, near the rivers, on the paths, the clearings
+function epGeoBlocks(x, z, r = 0) {
+ const G = EP_GEO; if (!G.ready) return false;
+ if (epLakeS(x, z) < 1.22 + r * .01) return true;
+ for (const R of Object.values(G.rivers)) if (epGeoNear(R.line, x, z).d < R.w * .7 + 5 + r) return true;
+ for (const q of G.routes) if (q.trail) { const P = q.trail.points; for (let i = 1; i < P.length; i++) { if (Math.abs(P[i][0] - x) > 30 && Math.abs(P[i - 1][0] - x) > 30) continue; const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0; if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < q.width / 2 + 2 + r) return true } }
+ if (Math.hypot(x - G.hollow.x, z - G.hollow.z) < G.hollow.r + r) return true;
+ if (Math.hypot(x - G.elderOak.x, z - G.elderOak.z) < 13 + r) return true;
+ if (Math.hypot(x - 1108, z - 428) < 9 + r || Math.hypot(x - G.quarry.x, z - G.quarry.z) < 28 + r) return true;
+ return false;
+}
+function epGeoBuild() {
+ const G = EP_GEO;
+ epGeoWater(); epGeoRoutes(); epGeoBridges(); epGeoPlaces(); epGeoCheckPaths();
+ console.log('M050 geography', { crossings: G.stats.crossings.length, treesCleared: G.stats.treesCleared, oakhanger: G.stats.oakhanger, obstacles: G.stats.pathObstacles.length });
+ if (G.stats.pathObstacles.length) console.log('M050 path obstacles', G.stats.pathObstacles.join(' | '));
+}
+// the world map: the water
+function epGeoDrawAtlas(g) {
+ const G = EP_GEO; if (typeof EP_LAYOUT === 'undefined' || !EP_LAYOUT.on || !G.ready) return;
+ g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+ const line = (P, w, col) => { g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.strokeStyle = col; g.lineWidth = w; g.stroke() };
+ for (const R of Object.values(G.rivers)) { line(R.line.pts, R.w + 1.6, '#24434c'); line(R.line.pts, R.w, '#4d8aa0') }
+ const st = epTables().stream; line(st, 2.6, '#24434c'); line(st, 1.6, '#4d8aa0');
+ const P = EP_LAYOUT.pond; g.beginPath(); g.ellipse(P.x, P.z, P.r, P.r, 0, 0, TAU); g.fillStyle = '#3f7a90'; g.fill();
+ const O = epLakeOutline(1, 120); g.beginPath(); O.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = '#3a6f86'; g.fill(); g.strokeStyle = '#9cc4cf'; g.lineWidth = 1.2; g.stroke();
+ const I = G.isle; g.beginPath(); g.ellipse(I.x, I.z, I.r * .85, I.r * .85 / 1.35, 0, 0, TAU); g.fillStyle = '#5d7a4c'; g.fill();
+ g.restore();
 }
 // @DFZONE-BEGIN forest:woodland-landmarks
 const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:[],footprints:[]};
@@ -21934,6 +22362,7 @@ function strategicAtlas(){
  g.lineCap='round';g.lineJoin='round';
  const C=CASTLE_GROUNDS;g.fillStyle='#315d61';g.fillRect(C.moatWest,C.north,16,C.depth);g.fillStyle='#b5a38c';g.fillRect(C.moatWest,C.bridgeZ-C.bridgeHalf,16,C.bridgeHalf*2);
  g.strokeStyle='#c6b79a';g.lineWidth=1;g.strokeRect(C.west,C.north,C.width,C.depth);
+ if(typeof epGeoDrawAtlas==='function')epGeoDrawAtlas(g);      // (M050) the Eastern Plains' and the Wildwood's water
  // Shaded tracery follows the actual world roads, including winding forest approaches.
  for(let t of TRAILS){
   if(!t.points.length)continue;g.beginPath();t.points.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));
