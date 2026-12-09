@@ -8254,7 +8254,7 @@ function epGeoDrawAtlas(g) {
 //   Views    EP_XP.vistas: stand still at one and the camera eases down low and wide toward the view (game/15-vistas.js).
 // Drawn from epGeoBuild() (16c); the ground through epXpHeight(), called by epGeoHeight().
 var EP_XP = {
- noShape: false, ready: false, stats: {},
+ noShape: false, ready: false, stats: {}, torRocks: {},
  // --- the ways (pushed into EP_GEO.routes: crossings, painting and tree clearing as M050's paths) ---------------------
  // kind: foot (a footpath), crest (a crest walk / stair), trace (a deer trail, sheep track or faint way: broken, not on
  // the map), plank (a boardwalk; the ground under it raised to the deck), stones (stepping stones over a river)
@@ -8449,9 +8449,23 @@ function epXpArt() {
  if (worldTexture.m051Chalk) return;
  const paint = (key, col, draw) => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); draw(g); worldTexture[key] = cv; palette[key] = col };
  const r = localRandom(510051);
- paint('m051Chalk', '#dcdccd', g => {
-  g.fillStyle = '#d9d8c6'; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 900; i++) { const x = r() * 128, y = r() * 128, v = r(); g.fillStyle = v < .12 ? 'rgba(96,112,70,.55)' : v < .3 ? 'rgba(150,146,124,.45)' : 'rgba(244,242,230,.5)'; g.fillRect(x, y, 1 + r() * 3, 1 + r() * 2) }
+  paint('m051Chalk', '#dcdccd', g => {
+  // (M056) a cut chalk line, scoured and kept: the texture spans the line's width (v), so its top and bottom rows are
+  // the two edges. Chalk rubble and flints in the middle, fresh-scoured patches, a shadow under the turf lip, and the
+  // turf itself creeping over both edges in tufts (never straight).
+  g.fillStyle = '#d8d6c3'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 26; i++) { const x = r() * 128, y = 22 + r() * 84, w = 8 + r() * 22; g.fillStyle = r() < .5 ? 'rgba(246,244,233,.55)' : 'rgba(196,192,172,.4)'; g.beginPath(); g.ellipse(x, y, w, w * (.3 + r() * .3), r() * 3, 0, TAU); g.fill() }
+  for (let i = 0; i < 1400; i++) { const x = r() * 128, y = 14 + r() * 100, v = r(); g.fillStyle = v < .06 ? 'rgba(70,78,92,.7)' : v < .2 ? 'rgba(150,145,122,.5)' : v < .28 ? 'rgba(120,128,90,.35)' : 'rgba(250,249,240,.55)'; g.fillRect(x, y, v < .06 ? 1.5 + r() * 2 : 1 + r() * 2.2, v < .06 ? 1 + r() * 1.5 : 1 + r() * 1.6) }
+  for (const top of [true, false]) {
+   let edge = 9 + r() * 4;
+   for (let x = 0; x < 128; x += 2) {
+    edge = Math.max(5, Math.min(17, edge + (r() - .5) * 3.4));
+    const hh = edge + (r() < .2 ? r() * 6 : 0);
+    g.fillStyle = 'rgba(78,74,56,.35)'; g.fillRect(x, top ? hh : 128 - hh - 3, 2, 3);                            // the shadow under the lip
+    g.fillStyle = r() < .5 ? '#5d7034' : '#6b7c3a'; g.fillRect(x, top ? 0 : 128 - hh, 2, hh);                    // the turf
+    if (r() < .35) { g.fillStyle = 'rgba(122,140,70,.9)'; const t = 2 + r() * 6; g.fillRect(x + r(), top ? hh - 1 : 128 - hh - t + 1, 1, t) }   // tufts over the edge
+   }
+  }
  });
  paint('m051Bone', '#cfc6ad', g => {
   g.fillStyle = '#cbc1a6'; g.fillRect(0, 0, 128, 128);
@@ -8472,7 +8486,7 @@ function epXpRibbon(pts, width, mat, lift = .05, tint = 1, keep = null) {
    if (keep && !keep(i, k)) continue;
    const w = keep ? h * (.55 + .45 * Math.abs(Math.sin(i * 7.1 + k * 3.3))) : h;
    const p = [a[0] + dx * k / parts, a[1] + dz * k / parts], q = [a[0] + dx * (k + 1) / parts, a[1] + dz * (k + 1) / parts], Y = (x, z) => groundY(x, z) + lift;
-   quad(V(p[0] + nx * w, Y(p[0] + nx * w, p[1] + nz * w), p[1] + nz * w), V(q[0] + nx * w, Y(q[0] + nx * w, q[1] + nz * w), q[1] + nz * w), V(q[0] - nx * w, Y(q[0] - nx * w, q[1] - nz * w), q[1] - nz * w), V(p[0] - nx * w, Y(p[0] - nx * w, p[1] - nz * w), p[1] - nz * w), mat, l / parts / 3, width / 3, tint);
+   quad(V(p[0] + nx * w, Y(p[0] + nx * w, p[1] + nz * w), p[1] + nz * w), V(q[0] + nx * w, Y(q[0] + nx * w, q[1] + nz * w), q[1] + nz * w), V(q[0] - nx * w, Y(q[0] - nx * w, q[1] - nz * w), q[1] - nz * w), V(p[0] - nx * w, Y(p[0] - nx * w, p[1] - nz * w), p[1] - nz * w), mat, l / parts / 3, mat === 'm051Chalk' ? 1 : width / 3, tint);   // (M056) chalk: the texture spans the line's width (turf at both edges)
   }
  }
 }
@@ -8665,16 +8679,16 @@ function epXpAqueduct() {
  for (let s = 4; s <= total - 2; s += step) {
   const [x, z, a] = at(s), g = groundY(x, z), river = epGeoNear(EP_GEO.rivers.wend.line, x, z).d < 4.5;
   const ok = !river && !onTrail(x, z), broken = r() < .12;
-  piers.push({ s, x, z, a, g, ok, broken, top: broken ? g + 2 + r() * 2.5 : deckY(s) });
+  piers.push({ s, x, z, a, g, ok, broken, top: broken ? g + 2 + r() * 2.5 : deckY(s), deck: deckY(s) });
   if (!ok) continue;
   const top = piers[piers.length - 1].top, yaw = -a;
   box(x, g - .4, z, 2.3, top - g + .4, 2.5, 'royalStone', .82 + r() * .08, yaw, true);
   box(x, g - .2, z, 2.9, .9, 3.1, 'royalStone', .76, yaw);
  }
- let spans = 0;
+ let spans = 0; X.aqPiers = piers; X.aqSpans = [];
  for (let i = 1; i < piers.length; i++) {
   const A = piers[i - 1], B = piers[i]; if (A.broken || B.broken || r() < .14) continue;
-  const yA = deckY(A.s), yB = deckY(B.s);
+  const yA = deckY(A.s), yB = deckY(B.s); X.aqSpans.push({ a: i - 1, b: i });
   beam(V(A.x, yA - .2, A.z), V(B.x, yB - .2, B.z), 2.5, 1.1, 'royalStone', .86);          // the channel
   beam(V(A.x, yA + .9, A.z), V(B.x, yB + .9, B.z), .35, 2.6, 'royalStone', .8);             // its walls (one slab, low)
   const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, ym = (yA + yB) / 2;                       // the arch under it
@@ -8682,10 +8696,12 @@ function epXpAqueduct() {
   for (let k = 1; k < P.length; k++) beam(P[k - 1], P[k], 1.9, .7, 'royalStone', .8);
   spans++;
  }
- // the cistern at Millford
+ // the cistern at Millford (its own part since M056)
+ const cisternFirst = geometry.length;
  { const [x, z] = L[L.length - 1], g = groundY(x, z); cylinder(x, g - .3, z, 3.0, 2.6, 'royalStone', 14, 3.0, .84); solids.push({ x, z, w: 2.8, d: 2.8, angle: 0 }) }
  X.stats.aqueduct = { piers: piers.filter(p => p.ok).length, spans, length: Math.round(total) };
  epXpTag('m051-old-aqueduct', first);
+ for (let k = cisternFirst; k < geometry.length; k++) geometry[k].roofId = 'm051-old-aqueduct-cistern';
 }
 // 10 Greystone Quarry: the flooded pool, the Unfinished King, the hermit's cell
 function epXpQuarry() {
@@ -8737,12 +8753,14 @@ function epXpTor(H, path, seed, cairn) {
  const first = geometry.length, r = localRandom(seed), P = path.trail.points, end = P[P.length - 1], ea = Math.atan2(end[1] - H.z, end[0] - H.x);
  const nearPath = (x, z, m) => { for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0; if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < m) return true } return false };
  let rocks = 0;
- for (let k = 0; k < 11; k++) { const a = k * TAU / 11 + (r() - .5) * .25, gap = Math.abs(Math.atan2(Math.sin(a - ea), Math.cos(a - ea))); if (gap < .55) continue; const d = H.top + 2.5 + r() * 2.5, x = H.x + Math.cos(a) * d, z = H.z + Math.sin(a) * d; if (nearPath(x, z, 3.6)) continue; epXpRock(x, z, 1.4 + r() * 1.4, 1.6 + r() * 2.4, seed + k); rocks++ }
- for (let k = 0; k < 16; k++) { const a = r() * TAU, d = H.R * (.3 + r() * .5), x = H.x + Math.cos(a) * d, z = H.z + Math.sin(a) * d; if (nearPath(x, z, 5.5) || epGeoBlocks(x, z, 2)) continue; epXpRock(x, z, 1.2 + r() * 2.2, 1.0 + r() * 2.0, seed + 40 + k); rocks++ }
+ for (let k = 0; k < 11; k++) { const a = k * TAU / 11 + (r() - .5) * .25, gap = Math.abs(Math.atan2(Math.sin(a - ea), Math.cos(a - ea))); if (gap < .55) continue; const d = H.top + 2.5 + r() * 2.5, x = H.x + Math.cos(a) * d, z = H.z + Math.sin(a) * d; if (nearPath(x, z, 3.6)) continue; const rr = 1.4 + r() * 1.4, hh = 1.6 + r() * 2.4; epXpRock(x, z, rr, hh, seed + k); (EP_XP.torRocks[H.id] = EP_XP.torRocks[H.id] || []).push({ x, z, r: rr, h: hh, crown: true }); rocks++ }
+ for (let k = 0; k < 16; k++) { const a = r() * TAU, d = H.R * (.3 + r() * .5), x = H.x + Math.cos(a) * d, z = H.z + Math.sin(a) * d; if (nearPath(x, z, 5.5) || epGeoBlocks(x, z, 2)) continue; const rr = 1.2 + r() * 2.2, hh = 1.0 + r() * 2.0; epXpRock(x, z, rr, hh, seed + 40 + k); (EP_XP.torRocks[H.id] = EP_XP.torRocks[H.id] || []).push({ x, z, r: rr, h: hh, crown: false }); rocks++ }
+ const cairnFirst = geometry.length;
  if (cairn) { const y = groundY(H.x, H.z); for (let k = 0; k < 6; k++) box(H.x + (r() - .5) * .3, y - .1 + k * .42, H.z + (r() - .5) * .3, 1.6 - k * .22, .46, 1.4 - k * .18, 'ridgeRock', .8 + r() * .12, r() * TAU); solids.push({ x: H.x, z: H.z, w: .9, d: .8, angle: 0 }) }
  else { const y = groundY(H.x + 1.5, H.z); box(H.x + 1.5, y - .2, H.z, .7, 2.6, .5, 'ridgeRock', .82, .3, true); box(H.x - 1.2, y - .1, H.z + 1.2, 1.8, .5, .6, 'royalStone', .78, .8) }
  EP_XP.stats['rocks-' + H.id] = rocks;
  epXpTag('m051-' + H.id, first);
+ for (let k = cairnFirst; k < geometry.length; k++) geometry[k].roofId = 'm051-' + H.id + '-top';   // (M056) the cairn / owl stone: its own part
 }
 // W1 the Hollow King's roots and hollow (the tree itself: 16c epGeoPlaces, grown in M051)
 function epXpHollowKing(S) {
@@ -8882,6 +8900,7 @@ function epXpCave(C) {
 // everything in the order it needs: the ground's own art first, the planks, then the places and the caves
 function epXpBuild() {
  const X = EP_XP, G = EP_GEO, S = id => X.slots.find(s => s.id === id), W = id => G.routes.find(r => r.id === id);
+ X.torRocks = {};
  epXpArt();
  for (const w of G.routes) if (w.xp && w.kind === 'plank') epXpPlanks(w);
  epXpAqueduct();
@@ -9075,7 +9094,7 @@ const EP_LORE = {
   'chalk-giant': { t: 'The Chalk Giant', d: 'A man two hundred paces tall, cut through the turf of Barrow Down to the white chalk beneath. Someone still scours the lines clean. Where his eye should be, a stone seat is set into the hill.', log: 'A seat is set in the Chalk Giant’s eye, looking north over the Nine Barrows.' },
   'wyrms-rest': { t: 'Wyrm’s Rest', d: 'Ribs of something vast arch over the road like the beams of a burnt hall. The skull lies further on, half sunk in the turf. One fang is missing — the socket is cut clean, not broken.', log: 'At Wyrm’s Rest one fang was cut from the skull, cleanly.' },
   'holloway': { t: 'The Holloway', d: 'The Drovers’ Road sinks here between banks of thorn higher than a rider’s head. Ten thousand hooves wore it down. It is a good place for an ambush, and someone has thought so: the bank tops are trodden flat.' },
-  'windmill': { t: 'The Windmill', d: 'The sails still turn, slowly, though no grain comes. The millstone is gone. A furrow in the turf shows where it was rolled out of the door and away to the south.', log: 'The windmill’s millstone was rolled away south.' },
+  'windmill': { t: 'The Windmill', d: 'The sails creak against the brake but do not turn, and no grain comes. The door hangs open and the millstone is gone. A furrow in the turf shows where it was rolled out and away to the south.', log: 'The windmill’s millstone was rolled away south.' },
   'barrow-tomb': { t: 'The Barrow Tomb', d: 'The mound at the sword’s point has a door: one slab of grey stone, fitted so close a knife would not go in. Scratched into the lintel: HE KEEPS IT STILL.', log: 'At the sword’s point, a sealed door. On the lintel: “He keeps it still.”' },
   'drowned-bell': { t: 'The Drowned Bell', d: 'The crown of a great bronze bell breaks the black water, green with age. A rope hangs from it into the reeds — and the rope is new.', log: 'The Drowned Bell has a new rope. Someone comes to ring it.' },
   'tinkers-hollow': { t: 'Tinkers’ Hollow', d: 'A hollow among thorn trees where the tinkers camp: a cold hearth, a painted wagon with its shafts down, wares hanging from the branches. A price board is nailed to the wagon.', note: { h: 'The tinkers’ price board', b: 'Pots mended · a penny. Knives ground · two pence. Charms against the walking dead · ask. One wyrm’s fang, polished — SOLD, to the lady in the house on legs.' }, log: 'The tinkers sold a polished wyrm’s fang to “the lady in the house on legs”.' },
@@ -15721,6 +15740,67 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
  });
 });
 // @DFZONE-END plains:extension
+// M056 — four landmarks of the new south built properly (Mark, Dec 9: "do them all"; XP001 places 1, 4, 9 and T1).
+// The M051 stand-ins (world/16d) stay in the world for their collision and for the M015 renderer; with the new art
+// on, their drawing is retired through the game's hidden set (their parts: 'm051-windmill', 'm051-old-aqueduct',
+// 'm051-tor'; the tor's cairn and Millford's cistern are their own parts and stay). Everything here is placed
+// with collide:false, contact:false on the stand-ins' own footprints, so no path changes (cookbook 5).
+//
+//   The windmill        windmill_downs_a on the windmill's spot (an old post mill; its sails on the south face).
+//   The Old Aqueduct    aqueduct_pier_a at every standing pier (sunk into the ground as far as the land needs: the
+//                       channel keeps its level), aqueduct_pier_b where a pier is broken, aqueduct_arch_a over every
+//                       bay that still stands (pier to pier, at the imposts' level, stretched to the bay's length).
+//   Hob's Tor           tor_downs_a on the crown, tor_downs_b on the flanks, where the stand-in rocks were, sized
+//                       to them.
+//   (The Chalk Giant is ground art: world/16d's chalk is repainted for M056 — epXpArt.)
+// Nothing here runs with the M015 renderer (DF_ASSETS.zone returns false).
+registerRuntimeZone('plains', function plainsM056Landmarks(c) {
+ if (typeof DF_ASSETS === 'undefined' || typeof EP_XP === 'undefined' || !EP_XP.aqPiers) return;
+ const done = {};
+ DF_ASSETS.zone(c, a => {
+  const X = EP_XP, S = id => X.slots.find(s => s.id === id);
+  // the windmill
+  const mill = S('windmill');
+  if (mill && a.has && a.has('windmill_downs_a') !== false) { a.place('windmill_downs_a', { x: mill.x, z: mill.z, rot: 0, seed: 1, exact: true, collide: false, contact: false }); done.windmill = true }
+  // the Old Aqueduct: the channel floor 0.2 m under the stand-in's deck line; the imposts 3.5 m under the floor
+  const DECK = 3.5, PIER = 11.0, P = X.aqPiers;
+  let piers = 0, stumps = 0, arches = 0;
+  for (const p of P) {
+   if (!p.ok) continue;
+   if (p.broken) { a.place('aqueduct_pier_b', { x: p.x, z: p.z, rot: -p.a, seed: 5 + stumps, collide: false, contact: false }); stumps++; continue }
+   const impost = p.deck - 0.2 - DECK;
+   a.place('aqueduct_pier_a', { x: p.x, z: p.z, rot: -p.a, y: impost - PIER, seed: 9 + piers, exact: true, collide: false, contact: false }); piers++;
+  }
+  for (const sp of X.aqSpans) {
+   const A = P[sp.a], B = P[sp.b], len = Math.hypot(B.x - A.x, B.z - A.z);
+   if (len < 14 * .885 || len > 14 * 1.115) continue;
+   const impost = (A.deck + B.deck) / 2 - 0.2 - DECK;
+   a.place('aqueduct_arch_a', { x: (A.x + B.x) / 2, z: (A.z + B.z) / 2, rot: -Math.atan2(B.z - A.z, B.x - A.x), y: impost, stretch: [len / 14, 1, 1], seed: 3 + arches, exact: true, collide: false, contact: false });
+   arches++;
+  }
+  done.aqueduct = piers + stumps + arches > 0;
+  // Hob's Tor: the stand-in rocks' places, sized to them
+  let tors = 0;
+  for (const k of X.torRocks['tor'] || []) {
+   // the crown: tall stacks and low ones in turn (never a ring of cairns); the flanks: low stacks, sized to the rock
+   const tallOne = k.crown && tors % 3 !== 1, name = tallOne ? 'tor_downs_a' : 'tor_downs_b', tall = tallOne ? 4.6 : 2.9;
+   a.place(name, { x: k.x, z: k.z, scale: Math.max(.6, Math.min(1.15, (k.crown ? Math.max(k.h, k.r * 1.6) : k.h) / tall)), seed: 11 + tors, lean: 3 + (tors % 4) * 2, collide: false, contact: false });
+   tors++;
+  }
+  done.tor = tors > 0;
+  X.stats.m056 = { piers, stumps, arches, tors, windmill: !!done.windmill };
+ });
+ // retire the stand-ins' drawing (only what was replaced)
+ if (Object.keys(done).length && !EP_XP.m056Hide) {
+  EP_XP.m056Hide = done;
+  const base = hiddenCoverSet;
+  hiddenCoverSet = function () {
+   const s = base(), d = EP_XP.m056Hide;
+   if (d.windmill) s.add('m051-windmill'); if (d.aqueduct) s.add('m051-old-aqueduct'); if (d.tor) s.add('m051-tor');
+   return s;
+  };
+ }
+});
 // @DFZONE-BEGIN forest:extension
 function extendZone_forest(){
  // Wildwood r001: final-coordinate, deterministic art and landmark pass.
