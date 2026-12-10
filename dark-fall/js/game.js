@@ -3156,7 +3156,7 @@ function terrainWalkable(x,z,r=.30){
  // Preserve the two earlier closures, while opening the Plains on the east side of their fence.
  // North of the East Gate, the mountain shoulder and city wall prevent a bypass.
  if(z+r>126&&x-r<78||z+r>easternSouthEdge(x)||x+r>128&&z-r<8)return false;
- if(x+r>plainsEastLimit(z)&&z-r> -4&&(!GATE_STATE.wood||z-r<84||x+r>(GATE_STATE.castle?WORLD.maxX:EAST_RELOCATED?expandedX(357):357)))return false;
+ if(x+r>plainsEastLimit(z)&&z-r> -4&&(!GATE_STATE.wood||z-r<84&&!(EP_LAYOUT&&EP_LAYOUT.on&&epNorthCaveIn(x,z,r))||x+r>(GATE_STATE.castle?WORLD.maxX:EAST_RELOCATED?expandedX(357):357)))return false;
  if(x>120&&z>RIDGE_START&&groundY(x,z)>7.5&&!(EP_LAYOUT&&EP_LAYOUT.on&&epActiveAt(x,z)&&epBeyond(x,z)< -40))return false;   // (M050: deep inside the Eastern Plains the downs may rise past 7.5 m)
  if(z<-176&&passDistance(x,z)+r>passWidth(z)+5.2+30*(1-smooth01((-z-176)/15)))return false;
  if(EP_LAYOUT&&EP_LAYOUT.on&&epGeoDeep(x,z,r))return false;          // (M050) not into Wildmere's deep water
@@ -7324,7 +7324,7 @@ function dressLongRoad(){
 // reshaped (z > 150): its valley, road, glades and north slopes keep their M015 ground.
 // `var` (not const): easternSouthEdge() and the terrain call this before this file's own lines have run.
 var EP_LAYOUT = {
- on: false, x0: 60, x1: 2199, westX: -144, z0: -140, z1: 1040, foot: 35, worldMaxZ: 930, landMaxZ: 1008, plainsZ1: 920, forestZ1: 530,
+ on: false, x0: 60, x1: 2199, westX: -144, z0: -140, z1: 1040, foot: 35, worldMaxZ: 930, landMaxZ: 1008, plainsZ1: 920, forestZ1: 610,
  // the walk edges (where the foothills reach 7.5 m), west to east; Catmull-Rom through these points
  north: [[60, 8], [122, 8], [240, 8], [330, 8], [420, 14], [520, 30], [640, 50], [760, 68], [880, 82], [1000, 92], [1100, 98], [1150, 100], [1216, 90]],
  // (M047's south edge: [60,302] [160,308] [240,314] [300,318] [420,330] [560,332] [700,322] [820,305] [940,282] [1040,258]
@@ -7332,7 +7332,8 @@ var EP_LAYOUT = {
  // (M048's: [60,302] [110,306] [128,360] [145,460] [170,580] [210,690] [270,780] [350,845] [450,878] [560,888] [650,876]
  //  [740,830] [820,755] [900,655] [970,548] [1030,435] [1075,332] [1110,262] [1150,236] [1216,246]; M049: no south-west
  //  range, the plains open to the forest, the forest's own south edge from the Wildwood gate to the moat)
- south: [[60, 860], [150, 874], [250, 884], [350, 888], [450, 890], [560, 888], [650, 878], [740, 852], [820, 812], [900, 752], [980, 676], [1050, 600], [1110, 540], [1160, 506], [1230, 496], [1350, 494], [1500, 496], [1650, 493], [1800, 495], [1950, 490], [2040, 478], [2100, 450], [2140, 405], [2165, 350], [2180, 300], [2191, 268], [2199, 260]],
+// (M063: the Wildwood's south runs ~80 m further, its border big grass hills; Raven Crag juts out where Ravenfall drops)
+ south: [[60, 860], [150, 874], [250, 884], [350, 888], [450, 890], [560, 888], [650, 878], [740, 852], [820, 812], [900, 752], [980, 676], [1050, 600], [1110, 540], [1160, 506], [1205, 528], [1260, 560], [1350, 574], [1500, 576], [1600, 573], [1660, 562], [1698, 526], [1722, 501], [1746, 500], [1772, 522], [1812, 566], [1880, 575], [1950, 570], [2040, 555], [2100, 518], [2140, 458], [2165, 390], [2180, 318], [2191, 274], [2199, 260]],
  downs: { x: 540, z: 640 },
  // finished sections keep their ground exactly (x0, z0, x1, z1): the East Gate slice, the road east, the road south and
  // the crossroads, the bend, Silverreed Mere (its water is a flat surface)
@@ -7416,7 +7417,7 @@ function epSouth(x) { return epAt(epTables().south, x) }
 // (the walk edge itself stays epSouth(); below Haven's fields the two are the same)
 function epSouthEdge(x) { return epSouth(x) + 30 * smooth01((x - 110) / 20) }
 // (west of the East Gate only the south-west corner, below Haven's southern fields: Haven itself is never touched)
-function epInRegion(x, z) { const E = EP_LAYOUT; return (x >= E.x0 || z > 340 && x >= E.westX) && x <= E.x1 && z >= E.z0 && z <= E.z1 && (x >= 120 || z > 165) && (x <= 1216 || z > 150) }
+function epInRegion(x, z) { const E = EP_LAYOUT; return (x >= E.x0 || z > 340 && x >= E.westX) && x <= E.x1 && z >= E.z0 && z <= E.z1 && (x >= 120 || z > 165) && (x <= 1216 || z > 150 || z < 112 && z > -150 && epNorthWildK(x) > 0) }   // (M063: and the Wildwood's new northern mountains)
 // (M049) how far south the terrain tiles (and the world map) reach at x: 130 m beyond the nearest south edge; the castle's
 // first 64 m too (its southern hills, seen from the forest's south-east corner)
 function epLandMaxZ(x, exact = false) {
@@ -7469,7 +7470,74 @@ function epRise(d, x, z) {
  if (d <= -F) return 0;
  if (d <= 0) return 7.5 * Math.pow((d + F) / F, 1.7);
  const rough = 2.6 * Math.sin(x * .047 + z * .063) + 1.8 * Math.cos(x * .093 - z * .071) + 1.1 * Math.sin(x * .19 + z * .17);
- return Math.min(38, 7.5 + .38 * d + .006 * d * d) + rough * smooth01(d / 25);
+ const mount = Math.min(38, 7.5 + .38 * d + .006 * d * d) + rough * smooth01(d / 25), fw = epHillsK(x, z);
+ return fw > 0 ? mount + (epHills(d, x, z) - mount) * fw : mount;
+}
+// (M063) Mark, Dec 10: "extend the zone another 20% further south ... make it a bunch of the large hills as a border to
+// the south and mountains as a border to the north. add 1 or 2 cave locations in the north. one of them goes pretty deep."
+// South of the Wildwood (x 1236-2165): rounded grass hills instead of the range — separate summits (16-26 m) along a
+// line 40-65 m beyond the walk edge, low saddles between them; never higher than the old range at the same distance (the
+// camera looks over them from the south). Raven Crag, where Ravenfall drops, keeps the range's rock.
+function epHillsK(x, z) {
+ if (x < 1236 || x > 2165 || z < 300) return 0;
+ const crag = 1 - smooth01((Math.hypot(x - 1733, z - 506) - 24) / 26);
+ return smooth01((x - 1236) / 40) * smooth01((2165 - x) / 45) * (1 - crag);
+}
+function epHillDomes() {
+ const T = epTables(); if (T.domes) return T.domes;
+ const r = localRandom(620620), D = []; let x = 1250 + r() * 20;
+ while (x < 2150) { const cz = epSouth(x) + 42 + r() * 22; D.push([x, cz, 16 + r() * 10, 40 + r() * 15]); x += 68 + r() * 40 }
+ return T.domes = D;
+}
+function epHills(d, x, z) {
+ if (d <= 0) return 7.5 * Math.pow(Math.max(0, d + EP_LAYOUT.foot) / EP_LAYOUT.foot, 1.7);
+ let dome = 0;
+ for (const [cx, cz, H, R] of epHillDomes()) { const q = Math.hypot(x - cx, z - cz); if (q < R) dome = Math.max(dome, H * Math.cos(Math.PI / 2 * q / R) ** 2) }
+ const low = Math.min(8.5, .26 * d), roll = 1.1 * Math.sin(x * .031 + z * .043) + .7 * Math.cos(x * .067 - z * .052);
+ return 7.5 + Math.max(low, dome * smooth01(d / 14)) + roll * smooth01(d / 30);
+}
+// (M063) the Wildwood's northern mountains: from the forest's north line (z 84, where the walk has always stopped) a
+// range up to ~52 m with peaks, where M015 left a flat 26 m shelf; back to the old ground far north (z < -40) and
+// toward the castle. Two caves are cut into its foot (EP_NORTH_CAVES, 16h): their floors are carved here.
+var EP_NORTH_CAVES = [];
+function epHash(i, j, k) { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1442695041) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296 }
+function epVN(x, z, k) { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), h = epHash; return (h(i, j, k) * (1 - a) + h(i + 1, j, k) * a) * (1 - b) + (h(i, j + 1, k) * (1 - a) + h(i + 1, j + 1, k) * a) * b }
+function epNorthWildK(x) { return smooth01((x - 1196) / 36) * smooth01((EP_LAYOUT.x1 - 10 - x) / 60) }
+function epNorthCut(x, z) {   // the caves' carve: [floor, weight 0..1 (1 = the floor), metres beyond the carve's edge] or null
+ let best = null;
+ for (const C of EP_NORTH_CAVES) {
+  if (x < C.box[0] - 56 || x > C.box[1] + 56 || z < C.box[2] - 56 || z > C.box[3] + 56) continue;
+  const P = C.rooms;
+  for (let i = 0; i < P.length; i++) {
+   const a = P[i], q = Math.hypot((x - a.x) / a.rx, (z - a.z) / a.rz), e = (q - 1) * Math.min(a.rx, a.rz);   // ~m beyond the room's edge
+   let w = 1 - smooth01((e - .6) / 4.4), y = a.y, ee = e;
+   if (i > 0) {                                     // the neck from the room before
+    const b = P[i - 1], dx = a.x - b.x, dz = a.z - b.z, l = dx * dx + dz * dz, t = clamp(((x - b.x) * dx + (z - b.z) * dz) / l, 0, 1), n = Math.hypot(x - b.x - dx * t, z - b.z - dz * t) - C.neck;
+    const wn = 1 - smooth01((n - .6) / 4.4); if (n < ee) { w = Math.max(w, wn); y = b.y + (a.y - b.y) * t; ee = n }
+   }
+   if (!best || ee < best[2]) best = [y, w, ee];
+  }
+ }
+ return best;
+}
+function epNorthCaveIn(x, z, r = .3) { const c = epNorthCut(x, z); return !!c && c[1] > .97 && (r <= 0 || [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => { const k = epNorthCut(x + a, z + b); return k && k[1] > .9 })) }
+function epNorthWild(x, z, old) {
+ const k = epNorthWildK(x); if (k <= 0 || z > 112) return old;
+ const d = 86 - z + .35 * epWobble(x, z); if (d <= -12) return old;
+ let m;
+ if (d <= 0) m = 6.5 * Math.pow((d + 12) / 12, 1.8);
+ else {
+  const rg = (u, v, k) => 1 - Math.abs(2 * epVN(u, v, k) - 1);          // ridged value noise: crests, not stripes
+  const peaks = (15 * rg(x / 62, z / 48, 3) ** 2.2 + 7 * rg(x / 27 + 5.3, z / 23, 7) ** 2 + 3 * epVN(x / 11, z / 11, 11)) * smooth01((d - 4) / 28);
+  const rough = 2.6 * Math.sin(x * .047 + z * .063) + 1.8 * Math.cos(x * .093 - z * .071) + 1.1 * Math.sin(x * .19 + z * .17);
+  m = Math.min(40, 6.5 + .55 * d + .005 * d * d) + peaks + rough * smooth01(d / 20);
+ }
+ const t = d <= 0 ? Math.max(old, m) : Math.max(old, m) + (m - Math.max(old, m)) * smooth01(d / 12), far = 1 - smooth01((-z - 40) / 60);
+ let h = old + (t - old) * k * far;
+ // the caves: their floors, and the mountain opened above them in a steep V (the camera looks in from the south; the
+ // cave's own roof fills the V again until a hero walks in)
+ const c = epNorthCut(x, z); if (c) { h = Math.min(h, c[0] + 2.2 + 1.1 * Math.max(0, c[2])); h += (c[0] - h) * c[1] }
+ return h;
 }
 // the open meadow where old mountains stood: broad low swells (0.25 - 1.65 m)
 function epMeadow(x, z) {
@@ -7504,6 +7572,7 @@ function epDesign(x, z, old) {
  return base + rise;
 }
 function epHeight(x, z, old) {
+ old = epNorthWild(x, z, old);                                  // (M063) the Wildwood's northern mountains and caves
  // far behind the new mountain crests (90-150 m beyond the walk edge) the ground returns to the old world's, so the
  // world's own far mountains and the land beyond them meet the new range without a seam
  const beyond = epBeyond(x, z), w = epRegionWeight(x, z) * (1 - smooth01((beyond - 90) / 60));
@@ -7516,9 +7585,12 @@ function epHeight(x, z, old) {
 }
 // terrain tiles: 8 m cells only out in the mountains, 4 m wherever the party can walk or see the foothills up close
 function epActiveAt(x, z) { return epInRegion(x, z) && epRegionWeight(x, z) > .02 }
-function epTileStep(x, z, step) { return epActiveAt(x + 8, z + 8) ? (epBeyond(x + 8, z + 8) > 30 || x + 16 < 76 ? 8 : RIDGE_GRID) : step }
+function epTileStep(x, z, step) {
+ if (z + 16 > -30 && z < 112 && epNorthWildK(x + 8) > 0) return RIDGE_GRID;    // (M063) the Wildwood's northern range up close, and its caves: 4 m (the caves' floors need it; no 8/4 m seam in sight)
+ return epActiveAt(x + 8, z + 8) ? (epBeyond(x + 8, z + 8) > (epHillsK(x + 8, z + 8) > 0 ? 80 : 30) || x + 16 < 76 ? 8 : RIDGE_GRID) : step;   // (M063: the southern hills 4 m to past their crowns)
+}
 // the rock line: grass up the foothills, scree and rock only on the mountains proper
-function epRockLine(x, z) { if (typeof epXpGrassHill === 'function' && epXpGrassHill(x, z)) return 60; return epActiveAt(x, z) ? 11.5 + 1.5 * Math.sin(x * .11 - z * .07) : 4.2 }   // (M051: the new hills stay grass; their crowns are boulders)
+function epRockLine(x, z) { if (typeof epXpGrassHill === 'function' && epXpGrassHill(x, z)) return 60; if (EP_LAYOUT.on && epHillsK(x, z) > .5 && epBeyond(x, z) > -30) return 60; if (EP_LAYOUT.on && z < 112 && epNorthWildK(x) > .5) { const c = epNorthCut(x, z); return c && c[1] > .3 ? -20 : 9 + 2 * Math.sin(x * .09 - z * .05) } return epActiveAt(x, z) ? 11.5 + 1.5 * Math.sin(x * .11 - z * .07) : 4.2 }   // (M051: the new hills stay grass; their crowns are boulders)
 
 // --- the switch ----------------------------------------------------------------------------------------------------
 function epOldGround(x, z) {
@@ -8113,6 +8185,7 @@ function epGeoBridges() {
  for (const c of G.crossings) {
   const R = G.rivers[c.river], n = epGeoNear(R.line, c.x, c.z), lvl = epGeoLevel(R, n), a = Math.atan2(-c.tz, c.tx), deck = groundY(c.x, c.z), first = geometry.length;
   if (c.style === 'trunk') { epXpTrunk(c); continue }        // (M051) the Rootbridge: a fallen giant
+  if (c.style === 'dam' && typeof epWildDam === 'function') { epWildDam(c); continue }   // (M063) the beavers' dam (16h)
   if (c.ford) {
    for (let k = -3; k <= 3; k++) { const x = c.x + c.tx * k * 1.15 + (r() - .5) * .3, z = c.z + c.tz * k * 1.15 + (r() - .5) * .3; box(x, lvl - .22, z, .8 + r() * .3, .32, .65 + r() * .25, 'ridgeRock', .9 + r() * .1, r() * TAU) }
    continue;
@@ -8937,6 +9010,7 @@ function epXpDrawAtlas(g) {
 //   Directions  milestones along the Drovers' Road, the Wend Path and Oakhanger Lane; a fingerpost wherever one of
 //               M051's footpaths or climbs leaves a road (never at a deer trail or a secret way: those stay unsigned).
 // Each is moved a little if its spot lies on a way, in water or on a place's footprint; none blocks a way.
+var EP_SCENE_BUILD = {};          // (M063) builders of scenes added by later files (16h)
 var EP_SCENES = [
  // the plains
  { id: 'cart', x: 472, z: 626, a: .6 }, { id: 'skeletons', x: 205, z: 690, a: 1.2 }, { id: 'boot', x: 693, z: 334, a: 0, fen: true },
@@ -9039,9 +9113,9 @@ function epScenesBuild() { EP_SIGNS.length = 0;
   boat(x, z, a) { const y = Math.max(Y(x, z), EP_GEO.lakeLevel); const ca = Math.cos(a), sa = Math.sin(a); for (const s of [-1, 1]) { beam(V(x - ca * 1.6 + sa * .6 * s, y + .3, z - sa * 1.6 - ca * .6 * s), V(x + ca * .8 + sa * .6 * s, y + .35, z + sa * .8 - ca * .6 * s), .12, .5, 'hamletBoards', .75); beam(V(x + ca * .8 + sa * .6 * s, y + .35, z + sa * .8 - ca * .6 * s), V(x + ca * 2.1, y + .55, z + sa * 2.1), .12, .5, 'hamletBoards', .75) } box(x - ca * 1.6, y + .3, z - sa * 1.6, .12, .5, 1.3, 'hamletBoards', .72, -a); box(x - ca * .2, y + .08, z - sa * .2, 2.6, .12, 1.1, 'hamletBoards', .6, -a); box(x, y + .45, z, .3, .06, 1.1, 'hamletBoards', .7, -a); beam(V(x, y + .5, z), V(x + 2, y + .3, z + 1.5), .05, .05, 'darkwood', .8) }
  };
  for (const S of EP_SCENES) {
-  const p = epScenesSpot(S, S.id === 'fold' ? 6.5 : S.id === 'snares' ? 4 : S.id === 'cart' || S.id === 'camp' || S.id === 'logs' ? 3 : 1.5);
+  const p = epScenesSpot(S, S.r ? S.r : S.id === 'fold' ? 6.5 : S.id === 'snares' ? 4 : S.id === 'cart' || S.id === 'camp' || S.id === 'logs' ? 3 : 1.5);
   if (!p) { stats.skipped.push(S.id); continue }
-  const first = geometry.length; build[S.id](p[0], p[1], S.a || 0); epXpTag('m053-' + S.id, first); S.at = p; stats.scenes++;
+  const first = geometry.length; (build[S.id] || EP_SCENE_BUILD[S.id])(p[0], p[1], S.a || 0); epXpTag('m053-' + S.id, first); S.at = p; stats.scenes++;
  }
  // milestones: every ~140 m along three roads, 3 m off the edge on the side away from the river
  for (const id of ['drove', 'wend', 'oak']) {
@@ -9274,6 +9348,462 @@ function epHappenBuild() {
  }
  EP_XP.stats.m055 = { flames };
 }
+// M063 — the Wildwood's south: eight new spots (docs/EXPLORATION-XP002.md). Mark, Dec 10: "should we add some cool spots
+// around this zone before adding detail?" … "I like the idea of stone hedge type structure that's kind of broken down.
+// make the lone house something you can enter. another broken down shack somewhere" … "go for it. remember my
+// inspiration for exploring — fallout 3 and new vegas … red dead".
+//
+// The empty south-west becomes a loop of faint trails (XP002 lesson 14, loops not dead ends): the Charcoal Road → the
+// Broken Ring → stepping stones over the Wend → the Mossy Saint → the Poacher's Hide → over the Beavers' Dam → back
+// through the Hollow Log. The Gallows Oak stands by the road above it, Wat's Hut in the south-east, and the Stilt House
+// (M051's stand-in) becomes a house you walk into. Every spot answers "what happened here?" (XP002 lesson 13); three new
+// stories tie them (16f's EP_LORE gets them below), each hero gets a way in (lesson 17), some change with the sky.
+// Stand-ins in the game's own kit, as M051's places (tags `m063-<id>`): the graphics pass builds them properly.
+// Data and art only; discovery, Look, the Journal and deeds are the M052–M055 systems reading EP_XP.slots and EP_LORE.
+(function () {
+ const X = EP_XP, G = EP_GEO;
+ // --- the ways (M051's kinds: trace = faint, not on the map; stones = stepping stones at a ford) ---------------------
+ const ways = [
+  { id: 'xp-ring', name: 'faint trail (the Broken Ring)', kind: 'trace', width: 1.6, pts: [[1246, 300], [1237, 322], [1227, 346], [1219, 367], [1215, 379]], snap: [true, false] },
+  { id: 'xp-wenna', name: 'stepping stones (the Mossy Saint)', kind: 'stones', width: 1.5, pts: [[1207, 403], [1201, 416], [1198, 428], [1197, 438], [1196, 448], [1193, 459]], snap: [false, false], ford: true, secret: true },
+  // the south bank: from the saint past the hide, over the beavers' dam and up to the Charcoal Road's end
+  { id: 'xp-southbank', name: 'the south-bank trail', kind: 'trace', width: 1.6, pts: [[1194, 465], [1226, 471], [1258, 470], [1284, 468], [1316, 459], [1346, 450], [1374, 447], [1393, 435], [1400, 421], [1398, 398], [1400, 378]], snap: [false, true], bridge: 'dam' },
+  // the woodsmen's shortcut from Charcoal Hollow through the Hollow Log to the dam
+  { id: 'xp-log', name: 'the woodsmen’s way (the Hollow Log)', kind: 'trace', width: 1.6, pts: [[1316, 345], [1323, 362], [1329, 374], [1336, 386], [1343, 398], [1362, 404], [1384, 402]], snap: [true, true] },
+  { id: 'xp-wat', name: 'faint trail (Wat’s Hut)', kind: 'trace', width: 1.5, pts: [[1950, 424], [1940, 448], [1928, 474], [1912, 498], [1898, 516], [1893, 524]], snap: [true, false] },
+  // (Mark, Dec 10: "extend the zone another 20% further south ... adjust the routes in the area") the Hillfoot Way runs
+  // along the new southern strip under the hills, west and east of Ravenfall (the falls and the Gallery stay a secret
+  // off the Lakeshore Loop): south-bank trail → the Poacher's brush → the cairns → Mirewatch → the Lakeshore Loop, and
+  // the Lakeshore Loop → the den → Wat's Hut → over the Gloam on a footbridge → the Gloam Path. Two new loops.
+  { id: 'xp-hillfoot-w', name: 'The Hillfoot Way', kind: 'foot', width: 1.9, pts: [[1258, 470], [1263, 488], [1277, 506], [1300, 521], [1340, 533], [1390, 540], [1440, 542], [1490, 539], [1530, 531], [1564, 517], [1588, 502], [1606, 488], [1618, 478]], snap: [true, true] },
+  { id: 'xp-hillfoot-e', name: 'The Hillfoot Way', kind: 'foot', width: 1.9, pts: [[1792, 466], [1806, 486], [1828, 506], [1856, 520], [1884, 534], [1920, 540], [1966, 536], [2010, 522], [2048, 500], [2072, 470], [2084, 436], [2088, 398], [2086, 360], [2083, 330], [2080, 310]], snap: [true, true] },
+  // (Mark: "add 1 or 2 cave locations in the north. one of them goes pretty deep") — short spurs off the old trails
+  { id: 'xp-delve', name: 'path to the King’s Delve', kind: 'foot', width: 1.8, pts: [[1600, 110], [1612, 104], [1622, 100], [1627, 97]], snap: [true, false] },
+  { id: 'xp-cell', name: 'faint trail (the Hermit’s Cell)', kind: 'trace', width: 1.4, pts: [[1968, 110], [1965, 103], [1963, 97]], snap: [true, false], secret: true }
+ ];
+ for (const w of ways) { X.ways.push(w); G.routes.push({ ...w, xp: true }) }
+ // --- the places (XP001's kinds: W landmark, P pocket, S secret; r = the footprint kept clear) ------------------------
+ X.slots.push(
+  { id: 'broken-ring', n: 'W11', name: 'The Broken Ring', kind: 'W', x: 1212, z: 393, r: 12, reach: 'a faint trail from the Charcoal Road', hint: 'nine great stones on a rise above the Wend, most of them fallen', hook: 'what the old people kept under the lintel', heroes: 'fighter: lift the fallen lintel' },
+  { id: 'wats-hut', n: 'W12', name: 'Wat’s Hut', kind: 'P', x: 1888, z: 527, r: 6, reach: 'a faint trail from the Elder Oak', hint: 'a woodsman’s hut whose roof fell in', hook: 'where Wat went, the winter the castle went dark', heroes: 'warden: read the hut' },
+  { id: 'beaver-dam', n: 'W13', name: 'The Beavers’ Dam', kind: 'P', x: 1399, z: 408, r: 0, reach: 'the south-bank trail crosses on it', hint: 'a dam of sticks where the old ford was; a drowned wood behind it', hook: 'the drowned ford', heroes: '' },
+  { id: 'gallows-oak', n: 'W14', name: 'The Gallows Oak', kind: 'W', x: 1263, z: 303, r: 5, reach: 'beside the Charcoal Road', hint: 'a huge dead oak with old rope on its limbs', hook: 'the king’s law on deer', heroes: 'caster: read the notice' },
+  { id: 'hollow-log', n: 'W15', name: 'The Hollow Log', kind: 'P', x: 1334, z: 382, r: 0, reach: 'the woodsmen’s way from Charcoal Hollow', hint: 'a fallen giant you can walk through', hook: '', heroes: '' },
+  { id: 'poachers-hide', n: 'W16', name: 'The Poacher’s Hide', kind: 'S', x: 1287, z: 546, r: 3.5, reach: 'in the brush under the hills, off the Hillfoot Way', hint: 'a lean-to hidden in the brush', hook: 'Wat’s last winter', heroes: 'warden: read the snares' },
+  { id: 'kings-delve', n: 'W18', name: 'The King’s Delve', kind: 'W', x: 1627, z: 92, r: 6, reach: 'a path from the Pineveil Glade trail, under the northern mountains', hint: 'an old silver dig cut deep into the mountain, closed by the king', hook: 'what the miners heard', heroes: '' },
+  { id: 'black-door', n: 'W19', name: 'The Black Door', kind: 'S', x: 1631, z: 18, r: 6, reach: 'the bottom of the King’s Delve', hint: 'a door of black stone at the end of the dig, chained shut', hook: 'what knocks behind it', heroes: 'caster: read the marks' },
+  { id: 'hermits-cell', n: 'W20', name: 'The Hermit’s Cell', kind: 'P', x: 1962, z: 88, r: 5, reach: 'a faint trail from the Ravenwood Pilgrim Trail', hint: 'a cave a hermit lived in, a map scratched on its wall', hook: 'what the hermit marked', heroes: 'warden: read the map' },
+  { id: 'mossy-saint', n: 'W17', name: 'The Mossy Saint', kind: 'S', x: 1189, z: 467, r: 3, reach: 'stepping stones across the Wend below the Broken Ring', hint: 'a saint grown over with moss, candle stubs at her feet', hook: 'who still lights the candles', heroes: 'caster: read the prayer' }
+ );
+ X.knolls.push({ id: 'ring', x: 1212, z: 393, r: 12, h: 1.3 });
+ X.bowls.push({ id: 'beaver', x: 1371, z: 430, d: 1.0, r: 5.5, w: 3.5, water: true });
+ // --- the small scenes (16e builds them through EP_SCENE_BUILD below; Look reads EP_LORE) ---------------------------
+ EP_SCENES.push(
+  { id: 'basket', x: 1760, z: 236, a: .3 }, { id: 'boundary', x: 1452, z: 322, a: 0 }, { id: 'rustaxe', x: 1874, z: 508, a: .8 },
+  { id: 'clamp', x: 1272, z: 360, a: 0, r: 3 }, { id: 'woodsword', x: 1560, z: 322, a: 1.2 }, { id: 'bowls', x: 1995, z: 398, a: 0 },
+  { id: 'lanternbank', x: 1330, z: 430, a: .4 }, { id: 'marktree', x: 1245, z: 461, a: 0 }, { id: 'cairns', x: 1520, z: 528, a: .2, r: 2.5 },
+  { id: 'den', x: 1822, z: 522, a: -.5, r: 2.5 }, { id: 'strongbox', x: 1700, z: 300, a: .6 }, { id: 'nets', x: 1640, z: 450, a: 0, shore: true },
+  { id: 'saw', x: 1430, z: 470, a: .3, r: 2.5 }
+ );
+})();
+
+// a box laid along a direction: (x, y, z) the base centre, w along (dx, dz)
+function epWildBoxAlong(x, y, z, dx, dz, w, h, d, mat, tint = 1, collide = false) { box(x, y, z, w, h, d, mat, tint, Math.atan2(-dz, dx), collide) }
+function epWildTag(id, first) { for (let k = first; k < geometry.length; k++) geometry[k].roofId = id }
+// a room of the M039 kind (16d's caves): its roof and the walls toward the camera open while a hero is inside
+function epWildRoom(id, name, room, x, z, foot, doors, wallH, floorMat) {
+ const b = { id, name, category: 'house', x, z, w: 2 * Math.max(...foot.map(p => Math.abs(p[0] - x))), d: 2 * Math.max(...foot.map(p => Math.abs(p[1] - z))), footprint: foot, target: { x, z }, short: name, floor: floorMat, wallH, hiddenOnMap: true, xpCave: true };
+ b.doors = doors; b.rooms = [{ name: room, x, z, w: b.w - .4, d: b.d - .4, target: { x, z } }];
+ BUILDINGS.push(b);
+ const a = { building: b, roof: id + '-roof', walls: { N: id + '-N', S: id + '-S', E: id + '-E', W: id + '-W' }, height: wallH, style: 'house', features: [] };
+ ARCHITECTURE.push(a); b.architecture = a;
+ const own = (part, first) => { for (let k = first; k < geometry.length; k++) { const t = geometry[k]; t.roofId = part; t.archOwner = b.id; t.archLayer = 1 } };
+ return { b, a, own };
+}
+const EP_WILD_DOOR = (x, z, nx, nz, width, side) => ({ x, z, nx, nz, width, side, out: { x: x + nx * .95, z: z + nz * .95 }, inside: { x: x - nx * .86, z: z - nz * .86 } });
+
+// W3 the Stilt House, now a house you go into (replaces 16d's stand-in): the deck at the bank's level, a crooked
+// plank house on it with its door to the boardwalk; inside, the shelves of a woman who buys mushrooms and sells curses
+epXpStilt = function (S) {
+ const first = geometry.length, x = S.x, z = S.z, Lw = EP_GEO.lakeLevel, deck = Lw + .07, r = localRandom(620301);
+ for (const [dx, dz] of [[-3.3, -3.3], [3.3, -3.3], [3.3, 3.3], [-3.3, 3.3], [0, 3.4], [3.4, 0], [-3.4, 0], [0, -3.4]]) beam(V(x + dx, Lw - .9, z + dz), V(x + dx + (r() - .5) * .2, deck - .05, z + dz), .26, .26, 'darkwood', .7);
+ box(x, deck - .2, z, 7.2, .2, 7.2, 'hamletBoards', .8);
+ for (let k = 0; k < 7; k++) box(x - 3.3 + k * 1.1, deck - .02, z, .06, .03, 7.0, 'darkwood', .6);                         // plank seams
+ epXpTag('m051-stilt-house', first);
+ // the house: 4.6 × 3.8, its door in the south wall at the end of the boardwalk
+ const hx = x + .3, hz = z - .4, W = 4.6, D = 3.8, H = 2.5, t = .14, x0 = hx - W / 2, x1 = hx + W / 2, z0 = hz - D / 2, z1 = hz + D / 2, dX = hx - .7, dw = 1.1;
+ const foot = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+ const R = epWildRoom('xp-house-stilt', 'The Stilt House', 'the stilt house', hx, hz, foot, [EP_WILD_DOOR(dX, z1, 0, 1, dw, 'S')], H, 'hamletBoards');
+ { const f = geometry.length; polygonFloor(foot, 'hamletBoards', deck + .016, .62); R.own('xp-house-stilt-floor', f) }
+ const lean = .06;        // crooked: the whole house leans a little toward the water
+ { const f = geometry.length; box(hx, deck, z0, W, H, t, 'hamletBoards', .66, 0, true); box(hx - 1.2, deck + 1.2, z0 - .08, .8, .6, .05, 'smithCoal', .3); R.own(R.a.walls.N, f) }
+ { const f = geometry.length; box(x1, deck, hz, t, H + lean * 3, D, 'hamletBoards', .7, 0, true); box(x1 + .08, deck + 1.1, hz + .4, .05, .55, .7, 'smithCoal', .3); R.own(R.a.walls.E, f) }
+ { const f = geometry.length; box(x0, deck, hz, t, H - lean * 3, D, 'hamletBoards', .64, 0, true); R.own(R.a.walls.W, f) }
+ { const f = geometry.length; const lw = (dX - dw / 2) - x0, rw = x1 - (dX + dw / 2);
+  box(x0 + lw / 2, deck, z1, lw, H, t, 'hamletBoards', .72, 0, true); box(x1 - rw / 2, deck, z1, rw, H, t, 'hamletBoards', .72, 0, true);
+  box(dX, deck + 2.0, z1, dw + .1, H - 2.0, t, 'hamletBoards', .72); beam(V(dX - dw / 2, deck, z1 + .05), V(dX - dw / 2, deck + 2.0, z1 + .05), .1, .1, 'darkwood', .6); beam(V(dX + dw / 2, deck, z1 + .05), V(dX + dw / 2, deck + 2.0, z1 + .05), .1, .1, 'darkwood', .6);
+  box(dX + .9, deck + 1.3, z1 + .08, .6, .5, .05, 'smithCoal', .3);                                    // a window
+  for (let k = 0; k < 5; k++) beam(V(dX + 1.6 + k * .12, deck + 2.3, z1 + .1), V(dX + 1.6 + k * .12, deck + 1.6 - k * .08, z1 + .12), .02, .02, 'hideBrown', .8);   // knotted cords at the eave
+  R.own(R.a.walls.S, f) }
+ { const f = geometry.length; roof(hx, hz, W, D, deck + H, 1.6, 'roof'); box(x1 - .6, deck + H + .6, hz - .8, .35, 1.4, .35, 'smithCoal', .5); R.own(R.a.roof, f) }
+ // inside: shelves of jars and dried toads along the north wall, a table, a pot on a stove, a bed of skins, the empty stand
+ const fi = geometry.length, in0 = deck;
+ for (const sy of [.8, 1.4, 1.95]) { box(hx - .2, in0 + sy, z0 + .32, 3.4, .05, .42, 'darkwood', .75); for (let k = 0; k < 9; k++) { const jx = hx - 1.75 + k * .38 + (r() - .5) * .1; box(jx, in0 + sy + .05, z0 + .3, .16, .16 + r() * .14, .16, r() < .35 ? 'canvasGreen' : r() < .5 ? 'hideBrown' : 'm051Bone', .7 + r() * .3) } }
+ for (let k = 0; k < 6; k++) { const tx = hx - 1.6 + k * .55; beam(V(tx, in0 + H - .05, z0 + .9), V(tx, in0 + H - .5, z0 + .9), .015, .015, 'hideBrown', .8); box(tx, in0 + H - .62, z0 + .9, .14, .12, .1, 'hideDark', .9) }   // the toads
+ box(hx + .6, in0, hz + .1, 1.2, .78, .7, 'darkwood', .7); for (let k = 0; k < 4; k++) box(hx + .2 + k * .28, in0 + .78, hz + (r() - .5) * .4, .12, .06, .12, k % 2 ? 'gardenStraw' : 'canvasRed', .9);   // the table, little bags on it
+ cylinder(x1 - .6, in0, z0 + .7, .32, .55, 'smithCoal', 10, .3, .5); cylinder(x1 - .6, in0 + .55, z0 + .7, .26, .32, 'iron', 10, .22, .4);   // the stove, the pot
+ box(x0 + .55, in0, hz + .5, .9, .3, 1.8, 'hideCloth', .75);                                                     // a bed of skins
+ // the empty stand: two posts with a curved cradle, shaped for something long — and a tag on a string (M054's note)
+ beam(V(x0 + .4, in0, z0 + .6), V(x0 + .4, in0 + 1.2, z0 + .6), .08, .08, 'darkwood', .7); beam(V(x0 + .4, in0, z0 + 1.6), V(x0 + .4, in0 + 1.2, z0 + 1.6), .08, .08, 'darkwood', .7);
+ for (const zz of [.6, 1.6]) { beam(V(x0 + .25, in0 + 1.3, z0 + zz), V(x0 + .4, in0 + 1.15, z0 + zz), .05, .05, 'darkwood', .7); beam(V(x0 + .55, in0 + 1.3, z0 + zz), V(x0 + .4, in0 + 1.15, z0 + zz), .05, .05, 'darkwood', .7) }
+ box(x0 + .5, in0 + 1.0, z0 + 1.1, .14, .1, .02, 'plaster', 1);
+ box(hx - 1.3, in0 + .9, hz + 1.2, .1, .14, .1, 'light', 1);                                                     // a candle
+ epXpTag('m063-stilt-house-inside', fi);
+};
+
+// the beavers' dam where the south-bank trail crosses the Wend (16c's epGeoBridges hands it this crossing): a long
+// mound of sticks and mud across the river, the walk along its top; water spilling over the low end
+function epWildDam(c) {
+ const first = geometry.length, r = localRandom(620401), R = EP_GEO.rivers[c.river], n = epGeoNear(R.line, c.x, c.z), lvl = epGeoLevel(R, n), deck = groundY(c.x, c.z);
+ const P = R.line.pts, i = n.i, rx = P[i][0] - P[i - 1][0], rz = P[i][1] - P[i - 1][1], rl = Math.hypot(rx, rz) || 1, ux = rx / rl, uz = rz / rl, L = c.len + 2;
+ epWildBoxAlong(c.x + ux * .9, lvl - .5, c.z + uz * .9, c.tx, c.tz, L, deck - lvl + .45, 2.6, 'gardenSoil', .62);
+ for (let k = 0; k < 70; k++) {
+  const u = (r() - .5) * L, v = .4 + r() * 1.8, a = r() * TAU, l = .8 + r() * 1.6, cx = c.x + c.tx * u + ux * v, cz = c.z + c.tz * u + uz * v, cy = lvl + r() * (deck - lvl + .25);
+  beam(V(cx - Math.cos(a) * l / 2, cy, cz - Math.sin(a) * l / 2), V(cx + Math.cos(a) * l / 2, cy + (r() - .5) * .5, cz + Math.sin(a) * l / 2), .05 + r() * .05, .05 + r() * .05, r() < .3 ? 'northBark' : 'darkwood', .55 + r() * .25);
+ }
+ for (let k = 0; k < 7; k++) { const u = (k - 3) * L / 8, cx = c.x + c.tx * u - ux * .2, cz = c.z + c.tz * u - uz * .2; beam(V(cx, lvl - .2, cz), V(cx + ux * .3, deck + .15 + r() * .3, cz + uz * .3), .12, .12, 'darkwood', .6) }   // the upstream stakes
+ // the spill over its downstream face
+ const sx = c.x + ux * 2.4, sz = c.z + uz * 2.4, nx = c.tx, nz = c.tz;
+ quad(V(sx - nx * 1.2, lvl - .25, sz - nz * 1.2), V(sx + nx * 1.2, lvl - .25, sz + nz * 1.2), V(sx + nx * 1.2 - ux * .8, deck - .3, sz + nz * 1.2 - uz * .8), V(sx - nx * 1.2 - ux * .8, deck - .3, sz - nz * 1.2 - uz * .8), 'm047BrookWater', 1, .6, 1.1, true);
+ for (let k = geometry.length - 2; k < geometry.length; k++) geometry[k].m047Water = true;
+ epWildTag('m063-beaver-dam', first);
+}
+
+// everything else, after M051's places (epXpBuild below)
+function epWildBuild() {
+ const X = EP_XP, S = id => X.slots.find(s => s.id === id), stats = {};
+ // 1. the Broken Ring: nine stones on the knoll, two trilithons (one fallen), a split altar; a gap toward the trail
+ { const s = S('broken-ring'), first = geometry.length, r = localRandom(620101), cx = s.x, cz = s.z, R = 8.4;
+  const st = [];
+  for (let k = 0; k < 9; k++) {
+   const a = -Math.PI / 2 + .35 + k * (TAU - .7) / 8, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R, tx = -Math.sin(a), tz = Math.cos(a), y = groundY(x, z);
+   const kind = [0, 0, 2, 1, 0, 3, 1, 0, 2][k];       // 0 standing, 1 fallen flat, 2 leaning, 3 stump
+   if (kind === 0) { epWildBoxAlong(x, y - .4, z, tx, tz, 1.5 + r() * .3, 3.6 + r() * .9, .85 + r() * .2, 'royalStone', .7 + r() * .12, true); box(x - Math.cos(a) * .44, y + 1.0 + r(), z - Math.sin(a) * .44, .6, .5, .12, 'ridgeMoss', .9, Math.atan2(-tz, tx)) }
+   else if (kind === 1) { const l = 3.8 + r() * .6, ox = Math.cos(a + .4) * 1.4, oz = Math.sin(a + .4) * 1.4; epWildBoxAlong(x + ox, y - .35, z + oz, Math.cos(a + .4), Math.sin(a + .4), l, .9, 1.5, 'royalStone', .66, true); box(x + ox, y + .5, z + oz, 1.2, .1, .9, 'ridgeMoss', .85, r()) }
+   else if (kind === 2) { const lx = Math.cos(a) * 1.3, lz = Math.sin(a) * 1.3; beam(V(x, y - .3, z), V(x + lx, y + 3.4, z + lz), 1.5, .85, 'royalStone', .72); solids.push({ x: x + lx * .4, z: z + lz * .4, w: .8, d: .5, angle: Math.atan2(-tz, tx) }) }
+   else { epWildBoxAlong(x, y - .3, z, tx, tz, 1.4, 1.1, .9, 'royalStone', .62, true) }
+   st.push({ x, z, a, kind });
+  }
+  // the trilithons: two uprights and a lintel at the far side (south), and a second pair whose lintel lies fallen across the middle
+  const tri3 = (a, fallen) => { const x = cx + Math.cos(a) * (R - 2.6), z = cz + Math.sin(a) * (R - 2.6), tx = -Math.sin(a), tz = Math.cos(a), y = groundY(x, z);
+   for (const s2 of [-1, 1]) epWildBoxAlong(x + tx * 1.35 * s2, y - .4, z + tz * 1.35 * s2, tx, tz, 1.0, 4.6, .9, 'royalStone', .74, true);
+   if (!fallen) epWildBoxAlong(x, y + 4.15, z, tx, tz, 3.9, .75, 1.0, 'royalStone', .78);
+   else { const fx = x - Math.cos(a) * 2.6, fz = z - Math.sin(a) * 2.6; beam(V(fx + tx * 1.9, groundY(fx, fz) + .2, fz + tz * 1.9), V(fx - tx * 1.6, groundY(fx, fz) + 1.0, fz - tz * 1.6), .95, .75, 'royalStone', .7); solids.push({ x: fx, z: fz, w: 1.8, d: .5, angle: Math.atan2(-tz, tx) }) }
+   return [x, z] };
+  tri3(Math.PI / 2 + .2, false); const lint = tri3(Math.PI + .45, true); X.ringLintel = lint;
+  // the altar: one slab, split in two
+  const ay = groundY(cx, cz); epWildBoxAlong(cx - .55, ay - .2, cz + .1, 1, .18, 1.7, .62, 1.6, 'royalStone', .66, true); epWildBoxAlong(cx + .7, ay - .25, cz - .05, 1, -.1, 1.1, .55, 1.5, 'royalStone', .62, true);
+  box(cx + .1, ay + .36, cz + .05, .1, .05, 1.5, 'smithCoal', .25, .1);
+  epWildTag('m063-broken-ring', first); stats.ring = st.length; }
+ // 5. the Gallows Oak: a huge dead oak by the road, rope on its limbs, a notice nailed to it, crows
+ { const s = S('gallows-oak'), first = geometry.length, r = localRandom(620501), x = s.x, z = s.z, y = groundY(x, z);
+  cylinder(x, y - .3, z, 1.0, 5.2, 'northBark', 10, .62, .55); box(x, y - .3, z, 1.2, 5.0, 1.2, 'northBark', .5, 0, true);
+  for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + r() * .4; beam(V(x, y + .4, z), V(x + Math.cos(a) * 2.2, y - .1, z + Math.sin(a) * 2.2), .4, .35, 'northBark', .5) }   // the roots
+  const limbs = [];
+  for (let k = 0; k < 5; k++) { const a = k * TAU / 5 + .3 + r() * .3, h0 = y + 3.6 + r() * 1.4, l = 3.5 + r() * 2, e = V(x + Math.cos(a) * l, h0 + 1.2 + r() * 1.6, z + Math.sin(a) * l);
+   beam(V(x + Math.cos(a) * .4, h0, z + Math.sin(a) * .4), e, .42, .38, 'northBark', .52); limbs.push({ a, e, h0 });
+   for (let j = 0; j < 3; j++) { const b = a + (r() - .5) * 1.4, l2 = 1.2 + r() * 1.4; beam(e, V(e[0] + Math.cos(b) * l2, e[1] + .3 + r() * 1.2, e[2] + Math.sin(b) * l2), .12, .1, 'northBark', .5) } }
+  // the rope: from the longest low limb, frayed and cut; a second with its loop still tied
+  const L0 = limbs.reduce((m, q) => q.h0 < m.h0 ? q : m, limbs[0]);
+  for (const [t, len, loop] of [[.55, 1.6, false], [.8, 2.3, true]]) { const px = x + (L0.e[0] - x) * t, pz = z + (L0.e[2] - z) * t, py = L0.h0 + (L0.e[1] - L0.h0) * t; beam(V(px, py, pz), V(px, py - len, pz), .04, .04, 'hideBrown', .8);
+   if (loop) for (let q = 0; q < 6; q++) { const a1 = q * TAU / 6, a2 = (q + 1) * TAU / 6; beam(V(px + Math.cos(a1) * .2, py - len - .2 + Math.sin(a1) * .2, pz), V(px + Math.cos(a2) * .2, py - len - .2 + Math.sin(a2) * .2, pz), .035, .035, 'hideBrown', .8) } }
+  // the notice on the road side of the trunk, and crows
+  const toRoad = Math.atan2(306 - z, 1246 - x), nx = Math.cos(toRoad), nz = Math.sin(toRoad);
+  box(x + nx * .95, y + 1.4, z + nz * .95, .7, .5, .05, 'hamletBoards', .8, Math.atan2(-nz, nx) + Math.PI / 2); box(x + nx * .99, y + 1.45, z + nz * .99, .55, .38, .02, 'plaster', .9, Math.atan2(-nz, nx) + Math.PI / 2);
+  for (let k = 0; k < 4; k++) { const q = limbs[k % limbs.length]; box(q.e[0] + (r() - .5) * .3, q.e[1] + .05, q.e[2] + (r() - .5) * .3, .22, .2, .14, 'smithCoal', .25, r() * TAU) }
+  epWildTag('m063-gallows-oak', first); }
+ // 6. the Hollow Log: a fallen giant along the woodsmen's way, open at both ends — walk through (its top opens inside)
+ { const s = S('hollow-log'), w = EP_GEO.routes.find(q => q.id === 'xp-log'), P = w.trail.points;
+  let best = 0, bd = Infinity; for (let k = 1; k < P.length; k++) { const d = Math.hypot((P[k][0] + P[k - 1][0]) / 2 - s.x, (P[k][1] + P[k - 1][1]) / 2 - s.z); if (d < bd) { bd = d; best = k } }
+  let dx = P[best][0] - P[best - 1][0], dz = P[best][1] - P[best - 1][1]; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+  const cx = (P[best][0] + P[best - 1][0]) / 2, cz = (P[best][1] + P[best - 1][1]) / 2, L = 10, Rr = 1.55, nx = -dz, nz = dx, y0 = groundY(cx, cz);
+  const ax = cx - dx * L / 2, az = cz - dz * L / 2, bx = cx + dx * L / 2, bz = cz + dz * L / 2;
+  const foot = [[ax + nx * 1.2, az + nz * 1.2], [bx + nx * 1.2, bz + nz * 1.2], [bx - nx * 1.2, bz - nz * 1.2], [ax - nx * 1.2, az - nz * 1.2]];
+  const side = (u, v) => Math.abs(v * nx) > Math.abs(v * nz) ? (v * nx > 0 ? 'E' : 'W') : (v * nz > 0 ? 'S' : 'N');
+  const sideOf = s2 => side(0, s2);
+  const R = epWildRoom('xp-log-hollow', 'The Hollow Log', 'inside the log', cx, cz, foot,
+   [EP_WILD_DOOR(ax, az, -dx, -dz, 2.0, Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 'E' : 'W') : (dz < 0 ? 'S' : 'N')), EP_WILD_DOOR(bx, bz, dx, dz, 2.0, Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'E' : 'W') : (dz > 0 ? 'S' : 'N'))], 2.4, 'dirt');
+  { const f = geometry.length; polygonFloor(foot, 'dirt', y0 + .02, .55); R.own('xp-log-hollow-floor', f) }
+  const n = 14, ring = (t, rr) => { const px = ax + (bx - ax) * t, pz = az + (bz - az) * t, py = groundY(px, pz) + Rr - .35; const pts = []; for (let k = 0; k <= n; k++) { const a = Math.PI + k * TAU / n; pts.push(V(px + nx * Math.cos(a) * rr, py + Math.sin(a) * rr, pz + nz * Math.cos(a) * rr)) } return pts };
+  const A = ring(0, Rr), B = ring(1, Rr), Ai = ring(0, Rr - .22), Bi = ring(1, Rr - .22);
+  for (let k = 0; k < n; k++) {
+   const a = Math.PI + (k + .5) * TAU / n, up = Math.sin(a) > .05 ? 1 : 0, part = up ? R.a.roof : R.a.walls[sideOf(Math.cos(a))], f = geometry.length;
+   if (Math.sin(a) < -.6) continue;                                          // the bottom of the shell is under the floor
+   quad(A[k], B[k], B[k + 1], A[k + 1], 'northBark', 3, 1, .62); quad(Ai[k + 1], Bi[k + 1], Bi[k], Ai[k], 'darkwood', 3, 1, .38);
+   R.own(part, f);
+  }
+  for (const s2 of [-1, 1]) { const px = cx + nx * 1.3 * s2, pz = cz + nz * 1.3 * s2; solids.push({ x: px, z: pz, w: L / 2, d: .18, angle: Math.atan2(-dz, dx) }) }
+  { const f = geometry.length; for (let k = 0; k < 5; k++) { const t = .15 + k * .18, px = ax + (bx - ax) * t, pz = az + (bz - az) * t, py = groundY(px, pz) + Rr * 2 - .4; beam(V(px, py, pz), V(px + nx * (k % 2 ? 1.6 : -1.6), py + 1.0, pz + nz * (k % 2 ? 1.6 : -1.6)), .3, .26, 'northBark', .55) } box(cx, groundY(cx, cz) + Rr * 2 - .45, cz, 1.6, .08, 3.0, 'ridgeMoss', .85, Math.atan2(-dz, dx)); R.own(R.a.roof, f) }
+  stats.log = [Math.round(cx), Math.round(cz)]; }
+ // 7. the Poacher's Hide: a lean-to of poles and a deer hide, snares, a bow-stave, tallies scratched on a log
+ { const s = S('poachers-hide'), first = geometry.length, r = localRandom(620701), x = s.x, z = s.z, y = groundY(x, z);
+  for (const sx of [-1.1, 1.1]) beam(V(x + sx, y - .2, z - .8), V(x + sx, y + 1.5, z - .8), .1, .1, 'darkwood', .7);
+  beam(V(x - 1.3, y + 1.5, z - .8), V(x + 1.3, y + 1.5, z - .8), .1, .1, 'darkwood', .7);
+  for (let k = 0; k < 7; k++) { const px = x - 1.2 + k * .4; beam(V(px, y + 1.5, z - .8), V(px + (r() - .5) * .2, y + .05, z + .9), .07, .06, k % 3 ? 'northBark' : 'darkwood', .6) }
+  quad(V(x - 1.0, y + 1.42, z - .72), V(x + 1.0, y + 1.42, z - .72), V(x + .9, y + .2, z + .8), V(x - .9, y + .2, z + .8), 'hideBrown', 1, 1, .8);
+  box(x, y, z - .2, 1.6, .12, .9, 'hideCloth', .6);                                                              // a bed of bracken
+  beam(V(x + 1.4, y + .05, z - .5), V(x + 1.55, y + 1.6, z - .65), .05, .05, 'darkwood', .85);                        // the bow-stave against a pole
+  const lx = x - 1.8, lz = z + .4; beam(V(lx, groundY(lx, lz) + .25, lz - .9), V(lx, groundY(lx, lz) + .25, lz + .9), .45, .45, 'northBark', .6);
+  for (let k = 0; k < 14; k++) box(lx + .24, groundY(lx, lz) + .3 + (k % 2) * .05, lz - .7 + k * .1, .02, .14, .025, 'm051Bone', .9);   // the tallies
+  for (let k = 0; k < 3; k++) { const sx = x + 2.4 + k * .9, sz = z + 1.6 - k * .4, sy = groundY(sx, sz); beam(V(sx, sy - .1, sz), V(sx + .25, sy + .5, sz), .03, .03, 'darkwood', .8); beam(V(sx + .25, sy + .5, sz), V(sx + .4, sy + .08, sz + .15), .012, .012, 'smithSteel', .7) }
+  for (let k = 0; k < 5; k++) { const a = k * TAU / 5; box(x + .6 + Math.cos(a) * .4, y - .05, z + 1.4 + Math.sin(a) * .4, .2, .12, .16, 'ridgeRock', .8, a) } box(x + .6, y - .02, z + 1.4, .5, .04, .5, 'smithCoal', .3);
+  epWildTag('m063-poachers-hide', first); }
+ // 8. the Mossy Saint: a robed figure on a plinth, moss over her shoulders, candle stubs and small gifts at her feet
+ { const s = S('mossy-saint'), first = geometry.length, r = localRandom(620801), x = s.x, z = s.z, y = groundY(x, z), face = Math.atan2(437 - z, 1197 - x);
+  const fx = Math.cos(face), fz = Math.sin(face);
+  box(x, y - .3, z, 1.3, .9, 1.3, 'royalStone', .7, -face, true); box(x, y + .6, z, 1.0, .12, 1.0, 'royalStone', .75, -face);
+  cylinder(x, y + .72, z, .42, 1.35, 'royalStone', 10, .26, .8); box(x + fx * .05, y + 2.02, z + fz * .05, .32, .36, .3, 'royalStone', .82, -face);
+  box(x + fx * .3, y + 1.45, z + fz * .3, .34, .2, .16, 'royalStone', .8, -face);                                    // the hands, folded
+  box(x - fx * .05, y + 1.85, z - fz * .05, .7, .2, .5, 'ridgeMoss', .95, -face); box(x - fx * .15, y + 1.2, z - fz * .15, .5, .5, .3, 'ridgeMoss', .85, -face);
+  for (let k = 0; k < 6; k++) { const a = face + (k - 2.5) * .35, px = x + Math.cos(a) * .75, pz = z + Math.sin(a) * .75; box(px, y + .72, pz, .07, .08 + r() * .12, .07, 'm051Bone', .95) }   // the candle stubs
+  box(x + fx * .62 + fz * .3, y + .72, z + fz * .62 - fx * .3, .16, .02, .3, 'canvasRed', .9, r()); box(x + fx * .6 - fz * .35, y + .72, z + fz * .6 + fx * .35, .07, .02, .07, 'smithBronze', 1);
+  epWildTag('m063-mossy-saint', first); }
+ // 3. Wat's Hut: a low stone footing, one timber wall standing, the roof fallen in, a cold hearth, the axe in the block
+ { const s = S('wats-hut'), first = geometry.length, r = localRandom(620301 + 2), x = s.x, z = s.z, y = groundY(x, z), W = 5.0, D = 4.0;
+  for (const [px, pz, w, d] of [[x, z - D / 2, W, .4], [x - W / 2, z, .4, D], [x + W / 2, z - 1.2, .4, 1.6], [x + W / 2, z + 1.4, .4, 1.2], [x - .6, z + D / 2, W - 1.2, .4]]) box(px, y - .3, pz, w, .75, d, 'royalStone', .62, 0, true);   // the footing (a door gap in the east side)
+  box(x - W / 2 + .05, y + .45, z, .16, 2.0, D, 'hamletBoards', .55, 0, true); box(x - W / 2 + .02, y + 1.3, z - .5, .18, .55, .6, 'smithCoal', .25);   // the standing wall, its window
+  for (let k = 0; k < 4; k++) { const pz = z - 1.6 + k * 1.05; beam(V(x - W / 2 + .1, y + 2.4, pz), V(x + .9 + r() * .8, y + .15, pz + (r() - .5) * .6), .14, .12, 'darkwood', .5) }   // the rafters, fallen inward
+  for (let k = 0; k < 7; k++) { const px = x + (r() - .3) * 3.2, pz = z + (r() - .5) * 2.8; box(px, y - .05, pz, .7 + r() * .8, .25 + r() * .2, .6 + r() * .6, 'gardenStraw', .45 + r() * .2, r() * TAU) }   // the thatch, rotted
+  box(x - 1.6, y - .3, z - 1.4, 1.1, 1.6, .9, 'royalStone', .55, 0, true); box(x - 1.6, y + .1, z - .95, .7, .5, .12, 'smithCoal', .2);  // the chimney stump, the hearth
+  cylinder(x + 3.4, y - .1, z + 1.0, .38, .62, 'darkwood', 8, .38, .7); beam(V(x + 3.4, y + .52, z + 1.0), V(x + 3.75, y + 1.15, z + .8), .05, .05, 'darkwood', .8); box(x + 3.38, y + .44, z + 1.0, .24, .14, .06, 'smithSteel', .45, .5);   // the block and the axe
+  box(x + .4, y + .02, z + 1.2, .3, .16, .08, 'hamletBoards', 1.0, .4); box(x + .52, y + .16, z + 1.2, .08, .1, .06, 'hamletBoards', 1.0, .4);    // a child's carved horse
+  epWildTag('m063-wats-hut', first); }
+ // 4. the beaver pool: the drowned wood behind the dam (the dam itself is a crossing: epWildDam)
+ { const B = X.bowls.find(b => b.id === 'beaver'), first = geometry.length, r = localRandom(620402);
+  epXpPool(B.x, B.z, B.r + B.w * .55, B.level, 20);
+  for (let k = 0; k < 7; k++) { const a = k * 2.3, d = 1 + r() * (B.r + 1), px = B.x + Math.cos(a) * d, pz = B.z + Math.sin(a) * d, h = 2.4 + r() * 3.2;
+   cylinder(px, B.level - .6, pz, .2 + r() * .12, h, 'northBark', 7, .06, .42); if (r() < .6) beam(V(px, B.level + h * .6, pz), V(px + (r() - .5) * 1.6, B.level + h * .6 + .8, pz + (r() - .5) * 1.6), .08, .07, 'northBark', .42) }
+  for (let k = 0; k < 4; k++) { const a = k * 1.7 + .5, px = B.x + Math.cos(a) * 3, pz = B.z + Math.sin(a) * 3; beam(V(px, B.level + .02, pz), V(px + Math.cos(a + 1) * 2.4, B.level + .05, pz + Math.sin(a + 1) * 2.4), .22, .2, 'northBark', .45) }
+  epWildTag('m063-beaver-pool', first); }
+ X.stats.m063 = stats;
+ console.log('M063 places', JSON.stringify(stats));
+}
+// --- (M063) the northern caves -------------------------------------------------------------------------------------------
+// Each cave is a chain of rooms cut into the foot of the new northern range (16b's epNorthWild carves their floors from
+// this list: rooms and the necks between them, a little lower each room on). The whole cave is ONE room of the M039
+// kind, so walking in anywhere opens the whole roof (a closed roof behind the hero would hide him from the camera).
+EP_NORTH_CAVES.push(
+ { id: 'kings-delve', name: 'The King’s Delve', neck: 3.4, rooms: [
+  { x: 1627, z: 90, rx: 6.6, rz: 6.2, y: .7, name: 'the delve mouth' },
+  { x: 1623, z: 73, rx: 6.2, rz: 6.2, y: .2, name: 'the shoring' },
+  { x: 1630, z: 56, rx: 7.2, rz: 6.8, y: -.6, name: 'the bone hall' },
+  { x: 1625, z: 38.5, rx: 6.2, rz: 6.4, y: -1.8, name: 'the drowned stair' },
+  { x: 1631, z: 20, rx: 7.6, rz: 7.0, y: -3.0, name: 'the black door' }] },
+ { id: 'hermits-cell', name: 'The Hermit’s Cell', neck: 3.0, rooms: [{ x: 1962, z: 88, rx: 6.2, rz: 5.8, y: .35, name: 'the hermit’s cell' }] }
+);
+for (const C of EP_NORTH_CAVES) { const R = C.rooms; C.box = [Math.min(...R.map(r => r.x - r.rx)) - 9, Math.max(...R.map(r => r.x + r.rx)) + 9, Math.min(...R.map(r => r.z - r.rz)) - 9, Math.max(...R.map(r => r.z + r.rz)) + 9] }
+// the cave's outline: rooms and necks as one polygon (the chain runs north into the mountain; its mouth faces south)
+function epWildCaveOutline(C) {
+ const R = C.rooms, z0 = Math.min(...R.map(r => r.z - r.rz)), z1 = Math.max(...R.map(r => r.z + r.rz)), L = [], Rt = [];
+ const cx = z => { const S = R.slice().sort((a, b) => a.z - b.z); if (z <= S[0].z) return S[0].x; for (let i = 1; i < S.length; i++) if (z <= S[i].z) return S[i - 1].x + (S[i].x - S[i - 1].x) * (z - S[i - 1].z) / (S[i].z - S[i - 1].z); return S[S.length - 1].x };
+ for (let z = z0 + .3; z <= z1 - .3 + 1e-6; z += .9) {
+  let lo = Infinity, hi = -Infinity;
+  for (const r of R) { const t = (z - r.z) / r.rz; if (Math.abs(t) < 1) { const w = r.rx * Math.sqrt(1 - t * t); lo = Math.min(lo, r.x - w); hi = Math.max(hi, r.x + w) } }
+  const c = cx(z); lo = Math.min(lo, c - C.neck + .2); hi = Math.max(hi, c + C.neck - .2);
+  L.push([lo, z]); Rt.push([hi, z]);
+ }
+ return L.concat(Rt.reverse());
+}
+function epWildCave(C) {
+ const R = C.rooms, foot = epWildCaveOutline(C), m = R[0], mouth = [m.x, m.z + m.rz], last = R[R.length - 1], r = localRandom(620900 + C.id.length * 13), fy = (x, z) => { const c = epNorthCut(x, z); return c ? c[0] : groundY(x, z) };
+ const Rm = epWildRoom('xp-cave-' + C.id, C.name, m.name, m.x, (m.z + last.z) / 2, foot, [EP_WILD_DOOR(mouth[0], mouth[1], 0, 1, 3.2, 'S')], 3.8, 'ridgeScree');
+ Rm.b.category = 'cave'; Rm.b.rooms = R.map(q => ({ name: q.name, x: q.x, z: q.z, w: q.rx * 2 - .6, d: q.rz * 2 - .6, target: { x: q.x, z: q.z } }));
+ const side = (x, z) => { const q = R.reduce((b, c) => Math.hypot(c.x - x, c.z - z) < Math.hypot(b.x - x, b.z - z) ? c : b, R[0]), dx = x - q.x, dz = z - q.z; return Math.abs(dx) > Math.abs(dz) * .8 ? (dx > 0 ? 'E' : 'W') : (dz > 0 ? 'S' : 'N') };
+ // the floor: a sheet over each room and neck at the carved level
+ { const f = geometry.length; for (const q of R) { const o = []; for (let k = 0; k < 20; k++) { const t = k / 20 * TAU; o.push([q.x + q.rx * .98 * Math.cos(t), q.z + q.rz * .98 * Math.sin(t)]) } polygonFloor(o, 'ridgeScree', q.y + .02, .5) }
+  for (let i = 1; i < R.length; i++) { const a = R[i - 1], b = R[i], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), nx = -dz / l * C.neck, nz = dx / l * C.neck;
+   quad(V(a.x + nx, a.y + .02, a.z + nz), V(b.x + nx, b.y + .02, b.z + nz), V(b.x - nx, b.y + .02, b.z - nz), V(a.x - nx, a.y + .02, a.z - nz), 'ridgeScree', 2, 2, .5); quad(V(a.x - nx, a.y + .02, a.z - nz), V(b.x - nx, b.y + .02, b.z - nz), V(b.x + nx, b.y + .02, b.z + nz), V(a.x + nx, a.y + .02, a.z + nz), 'ridgeScree', 2, 2, .5) }
+  Rm.own('xp-cave-' + C.id + '-floor', f) }
+ // the walls: boulders along the outline, but for the mouth
+ let n = 0;
+ for (let k = 0; k < foot.length; k += 3) {
+  const [x, z] = foot[k]; if (Math.hypot(x - mouth[0], z - mouth[1]) < 3.2) continue;
+  const br = 1.5 + r() * .8, c = R.reduce((b, q) => Math.hypot(q.x - x, q.z - z) < Math.hypot(b.x - x, b.z - z) ? q : b, R[0]), dx = x - c.x, dz = z - c.z, dl = Math.hypot(dx, dz) || 1, bx = x + dx / dl * br * .7, bz = z + dz / dl * br * .7, f = geometry.length;
+  ridgeBoulder(bx, bz, br, 4.4 + r() * 1.2, 620950 + k, k % 4 === 0, true); n++;
+  Rm.own(Rm.a.walls[side(bx, bz)], f);
+ }
+ for (const s of [-1, 1]) { const x = mouth[0] + s * (C.neck + 1.2), z = mouth[1] - .6, f = geometry.length; ridgeBoulder(x, z, 1.3, 3.6, 620990 + s, true, true); Rm.own(Rm.a.walls.S, f) }   // the jambs
+ // the roof: rock heaped over the whole cave, up toward the mountain's own height (it all opens while a hero is inside)
+ { const f = geometry.length;
+  for (const q of R) {
+   const ceil = q.y + 3.8;
+   epXpLump(q.x, ceil - .4, q.z, Math.max(q.rx, q.rz) + 1.6, 3.0, 620960 + n++, .8);
+   if (q !== R[0]) for (let k = 0; k < 5; k++) { const t = k / 5 * TAU + .9; epXpLump(q.x + Math.cos(t) * q.rx * .5, ceil + 1.6, q.z + Math.sin(t) * q.rz * .5, q.rx + 2.5, 4.5 + r() * 3, 620990 + n++, .74) }   // heaped up toward the mountain's own height
+   for (let k = 0; k < 7; k++) { const t = k / 7 * TAU + .3; epXpLump(q.x + Math.cos(t) * q.rx * .75, ceil - .3, q.z + Math.sin(t) * q.rz * .75, 2.6 + r() * 1.2, 1.8 + r() * 1.4, 620970 + n++, .78) }
+  }
+  for (let i = 1; i < R.length; i++) { const a = R[i - 1], b = R[i]; epXpLump((a.x + b.x) / 2, (a.y + b.y) / 2 + 3.4, (a.z + b.z) / 2, C.neck + 2.6, 2.4, 620980 + i, .8) }
+  Rm.own(Rm.a.roof, f) }
+ return Rm;
+}
+// what is in them (stand-ins in the game's kit, tags m063-<id>)
+function epWildNorthBuild() {
+ const fy = (x, z) => { const c = epNorthCut(x, z); return c ? c[0] : groundY(x, z) }, D = EP_NORTH_CAVES.find(c => c.id === 'kings-delve'), H = EP_NORTH_CAVES.find(c => c.id === 'hermits-cell'), stats = { caves: 0 };
+ for (const C of EP_NORTH_CAVES) { epWildCave(C); stats.caves++ }
+ const [m0, m1, m2, m3, m4] = D.rooms, r = localRandom(621001);
+ // the mouth: the miners' camp — rails running in, a cart off them, a rack of picks, the king's notice nailed up
+ { const first = geometry.length, y = m0.y;
+  for (const s of [-.55, .55]) beam(V(m0.x + s + 1.2, y + .06, m0.z + 8), V(m1.x + s, m1.y + .06, m1.z), .06, .07, 'iron', .55);
+  for (let k = 0; k < 9; k++) { const t = k / 9, x = m0.x + 1.2 + (m1.x - m0.x - 1.2) * t, z = m0.z + 8 + (m1.z - m0.z - 8) * t, yy = y + (m1.y - y) * t; box(x, yy, z, 1.6, .08, .22, 'darkwood', .6) }
+  const cx = m0.x - 2.6, cz = m0.z + 1.5; box(cx, y + .35, cz, 1.3, .8, 1.8, 'hamletBoards', .55, .25, true); for (const [a, b] of [[-.6, -.7], [.6, -.7], [-.6, .7], [.6, .7]]) epXpDisc(cx + a, y + .3, cz + b, 1, 0, .3, 'iron', .5, 8);
+  for (let k = 0; k < 4; k++) box(cx + (r() - .5) * .8, y + .8, cz + (r() - .5) * 1.2, .4, .3, .35, 'ridgeRock', .75, r());
+  const rx = m0.x + 4.4, rz = m0.z - 1; for (const s of [-1, 1]) beam(V(rx, y - .1, rz + s * .9), V(rx, y + 1.6, rz + s * .9), .1, .1, 'darkwood', .7); beam(V(rx, y + 1.3, rz - 1.0), V(rx, y + 1.3, rz + 1.0), .08, .08, 'darkwood', .7);
+  for (let k = 0; k < 3; k++) { const pz = rz - .6 + k * .6; beam(V(rx - .1, y + .1, pz), V(rx - .05, y + 1.4, pz), .05, .05, 'darkwood', .8); box(rx - .1, y + 1.4, pz, .5, .08, .1, 'iron', .5) }
+  box(m0.x - 3.6, y + .2, m0.z + 4.2, .1, 1.9, .1, 'darkwood', .7); box(m0.x - 3.6, y + 1.7, m0.z + 4.25, .8, .55, .05, 'hamletBoards', .85); box(m0.x - 3.6, y + 1.72, m0.z + 4.29, .62, .4, .02, 'plaster', .9);
+  epWildTag('m063-delve-mouth', first) }
+ // the shoring: timber frames across the dig; the middle one gave way and the rock came down on it
+ { const first = geometry.length;
+  for (const [t, down] of [[.15, false], [.55, true], [.95, false]]) {
+   const x = m0.x + (m1.x - m0.x) * (t + .4), z = m0.z + (m1.z - m0.z) * (t + .4), y = fy(x, z);
+   if (!down) { for (const s of [-1, 1]) beam(V(x + s * 2.4, y - .1, z), V(x + s * 2.3, y + 3.0, z), .24, .24, 'darkwood', .6); beam(V(x - 2.6, y + 3.0, z), V(x + 2.6, y + 3.0, z), .26, .3, 'darkwood', .6) }
+   else { beam(V(x - 2.4, y - .1, z), V(x - 2.3, y + 3.0, z), .24, .24, 'darkwood', .55); beam(V(x - 2.4, y + 2.9, z), V(x + 2.0, y + .2, z + .6), .26, .3, 'darkwood', .5); for (let k = 0; k < 6; k++) epXpLump(x + 1.4 + (r() - .5) * 2, y - .3, z + (r() - .5) * 1.6, .9 + r() * .5, .8 + r() * .6, 621010 + k, .7) }
+  }
+  const px = m1.x - 2, pz = m1.z + 1; beam(V(px, m1.y + .1, pz), V(px + .9, m1.y + .1, pz + .3), .05, .05, 'darkwood', .8); box(px + .9, m1.y + .1, pz + .3, .1, .08, .5, 'iron', .5, .3);   // a pick, dropped
+  epWildTag('m063-delve-shoring', first) }
+ // the bone hall: something lives down here — gnawed bones, deep scratches on the stone, a crushed lantern
+ { const first = geometry.length, y = m2.y;
+  for (let k = 0; k < 26; k++) { const a = r() * TAU, d = 1 + r() * 5, x = m2.x + Math.cos(a) * d, z = m2.z + Math.sin(a) * d * .8; box(x, y + .03, z, .08 + r() * .1, .06, .35 + r() * .5, 'm051Bone', .85 + r() * .15, r() * TAU) }
+  for (let k = 0; k < 3; k++) box(m2.x - 2 + k * 1.6, y + .1, m2.z + (r() - .5) * 2, .26, .2, .3, 'm051Bone', .95, r());
+  for (let k = 0; k < 4; k++) box(m2.x + m2.rx - .9, y + 1.0 + k * .12, m2.z - 1 + k * .35, .05, 1.1, .05, 'smithCoal', .2, .6);   // the scratches
+  box(m2.x + 2, y + .1, m2.z + 2.5, .3, .18, .3, 'iron', .35, .8);
+  epWildTag('m063-delve-bones', first) }
+ // the drowned stair: rough steps down to black water
+ { const first = geometry.length;
+  for (let k = 0; k < 5; k++) { const t = k / 5, x = m2.x + (m3.x - m2.x) * (.45 + t * .4), z = m2.z + (m3.z - m2.z) * (.45 + t * .4), y = fy(x, z); box(x, y - .25, z, 3.2, .3, .7, 'royalStone', .55, .05) }
+  epXpPool(m3.x + 1.4, m3.z - 1.2, 3.6, m3.y + .05, 18);
+  for (let k = 0; k < 3; k++) box(m3.x - 1.2 + k * 1.3, m3.y - .1, m3.z - 3 + k * .4, .7, .3, .6, 'ridgeRock', .7, r());
+  epWildTag('m063-delve-stair', first) }
+ // the black door: set into the end of the dig, chained, the miners' last marks round it; a strongbox left before it
+ { const first = geometry.length, y = m4.y, x = m4.x, z = m4.z - m4.rz + 1.6;
+  for (const s of [-1, 1]) box(x + s * 1.5, y - .2, z, .7, 4.0, .9, 'smithCoal', .28, 0, true);
+  box(x, y + 3.6, z, 3.9, .7, 1.0, 'smithCoal', .3); box(x, y - .1, z - .1, 2.3, 3.6, .4, 'smithCoal', .18, 0, true);
+  for (const s of [-1, 1]) beam(V(x - 1.2, y + 1.0 + s * .7, z + .35), V(x + 1.2, y + 1.6 - s * .5, z + .35), .07, .07, 'iron', .45);
+  box(x, y + 1.3, z + .38, .3, .35, .12, 'iron', .4);
+  for (let k = 0; k < 6; k++) box(x - 2.6 + (k % 2) * 5.2, y + .6 + Math.floor(k / 2) * .6, z + .3, .6, .05, .03, 'm051Bone', .9, (r() - .5) * .3);
+  box(x + .4, y + .1, z + 3.4, .8, .5, .5, 'darkwood', .55, .3, true); box(x + .4, y + .38, z + 3.4, .84, .06, .54, 'iron', .4, .3);
+  cylinder(x - 1.8, y + .02, z + 3.0, .16, .34, 'iron', 6, .12, .5);
+  epWildTag('m063-black-door', first) }
+ // the hermit's cell: a straw bed, a ring of stones, jars on a ledge, and the map he scratched on the wall
+ { const first = geometry.length, q = H.rooms[0], y = q.y, x = q.x, z = q.z;
+  box(x - 3.2, y + .02, z - 1, 1.2, .25, 2.2, 'gardenStraw', .7, .1); box(x - 3.2, y + .2, z - 1.6, .6, .15, .5, 'hideCloth', .7, .1);
+  for (let k = 0; k < 7; k++) { const a = k * TAU / 7; box(x + .6 + Math.cos(a) * .55, y - .05, z + .6 + Math.sin(a) * .55, .22, .16, .2, 'ridgeRock', .75, a) } box(x + .6, y, z + .6, .5, .05, .5, 'smithCoal', .2);
+  box(x + 3.4, y + .9, z - 2.2, 1.6, .1, .5, 'darkwood', .6, .4); for (let k = 0; k < 4; k++) cylinder(x + 2.8 + k * .4, y + .95, z - 2.4 + k * .25, .1, .24, 'smithBronze', 6, .08, .6);
+  const wx = x - .4, wz = z - q.rz + 1.2, wy = y + 1.5; box(wx, wy, wz, 2.6, 1.6, .08, 'plaster', .55, .05);
+  const ink = (a, b, c, d) => beam(V(wx + a, wy + b, wz + .06), V(wx + c, wy + d, wz + .06), .03, .02, 'smithCoal', .2);
+  ink(-1.1, .2, 1.1, .3); ink(-1.0, -.4, .9, -.5); ink(-.6, .55, -.3, -.6); ink(.5, .6, .4, -.6); ink(-.95, -.15, -.75, .05); ink(-.75, -.15, -.95, .05); ink(.75, -.35, .95, -.15); ink(.95, -.35, .75, -.15);
+  beam(V(x + 2.6, y, z + 2.2), V(x + 2.8, y + 1.5, z + 2.0), .05, .05, 'darkwood', .8);
+  epWildTag('m063-hermits-cell', first) }
+ EP_XP.stats.m063north = stats;
+}
+// (M063) trees up the lower slopes of the new southern hills, thinning as they climb (so the hills read as wooded hills
+// from the forest floor, not a green wall); M015-style card trees, as the forest's own (epForestTrees)
+function epWildHillTrees() {
+ const rng = localRandom(621200); let n = 0;
+ for (let x = 1240; x < 2150; x += 11) {
+  const e = epSouth(x);
+  for (let d = 2; d < 64; d += 9 + rng() * 4) {
+   const xx = x + (rng() - .5) * 9, z = e + d + (rng() - .5) * 6, k = epHillsK(xx, z); if (k < .6) continue;
+   if (rng() > .8 - d / 110 || ridgeGrade(xx, z) > .9) continue;
+   epCardTree(rng, xx, z, .8 + rng() * .6, rng() < .3 ? 'Cypress' : rng() < .5 ? 'Yew' : 'Oak', 'foliage-ep-forest-hill-' + n); n++;
+  }
+ }
+ EP_LAYOUT.stats.hillTrees = n;
+}
+{ const before = epXpBuild; epXpBuild = function () { before(); epWildBuild(); epWildNorthBuild(); epWildHillTrees() } }
+
+// the small scenes of M063 (16e's epScenesBuild finds them here)
+Object.assign(EP_SCENE_BUILD, {
+ basket(x, z, a) { const y = groundY(x, z); box(x, y, z, .5, .3, .4, 'gardenStraw', .8, a); for (let k = 0; k < 9; k++) { const d = .3 + k * .14, b = a + (k % 3 - 1) * .4; box(x + Math.cos(b) * d, y - .02, z + Math.sin(b) * d, .12, .1, .12, k % 2 ? 'm051Bone' : 'hideBrown', .9, k) } },
+ boundary(x, z) { const y = groundY(x, z); box(x, y - .2, z, .55, 1.2, .3, 'royalStone', .7, .3); box(x + .02, y + .55, z, .32, .08, .31, 'smithCoal', .3, .3); for (let k = 0; k < 4; k++) { const a = k * 1.4; beam(V(x + .5, y - .1, z), V(x + .5 + Math.cos(a) * .9, y + .4 + k * .35, z + Math.sin(a) * .9), .22, .2, 'northBark', .6) } cylinder(x + .55, y - .2, z, .4, 3.4, 'northBark', 8, .3, .6) },
+ rustaxe(x, z, a) { const y = groundY(x, z); cylinder(x, y - .1, z, .45, .5, 'northBark', 9, .45, .6); box(x, y + .38, z, .82, .04, .82, 'darkwood', .8); beam(V(x, y + .4, z), V(x + Math.cos(a) * .4, y + 1.0, z + Math.sin(a) * .4), .05, .05, 'darkwood', .75); box(x, y + .36, z, .26, .16, .06, 'smithSteel', .35, -a) },
+ clamp(x, z) { const y = groundY(x, z); for (let k = 0; k < 4; k++) box(x + (k % 2 - .5) * .9, y - .2, z + (k > 1 ? .6 : -.6), 1.6, .7 - k * .1, 1.2, 'gardenSoil', .5, k * .7); box(x, y + .25, z, 1.4, .2, 1.4, 'smithCoal', .25, .4); for (let k = 0; k < 6; k++) beam(V(x - 1.2 + k * .45, y + .3, z - 1.1), V(x - 1.0 + k * .4, y - .05, z - 1.9), .1, .1, 'smithCoal', .3) },
+ woodsword(x, z, a) { const y = groundY(x, z); beam(V(x, y + .04, z), V(x + Math.cos(a) * .8, y + .04, z + Math.sin(a) * .8), .07, .025, 'hamletBoards', 1.0); beam(V(x + Math.cos(a) * .22 - Math.sin(a) * .16, y + .05, z + Math.sin(a) * .22 + Math.cos(a) * .16), V(x + Math.cos(a) * .22 + Math.sin(a) * .16, y + .05, z + Math.sin(a) * .22 - Math.cos(a) * .16), .05, .04, 'hamletBoards', .9) },
+ bowls(x, z) { const y = groundY(x, z); for (let k = 0; k < 6; k++) { const a = k * TAU / 6; box(x + Math.cos(a) * .5, y - .05, z + Math.sin(a) * .5, .22, .14, .2, 'ridgeRock', .75, a) } box(x, y - .02, z, .5, .04, .5, 'smithCoal', .3); for (let k = 0; k < 3; k++) { const a = k * TAU / 3 + .5; cylinder(x + Math.cos(a) * 1.1, y, z + Math.sin(a) * 1.1, .14, .07, 'darkwood', 8, .1, .7) } },
+ lanternbank(x, z, a) { const y = groundY(x, z); box(x, y - .1, z, .26, .4, .26, 'iron', .4, a + .7); box(x, y + .28, z, .3, .06, .3, 'iron', .35, a); box(x + .9, y - .2, z + .3, .2, .5, .3, 'hideDark', .9, a); box(x + 1.02, y + .2, z + .3, .36, .12, .3, 'hideDark', .85, a) },
+ marktree(x, z) { const y = groundY(x, z); cylinder(x, y - .2, z, .5, 4.5, 'northBark', 8, .35, .6); for (const s of [-1, 1]) beam(V(x - .52, y + 2.2, z), V(x - .6, y + 2.9, z + s * .5), .06, .06, 'm051Bone', .95); for (const s of [-1, 1]) beam(V(x - .55, y + 1.5 - s * .3, z - .35), V(x - .55, y + 1.5 + s * .3, z + .35), .025, .025, 'darkwood', .8) },
+ cairns(x, z) { for (let k = 0; k < 3; k++) { const px = x + (k - 1) * 1.6, pz = z + (k % 2) * .4, y = groundY(px, pz); for (let j = 0; j < 4; j++) box(px, y - .1 + j * .2, pz, .7 - j * .14, .22, .55 - j * .1, 'ridgeRock', .75 + j * .04, j * .8) } },
+ den(x, z, a) { const y = groundY(x, z); epXpLump(x, y - .3, z, 1.6, 1.5, 620901, .7); box(x + Math.cos(a) * 1.5, y - .1, z + Math.sin(a) * 1.5, .9, .7, .5, 'smithCoal', .15, -a); for (let k = 0; k < 7; k++) { const d = 1.8 + k * .22, b = a + (k - 3) * .3; beam(V(x + Math.cos(b) * d, y + .05, z + Math.sin(b) * d), V(x + Math.cos(b) * d + .3, y + .05, z + Math.sin(b) * d + .15), .05, .05, 'm051Bone', .95) } },
+ strongbox(x, z, a) { const y = groundY(x, z); box(x, y - .05, z, .7, .45, .45, 'darkwood', .65, a); beam(V(x - Math.sin(a) * .25, y + .4, z - Math.cos(a) * .25), V(x - Math.sin(a) * .6, y + .75, z - Math.cos(a) * .6), .7, .05, 'darkwood', .6); box(x, y + .1, z, .74, .06, .48, 'iron', .4, a); box(x + .8, y - .02, z + .2, .5, .03, .06, 'smithSteel', .5, a + .4) },
+ nets(x, z, a) { const y = Math.max(groundY(x, z), EP_GEO.lakeLevel); for (const s of [-1, 1]) beam(V(x + s * 1.2, y - .2, z), V(x + s * 1.2, y + 1.6, z), .07, .07, 'darkwood', .75); for (let k = 0; k < 7; k++) beam(V(x - 1.2, y + 1.55 - k * .2, z), V(x + 1.2, y + 1.55 - k * .2 - (k % 2) * .1, z), .02, .02, 'hideBrown', .8); for (let k = 0; k < 7; k++) beam(V(x - 1.0 + k * .33, y + 1.55, z), V(x - 1.0 + k * .33, y + .3, z), .015, .015, 'hideBrown', .75) },
+ saw(x, z, a) { const y = groundY(x, z), ca = Math.cos(a), sa = Math.sin(a); beam(V(x - ca * 2.2, y + .45, z - sa * 2.2), V(x + ca * 2.2, y + .45, z + sa * 2.2), .9, .85, 'northBark', .6); box(x + ca * .4, y + .55, z + sa * .4, .05, .9, 1.6, 'smithSteel', .45, -a); for (const s of [-1, 1]) beam(V(x + ca * .4 - sa * .85 * s, y + .9, z + sa * .4 + ca * .85 * s), V(x + ca * .4 - sa * 1.05 * s, y + 1.2, z + sa * .4 + ca * 1.05 * s), .05, .05, 'darkwood', .8); box(x - ca * 1.3, y + .85, z - sa * 1.3, .5, .12, .9, 'gardenStraw', .7, -a) }
+});
+
+Object.assign(EP_SIGN_NAMES, { 'xp-hillfoot-w': 'The Hillfoot Way', 'xp-hillfoot-e': 'The Hillfoot Way', 'xp-delve': 'The King’s Delve' });
+
+// --- what you read and see (16f's EP_LORE) ------------------------------------------------------------------------------
+Object.assign(EP_LORE.entries, {
+ 'kings-delve': { t: 'The King’s Delve', d: 'A silver dig driven straight into the mountain, its rails still running in. A board by the mouth carries the king’s seal: THE DELVE IS CLOSED · BY ORDER. Under it someone has scratched: not by us.' },
+ 'black-door': { t: 'The Black Door', d: 'At the bottom of the dig the miners broke into something that was here before them: a door of black stone, set square in the rock. They chained it. Round it, scratched over and over at the height of a kneeling man: WE HEARD IT KNOCK.' },
+ 'hermits-cell': { t: 'The Hermit’s Cell', d: 'A dry cave with a straw bed, a ring of hearth stones and jars on a ledge. On the back wall a map of the Wildwood is scratched in charcoal: the lake, the river, the road — and small marks where nothing is shown on any map.' },
+ 'broken-ring': { t: 'The Broken Ring', d: 'Nine stones stood here once, each taller than a rider, and two pairs carried lintels like doorways into nothing. Four still stand. The rest lie where they fell, furred with moss. In the middle an altar stone has split clean in two, and the crack is black, as if something burned along it.', log: 'At the Broken Ring the altar stone is split, and the crack is scorched.' },
+ 'wats-hut': { t: 'Wat’s Hut', d: 'A woodsman’s hut whose roof fell in long ago. One wall still stands, with a window that looks at nothing. The hearth is cold, the axe still bitten into the block, and on the floor lies a little wooden horse, carved with care. Whoever lived here left in a hurry and meant to come back.', note: { h: 'Burnt into the lintel', b: 'WAT · HIS HOUSE · BUILT IN THE OLD KING’S DAY' }, log: 'Wat the woodsman left his hut in a hurry — his axe still in the block, his child’s toy on the floor.' },
+ 'beaver-dam': { t: 'The Beavers’ Dam', d: 'Beavers have dammed the Wend where the old ford was, and the river has risen behind it into a still black pool. The trees that stood there are drowned — grey trunks standing in the water with no leaves. You cross on the top of the dam, where the sticks are packed hard as a road.', log: 'Beavers drowned the old ford on the Wend. You cross on their dam now.' },
+ 'gallows-oak': { t: 'The Gallows Oak', d: 'A huge oak, long dead, its limbs grey and bare. Old rope hangs from the lowest limb — one length cut, one still tied in a loop. A board is nailed to the trunk on the road side, the writing almost lost under moss.', note: { h: 'The board on the trunk', b: 'BY THE KING’S LAW · THE DEER OF THIS WOOD ARE THE KING’S · WHO TAKES ONE HANGS · HERE' }, log: 'At the Gallows Oak the king’s foresters hanged men for taking deer.' },
+ 'hollow-log': { t: 'The Hollow Log', d: 'An oak so big that when it fell the woodsmen simply walked through it. The heart has rotted out into a tunnel, and the floor is worn smooth by boots. Initials are cut into the wood inside — dozens of them, and one, W, cut deeper than the rest.', log: 'Inside the Hollow Log the woodsmen cut their initials. One W is cut deeper than the rest.' },
+ 'poachers-hide': { t: 'The Poacher’s Hide', d: 'A lean-to of poles and a stiff old deer hide, hidden in the brush where no path would bring you. A bow-stave leans against a pole. Snares are set in a line toward the water. On a log, someone has scratched tallies: one for every day — forty-one of them, and then no more.', log: 'In a hidden lean-to someone counted forty-one days, and then stopped.' },
+ 'mossy-saint': { t: 'The Mossy Saint', d: 'A saint in a stone robe, her hands folded, moss over her shoulders like a shawl. She faces the Broken Ring across the water, as if keeping it. At her feet are candle stubs — and a red ribbon and a coin that have not been there long.', note: { h: 'Worn into the plinth', b: '…SHE STOOD IN THE RING’S PLACE · THAT THE OLD STONES SLEEP · LIGHT FOR HER…' }, log: 'The Mossy Saint was set up to keep the Broken Ring asleep. Someone still brings her gifts.' },
+ basket: { t: 'A spilled basket', d: 'A forager’s basket, dropped and rolled. Pale mushrooms lie scattered from it in a line, as if whoever dropped it ran.' },
+ boundary: { t: 'A boundary stone', d: 'A stone post carved with a crown, half swallowed by the tree that grew beside it. The forest has been eating the king’s borders for a long time.' },
+ rustaxe: { t: 'An axe in a stump', d: 'An axe bitten into a stump and left there until the handle silvered and the head rusted through. Nobody leaves a good axe.', log: 'Near Wat’s Hut an axe was left in a stump to rust. Nobody leaves a good axe.' },
+ clamp: { t: 'A fallen charcoal clamp', d: 'A charcoal burner’s mound, collapsed and cold. The turf cap has caved in on half-burnt wood. No one has tended a clamp here in years.' },
+ woodsword: { t: 'A wooden sword', d: 'A child’s sword of two sticks lashed together, lying in the grass by the water. The lashing is fresh.' },
+ bowls: { t: 'Three bowls', d: 'Three wooden bowls set out round a cold fire, as if for a meal. Nobody ever came to eat it.' },
+ lanternbank: { t: 'A drowned lantern', d: 'A lantern and a boot washed up on the bank, both black with river mud. They came down from where the ford used to be.', log: 'A drowned lantern on the bank came down from the old ford.' },
+ marktree: { t: 'A hunter’s mark', d: 'Antlers nailed high on a tree, and two arrows crossed beneath them. A sign for those who know it: the hunting is good here — and the foresters do not come.' },
+ cairns: { t: 'Three small cairns', d: 'Three heaps of stones in a row, the middle one smallest. Someone took care to make them neat.' },
+ den: { t: 'A den', d: 'A dark hole under a heap of rock, and the ground in front of it scattered with gnawed bones. The smell says it is not empty.' },
+ strongbox: { t: 'A pried-open box', d: 'An iron-bound box, its lid wrenched back. A broken knife lies beside it. Whatever was inside, the thief left the box and took the trouble to bring the knife.' },
+ nets: { t: 'Nets on poles', d: 'Fishing nets hung to dry on two poles by the shore. They have been hanging so long that grass grows through them.' },
+ saw: { t: 'A two-man saw', d: 'A great saw left halfway through a log, a coat folded on the trunk beside it. Two men stopped work at the same moment, and did not come back.' }
+});
+EP_LORE.stories.push(
+ { id: 'delve', t: 'What the Miners Heard', steps: ['kings-delve', 'black-door', 'hermits-cell'], end: 'The miners chained the door and the king closed the Delve. The hermit went to live at the mountain’s foot, to listen for it.' },
+ { id: 'wat', t: 'Old Wat’s Last Winter', steps: ['wats-hut', 'rustaxe', 'hollow-log', 'gallows-oak', 'poachers-hide'], end: 'Wat fed his children from the king’s deer for forty-one days. Then the foresters found his hide.' },
+ { id: 'ring', t: 'The Ninefold Ring', steps: ['broken-ring', 'mossy-saint', 'fairy-ring'], end: 'The saint keeps the old stones asleep. The mushrooms in the Fairy Ring remember what they were for.' },
+ { id: 'ford', t: 'The Drowned Ford', steps: ['beaver-dam', 'lanternbank', 'hollow-log'], end: 'The beavers drowned the ford, and the woodsmen went through the log instead.' }
+);
+// --- the sky and the heroes (16g's EP_HAPPEN) ----------------------------------------------------------------------------
+Object.assign(EP_HAPPEN.sky, {
+ 'black-door': { night: 'At night, from behind the black door, three slow knocks. Then nothing.' },
+ 'kings-delve': { rain: 'In the rain water runs down the rails into the dark, and far below you hear it fall.' },
+ 'broken-ring': { mist: 'In the mist the standing stones hum, very low — a note you feel in your teeth more than hear.' },
+ 'mossy-saint': { night: 'At night the candle stubs at her feet are burning. There is no one here, and no tracks but yours.' },
+ 'beaver-dam': { rain: 'In the rain the pool rises and water spills over the dam in a dozen little falls.' },
+ 'gallows-oak': { dusk: 'At dusk the crows come in to the dead oak, one by one, and sit along the limb where the rope hangs.' },
+ 'stilt-house': { night: 'At night a candle burns in the Stilt House window, and the boardwalk creaks as if someone had just stepped off it.' }
+});
+Object.assign(EP_HAPPEN.deeds, {
+ 'door-marks': { at: 'black-door', role: 'caster', act: 'Read the door', hint: 'There are older marks on the black stone itself, under the miners’ scratching. A scholar — the Caster — might read them.',
+  done: 'The Caster traces the old marks with a finger. Not a warning: a promise. “Shut until the crown is lost.” The Caster takes the hand away quickly.',
+  toast: 'The Caster reads the Black Door' },
+ 'cell-map': { at: 'hermits-cell', role: 'warden', act: 'Read the map', hint: 'The map is a woodsman’s map. Someone who knows the Wildwood — the Warden — could tell what the marks mean.',
+  done: 'The Warden reads the marks: a ring of nine dots across the river from the road; a saint’s cross below it; a snare where the hills begin — and at the mountain’s foot, a door, struck through twice.',
+  toast: 'The Warden reads the hermit’s map' },
+ 'ring-lintel': { at: 'broken-ring', role: 'fighter', act: 'Lift the lintel', hint: 'One great lintel lies fallen across the ring. Something is wedged beneath it. It would take real strength to shift — the Fighter’s.',
+  done: 'The Fighter gets a shoulder under the lintel and heaves it up and over. Beneath it the turf is cut into a square hollow, and in the hollow lies a twisted collar of green bronze. You leave it where it lies. It was put there for someone, a very long time ago.',
+  toast: 'The Fighter lifts the lintel of the Broken Ring' },
+ 'hut-read': { at: 'wats-hut', role: 'warden', act: 'Read the hut', hint: 'The hut has stood empty a long time, but someone who reads signs — the Warden — might see how it was left.',
+  done: 'The Warden walks the floor slowly. The pegs by the door: a bow and a quiver hung here, and they are gone. The axe was left. A man who goes for wood takes his axe; a man who goes for deer takes his bow. Wat went hunting, in winter, and did not come home.',
+  toast: 'The Warden reads Wat’s Hut' },
+ 'hide-snares': { at: 'poachers-hide', role: 'warden', act: 'Read the snares', hint: 'The snares are old and fouled. A trapper — the Warden — could tell how they were set.',
+  done: 'The Warden crouches by the line of snares. They were set by someone good at it, and then cut — every one, with a knife, in a hurry. Not sprung by an animal. Cut by a man who wanted no one to know they were here.',
+  toast: 'The Warden reads the poacher’s snares' },
+ 'oak-notice': { at: 'gallows-oak', role: 'caster', act: 'Read the notice', hint: 'Below the king’s law there are more words, under the moss. A scholar — the Caster — could make them out.',
+  done: 'The Caster scrapes back the moss with care. Under the king’s law a later hand has burnt in: HANGED HERE · WAT OF THE WOOD · WHO FED HIS OWN · THE WINTER THE CASTLE WENT DARK.',
+  toast: 'The Caster reads the notice on the Gallows Oak' },
+ 'saint-prayer': { at: 'mossy-saint', role: 'caster', act: 'Read the prayer', hint: 'Old words are worn into the plinth, too faint for most eyes. The Caster might read them.',
+  done: 'The Caster reads it aloud: “She stood in the Ring’s place, that the old stones sleep. Light for her, and they will not wake.” Someone has been lighting the candles every night. Someone is afraid of what happens if they stop.',
+  toast: 'The Caster reads the Mossy Saint’s prayer' }
+});
 // @DFZONE-BEGIN forest:woodland-landmarks
 const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:[],footprints:[]};
 function wildwoodTrailcraft(){
@@ -22647,7 +23177,7 @@ function runRuntimeZoneHooks(){
    const oldSeed=seed,first=geometry.length;try{fn(context(zone));RUNTIME_ZONE_STATUS.hooks[zone]++;RUNTIME_ZONE_STATUS.faces+=geometry.length-first}finally{seed=oldSeed}
   }};
   run(false);
-  epActivate();bounds.plains.z1=EP_LAYOUT.plainsZ1;bounds.haven.z1=WORLD.maxZ;bounds.forest.z1=EP_LAYOUT.forestZ1;
+  epActivate();bounds.plains.z1=EP_LAYOUT.plainsZ1;bounds.haven.z1=WORLD.maxZ;bounds.forest.z1=EP_LAYOUT.forestZ1;if(EP_NORTH_CAVES.length)bounds.forest.z0=Math.min(84,...EP_NORTH_CAVES.map(C=>C.box[2]));
   run(true);
  }finally{GATE_STATE.wood=oldWood;GATE_STATE.castle=oldCastle}
  // Runtime castle additions must participate in both collision and navigation.
