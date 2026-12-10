@@ -15851,6 +15851,311 @@ registerRuntimeZone('plains', function plainsM056Landmarks(c) {
   };
  }
 });
+// M060 — the Eastern Plains graphics pass (Mark, Dec 10: "can we start on this eastern plains graphics pass while fable is
+// working on royal haven"; scope: "Whole plains with Opus"). The whole zone, ~1030 x ~880 m, brought toward the East Gate
+// standard with the same tools the hand sections use (terrain sections, retire, scatter, cluster) — but at this size the
+// sections cannot be drawn one by one, so the land itself says what grows where:
+//
+//   the ground      painted terrain over the whole zone, in strips that follow the walk edges ~22 m up the hills
+//   old art         the M015 meadow art (blades, blooms, stones, scrub) goes; every old card tree is taken down and a grown
+//                   tree of its kind stands where it stood (Oakhanger Wood: a grown wood of oak and yew-dark oak)
+//   the meadow      48 m tiles, each a scatter whose counts and density map come from the land: long grass in patches with
+//                   short turf between (the M031 rule), drifts in slow sweeps (a 30 m field), thicker on the verges of
+//                   every road and along the banks of the Millstream and the Wend, short downland turf and chalk flowers
+//                   on the Southern Downs, bracken, bramble and stones on the foothills. One clump field for the whole
+//                   zone (scatter `noise`), so patches run on across the tiles' joins.
+//   trees and rock  hawthorns on the verges, oak groups in the northern meadow, birches and rocks on the foothills,
+//                   wind-bent thorns on the downs; every one with its own feet (the East Gate's FOOT_OAK rule)
+//
+// Kept as they are: the finished sections (EP_LAYOUT.keep: the East Gate, the roads east and south, the crossroads,
+// the bend, Silverreed Mere), the places (EP_XP slots, the hills' tops, the aqueduct: epXpBlocks), the M056 landmarks,
+// the stand-in woods of the places (the Holloway, the Kettle), water. The density budget is in the handoff (M060).
+// Nothing here runs with the M015 renderer (DF_ASSETS.zone returns false).
+registerRuntimeZone('plains', function plainsM060Pass(c) {
+ if (typeof DF_ASSETS === 'undefined' || typeof EP_LAYOUT === 'undefined' || !EP_LAYOUT.on || typeof EP_GEO === 'undefined' || !EP_GEO.ready) return;
+ DF_ASSETS.zone(c, a => {
+  const t0 = performance.now(), TM = {}, E = EP_LAYOUT, G = EP_GEO, B = c.bounds, X0 = B.x0, X1 = B.x1;
+  const sm = (a0, b0, v) => { const u = Math.min(1, Math.max(0, (v - a0) / (b0 - a0))); return u * u * (3 - 2 * u); };
+  // the finished sections (and a margin): nothing of this pass inside them
+  const DONE = E.keep.filter(r => r[2] > X0 && r[0] < X1).map(r => [Math.max(X0, r[0]), r[1], r[2], r[3]]);
+  const inDone = (x, z, m) => DONE.some(r => x > r[0] - m && x < r[2] + m && z > r[1] - m && z < r[3] + m);
+
+  // --- 1. the ground: strips from the north walk edge to the south one, each reaching ~4 m up the hills ------------
+  //     (not further: on the steep mountain sides a painted page's edge shows as a pale seam from the low camera)
+  const north = x => epNorth(x), south = x => epSouth(x);
+  const strips = [];
+  const strip = (x0, x1) => {
+   let zn = Infinity, zs = -Infinity, lo = Infinity;
+   for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / 8) { zn = Math.min(zn, north(x)); zs = Math.max(zs, south(x)); lo = Math.min(lo, south(x)) }
+   if (zs - lo > 6 && x1 - x0 > 9) { const m = (x0 + x1) / 2; strip(x0, m); strip(m, x1); return }   // a slanting edge: narrower strips
+   strips.push([x0, Math.max(-13, zn - 4), x1, Math.min(lo + 4, c.southEdge(x0) + 20, c.southEdge(x1) + 20)]);
+  };
+  for (let x = X0; x < X1 - 1; x += 32) strip(x, Math.min(X1, x + 32));
+  const GROUND = /^zzPlainsR12A|^gardenCanopyPlainsR(1(Turf|Ground)|2(Road|Heath)|3Duff|4Meadow|10|14Road|15Shade)/;
+  for (const r of strips) a.terrain({ note: 'the Eastern Plains, painted (M060)', rect: r, feather: 10, outline: 24, replaces: GROUND });
+  //   (west of x 122 lies Haven's own southern land, not painted yet: along that line the painted ground fades out over
+  //    ~24 m instead of 10, so the join is a slow change of turf rather than a line — until Haven paints its side)
+  a.terrain({ note: 'the Eastern Plains, its slow west edge by Haven\'s land (M060)', rect: [X0, 172, X0 + 40, Math.min(c.southEdge(X0) + 20, c.southEdge(X0 + 40) + 20)], feather: 24, outline: 24, replaces: GROUND });
+
+  TM.ground = Math.round(performance.now() - t0);
+  // the hills of the plains (Hob's Tor) are grass with rock coming through, not scree from foot to top
+  if (typeof EP_XP !== 'undefined') for (const H of EP_XP.hills || []) if (H.x - H.R > X0 && H.x + H.R < X1 && a.turf) a.turf({ note: H.id + ': turf holds on its slopes (M060)', circle: [H.x, H.z, H.R + 6], hold: .62 });
+  // --- 2. old art: the M015 meadow art over the whole zone (the finished sections cut out), the card trees one by one ---
+  const cut = (rects, k) => {                     // rects minus the finished sections
+   let out = rects;
+   for (const d of DONE) {
+    const nx = [];
+    for (const r of out) {
+     if (d[0] >= r[2] || d[2] <= r[0] || d[1] >= r[3] || d[3] <= r[1]) { nx.push(r); continue }
+     if (d[0] > r[0]) nx.push([r[0], r[1], d[0], r[3]]);
+     if (d[2] < r[2]) nx.push([d[2], r[1], r[2], r[3]]);
+     const xa = Math.max(r[0], d[0]), xb = Math.min(r[2], d[2]);
+     if (d[1] > r[1]) nx.push([xa, r[1], xb, d[1]]);
+     if (d[3] < r[3]) nx.push([xa, d[3], xb, r[3]]);
+    }
+    out = nx.filter(r => r[2] - r[0] > .5 && r[3] - r[1] > .5);
+   }
+   return out;
+  };
+  const MEADOW_ART = /^ridgePlainsR13(Blade|Bloom)_|^ridgePlainsR15_|^ridgePlainsR14Stone|^zzPlainsR12Bfoliage_gardenCanopyPlainsR1(Green|Dry|Yarrow)|^gardenCanopyPlains(R1Green|R1Dry|R1Yarrow|R12Scrub|R13Root)/;
+  const columns = []; for (let x = X0; x < X1 - 1; x += 128) columns.push([x, Math.max(8, Math.min(...strips.map(s => s[1]))), Math.min(X1, x + 128), Math.min(B.z1, 900)]);
+  for (const r of cut(columns)) a.retire({ note: 'old meadow plants and stones of the plains (M060)', rect: [r[0], r[1], r[2], Math.min(r[3], c.southEdge(r[0]) + 20, c.southEdge(r[2]) + 20)], outline: 24, mats: MEADOW_ART });
+  // the card trees: their group, their trunk's collision and blob, a grown tree of the same kind in their place
+  const CARD = /^(foliage|outline-tree)-\d+$|^foliage-(extension|ep-oakhanger)-\d+$|^foliage-plains-r\d+-\d+$/;
+  const cards = new Map();
+  for (const t of geometry) {
+   const id = t.roofId; if (!id || !CARD.test(id)) continue;
+   let b = cards.get(id); if (!b) cards.set(id, b = { id, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, m: {} });
+   b.m[t.mat] = (b.m[t.mat] || 0) + 1;
+   for (const p of t.v) { if (p[0] < b.x0) b.x0 = p[0]; if (p[0] > b.x1) b.x1 = p[0]; if (p[2] < b.z0) b.z0 = p[2]; if (p[2] > b.z1) b.z1 = p[2] }
+  }
+  const trees = [];
+  for (const b of cards.values()) {
+   const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+   if (x < X0 + 1 || x > X1 - 1 || z < B.z0 + 1 || z > c.southEdge(x) - 1 || inDone(x, z, 0)) continue;
+   const m = Object.keys(b.m).join(' ');
+   const kind = /Birch/.test(m) ? 'birch' : /Thorn/.test(m) ? 'thorn' : /Yew|Needle|Pine|Spruce|Scots/.test(m) ? 'dark' : 'oak';
+   trees.push({ id: b.id, x, z, kind, wood: /oakhanger/.test(b.id) });
+   a.retire({ note: 'a card tree, grown anew (M060)', rect: [x - 1.2, z - 1.2, x + 1.2, z + 1.2], groups: [b.id], outline: 24, collision: { max: .8 }, blobs: true });
+  }
+
+  TM.old = Math.round(performance.now() - t0);
+  // --- 3. what the land is, on a 2 m grid (roads, water, places): read by every density map below -------------------
+  const GS = 2, gx0 = X0 - 8, gz0 = -16, gw = Math.ceil((X1 + 8 - gx0) / GS), gh = Math.ceil((B.z1 - gz0) / GS);
+  const at = (A, x, z) => { const i = Math.floor((x - gx0) / GS), j = Math.floor((z - gz0) / GS); return i < 0 || j < 0 || i >= gw || j >= gh ? A.fill0 : A[j * gw + i] };
+  const road = new Float32Array(gw * gh).fill(14); road.fill0 = 14;            // metres from the nearest road's edge (14 = far)
+  for (const t of TRAILS) {
+   const P = t.points, half = (t.width || 2) / 2;
+   for (let k = 1; k < P.length; k++) {
+    const ax = P[k - 1][0], az = P[k - 1][1], bx = P[k][0], bz = P[k][1];
+    if (Math.max(ax, bx) < gx0 - 16 || Math.min(ax, bx) > X1 + 16 || Math.max(az, bz) < gz0 - 16 || Math.min(az, bz) > B.z1 + 16) continue;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - half - 14 - gx0) / GS)), i1 = Math.min(gw - 1, Math.ceil((Math.max(ax, bx) + half + 14 - gx0) / GS));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - half - 14 - gz0) / GS)), j1 = Math.min(gh - 1, Math.ceil((Math.max(az, bz) + half + 14 - gz0) / GS));
+    const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+     const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS, u = l ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+     const d = Math.hypot(x - ax - dx * u, z - az - dz * u) - half, q = j * gw + i;
+     if (d < road[q]) road[q] = d;
+    }
+   }
+  }
+  // water: the Wend, the Millstream, Millford's pond, Willow Fen — metres from the water's edge (negative = in it)
+  const roadAt = (x, z) => {                                                   // bilinear: within ~0.3 m of the true distance near a road
+   const fx = (x - gx0) / GS - .5, fz = (z - gz0) / GS - .5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+   if (i < 0 || j < 0 || i >= gw - 1 || j >= gh - 1) return 14;
+   const k = j * gw + i; return (road[k] * (1 - u) + road[k + 1] * u) * (1 - v) + (road[k + gw] * (1 - u) + road[k + gw + 1] * u) * v;
+  };
+  const water = new Float32Array(gw * gh).fill(30); water.fill0 = 30;
+  const block = new Uint8Array(gw * gh); block.fill0 = 1;
+  const SPOTS = [[E.beacon.x, E.beacon.z, 10], [E.pond.x + 1, E.pond.z - 12, 11], [G.quarry.x, G.quarry.z, 30], [1108, 428, 10]];   // the Old Beacon, Millford's mill, the quarry, Wendwatch
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+   const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS, q = j * gw + i;
+   let w = 30;
+   for (const R of Object.values(G.rivers)) { const n = epGeoNear(R.line, x, z); if (n.d < 40) w = Math.min(w, n.d - R.w * .75) }
+   const sd = epStreamDistance(x, z); if (sd < 40) w = Math.min(w, sd - 1.4);
+   w = Math.min(w, Math.hypot(x - E.pond.x, z - E.pond.z) - E.pond.r);
+   const fd = Math.hypot((x - E.fen.x) / E.fen.rx, (z - E.fen.z) / E.fen.rz); if (fd < 3) w = Math.min(w, (fd - 1) * E.fen.rz);
+   water[q] = w;
+   block[q] = inDone(x, z, 1.5) || epXpBlocks(x, z, .6) || SPOTS.some(s => Math.hypot(x - s[0], z - s[1]) < s[2]) ? 1 : 0;
+  }
+
+  TM.grid = Math.round(performance.now() - t0);
+  // --- 4. the land's own measures --------------------------------------------------------------------------------
+  const hash = (i, j, s) => { let h = Math.imul(i + 3571, 374761393) ^ Math.imul(j + 7919, 668265263) ^ Math.imul(s + 911, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 };
+  const vn = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+   return (hash(i, j, s) * (1 - su) + hash(i + 1, j, s) * su) * (1 - sv) + (hash(i, j + 1, s) * (1 - su) + hash(i + 1, j + 1, s) * su) * sv };
+  const fbm = (x, z, s) => .55 * vn(x, z, s) + .3 * vn(x * 2.1 + 5.3, z * 2.1 - 1.7, s + 1) + .15 * vn(x * 4.3 - 2.9, z * 4.3 + 8.1, s + 2);
+  // inside the walk edges (metres; negative = up the hills)
+  const inside = (x, z) => Math.min(z - north(x), -epSouthDistance(x, z));
+  function land(x, z) {
+   if (x < X0 + 1.5 || x > X1 - 1.5 || z < B.z0 + 1.5 || z > c.southEdge(x) - 1.5) return null;   // (a copy's footprint must stay in the zone)
+   const q = Math.floor((z - gz0) / GS) * gw + Math.floor((x - gx0) / GS);
+   if (q < 0 || q >= block.length || block[q]) return null;
+   const d = inside(x, z), wet = water[q], rd = road[q];
+   if (wet < .4 || d < -6) return null;
+   const walk = d >= 0 ? 1 : 1 - sm(0, 6, -d);                               // growth runs out a few metres up the hills
+   const foot = 1 - sm(4, 40, d);                                             // the foothills: the last ~40 m before the edge
+   let downs = .8 * sm(470, 640, z);                                          // the Southern Downs: short turf, chalk flowers
+   for (const D of G.downs) { const n = epGeoNear(D.line, x, z); if (n.d < D.w * 1.4) downs = Math.max(downs, 1 - sm(D.w * .4, D.w * 1.4, n.d)) }
+   const bank = wet < 14 ? (1 - sm(5, 14, wet)) * sm(.4, 1.6, wet) : 0;       // wet, lush ground beside the water
+   const verge = rd < 9 ? (1 - sm(4, 9, rd)) * sm(-.6, .4, rd) : 0;          // the long grass of the verges
+   const drift = sm(.55, .66, fbm(x / 30, z / 30, 59001)) * (.7 + .3 * sm(.3, .7, fbm(x / 80, z / 80, 59004)));   // slow sweeps of long grass
+   const thin = .55 + .45 * sm(.25, .7, fbm(x / 70, z / 70, 59002));          // whole stretches thinner than others
+   const patch = .04 + .96 * sm(.58, .66, fbm(x / 9, z / 9, 59003));          // patches of long grass ~4-9 m across
+   const patch2 = .15 + .85 * sm(.5, .6, fbm(x / 7, z / 7, 59005));           // the downs' short turf, in tufts and runs
+   return { d, walk, foot, downs, bank, verge, drift, thin, patch, patch2, rd, wet };
+  }
+  // what each layer wants, per m² (the budget: see the handoff). (The M031 lesson at this size: thin growth spread evenly
+  // reads as dots on turf, so the long grass is concentrated: sweeps of drift grass over ~1/4 of the meadow at near the
+  // East Gate's own density, patches of long grass in the turf between, the rest plain turf.)
+  const L = {
+   grass: q => q.walk * (.38 * q.patch * q.thin * (1 - .55 * q.downs) * (1 - .4 * q.foot) + .26 * q.verge + .12 * q.bank),
+   weed:  q => q.walk * (.03 * q.patch * (1 - .5 * q.downs) + .03 * q.verge + .01 * q.foot),
+   drift: q => q.walk * (.40 * q.drift * (1 - .65 * q.downs) * (1 - .5 * q.foot) + .08 * q.bank + .06 * q.verge * q.drift),
+   tall:  q => q.walk * (.03 * q.drift * q.patch * (1 - .6 * q.downs) + .03 * q.bank + .012 * q.verge),
+   sward: q => q.walk * (.16 * q.downs * q.patch2 + .10 * q.drift * (1 - q.drift) * 4 * (1 - q.downs) + .02 * q.bank),
+   fern:  q => q.walk * q.foot * .012 * (1 - .6 * q.downs),
+   bramble: q => q.walk * q.foot * .0016,
+   stone: q => q.walk * (q.foot * .003 + q.downs * .0006),
+   nettle: q => q.walk * (.012 * q.bank + .002 * q.verge),
+  };
+  const LAYERS = [   // name, model, spacing, scale, clump, extra (the East Gate's settings, sections 8 and 9)
+   ['grass', 'grass_plains_a', .62, [.72, 1.3], .45, { fade: .5 }],          // (clump lower than the East Gate's .92: the land's
+   ['weed', 'tuft_wild_a', .8, [.7, 1.3], .5, {}],                             //  own fields do the gathering; two strong fields
+   ['drift', 'grass_plains_b', 1.05, [.8, 1.25], .55, { fade: .62 }],          //  on top of each other leave whole tiles bare)
+   ['tall', 'grass_plains_c', .75, [.82, 1.18], .8, { fade: .5 }],
+   ['sward', 'grass_plains_d', .9, [.8, 1.2], .35, {}],
+   ['fern', 'fern_a', 1.0, [.75, 1.1], .85, {}],
+   ['bramble', 'bramble_a', .8, [1.05, 1.4], .97, { sharp: true }],
+   ['stone', 'rock_plains_c', 1.6, [.06, .16], .5, { collide: false, contact: false }],
+   ['nettle', 'nettle_a', .55, [.75, 1.2], .7, {}],
+  ];
+  TM.fields = Math.round(performance.now() - t0);
+  // every layer's want, once, on the 2 m grid (the scatter's density maps read it: no per-dart measuring)
+  const KEYS = LAYERS.map(l => l[0]), WANT = {};
+  for (const k of KEYS) { WANT[k] = new Float32Array(gw * gh); WANT[k].fill0 = 0 }
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+   const q = land(gx0 + (i + .5) * GS, gz0 + (j + .5) * GS); if (!q) continue;
+   for (const k of KEYS) WANT[k][j * gw + i] = L[k](q);
+  }
+  TM.want = Math.round(performance.now() - t0);
+  const ROAD = { grass: -.6, weed: -.3, drift: -.3, tall: .2, sward: -.4, fern: .6, bramble: 1.2, stone: -.6, nettle: .3 };
+  const NOISE = 59100;                                                          // one clump field for the whole zone
+  const T = 48, budget = { tiles: 0 }, made = {};
+  for (let tx = X0; tx < X1 - 1; tx += T) for (let tz = Math.floor(Math.min(...strips.map(s => s[1])) / T) * T; tz < B.z1; tz += T) {
+   const x0 = tx, x1 = Math.min(X1, tx + T), z0 = Math.max(B.z0, tz), z1 = Math.min(B.z1, tz + T);
+   if (x1 - x0 < 4 || z1 - z0 < 4) continue;
+   const i0 = Math.max(0, Math.floor((x0 - gx0) / GS)), i1 = Math.min(gw, Math.ceil((x1 - gx0) / GS)), j0 = Math.max(0, Math.floor((z0 - gz0) / GS)), j1 = Math.min(gh, Math.ceil((z1 - gz0) / GS));
+   const seed = 59000 + Math.round(tx) * 7 + Math.round(tz) * 13, layers = [];
+   for (const [k, name, spacing, scale, clump, extra] of LAYERS) {
+    const A = WANT[k]; let sum = 0, pk = 0;
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const v = A[j * gw + i]; sum += v; if (v > pk) pk = v }
+    const count = Math.round(sum * GS * GS); if (count < 1 || pk <= 0) continue;
+    layers.push({ name, count, spacing, scale, small: true, clump, road: ROAD[k], ...extra, mask: (x, z) => at(A, x, z) / pk });
+    made[name] = (made[name] || 0) + count;
+   }
+   if (layers.length) { budget.tiles++; a.scatter({ area: { rect: [x0, z0, x1, z1] }, seed, noise: NOISE, road: -.3, clearance: roadAt, layers }) }
+  }
+
+  TM.meadow = Math.round(performance.now() - t0);
+  // flowers and sorrel in small groups (an accent, never a carpet: the East Gate's section 10), more of them on the
+  // chalk downs; a jittered 26 m lattice, each point a group or nothing
+  let groups = 0;
+  for (let gx = X0 + 6; gx < X1 - 4; gx += 26) for (let gz = 0; gz < B.z1; gz += 26) {
+   const h1 = hash(gx, gz, 59701), h2 = hash(gx, gz, 59702), h3 = hash(gx, gz, 59703), x = gx + (h1 - .5) * 22, z = gz + (h2 - .5) * 22, q = land(x, z);
+   if (!q || q.walk < .8 || q.rd < .8 || q.foot > .7) continue;
+   const want = .16 + .34 * q.downs + .1 * q.bank;
+   if (h3 > want) continue;
+   const sorrel = hash(gx, gz, 59704) < .28 - .18 * q.downs, n = 3 + Math.floor(hash(gx, gz, 59705) * (sorrel ? 2 : 4));
+   a.scatter({ area: { circle: [x, z, 1.2 + .5 * n * .25] }, seed: 59800 + groups, road: .3, layers: [{ name: sorrel ? 'sorrel_a' : 'flowers_plains_a', count: n, spacing: .5, scale: [.8, 1.15], small: true, clump: .4 }] });
+   groups++;
+  }
+
+  TM.flowers = Math.round(performance.now() - t0);
+  // --- 5. trees: the card trees grown anew, then new ones where the land asks for them -----------------------------
+  const pick = (h, list) => list[Math.floor(h * list.length) % list.length];
+  const FOOT_OAK = [{ name: 'grass_plains_d', count: [5, 8], reach: [-.2, 1.4], scale: [.75, 1.1] }, { name: 'tuft_wild_a', count: [2, 4], reach: [.8, 1.8], scale: [.8, 1.2] }, { name: 'grass_plains_a', count: [4, 7], reach: [.7, 2.0], scale: [.8, 1.2] }];
+  const FOOT_BIRCH = [{ name: 'grass_plains_d', count: [8, 12], reach: [-.3, 2.0], scale: [.8, 1.2] }, { name: 'fern_a', count: [0, 2], reach: [1.0, 2.2], scale: [.8, 1.1] }];
+  const FOOT_THORN = [{ name: 'grass_plains_d', count: [3, 5], reach: [-.2, 1.0], scale: [.7, 1.0] }, { name: 'tuft_wild_a', count: [2, 4], reach: [.6, 1.4], scale: [.8, 1.2] }, { name: 'grass_plains_a', count: [4, 6], reach: [.5, 1.5], scale: [.8, 1.2] }, { name: 'bramble_a', count: [0, 1], reach: [.6, 1.2], scale: [.7, 1.0] }];
+  const MODEL = {
+   oak: h => [pick(h, ['oak_plains_a', 'oak_plains_b']), FOOT_OAK, [.88, 1.08]],
+   birch: h => [pick(h, ['birch_plains_a', 'birch_plains_b']), FOOT_BIRCH, [.88, 1.04]],
+   thorn: h => [pick(h, ['hawthorn_plains_a', 'hawthorn_plains_b']), FOOT_THORN, [.86, 1.1]],
+   dark: h => ['oak_wildwood_a', FOOT_OAK, [.86, 1.02]],
+  };
+  // one tree near (x, z): the scatter finds it room (roads, solids, its neighbours), so nothing stands in a path
+  let grown = 0, seedT = 59500;
+  const tree = (x, z, kind, r = 3, sizeK = 1) => {
+   const h = hash(Math.round(x * 4), Math.round(z * 4), 59007), [name, feet, s] = MODEL[kind](h);
+   const q = land(x, z); if (!q || q.rd < 3 || q.wet < 2.5) return 0;
+   const n = a.scatter({ area: { circle: [x, z, r] }, seed: seedT++, road: 2.4, layers: [{ name, count: 1, spacing: 8, scale: [s[0] * sizeK, s[1] * sizeK], big: true, feet }] });
+   if (n.length) grown++;
+   return n.length;
+  };
+  const wood = G.oakhanger;
+  const inWood = (x, z) => { let cc = false; for (let i = 0, j = wood.length - 1; i < wood.length; j = i++) if ((wood[i][1] > z) !== (wood[j][1] > z) && x < (wood[j][0] - wood[i][0]) * (z - wood[i][1]) / (wood[j][1] - wood[i][1]) + wood[i][0]) cc = !cc; return cc };
+  for (const t of trees) if (!t.wood) tree(t.x, t.z, t.kind, 2.5);
+  // Oakhanger Wood: a grown wood of oaks with dark old ones among them, birch and thorn at its sunny edge, saplings,
+  // deadwood, bracken in the shade, sward under the crowns (as the East Gate's stands, at the size of a wood)
+  a.scatter({ area: { polygon: wood }, seed: 59201, road: 2.4, layers: [
+   { name: 'oak_plains_a', names: ['oak_plains_a', 'oak_plains_b'], count: 46, spacing: 9.5, scale: [.9, 1.12], big: true, feet: FOOT_OAK },
+   { name: 'oak_wildwood_a', count: 16, spacing: 9.0, scale: [.86, 1.04], big: true, feet: FOOT_OAK },
+   { name: 'birch_plains_a', names: ['birch_plains_a', 'birch_plains_b'], count: 6, spacing: 5, scale: [.8, 1.0], edge: .95, feet: FOOT_BIRCH },
+   { name: 'hawthorn_plains_a', names: ['hawthorn_plains_a', 'hawthorn_plains_b'], count: 5, spacing: 5, scale: [.8, 1.0], edge: .95, feet: FOOT_THORN },
+   { name: 'oak_plains_b', count: 8, spacing: 4, scale: [.34, .5], edge: .8 },
+   { name: 'fern_a', count: 320, spacing: 1.0, scale: [.75, 1.15], small: true, clump: .86, noise: NOISE },
+   { name: 'bramble_a', count: 40, spacing: .8, scale: [1.05, 1.4], small: true, edge: .9, clump: .97, sharp: true },
+   { name: 'grass_plains_d', count: 700, spacing: .8, scale: [.8, 1.2], small: true, clump: .35 },
+   { name: 'rock_plains_c', count: 12, spacing: 2.4, scale: [.12, .3], collide: false }] });
+  for (const [x, z, rot, seed] of [[872, 420, .6, 59211], [930, 455, 2.4, 59212], [955, 402, 4.1, 59213], [890, 470, 1.3, 59214]])
+   if (land(x, z)) a.cluster({ name: seed % 2 ? 'log_plains_a' : 'stump_plains_a', x, z, rot, seed, road: false, collide: false, feet: [{ name: 'fern_a', count: [1, 2], reach: [.3, 1.2], scale: [.8, 1.1] }, { name: 'grass_plains_d', count: [3, 5], reach: [0, 1.3], scale: [.8, 1.2] }] });
+  // new trees: a jittered 84 m lattice; what stands at each point (if anything) is the land's choice
+  const S = 84;
+  for (let gx = X0 + 20; gx < X1 - 10; gx += S) for (let gz = 0; gz < B.z1; gz += S) {
+   const h1 = hash(gx, gz, 59301), h2 = hash(gx, gz, 59302), h3 = hash(gx, gz, 59303);
+   const x = gx + (h1 - .5) * S * .8, z = gz + (h2 - .5) * S * .8, q = land(x, z);
+   if (!q || q.walk < .6 || inWood(x, z)) continue;
+   if (q.foot > .55) {                                                         // the foothills: a birch or two, a thorn, rocks
+    if (h3 < .55) { tree(x, z, 'birch', 4); if (h3 < .3) tree(x + 6 * Math.cos(h1 * 6.3), z + 6 * Math.sin(h1 * 6.3), 'birch', 3, .9) }
+    else if (h3 < .75) tree(x, z, 'thorn', 4);
+   } else if (q.downs > .5) {                                                  // the downs: a wind-bent thorn, now and then
+    if (h3 < .32) tree(x, z, 'thorn', 5); else if (h3 < .4) tree(x, z, 'oak', 5);
+   } else if (q.bank > .2) {                                                   // by the water: birch and thorn
+    if (h3 < .5) tree(x, z, h3 < .3 ? 'birch' : 'thorn', 4);
+   } else {                                                                    // the northern meadow: oak groups, a lone thorn
+    if (h3 < .3) { tree(x, z, 'oak', 5); if (h3 < .14) tree(x + 9 * Math.cos(h2 * 6.3), z + 9 * Math.sin(h2 * 6.3), 'oak', 4, .95); if (h3 < .07) tree(x - 7, z + 5, 'thorn', 3) }
+    else if (h3 < .5) tree(x, z, 'thorn', 5);
+   }
+  }
+  // the verges: a hawthorn by the road now and then, one side then the other (never a row)
+  for (const t of TRAILS) {
+   if (!t.points || t.points.length < 2 || (t.width || 0) < 2.4) continue;
+   const P = t.points; let run = 0, next = 50 + 60 * hash(P.length, Math.round(P[0][0]), 59401), side = hash(Math.round(P[0][1]), P.length, 59402) < .5 ? 1 : -1;
+   for (let k = 1; k < P.length; k++) {
+    const dx = P[k][0] - P[k - 1][0], dz = P[k][1] - P[k - 1][1], l = Math.hypot(dx, dz); run += l;
+    if (run < next || !l) continue;
+    run = 0; next = 70 + 110 * hash(k, Math.round(P[k][0]), 59403);
+    const off = (t.width / 2 + 4 + 3 * hash(k, 3, 59404)) * side, x = P[k][0] - dz / l * off, z = P[k][1] + dx / l * off;
+    side = hash(k, 5, 59405) < .7 ? -side : side;
+    if (x < X0 + 2 || x > X1 - 2 || z < B.z0 + 2 || z > c.southEdge(x) - 2) continue;
+    tree(x, z, hash(k, 9, 59406) < .8 ? 'thorn' : 'oak', 2.5);
+   }
+  }
+  TM.trees = Math.round(performance.now() - t0);
+  // rocks on the foothills: a boulder with its stones and grass at its foot
+  let rocks = 0;
+  for (let gx = X0 + 30; gx < X1 - 10; gx += 58) for (let gz = 0; gz < B.z1; gz += 58) {
+   const h1 = hash(gx, gz, 59501), h2 = hash(gx, gz, 59502), x = gx + (h1 - .5) * 46, z = gz + (h2 - .5) * 46, q = land(x, z);
+   if (!q || q.foot < .5 || q.rd < 3 || hash(gx, gz, 59503) > .45) continue;
+   const n = a.scatter({ area: { circle: [x, z, 3] }, seed: 59600 + rocks, road: 1.5, layers: [{ name: h2 < .7 ? 'rock_plains_b' : 'rock_plains_c', count: 1, spacing: 4, scale: [.55, 1.0], big: true, feet: [
+    { name: 'rock_plains_c', count: [2, 4], reach: [.1, 1.4], scale: [.09, .22] }, { name: 'grass_plains_a', count: [6, 10], reach: [-.5, 1.4], scale: [.8, 1.3] }, { name: 'fern_a', count: [0, 2], reach: [.2, 1.2], scale: [.8, 1.1] }] }] });
+   rocks += n.length ? 1 : 0;
+  }
+  if (typeof console !== 'undefined' && DF_NEXT.flag && DF_NEXT.flag('m060log')) console.log('M060 pass', JSON.stringify({ strips: strips.length, tiles: budget.tiles, made, cards: trees.length, grown, rocks, groups }));
+  a.m060 = { strips: strips.length, tiles: budget.tiles, made, cards: trees.length, grown, rocks, groups, ms: Math.round(performance.now() - t0), tm: TM };
+  DF_ASSETS.m060 = a.m060;
+ });
+});
 // @DFZONE-BEGIN forest:extension
 function extendZone_forest(){
  // Wildwood r001: final-coordinate, deterministic art and landmark pass.

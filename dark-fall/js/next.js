@@ -3639,6 +3639,10 @@ const DF_ASSETS = (() => {
 //               (M031) sharp: true — clumps with a hard-ish edge: most tufts in the patches, plain turf between
 //               (M035) names: ['a', 'b'] — variants take turns; `name` still sets the spacing, so the layout stays
 //               (M029) every layer and every copy's feet have their own random sequence; `streams: 1` = the old single sequence
+//               (M060) mask: (x, z) => 0..1 (on the scatter or a layer): how much a spot wants a copy (0 = never) — a density map
+//               the area's own shape cannot say (banks, places, a drift's sweep); noise: seed of the clump field, so the tiles
+//               of one big area share one field and its patches run on across their joins; clearance: (x, z) => metres from the nearest
+//               road's edge, a caller's own faster measure (a scatter over the whole zone asks it hundreds of thousands of times)
 //     layers are placed in the order written: list the big things first.
 (() => {
   'use strict';
@@ -3749,18 +3753,20 @@ const DF_ASSETS = (() => {
           let want = 1, soft = 1;
           if (clump) {
             const lo = L.sharp ? 0.44 : 0.32, wd = L.sharp ? 0.14 : 0.3;                  // M031 sharp: a narrow ramp, so a meadow is patches and plain turf, not one even sprinkle
-            const cw = Math.min(1, Math.max(0, (noise2(x / 6.5, z / 6.5, seed + li * 13) - lo) / wd));
+            const cw = Math.min(1, Math.max(0, (noise2(x / 6.5, z / 6.5, (L.noise ?? o.noise ?? seed) + li * 13) - lo) / wd));
             want *= 1 - clump + clump * cw;
             if (L.fade) soft *= 1 - L.fade * (1 - cw) * (1 - cw);                // M027: thinner AND shorter toward a drift's edge, so no drift ends in a wall of full-height tufts
           }
           if (edge) { const e = Math.min(1, area.edge(x, z) / (area.depth * 0.85)); want *= 1 - edge * e * e; }
           if (L.feather) { const t = Math.min(1, Math.max(0, area.edge(x, z) / L.feather)), f = t * t * (3 - 2 * t); want *= 0.15 + 0.85 * f; soft *= 0.55 + 0.45 * f; }   // M027: the area's own outline feathers out over `feather` metres
           if (r() > want) continue;
+          const mk = L.mask || o.mask;                                             // (M060) a density map
+          if (mk) { const m = mk(x, z); if (!(m > 0) || (m < 1 && r() > m)) continue; }
           let s = scale[0] + (scale[1] - scale[0]) * r();
           if (soft < 1) s = Math.max(Math.min(s, 0.5), s * soft);               // never below 0.5 for its sake: a smaller copy goes to another level-of-detail batch (more draw calls)
           const rad = radiusOf(L.name, s);
           const own = spacing * (L.small ? 1 : 0.62 + 0.95 * r() * r());            // this one's own elbow room
-          if (!inZone(x, z, rad + 0.3) || roadClearance(x, z) < road + (L.big ? rad : 0)) continue;
+          if (!inZone(x, z, rad + 0.3) || (o.clearance || roadClearance)(x, z) < road + (L.big ? rad : 0)) continue;
           if (L.slope !== undefined && ridgeGrade(x, z) > L.slope) continue;
           if (inSolid(x, z, L.small ? -0.05 : rad * 0.6 + 0.3)) continue;
           if (taken.some(t => Math.hypot(t.x - x, t.z - z) < (t.small ? t.r + rad * 0.6 : Math.max((own + (t.own ?? own)) / 2, (t.own ? rad : t.r + rad) + 0.25)))) continue;
@@ -3838,7 +3844,7 @@ const DF_ASSETS = (() => {
 
   const T = {
     PAGE, TPM, RES, GRID, LIFT, LAYERS,
-    sections: [], tints: [], shapes: [], pages: new Map(), list: [], ready: false, group: null, shared: null, cover: null,
+    sections: [], tints: [], turfs: [], shapes: [], pages: new Map(), list: [], ready: false, group: null, shared: null, cover: null,
     stats: { pages: 0, pagesDrawn: 0, calls: 0, triangles: 0, paintMs: 0, coveredTerrain: 0, coveredArt: 0, hidden: {}, megabytes: 0, built: 0, dropped: 0 },
   };
   let state = null;
@@ -3859,7 +3865,16 @@ const DF_ASSETS = (() => {
     if (state !== false && N.flag('terrain') !== '0') T.sections.push(s);
     return s;
   }
-  A.extensions.push((a, c) => { a.terrain = spec => section(c, spec); a.groundTint = spec => groundTint(c, spec); a.ground = spec => groundShape(c, spec); });
+  // M060: a round piece of ground where the turf holds on steep slopes (a grassy hill: the painter reads its slope as
+  // gentler by `hold`, 0..1, fading out over its outer third), so it is not painted as scree from foot to top
+  //     a.turf({ circle: [x, z, r], hold: 0.6, note })
+  function turf(c, spec) {
+    if (!spec || !Array.isArray(spec.circle)) throw Error('a.turf() needs circle: [x, z, r]');
+    const [x, z, r] = spec.circle; A.allowed(c, x, z, {});
+    const t = { zone: c.zone, note: spec.note || '', x, z, r, hold: Math.min(1, Math.max(0, spec.hold ?? 0.6)) };
+    T.turfs.push(t); return t;
+  }
+  A.extensions.push((a, c) => { a.terrain = spec => section(c, spec); a.groundTint = spec => groundTint(c, spec); a.ground = spec => groundShape(c, spec); a.turf = spec => turf(c, spec); });
 
   // M043: ground a zone lays itself where the M015 world had none: paving (or earth, or turf) the painter reads
   // like the game's own flat ground shapes, laid over them (the last word), with the same wandering, fraying joins.
@@ -4406,7 +4421,9 @@ const DF_ASSETS = (() => {
     const big = field(ox, oz, 8, (x, z) => fbm(x / 38, z / 38, 53, 2)), med = field(ox, oz, 4, (x, z) => fbm(x / 12.5, z / 12.5, 59, 3));
     const hue = field(ox, oz, 4, (x, z) => fbm(x / 17, z / 17, 67, 3)), dryN = field(ox, oz, 2, (x, z) => fbm((x * 0.78 + z * 0.62) / 24, (z * 0.78 - x * 0.62) / 6.5, 71, 3));   // dry grass lies in long locks across the wind
     const tongue = field(ox, oz, 1, (x, z) => ridged(x / 2.3 + 0.35 * Math.sin(z * 0.9), z / 2.3, 83) * 0.6 + 0.4 * vnoise(x / 0.9, z / 0.9, 89));
-    const slope = field(ox, oz, 4, (x, z) => ridgeGrade(x, z)), wood = field(ox, oz, 8, (x, z) => forestDensity(x, z));
+    const turfs = (T.turfs || []).filter(t => t.x + t.r > ox && t.x - t.r < ox + W * CELL && t.z + t.r > oz && t.z - t.r < oz + W * CELL);   // (M060) a.turf()
+    const holdAt = (x, z) => { let h = 1; for (const t of turfs) { const d = Math.hypot(x - t.x, z - t.z) / t.r; if (d < 1) h = Math.min(h, 1 - t.hold * sstep(1, 0.66, d)); } return h; };
+    const slope = field(ox, oz, 4, (x, z) => ridgeGrade(x, z) * (turfs.length ? holdAt(x, z) : 1)), wood = field(ox, oz, 8, (x, z) => forestDensity(x, z));
 
     // 3. joins that wander: every class is read where a slow noise has pushed it
     const mask = l => { const m = F();
