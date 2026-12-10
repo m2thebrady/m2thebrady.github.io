@@ -12317,17 +12317,13 @@ registerRuntimeZone('haven',function havenM043RoyalSquare(c){
   //    Store is an L: a long north block (kit_roof_d) and a lower wing to the street (kit_roof_e, turned a quarter)
   //    whose ridge runs into the block's slope; M015 built the store's front porch into its roof group, and it stays.
   a.retire({note:'M015 roofs of the leatherworker, fletcher and tailor on Royal Square',groups:['leather-cover','fletcher-artisan-roof','tailor-artisan-roof']});
-  a.retire({note:'M015 roof of the General Store (its porch stays)',groups:['general-cover'],spare:{mats:/^royalOak$/,rect:[23.2,-17.8,29.3,-12.5],below:3.9}});
-  a.place('kit_roof_c',{x:-31.2,z:-21.21,y:3.62,rot:0,seed:81,collide:false,contact:false,follow:'leather-cover',vary:{wear:[.12,.40]}});          // old clay tiles, two dormers to Market Street
+  a.retire({note:'M015 roof of the General Store, and its porch (M059: the kit’s awning on posts stands over the door)',groups:['general-cover']});
+  //    (M059: the building kit's roofs took over where it brings gables — the Leatherworker's kit_roof_c, the General Store's wing kit_roof_e,
+  //    the Fletcher's kit_roof_f and the Tailor's kit_roof_g gave way to kit_top_*: 18-m059-building-kit.js. The store's main block keeps its hip.)
   a.place('kit_roof_d',{x:30.4,z:-24.585,y:3.85,rot:0,seed:82,collide:false,contact:false,follow:'general-cover',vary:{wear:[.12,.40]}});          // stone slates
-  a.place('kit_roof_e',{x:26.9,z:-19.195,y:3.85,rot:Math.PI/2,seed:83,collide:false,contact:false,follow:'general-cover',vary:{wear:[.12,.40]}});  // the wing to the street
-  a.place('kit_roof_f',{x:-31.2,z:9.375,y:4.38,rot:0,seed:84,collide:false,contact:false,follow:'fletcher-artisan-roof',vary:{wear:[.12,.40]}});  // old clay tiles, two dormers to Service Row
-  a.place('kit_roof_g',{x:30.4,z:9.38,y:5.05,rot:0,seed:85,collide:false,contact:false,follow:'tailor-artisan-roof',vary:{wear:[.12,.40]}});      // old clay tiles (M015's were clay)
   //    (M045: their growth kept light — vary.wear — so a street of new roofs does not read as green patches)
   //    their chimneys smoke thinly (none over an opened roof)
-  a.smoke({x:-33.6,z:-21.71,y:9.30,k:.7,follow:'leather-cover'}); a.smoke({x:-26.9,z:-20.81,y:9.05,k:.5,follow:'leather-cover'});
-  a.smoke({x:24.8,z:-24.885,y:8.98,k:.6,follow:'general-cover'}); a.smoke({x:-27.0,z:8.575,y:9.80,k:.65,follow:'fletcher-artisan-roof'});
-  a.smoke({x:31.0,z:8.38,y:10.55,k:.55,follow:'tailor-artisan-roof'});
+  a.smoke({x:24.8,z:-24.885,y:8.98,k:.6,follow:'general-cover'});
 
   // 6. (M044) King's Way north as the way to the palace: a strip of big flagstones down its middle between two kerbs,
   //    from the square to the King's Column (the old king's crown on a column of drums, before North Walk and the
@@ -12370,10 +12366,9 @@ registerRuntimeZone('haven',function havenM045Streets(c){
   //    on its building's wall top and opens with the game's own cut-away of that building (follow).
   //    [asset, x, z, wall top, turn, seed, M015 roof group]
   const ROOFS=[['kit_roof_h',-77.0,-21.005,4.08,0,101,'smith-cover'],                 // the Weaponsmith (Market Street)
-               ['kit_roof_i',-54.205,-21.0,4.14,0,102,'armorer-cover'],               // the Armourer
+               //  (M059: the Armourer's and the Herbalist's hips, kit_roof_i and kit_roof_l, gave way to the building kit's roofs: 18-)
                ['kit_roof_j',51.4,-19.835,3.60,0,103,'item-cover'],                   // the Item shop: its main block ...
                ['kit_roof_k',48.51,-25.12,3.60,0,104,'item-cover'],                   // ... and its low rear wing (an L)
-               ['kit_roof_l',-77.0,9.38,4.58,0,105,'herbalist-artisan-roof'],         // the Herbalist (Service Row)
                ['kit_roof_m',72.005,9.005,4.46,0,106,'bakery-artisan-roof'],          // the Bakery
                ['kit_roof_n',-39.27,-41.59,4.98,0,107,'tavern-artisan-roof'],         // the Tavern (North Walk)
                ['kit_roof_o',30.0,-41.0,4.38,0,108,'storehouse-artisan-roof'],        // the Storehouse
@@ -12388,8 +12383,8 @@ registerRuntimeZone('haven',function havenM045Streets(c){
   a.retire({note:'M015 roof of the cottage at the south end of Cottage Walk (its side-door hood stays)',groups:['home-3-home-roof'],spare:{mats:/^(royalHavenCopperPatina|leatherOak)$/,rect:[95.0,51.8,96.3,55.3],below:4.2}});
   //    (their growth is kept light: a whole street of roofs at the gate's wear read as green patches; each roof its own)
   for(const [name,x,z,y,rot,seed,follow] of ROOFS) a.place(name,{x,z,y,rot,seed,collide:false,contact:false,follow,vary:{wear:[.10+.04*(seed%3),.32+.06*(seed%4)]}});
-  for(const [x,z,y,k,follow] of [[-81.5,-23.405,9.96,.7,'smith-cover'],[-72.4,-22.005,9.66,.5,'smith-cover'],[-57.805,-23.6,10.12,.65,'armorer-cover'],
-                                 [-48.205,-20.0,9.72,.45,'armorer-cover'],[56.6,-20.335,8.43,.5,'item-cover'],[-72.4,8.28,9.91,.55,'herbalist-artisan-roof'],
+  for(const [x,z,y,k,follow] of [[-81.5,-23.405,9.96,.7,'smith-cover'],[-72.4,-22.005,9.66,.5,'smith-cover'],
+                                 [56.6,-20.335,8.43,.5,'item-cover'],
                                  [67.505,6.405,10.54,.85,'bakery-artisan-roof'],[77.4,8.2,10.04,.45,'bakery-artisan-roof'],[-46.87,-43.59,11.06,.7,'tavern-artisan-roof'],
                                  [-32.47,-42.39,10.91,.55,'tavern-artisan-roof'],[33.6,-41.7,9.51,.4,'storehouse-artisan-roof'],[98.2,-25.12,10.87,.6,'town-home-home-roof'],
                                  [92.2,32.535,8.29,.6,'home-1-home-roof'],[85.0,52.365,7.92,.55,'home-3-home-roof']])
@@ -12444,8 +12439,8 @@ registerRuntimeZone('haven',function havenM046TownLife(c){
   //    window width, the side the wall faces (1 south, -1 north), what grows in it, seed]
   const KINDS={r:['rose_a'],l:['lavender_a'],f:['flowers_plains_a'],m:['rose_a','lavender_a','flowers_plains_a'],h:['lavender_a','flowers_plains_a']};
   for(const [x,zf,sill,w,side,k,seed] of [
-     [-36.175,-13.94,1.45,1.75,1,'r',141],                                   // the Leatherworker, on Market Street
-     [-71.96,-13.59,1.64,1.62,1,'f',142],[-59.175,-13.48,1.55,1.39,1,'l',143],   // the Weaponsmith, the Armourer
+     // (M059: the Leatherworker's Market Street window is a display window with a counter now — kit_hall_leather — no box there)
+     [-71.96,-13.59,1.64,1.62,1,'f',142],                                      // the Weaponsmith (M059: the Armourer's is a display window with a counter too)
      [-47.105,-33.34,1.49,1.35,1,'m',144],[-31.425,-33.34,1.49,1.33,1,'r',145],  // the Tavern, on North Walk
      [-35.435,1.9,1.43,1.09,-1,'r',146],[-26.96,1.9,1.43,1.10,-1,'f',147],       // the Fletcher's back, on Market Street
      [26.27,1.8,1.43,1.10,-1,'l',148],[30.40,1.8,1.43,1.10,-1,'r',149],          // the Tailor's back
@@ -12468,6 +12463,61 @@ registerRuntimeZone('haven',function havenM046TownLife(c){
    a.place('barrel_a',{x,z,rot:seed*.9,seed});
    a.decal('bare_a',{x,z,rot:seed,scale:.8,alpha:.5,tint:.6});                               // damp ground where it overflows
   }
+ });
+});
+// M059 (Fable input 6, step 2.4) — the building kit: the halls round Royal Square and along the main streets rebuilt
+// with walls that have depth (art/_lib/dfbuild.py, dfbuild_roof.py; cookbook 5e). Since M044 – M045 these halls had new
+// roofs on M015's flat walls; here the walls go too: coursed stone, oak frames over lime plaster, brick, jetties, shop
+// fronts (a display window with its shutter down as a counter and wares on it, awnings of cloth that move in the wind, a
+// hanging sign with the shop's own M015 picture, the door folded back, a step), leaded glass set back in its reveals
+// that lights at night, and gables — so a street is not a row of hips.
+//
+// Every hall is two assets on its M015 footprint, placed with collide:false: the ROOMS, DOORWAYS AND COLLISION STAY
+// M015's. Only the old art is retired: the four wall groups (M015's own cut-away groups) and, where the kit brings a
+// roof, nothing more than M044 – M045 already retired. Each kit wall opens with M015's cut-away of that side
+// (followParts), each kit roof with the M015 roof group (follow): a hall opens only while the party is inside it.
+// M015's door lamps keep their light; the kit hangs a lantern where each lamp was.
+// Read top to bottom as a description of the place.
+registerRuntimeZone('haven',function havenM059BuildingKit(c){
+ if(typeof DF_ASSETS==='undefined')return;
+ DF_ASSETS.zone(c,a=>{
+  const kit={collide:false,contact:false};
+  const four=(id,mid)=>({wallN:id+mid+'N',wallS:id+mid+'S',wallE:id+mid+'E',wallW:id+mid+'W'});
+  // 1. walls: [asset, x, z (the M015 building's centre), seed, {kit wall: the M015 group it opens with}, other M015 wall groups that go]
+  //    (an L-shaped hall has six M015 edges and four kit walls — north, south, east, west: each opens with one M015 edge
+  //    that faces the same way; M015 opens every edge that faces the camera together)
+  const WALLS=[
+   ['kit_hall_leather',-31.2,-21.2,201,four('leather','-'),[]],                  // the Leatherworker: oak frame over ochre plaster on stone; a counter of hides under a canvas awning
+   ['kit_hall_general',30.4,-21.2,202,{wallN:'general-edge0',wallE:'general-edge1',wallS:'general-edge4',wallW:'general-edge5'},['general-edge2','general-edge3']],   // the General Store (an L): old brick in an oak frame; the door under a blue-grey awning on posts
+   ['kit_hall_fletcher',-31.2,9.4,203,four('fletcher-artisan','-'),[]],          // the Fletcher: saltires over cream plaster, the upper storey jettied over Service Row and the square
+   ['kit_hall_tailor',30.4,9.4,204,four('tailor-artisan','-'),[]],               // the Tailor: buff stone below, a jettied storey of dark oak above; bolts of cloth under a red awning
+   ['kit_hall_armorer',-54.2,-21.0,205,four('armorer','-'),[]],                  // the Armourer: cool grey coursed stone, quoins, dressed openings
+   ['kit_hall_smith',-77.0,-21.0,206,{wallN:'smith-north',wallS:'smith-south',wallE:'smith-east',wallW:'smith-west'},[]],   // the Weaponsmith: tarred oak with long braces over soot-grey plaster
+   ['kit_hall_item',51.4,-21.2,207,{wallN:'item-edge0',wallE:'item-edge3',wallS:'item-edge4',wallW:'item-edge5'},['item-edge1','item-edge2']],   // the Item shop (an L): grey oak in close studding
+   ['kit_hall_herbalist',-77.0,9.4,208,four('herbalist-artisan','-'),[]],        // the Herbalist: white plaster, green shutters, jettied over Service Row
+   ['kit_hall_bakery',72.0,9.0,209,four('bakery-artisan','-'),[]],               // the Bakery: brick in a dark frame, loaves on the counter
+   ['kit_hall_storehouse',30.0,-41.0,210,four('storehouse-artisan','-'),[]],     // the Storehouse on North Walk: plain warm stone
+  ];
+  a.retire({note:'M015 walls of the halls rebuilt with the building kit (M059)',groups:WALLS.flatMap(w=>[...Object.values(w[4]),...w[5]])});
+  for(const [name,x,z,seed,parts] of WALLS) a.place(name,{x,z,rot:0,seed,...kit,followParts:parts});
+
+  // 2. roofs: [asset, x, z, wall top, turn, seed, the M015 roof group it opens with] — where the kit brings one. They stand
+  //    over the kit's wall faces (a jettied hall's roof is the wider for it, and its middle moves with the jetty). The
+  //    other halls keep their M044 – M045 hips (15-, 16-): the Weaponsmith, the Item shop, the Bakery, the Storehouse and
+  //    the General Store's main block.
+  const ROOFS=[
+   ['kit_top_leather',-31.2,-21.2,3.62,0,211,'leather-cover'],                   // clay; hipped to the west, an oak-framed GABLE with two lit windows to Royal Square
+   ['kit_top_general',26.882,-19.2,3.85,Math.PI/2,212,'general-cover'],          // the wing: stone slates, GABLED to Market Street, three lit windows over the door
+   ['kit_top_fletcher',-31.0,9.6,4.38,0,213,'fletcher-artisan-roof'],            // clay; a half hip to the square, a front gable with M015's lit window to Service Row
+   ['kit_top_tailor',30.19,9.61,5.05,0,214,'tailor-artisan-roof'],               // clay; a full gable to the square, TWIN front gables to Service Row (M015's two lit windows)
+   ['kit_top_armorer',-54.2,-21.0,4.14,0,215,'armorer-cover'],                   // stone slates between CROW-STEPPED gables (M015's stepped gable over the door)
+   ['kit_top_herbalist',-77.0,9.59,4.58,0,218,'herbalist-artisan-roof'],         // stone slates, a half hip at either end, two lit dormers
+  ];
+  for(const [name,x,z,y,rot,seed,follow] of ROOFS) a.place(name,{x,z,y,rot,seed,...kit,follow,vary:{wear:[.10+.03*(seed%3),.30+.04*(seed%4)]}});
+  //    their stacks smoke thinly (none over an opened roof)
+  for(const [x,z,y,k,follow] of [[-33.6,-21.7,9.32,.7,'leather-cover'],[-26.9,-20.8,9.07,.5,'leather-cover'],[-26.8,8.8,9.73,.65,'fletcher-artisan-roof'],
+                                 [30.59,8.41,10.60,.55,'tailor-artisan-roof'],[-57.8,-23.6,10.04,.65,'armorer-cover'],[-72.4,8.49,9.83,.55,'herbalist-artisan-roof']])
+   a.smoke({x,z,y,k,follow});
  });
 });
 // @DFZONE-END haven:extension
