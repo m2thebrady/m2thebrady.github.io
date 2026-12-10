@@ -4080,9 +4080,9 @@ const DF_ASSETS = (() => {
     t.colorSpace = TH.NoColorSpace; t.wrapS = t.wrapT = TH.ClampToEdgeWrapping; t.magFilter = TH.LinearFilter; t.minFilter = TH.LinearMipmapLinearFilter; t.generateMipmaps = true;
     t.flipY = false; t.needsUpdate = true; return t;
   }
-  function buildPage(page) {
+  function buildPage(page, ready) {
     const TH = N.THREE, t0 = performance.now();
-    const maps = T.paint(page);                                             // { A, B, T: Uint8Array((RES + 2)^2 * 4), blend: bool, empty: bool }
+    const maps = ready || T.paint(page);                                             // { A, B, T: Uint8Array((RES + 2)^2 * 4), blend: bool, empty: bool }
     page.maps = maps; page.empty = maps.empty;
     if (maps.empty) return;
     const size = RES + 2;                                                   // one texel of apron on every side: filtering is seamless across pages
@@ -4161,6 +4161,13 @@ const DF_ASSETS = (() => {
     if (N.flag('terrainall') === '1') for (const p of T.list) { buildPage(p); p.built = true; }   // the M028 way, for comparison
   }
   const AHEAD = 70, DROP = 170;
+  // M061: pages not on screen yet are painted in the background, BUDGET ms a frame (T.paintSteps), nearest first: those
+  // in the view box widened by AHEAD, then every page within RING m of the camera's centre whatever way it faces — so
+  // turning the camera finds the pages round the party already painted. A page that comes into view half painted is
+  // finished at once. (M029–M060 painted one whole page a frame ahead: 0.2–0.5 s each, a freeze, and since M060 every
+  // 64 m of the plains has a page.)
+  const BUDGET = 5, RING = 150, NOW = 10;                               // (NOW: the view box's own test misses a page at a corner by a few metres)
+  let job = null;                                                          // { page, steps }
 
   // Once per frame: which pages are in view.
   function update(scene, below) {
@@ -4168,13 +4175,25 @@ const DF_ASSETS = (() => {
     if (!T.group) return;
     const show = scene === 0 && !below;
     let next = null, nextD = Infinity;
+    const finish = p => { if (job && job.page === p) { let r; while (!(r = job.steps.next()).done); job = null; buildPage(p, r.value); } else buildPage(p); p.built = true; };
     for (const p of T.list) {
       if (!p.built) {
-        if (show && inViewBox(p, 1.5)) { buildPage(p); p.built = true; }      // in view: now
-        else if (inViewBox(p, AHEAD)) { const d = Math.hypot(p.center[0] - camera.x, p.center[2] - camera.z); if (d < nextD) { nextD = d; next = p; } }
-      } else if (!inViewBox(p, DROP) && (p.mesh || p.decals)) dropPage(p);
+        if (show && inViewBox(p, NOW)) finish(p);                          // in view (or at its very edge): now (the rest of it, if begun)
+        else {
+          const d = Math.hypot(p.center[0] - camera.x, p.center[2] - camera.z);
+          const k = inViewBox(p, 24) ? d : inViewBox(p, AHEAD) ? d + 500 : d < RING ? d + 1000 : Infinity;   // nearest the view's edge first
+          if (k < nextD) { nextD = k; next = p; }
+        }
+      } else if (!inViewBox(p, DROP) && Math.hypot(p.center[0] - camera.x, p.center[2] - camera.z) > RING + 60 && (p.mesh || p.decals)) dropPage(p);
     }
-    if (next) { buildPage(next); next.built = true; }                       // ahead of the party: one page a frame
+    if (job && job.page.built) job = null;
+    if (next && (!job || (job.page !== next && nextD < 1000 && job.k >= 1000))) job = { page: next, steps: T.paintSteps(next), k: nextD };   // a page ahead goes before one of the ring
+    if (job) {                                                             // the background: a few milliseconds of one page
+      const t = performance.now(); let r;
+      const budget = typeof window !== 'undefined' && window.__qa && window.__qa.frozen ? Infinity : BUDGET;   // the QA tools' stepped frames: a whole page, as before, so their pictures stay comparable
+      do r = job.steps.next(); while (!r.done && performance.now() - t < budget);
+      if (r.done) { const p = job.page; job = null; buildPage(p, r.value); p.built = true; }
+    }
     st.pages = 0; for (const p of T.list) if (p.built && !p.empty) st.pages++;
     for (const p of T.list) {
       if (!p.mesh) continue;
@@ -4392,7 +4411,11 @@ const DF_ASSETS = (() => {
   T.worldData = () => { if (!world) gather(); return world; };
 
   // --- one page -----------------------------------------------------------------------------------
-  function paint(page) {
+  // M061: painting a page is a generator that yields between stages and every few rows, so a page not yet on screen can
+  // be painted a few milliseconds per frame (84-terrain.js) instead of freezing a frame for its whole 0.2–0.5 s. The
+  // result is the same, byte for byte: paint(page) runs the steps straight through.
+  function paint(page) { const g = paintSteps(page); let r; while (!(r = g.next()).done); return r.value; }
+  function* paintSteps(page) {
     if (!world) gather();
     const ox = page.x0 - MG, oz = page.z0 - MG, size = RES + 2, off = MG * TPM - 1;      // work grid -> map: map texel (a, b) = work cell (a + off, b + off)
     // 0. coverage first: a page that the sections hardly touch is not painted at all
@@ -4403,6 +4426,7 @@ const DF_ASSETS = (() => {
     for (const h of T.holes) fillPoly(hole, ox, oz, [[h.x0, h.z0], [h.x1, h.z0], [h.x1, h.z1], [h.x0, h.z1]], 1);
     for (const t of world.rock) fillPoly(rockM, ox, oz, t, 1);
     const rockD = distance(rockM, 6);
+    yield;
 
     // 1. what the ground is made of: the game's flat shapes, lowest first -> one class per cell
     const cls = new Uint8Array(W * W), tmp = F();                           // 0 grass, 2 earth, 3 cobble, 4 paver (layer numbers)
@@ -4410,6 +4434,7 @@ const DF_ASSETS = (() => {
       if (Math.max(g.v[0][0], g.v[1][0], g.v[2][0]) < ox || Math.min(g.v[0][0], g.v[1][0], g.v[2][0]) > ox + W * CELL || Math.max(g.v[0][1], g.v[1][1], g.v[2][1]) < oz || Math.min(g.v[0][1], g.v[1][1], g.v[2][1]) > oz + W * CELL) continue;
       tmp.fill(-1); fillPoly(tmp, ox, oz, g.v, g.layer);
       for (let k = 0; k < W * W; k++) if (tmp[k] >= 0) cls[k] = tmp[k];
+      yield;
     }
     // 2. slow fields
     const zoneOf = field(ox, oz, 8, (x, z) => country(x, z).town);          // 1 inside the town wall
@@ -4417,30 +4442,39 @@ const DF_ASSETS = (() => {
     const P = country(Math.max(page.x0 + PAGE / 2, TOWN.maxX + 30), page.z0 + PAGE / 2), H = ZONES.haven;
     const lerp = (a, b, k) => a + (b - a) * k;
     const wx = field(ox, oz, 4, (x, z) => (fbm(x / 13, z / 13, 11, 3) - 0.5) * 2.4), wz = field(ox, oz, 4, (x, z) => (fbm(x / 13 + 40, z / 13 + 7, 23, 3) - 0.5) * 2.4);
-    const fine = field(ox, oz, 1, (x, z) => fbm(x / 1.45, z / 1.45, 37, 2)), mid = field(ox, oz, 2, (x, z) => fbm(x / 3.4, z / 3.4, 41, 3));
+    yield;
+    const fine = field(ox, oz, 1, (x, z) => fbm(x / 1.45, z / 1.45, 37, 2));
+    yield;
+    const mid = field(ox, oz, 2, (x, z) => fbm(x / 3.4, z / 3.4, 41, 3));
     const big = field(ox, oz, 8, (x, z) => fbm(x / 38, z / 38, 53, 2)), med = field(ox, oz, 4, (x, z) => fbm(x / 12.5, z / 12.5, 59, 3));
     const hue = field(ox, oz, 4, (x, z) => fbm(x / 17, z / 17, 67, 3)), dryN = field(ox, oz, 2, (x, z) => fbm((x * 0.78 + z * 0.62) / 24, (z * 0.78 - x * 0.62) / 6.5, 71, 3));   // dry grass lies in long locks across the wind
+    yield;
     const tongue = field(ox, oz, 1, (x, z) => ridged(x / 2.3 + 0.35 * Math.sin(z * 0.9), z / 2.3, 83) * 0.6 + 0.4 * vnoise(x / 0.9, z / 0.9, 89));
+    yield;
     const turfs = (T.turfs || []).filter(t => t.x + t.r > ox && t.x - t.r < ox + W * CELL && t.z + t.r > oz && t.z - t.r < oz + W * CELL);   // (M060) a.turf()
     const holdAt = (x, z) => { let h = 1; for (const t of turfs) { const d = Math.hypot(x - t.x, z - t.z) / t.r; if (d < 1) h = Math.min(h, 1 - t.hold * sstep(1, 0.66, d)); } return h; };
     const slope = field(ox, oz, 4, (x, z) => ridgeGrade(x, z) * (turfs.length ? holdAt(x, z) : 1)), wood = field(ox, oz, 8, (x, z) => forestDensity(x, z));
 
+    yield;
     // 3. joins that wander: every class is read where a slow noise has pushed it
     const mask = l => { const m = F();
       for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i, town = zoneOf[k], amp = lerp(P.wander, H.wander, town) * TPM;
         const a = Math.min(W - 1, Math.max(0, Math.round(i + wx[k] * amp))), b = Math.min(W - 1, Math.max(0, Math.round(j + wz[k] * amp)));
         m[k] = cls[b * W + a] === l ? 1 : 0; }
       return m; };
-    const earthM = mask(2), cobbleM = mask(3), paverM = mask(4);
+    const earthM = mask(2); yield; const cobbleM = mask(3), paverM = mask(4); yield;
     const hasCobble = cobbleM.some(v => v > 0), hasPaver = paverM.some(v => v > 0);
     // paving that thins out: how deep inside / how far outside its own area a cell is
     const thin = (m, has) => { if (!has) return m; const din = distance(m.map(v => 1 - v), 4), dout = distance(m, 4), o = F(); for (let k = 0; k < W * W; k++) o[k] = m[k] > 0.5 ? din[k] : -dout[k]; return o; };
     const cobbleS = thin(cobbleM, hasCobble), paverS = thin(paverM, hasPaver);
     blur(earthM, 3);
+    yield;
 
     // 4. roads: for every cell the nearest stretch of road — how far off its (wandering) middle, how far along
     const rdD = F().fill(99), rdS = F(), rdH = F(), rdK = new Int16Array(W * W), rdTx = F(), rdTz = F(), rdStreet = new Uint8Array(W * W);
+    let rn = 0;
     for (const r of world.roads) {
+      if ((++rn & 7) === 0) yield;
       const reach = r.half + 5, tx = (r.bx - r.ax) / r.len, tz = (r.bz - r.az) / r.len;
       const i0 = Math.max(0, Math.floor((Math.min(r.ax, r.bx) - reach - ox) * TPM)), i1 = Math.min(W - 1, Math.ceil((Math.max(r.ax, r.bx) + reach - ox) * TPM));
       const j0 = Math.max(0, Math.floor((Math.min(r.az, r.bz) - reach - oz) * TPM)), j1 = Math.min(W - 1, Math.ceil((Math.max(r.az, r.bz) + reach - oz) * TPM));
@@ -4450,6 +4484,7 @@ const DF_ASSETS = (() => {
         if (d - r.half < Math.abs(rdD[k]) - rdH[k]) { rdD[k] = ((x - px) * -tz + (z - pz) * tx) >= 0 ? d : -d; rdS[k] = r.s0 + t; rdH[k] = r.half; rdK[k] = r.id; rdTx[k] = tx; rdTz[k] = tz; rdStreet[k] = r.street; }
       }
     }
+    yield;
     // 5. what stands on the ground: its foot, its shade, its crown
     const foot = F(), stone = F(), shade = F(), crown = F(), built = F(), askEarth = F(), askScree = F(), lush = F();
     const sun = N.look.ZONE_LOOK.plains.sun, sdx = -sun[0] / sun[1], sdz = -sun[2] / sun[1];      // where a shadow falls, per metre of height
@@ -4467,21 +4502,32 @@ const DF_ASSETS = (() => {
       if (t.kind === 'building-piece' || t.kind === 'building-large' || t.kind === 'building-hall' || t.kind === 'landmark' || (t.kind === 'old' && t.r > 2.5)) fillPoly(built, ox, oz, t.poly, 1, true);
       if (t.h > 0.6 && !t.small) fillPoly(shade, ox, oz, hull(t.poly.concat(t.poly.map(p => [p[0] + sdx * t.h, p[1] + sdz * t.h]))), 1, true);
     }
+    yield;
     const footD = distance(foot, 5), stoneD = distance(stone, 5), builtD = distance(built, 6);
+    yield;
     blur(shade, 3); blur(crown, 4); blur(askEarth, 2); blur(askScree, 2); blur(lush, 3);
     // water is where the sheet lies above the ground (the old ponds are flat sheets run into the hillside: the shore
     // is where the ground comes up through them, not the sheet's outline)
     let hasWater = false; const waterM = F();
     if (world.water.length) { const tmp = F();
-      for (const t of world.water) { tmp.fill(0); fillPoly(tmp, ox, oz, t.poly, 1);
-        for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (tmp[k] > 0 && groundY(ox + (i + 0.5) * CELL, oz + (j + 0.5) * CELL) < t.y + 0.06) waterM[k] = 1; } } }
+      // (M061: only the water near this page, and only the cells under it — the same result; every page used to clear and
+      //  scan its whole work grid for every water triangle in the world, 0.15–0.45 s a page since the rivers of M050)
+      let wn = 0;
+      for (const t of world.water) {
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const q of t.poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+        const i0 = Math.max(0, Math.floor((x0 - ox) * TPM) - 1), i1 = Math.min(W - 1, Math.ceil((x1 - ox) * TPM) + 1), j0 = Math.max(0, Math.floor((z0 - oz) * TPM) - 1), j1 = Math.min(W - 1, Math.ceil((z1 - oz) * TPM) + 1);
+        if (i0 > i1 || j0 > j1) continue;
+        if ((++wn & 31) === 0) yield;
+        fillPoly(tmp, ox, oz, t.poly, 1);
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * W + i; if (tmp[k] > 0) { if (groundY(ox + (i + 0.5) * CELL, oz + (j + 0.5) * CELL) < t.y + 0.06) waterM[k] = 1; tmp[k] = 0; } } } }
     for (let k = 0; k < W * W && !hasWater; k++) if (waterM[k] > 0) hasWater = true;
     const waterD = hasWater ? distance(waterM, 5) : null;
 
+    yield;
     // 6. cell by cell: the seven weights, the tint, the hollow
     const outA = new Uint8Array(size * size * 4), outB = new Uint8Array(size * size * 4), outT = new Uint8Array(size * size * 4);
     let blend = false;
-    for (let b = 0; b < size; b++) for (let a = 0; a < size; a++) {
+    for (let b = 0; b < size; b++) { if (b % 3 === 2) yield; for (let a = 0; a < size; a++) {
       const i = a + off, j = b + off, k = j * W + i, x = ox + (i + 0.5) * CELL, z = oz + (j + 0.5) * CELL, o = (b * size + a) * 4;
       const town = zoneOf[k], wear = lerp(P.wear, H.wear, town), fray = lerp(P.fray, H.fray, town);
       const f = fine[k] - 0.5, m = mid[k] - 0.5, sh = shade[k];
@@ -4587,13 +4633,13 @@ const DF_ASSETS = (() => {
       outA[o] = Math.round(dry * 255); outA[o + 1] = Math.round(earth * 255); outA[o + 2] = Math.round(cobble * 255); outA[o + 3] = Math.round(paver * 255);
       outB[o] = Math.round(litter * 255); outB[o + 1] = Math.round(scree * 255); outB[o + 2] = Math.round(mud * 255); outB[o + 3] = Math.round(clamp01(al) * 255);
       outT[o] = Math.min(255, Math.round(tr * 127.5)); outT[o + 1] = Math.min(255, Math.round(tg * 127.5)); outT[o + 2] = Math.min(255, Math.round(tb * 127.5)); outT[o + 3] = Math.round(clamp01(hollow) * 255);
-    }
+    } }
     // what the decals need to know about this page (88-terrain-decals.js)
     page.info = { ox, oz, W, cov, shade, crown, footD, cls, rdD, rdS, rdH, rdK, rdTx, rdTz, rdStreet, zoneOf, earthM, waterD, hole, meadow: P.meadow || 0, ruts: P.ruts || 0 };   // M031: ruts = the decal placer's stones on the road   // M028: meadow = the decal placer's clover and bare patches (Plains only)
     return { A: outA, B: outB, T: outT, blend, empty: false };
   }
 
-  T.paint = paint; T.country = country; T.ZONES = ZONES; T.regather = () => { world = null; };
+  T.paint = paint; T.paintSteps = paintSteps; T.country = country; T.ZONES = ZONES; T.regather = () => { world = null; };
 })();
 // Dark Fall 3D — next renderer, painted patches on the ground (N120, M019, Fable input 4).
 //
