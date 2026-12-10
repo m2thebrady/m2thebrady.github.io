@@ -24364,7 +24364,7 @@ const DF_HAPPEN = (() => {
 { const base = hiddenCoverSet; hiddenCoverSet = function () { return DF_HAPPEN.hide(base()) } }
 { const base = drawOverlay; drawOverlay = function () { base(); DF_HAPPEN.draw() } }
 // M057 (step 4.1, the character upgrade): Menu → Development → Hero look.
-// The heroes whose kit ships lit sheets (the Caster, v8) can be drawn three ways, so that they can be compared in the
+// The heroes whose kit ships lit sheets (the Caster, v8; since M058 the Fighter, v9, in the crisp finish) can be drawn three ways, so that they can be compared in the
 // game itself, on the phone: lit by the world with today's crisp finish, lit with the soft finish (a thinner, softer,
 // dark-brown outline and a painterly render), or as before (the baked sheets, unlit). The button steps through them;
 // the choice is remembered on this device (key df-hero-look) and is not part of a save. It changes nothing in the game.
@@ -24373,9 +24373,11 @@ const DF_HERO_LOOK=(()=>{
  const L=()=>typeof DF_NEXT!=='undefined'&&DF_NEXT.heroLit&&DF_NEXT.heroLit.has?DF_NEXT.heroLit:null;
  const NAMES={crisp:'lit · crisp',soft:'lit · soft',paint:'lit · painterly',crispsoft:'lit · soft outline'};
  function current(){const l=L();if(!l)return -1;const s=l.state(),list=l.looks();
-  return list.findIndex(o=>o.mode===s.mode&&(o.mode==='baked'||o.finish===Object.values(s.finishes)[0]))}
+  const fin=s.finish&&list.some(o=>o.finish===s.finish)?s.finish:Object.values(s.finishes)[0];
+  return list.findIndex(o=>o.mode===s.mode&&(o.mode==='baked'||o.finish===fin))}
  function label(){const l=L();if(!btn||!l)return;const list=l.looks(),o=list[Math.max(0,current())];
-  btn.textContent='Hero look: '+(o.mode==='baked'?'as before':NAMES[o.finish]||o.finish);btn.classList.toggle('active',o.mode!=='baked');}
+  const only=o.all===false&&o.roles?' ('+o.roles.map(r=>r[0].toUpperCase()+r.slice(1)).join(', ')+' only)':'';   // M058: a finish not every lit hero ships
+  btn.textContent='Hero look: '+(o.mode==='baked'?'as before':(NAMES[o.finish]||o.finish)+only);btn.classList.toggle('active',o.mode!=='baked');}
  function step(){const l=L();if(!l)return;const list=l.looks(),o=list[(current()+1)%list.length];l.set({mode:o.mode,finish:o.finish});label();
   if(typeof toast==='function')toast(btn.textContent)}
  function mount(){
