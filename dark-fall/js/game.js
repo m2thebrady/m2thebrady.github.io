@@ -24815,7 +24815,7 @@ let lastHUD=-1;
 let rosterKey='';
 function updateHUD(){if(!party.length)return;updateKeepDoor();let a=player(),location=locationLabel();$('area').textContent=location;$('area').title=location;
  $('status').textContent=destination?('Walking · '+destination.name+' · '+Math.round(dist(a,destination))+'m'):(mode==='haven'?(campaignStatus()|| (a.stair?'Stairs · '+(a.y||0).toFixed(1)+' m':a.level?'Level '+levelNumber(a.level):'')):'Enemies '+enemy.filter(alive).length+' · kills '+totalKills+(mode==='forest'||mode==='boss'?' · wolves '+wolfKills+'/35':''));
- $('mini').textContent=renderMode+' · '+Math.round(fps)+' FPS · '+(HUD_PREFS.graphics==='auto'?'Auto':HUD_PREFS.graphics==='high'?'High':'Perf')+' · '+(HUD_PREFS.speed==='fast'?'1.5× · ':'')+Math.round((camera.yaw*180/Math.PI%360+360)%360)+'°';$('skill').innerHTML=META[a.i].skill+'<br><small>F</small>';$('defend').classList.toggle('active',a.guard);refreshHudUI();
+ $('mini').textContent=renderMode+' · '+Math.round(fps)+' FPS · '+(HUD_PREFS.graphics==='auto'?'Auto':HUD_PREFS.graphics==='high'?'High':'Perf')+' · '+(HUD_PREFS.speed==='fast'?'1.5× · ':'')+Math.round((camera.yaw*180/Math.PI%360+360)%360)+'°';combatPadRefresh(a);refreshHudUI();
  let newKey=selected+'|'+party.map(p=>Math.ceil(p.hp)).join(',');if(newKey===rosterKey)return;rosterKey=newKey;$('roster').innerHTML=party.map((p,i)=>'<button class="hero '+(i===selected?'active':'')+'" data-hero="'+i+'" aria-label="'+caps(p.role)+' '+Math.ceil(p.hp)+' of '+p.max+' health" aria-pressed="'+(i===selected)+'">'+caps(p.role)+'<small>'+Math.ceil(p.hp)+' / '+p.max+'</small><div class="health"><i style="width:'+clamp(p.hp/p.max*100,0,100)+'%"></i></div></button>').join('');for(let b of $('roster').querySelectorAll('button'))b.onclick=()=>choose(+b.dataset.hero)}
 function openModal(html){setMenu(false);modalOpen=true;paused=true;$('panel').innerHTML=html;$('modal').classList.add('show');keys.clear();attackHeld=false;joy.x=joy.y=0;$('stick').style.transform=''}
 function closeModal(){modalOpen=false;paused=false;$('modal').classList.remove('show')}
@@ -24831,8 +24831,8 @@ function skyPanel(){
 function zoom(d){camera.targetZoom=camera.plan?clamp(camera.targetZoom*(d>0?1.20:.83),12,planFit()*1.32):clamp(camera.targetZoom+d,5.8,32)}
 function dodge(){let p=player();if(!alive(p)||p.stun>now)return;let f=p.face;if(Math.hypot(...f)<.1)f=[0,0,1];for(let i=0;i<7;i++)move(p,f[0]*.22,f[2]*.22,.26);p.inv=now+.45;effects.push({x:p.x,z:p.z,y:.05,ring:true,colour:'#d3c6a3',until:now+.2})}
 function heal(){let p=player();if(alive(p)){p.hp=Math.min(p.max,p.hp+45);toast('Test potion · +45 HP')}}
-function focusNext(){let es=enemy.filter(alive).filter(e=>dist(e,player())<15).sort((a,b)=>dist(a,player())-dist(b,player()));if(!es.length){focus=null;return}focus=es[(es.indexOf(focus)+1)%es.length];toast('Focus · '+campaignEnemyName(focus))}
-$('rotL').onclick=()=>{if(!camera.plan)camera.targetYaw-=Math.PI/4};$('rotR').onclick=()=>{if(!camera.plan)camera.targetYaw+=Math.PI/4};$('zoomOut').onclick=()=>zoom(1.5);$('zoomIn').onclick=()=>zoom(-1.5);$('resetCam').onclick=()=>{if(camera.plan){mapFocus('world')}else{camera.targetYaw=.38;camera.targetPitch=.76;camera.targetZoom=W<H?12.0:13.4;DF_TOUCH.panReset()}};$('plan').onclick=()=>{setMenu(false);togglePlan();refreshHudUI()};$('mapExit').onclick=()=>{if(camera.plan)togglePlan();refreshHudUI()};$('mapScope').onclick=()=>mapFocus(mapScope==='world'?'plains':mapScope==='plains'?'wildwood':'world');$('mapPlaces').onclick=directoryPanel;$('mapZoomOut').onclick=()=>zoom(1.5);$('mapZoomIn').onclick=()=>zoom(-1.5);$('menuToggle').onclick=()=>{setMenu(!HUD_UI.menu)};$('interface').onclick=interfacePanel;$('combatToggle').onclick=()=>{HUD_UI.peek=!HUD_UI.peek;refreshHudUI()};$('places').onclick=directoryPanel;$('journal').onclick=campaignPanel;$('cancelRoute').onclick=()=>{CAMPAIGN.guided=false;cancelRoute('Route cancelled')};$('help').onclick=helpPanel;$('sky').onclick=skyPanel;$('mode').onclick=testPanel;$('skill').onclick=()=>useSkill();$('potion').onclick=heal;$('dodge').onclick=dodge;$('interact').onclick=focusNext;$('defend').onclick=()=>{guardHeld=!guardHeld;player().guardAt=now;if(player().role!=='fighter'){guardHeld=false;toast('Guard belongs to the Fighter')}};
+function focusNext(){let p=player(),es=enemy.filter(alive).filter(e=>onScreen(e.x,e.z,-40)&&dist(e,p)<40).sort((a,b)=>dist(a,p)-dist(b,p));if(!es.length){focus=null;toast('No enemy in view');return}focus=es[(es.indexOf(focus)+1)%es.length];if(alive(p)&&!p.action)faceTo(p,focus);toast('Target · '+campaignEnemyName(focus)+' · '+Math.ceil(focus.hp)+' / '+focus.max)}
+$('rotL').onclick=()=>{if(!camera.plan)camera.targetYaw-=Math.PI/4};$('rotR').onclick=()=>{if(!camera.plan)camera.targetYaw+=Math.PI/4};$('zoomOut').onclick=()=>zoom(1.5);$('zoomIn').onclick=()=>zoom(-1.5);$('resetCam').onclick=()=>{if(camera.plan){mapFocus('world')}else{camera.targetYaw=.38;camera.targetPitch=.76;camera.targetZoom=W<H?12.0:13.4;DF_TOUCH.panReset()}};$('plan').onclick=()=>{setMenu(false);togglePlan();refreshHudUI()};$('mapExit').onclick=()=>{if(camera.plan)togglePlan();refreshHudUI()};$('mapScope').onclick=()=>mapFocus(mapScope==='world'?'plains':mapScope==='plains'?'wildwood':'world');$('mapPlaces').onclick=directoryPanel;$('mapZoomOut').onclick=()=>zoom(1.5);$('mapZoomIn').onclick=()=>zoom(-1.5);$('menuToggle').onclick=()=>{setMenu(!HUD_UI.menu)};$('interface').onclick=interfacePanel;$('combatToggle').onclick=()=>{HUD_UI.peek=!HUD_UI.peek;refreshHudUI()};$('places').onclick=directoryPanel;$('journal').onclick=campaignPanel;$('cancelRoute').onclick=()=>{CAMPAIGN.guided=false;cancelRoute('Route cancelled')};$('help').onclick=helpPanel;$('sky').onclick=skyPanel;$('mode').onclick=testPanel;$('potion').onclick=heal;// M072: the pad's other buttons (ability 1 and 2, the two targets) are bound in 21-combat-pad.js
 $('attack').onpointerdown=e=>{e.preventDefault();attackHeld=true;attack();try{$('attack').setPointerCapture(e.pointerId)}catch(_){}};
 for(let e of ['pointerup','pointercancel','lostpointercapture'])$('attack').addEventListener(e,()=>attackHeld=false);
 window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(modalOpen){if(k==='escape')closeModal();return}if(k==='escape'&&HUD_UI.menu){setMenu(false);return}if(k==='o'&&!e.repeat){setMenu(!HUD_UI.menu);return}if([' ','tab','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='t'){let next=HUD_PREFS.speed==='fast'?'normal':'fast';setHudPref('speed',next);toast('Exploration speed · '+(next==='fast'?'150%':'100%'));return}if(k==='1'||k==='2'||k==='3')choose(+k-1);if(k==='f')useSkill();if(k==='r')dodge();if(k==='h')heal();if(k==='tab')focusNext();if(k==='+'||k==='=')zoom(-1);if(k==='-')zoom(1);if(k==='escape')cancelRoute('Route cancelled');if(k==='m'){setMenu(false);togglePlan();refreshHudUI()};if(k==='g')directoryPanel();if(k==='b')skyPanel();if(k==='shift')player().guardAt=now});
@@ -25668,6 +25668,436 @@ currentShadows = function () {
   });
   return list;
 };
+// Dark Fall 3D — M072: the combat pad (Mark, Dec 11 2026: the interface style of his old, pre-3D game).
+//
+//   "auto [basic] attack is the biggest button in the right with buttons surrounding it. Ability 1 and 2 and then target
+//    enemy and target ally which cycles through each ... it's a big button so you don't hit other buttons by mistake
+//    while hitting it and it's easy access"
+//
+// The six small buttons of M015's combat grid (Skill, Guard, Heal, Attack, Dodge, Focus) become one pad in the
+// bottom-right corner (markup: src/index.html #actions; look and geometry: the M072 block at the end of src/ui/hud.css):
+//
+//   Attack       the big button (96 px on a phone, ~15 mm) under the thumb; hold it to keep attacking (08's handlers,
+//                unchanged). Its touch area reaches 12 px past its painted edge, so a near miss still attacks.
+//   Ability 1    the leader's own skill (META): the Fighter's Defend (a toggle, lit while on — the old Guard button did
+//                the same), the Caster's Flameburst, the Warden's Lesser Heal. Its cool-down sweeps round the button.
+//   Ability 2    Dodge for every hero, until the old game's rules say what each hero's second ability is.
+//   Target enemy each tap takes the next enemy in view, nearest first, and the leader turns to it (the old game's
+//                select(), V1705; was M015's Focus within 15 m). The basic attack and Flameburst go for it when it is in
+//                reach (04-combat.js attack(): unchanged). A red-orange ring marks it on the ground.
+//   Target ally  the old game's cycle (V931): self -> companion -> third ally -> self; a green ring marks the ally and
+//                a toast gives its health; "self" is the resting state. Nothing in the rules uses the ally target yet —
+//                the old game's abilities do (its Heal and Rally), and they come with the combat rules' port; today
+//                Lesser Heal still heals the whole party.
+//
+// The buttons sit on an arc round the attack button with clear gaps (18–33 px at phone size) and a dead zone behind
+// them (.pad-guard), so a near miss does nothing rather than walk the party. The pad shows and hides as M015's combat
+// grid did (07-hud-panels.js: in a fight, Menu → Interface "always", or the Combat button). Test potion (H) moved to
+// Menu → Development; Guard is still Shift on a keyboard. Keys: Space attack, F ability 1, R ability 2, Tab target enemy,
+// C target ally. Targets are not saved (as M015's focus was not).
+const COMBAT_PAD = { ally: null, key: '', cd: -1 };
+const PAD_SKILL_LABEL = { 'Defend': 'Defend', 'Flameburst': 'Flame<br>burst', 'Lesser Heal': 'Lesser<br>Heal' };
+const PAD_SKILL_COOLDOWN = { fighter: 0, caster: 5, warden: 6 };   // seconds, as useSkill() sets skillAt (04-combat.js)
+
+function padAlly() {
+  const a = COMBAT_PAD.ally;
+  return a && party.includes(a) && alive(a) ? a : null;
+}
+
+// the old game's cycleAllyTarget() (V931): SELF -> COMPANION -> THIRD ALLY -> SELF; "self" (the leader) is the resting
+// state: no ring, the button not lit
+function targetAllyNext() {
+  const lead = player(), list = party.filter(alive);
+  if (!list.length || !alive(lead)) { COMBAT_PAD.ally = null; return }
+  const start = Math.max(0, list.indexOf(lead));
+  const order = list.slice(start).concat(list.slice(0, start));          // [self, companion, third ally]
+  const cur = Math.max(0, order.indexOf(padAlly() || lead));
+  const next = order[(cur + 1) % order.length];
+  COMBAT_PAD.ally = next === lead ? null : next;
+  toast(next === lead ? 'Ally · Self' : 'Ally · ' + caps(next.role) + ' · ' + Math.ceil(next.hp) + ' / ' + next.max);
+  combatPadRefresh(lead, true);
+}
+
+// labels and states; called from updateHUD() (every 240 ms) and after a press
+function combatPadRefresh(a = player(), force = false) {
+  if (!a || !$('ability1')) return;
+  const name = META[a.i].skill, on = a.role === 'fighter' && !!(a.guard || guardHeld);
+  const hasFoe = !!(focus && alive(focus)), hasAlly = !!padAlly();
+  const key = a.i + '|' + (on ? 1 : 0) + '|' + (hasFoe ? 1 : 0) + '|' + (hasAlly ? 1 : 0);
+  if (key === COMBAT_PAD.key && !force) return;
+  const was = COMBAT_PAD.key.split('|')[0];
+  COMBAT_PAD.key = key;
+  if (was !== String(a.i)) {
+    $('ability1').innerHTML = '<span class="num">1</span><span class="label">' + (PAD_SKILL_LABEL[name] || name) +
+      '</span><span class="key">F</span>';
+    COMBAT_PAD.cd = -1;
+  }
+  $('ability1').setAttribute('aria-label', 'Ability 1: ' + name + (a.role === 'fighter' ? (on ? ' (on)' : ' (off)') : ''));
+  $('ability1').classList.toggle('on', on);
+  $('targetEnemy').classList.toggle('has', hasFoe);
+  $('targetAlly').classList.toggle('has', hasAlly);
+}
+
+// every frame: the cool-down sweep on ability 1
+function combatPadTick() {
+  const a = player(), b = $('ability1');
+  if (!a || !b) return;
+  const dur = PAD_SKILL_COOLDOWN[a.role] || 0;
+  const left = dur ? clamp((a.skillAt - now) / dur, 0, 1) : 0;
+  const q = Math.round(left * 120) / 120;
+  if (q === COMBAT_PAD.cd) return;
+  COMBAT_PAD.cd = q;
+  b.style.setProperty('--cd', q.toFixed(4));
+  b.classList.toggle('cool', q > 0);
+}
+
+// the two target rings, on the ground under the target (drawn like the leader's gold ring, 06-strategic-map-overlay.js)
+function combatPadDraw() {
+  combatPadTick();
+  if (strategicPlan()) return;
+  const foe = focus && alive(focus) ? focus : null, ally = padAlly();
+  if (!foe && !ally) return;
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const pulse = .78 + .22 * Math.sin(now * 5.2);
+  const ring = (x, y, z, rad, col, ticks) => {
+    const q = project(V(x, y, z));
+    if (!(q[0] > -90 && q[0] < W + 90 && q[1] > -90 && q[1] < H + 90)) return;
+    const r = H / (camera.halfHeight * 2) * rad * (q[3] || 1), ry = r * Math.sin(camera.pitch);
+    ctx.globalAlpha = .55 * pulse; ctx.lineWidth = 4.5; ctx.strokeStyle = '#0b0d09';
+    ctx.beginPath(); ctx.ellipse(q[0], q[1], r, ry, 0, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = pulse; ctx.lineWidth = 2; ctx.strokeStyle = col;
+    ctx.beginPath(); ctx.ellipse(q[0], q[1], r, ry, 0, 0, TAU); ctx.stroke();
+    if (ticks) {                                    // the reticle's four marks, as on the Target enemy button
+      ctx.lineWidth = 2.4; ctx.beginPath();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        ctx.moveTo(q[0] + dx * r * 1.12, q[1] + dy * ry * 1.12); ctx.lineTo(q[0] + dx * r * 1.42, q[1] + dy * ry * 1.42);
+      }
+      ctx.stroke();
+    }
+  };
+  if (ally) ring(ally.x, (ally.y || 0) + .035, ally.z, .62, '#a9dd93', false);
+  if (foe) {
+    const rad = foe.def.boss ? 1.05 : clamp(.38 + foe.def.height * .18, .5, 1.1);
+    ring(foe.x, groundY(foe.x, foe.z) + .035, foe.z, rad, '#ef8a62', true);
+  }
+  ctx.restore();
+}
+{ const base = drawOverlay; drawOverlay = function () { base(); combatPadDraw() } }
+
+// buttons: act on touch-down (no wait for the finger to lift); the attack keeps 08's hold-to-attack handlers
+function padPress(id, fn) {
+  const b = $(id);
+  if (!b) return;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('pressed'); fn() });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => b.classList.remove('pressed'));
+  b.addEventListener('click', e => { if (e.detail === 0) fn() });     // a keyboard press on the focused button
+}
+padPress('ability1', () => { useSkill(); combatPadRefresh(player(), true) });
+padPress('ability2', () => dodge());
+padPress('targetEnemy', () => { focusNext(); combatPadRefresh(player(), true) });
+padPress('targetAlly', targetAllyNext);
+{
+  const b = $('attack');
+  b.addEventListener('pointerdown', () => b.classList.add('pressed'));
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => b.classList.remove('pressed'));
+}
+window.addEventListener('keydown', e => {
+  if (modalOpen || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'c') targetAllyNext();
+});
+// Dark Fall 3D — M072: roaming encounters in the open world, by the old game's spawn rules.
+//
+// Mark (Dec 11 2026): "my old game before I turned the environment into 3d has some spawn and combat rules id like to
+// use". Source: Dark Fall MASTER018 (V1705), the four zone packages he attached:
+//   Wildwood  <- Frostbound Hollow / Shattered Wildwood (01 and 03 zone-source.html; the same rules in both):
+//                the wave clock, spawn(), spawnForestWolf(), spawnForwardRoadblock(), placeForestBearsV338(), the Alpha
+//   Plains    <- Royal Plains (02): createDFCombat003 with kind 'wolf' — two wolves at each of three anchors on the
+//                route (16 / 43 / 72 %) and roaming waves (spawnWave)
+//   Castle    <- Royal Castle (04): the same module with kind 'skeleton' (anchors at 24 / 49 / 76 % of the main way)
+//   Haven     peaceful, as it was.
+// The old maps were measured in pixels at 65 px a metre (UNIT): every distance below is the old number / 65 (ROAM_PX).
+// The old forest ran west to east towards the keep; here its progress runs from the Wildwood gate to the moat.
+// "Out of view" is the old rule (enemies arrive from beyond the screen edge); in 3D the edge is wherever the camera's
+// view ends, so the spawn points come from the same search as the combat tests (just beyond the screen, 8–34 m).
+//
+// It runs only in free play (not in Menu → Development → Combat tests, which keep their own spawner) and pauses where
+// the Act I story has its own fights (the story's current region; near a story or expedition enemy; near a boss).
+// Menu → Development → "Roaming enemies" turns it off (remembered on this device). Nothing here is saved: as in the old
+// game the world repopulates; the counters (forest wolves for the Alpha, the bears) start again with each session.
+const ROAM_PX = v => v / UNIT;
+const ROAM = {
+  // ...html?roam=0 turns it off for that visit only (QA runs that walk the zones); otherwise the device's choice
+  on: (() => { if (/[?&]roam=0\b/.test(location.search)) return false; try { return window.localStorage?.getItem('darkfall-roaming-v1') !== 'off' } catch (_) { return true } })(),
+  last: null, zone: null, nextWave: 0, nextRoadblock: 0,
+  stayAnchor: null, stayTime: 0,                  // the forest's quiet rule (V403)
+  stillAnchor: null, stillSince: 0,               // the plains / castle module's stationary rule
+  forestTime: 0,                                  // V959: time pressure in the forest
+  forestWolfKills: 0, alphaSpawned: false, bearsPlaced: false, patrolsDone: {},
+  stats: { waves: 0, spawned: 0, roadblocks: 0, bears: 0, patrols: 0, removed: 0, skipped: 0, alpha: 0 }
+};
+const ROAM_RULES = {
+  nearby: ROAM_PX(1350),          // forest: the "nearby" population radius (cap 8, bosses excluded)
+  discard: ROAM_PX(1800),         // distant roaming enemies are dropped at the next wave
+  roadblockNear: ROAM_PX(1250),   // a roadblock only while fewer than 4 enemies are this near
+  stayBox: ROAM_PX(480),          // the quiet rule's box: 75 % of the old screen (1280 x 720) round where the party stood
+  modNearby: ROAM_PX(1100),       // plains / castle: nearby count for a wave
+  modStill: ROAM_PX(200)          // plains / castle: moving this far restarts the stationary clock
+};
+
+function roamZoneAt(x, z) { return zoneForPosition({ x, z, level: null, stair: null }) }
+function roamForestProgress(x) {
+  const g = EASTERN_LAYOUT.forestGate.x, m = CASTLE_GROUNDS.moatWest;
+  return clamp((x - g) / (m - g), 0, 1);
+}
+function roamSetOn(on) {
+  ROAM.on = !!on;
+  try { window.localStorage?.setItem('darkfall-roaming-v1', on ? 'on' : 'off') } catch (_) {}
+  if (!on) { const n = enemy.length; enemy = enemy.filter(e => !e.roamZone || e.campaign); ROAM.stats.removed += n - enemy.length; if (focus && !enemy.includes(focus)) focus = null }
+  ROAM.nextWave = ROAM.nextRoadblock = 0;
+  roamButton();
+  toast(on ? 'Roaming enemies on · the old game’s spawn rules' : 'Roaming enemies off · exploration only');
+}
+function roamButton() { const b = $('roamToggle'); if (b) { b.textContent = 'Roaming enemies: ' + (ROAM.on ? 'On' : 'Off'); b.setAttribute('aria-pressed', String(ROAM.on)) } }
+
+// where the story or a boss owns the fighting, the roaming rules wait (the old castleBoss / mageFight rule)
+function roamPaused(p) {
+  if (CAMPAIGN.play === 'story' && campaignRegion(p) === CAMPAIGN.stage) return 'story';
+  for (const e of enemy) {
+    if (!alive(e)) continue;
+    if (e.campaign && dist(e, p) < 26) return 'campaign';
+    if (e.def.boss && dist(e, p) < 30) return 'boss';
+  }
+  return '';
+}
+function roamCounts(p, r) {
+  let near = 0, visible = 0;
+  for (const e of enemy) {
+    if (!alive(e)) continue;
+    if (!e.def.boss && dist(e, p) < r) near++;
+    if (onScreen(e.x, e.z, 30)) visible++;
+  }
+  return { near, visible };
+}
+// a point just beyond the view in the given zone (the combat tests' search, plus the zone and the old per-kind rules)
+function roamPoint(zone, o = {}) {
+  const p = player(), maxR = Math.max(o.maxD || 21.5, camera.zoom * 2.5);
+  for (let i = 0; i < 150; i++) {
+    const a = rnd() * TAU, r = range(o.minD || 8.2, maxR), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+    if (o.ahead && x < p.x + 2.9) continue;                                // roadblocks: ahead, on the eastbound way
+    if (z < TOWN.maxZ + 2 || roamZoneAt(x, z) !== zone || onScreen(x, z, 22) || !free(x, z, .32) || dist({ x, z }, p) < 5.2) continue;
+    if (enemy.some(e => alive(e) && Math.hypot(x - e.x, z - e.z) < (o.sep || .65))) continue;
+    if (o.road === 'off' && (roads(x, z) || roads(x, z + 1.4))) continue;  // wolves: never on a trail (spawnForestWolf)
+    if (o.road === 'on' && !roads(x, z)) continue;
+    if (o.line && !roamLine(p, { x, z })) continue;
+    return { x, z };
+  }
+  return null;
+}
+function roamLine(a, b) {                          // the module's A.line: a clear way between the two
+  const d = dist(a, b), n = Math.ceil(d / 1.2);
+  for (let i = 1; i < n; i++) { const t = i / n; if (!free(lerp(a.x, b.x, t), lerp(a.z, b.z, t), .18)) return false }
+  return true;
+}
+function roamAdd(kind, q, zone, opts = {}) {
+  const e = spawn(kind, q.x, q.z, { forced: opts.forced !== false, roadblock: !!opts.roadblock });
+  if (!e) return null;
+  e.roamZone = zone; e.roamPatrol = !!opts.patrol; e.roamBear = kind === 'forestBear'; e.roamWave = !opts.patrol && kind !== 'forestBear' && kind !== 'alpha';
+  if (!e.aggro && opts.forced !== false) e.aggro = true;
+  ROAM.stats.spawned++;
+  return e;
+}
+// drop distant roaming wave enemies that are out of sight (the old waves' clean-up; patrols and bears stay)
+function roamDiscard(p, far = ROAM_RULES.discard) {
+  const n = enemy.length;
+  enemy = enemy.filter(e => !(e.roamWave && alive(e) && dist(e, p) > far && !onScreen(e.x, e.z, 40)));
+  if (focus && !enemy.includes(focus)) focus = null;
+  ROAM.stats.removed += n - enemy.length;
+}
+
+// ---- the Wildwood: the old forest (Frostbound Hollow / Shattered Wildwood) -------------------------------------------
+function roamForestSpawn(forceSkeleton, prog) {
+  if (!forceSkeleton && DarkFallEncounterRules.shouldSpawnWolf(rnd(), false)) {
+    const q = roamPoint('forest', { road: 'off' });
+    if (q) return roamAdd('wolf', q, 'forest');      // no spot off the trail: the old code falls through to a skeleton
+  }
+  const q = roamPoint('forest');
+  if (!q) return null;
+  const qp = roamForestProgress(q.x), inWoods = !roads(q.x, q.z);   // V651: more ravens off the trail
+  const raven = !forceSkeleton && DarkFallEncounterRules.ravenAllowed(prog * 1000, qp * 1000, 1000) &&
+    rnd() < DarkFallEncounterRules.ravenChance(prog * 1000, 1000, inWoods);
+  return roamAdd(raven ? 'raven' : 'skeleton', q, 'forest');
+}
+function roamRoadblock(p, prog) {                  // V240: a group across the trail ahead
+  const active = enemy.filter(e => alive(e) && !e.def.boss && dist(e, p) < ROAM_RULES.roadblockNear).length;
+  if (!DarkFallEncounterRules.canPlaceRoadblock(active)) return 0;
+  const q = roamPoint('forest', { road: 'on', ahead: true, minD: 9 });
+  if (!q) return 0;
+  const ravens = DarkFallEncounterRules.ravenAllowed(prog * 1000, roamForestProgress(q.x) * 1000, 1000) && rnd() < .360125;
+  const n = ravens ? 1 : 3 + Math.floor(rnd() * 3);
+  // the trail's direction here (east-west mostly): the group stands across it, 27–43 px apart
+  let ex = 1, ez = 0;
+  for (const [dx, dz] of [[1, 0], [.7, .7], [0, 1], [.7, -.7]]) if (roads(q.x + dx * 2.5, q.z + dz * 2.5) && roads(q.x - dx * 2.5, q.z - dz * 2.5)) { ex = dx; ez = dz; break }
+  const m = Math.hypot(ex, ez), ax = -ez / m, az = ex / m;
+  let placed = 0;
+  for (let i = 0; i < n && active + placed < DarkFallEncounterRules.roadblockActiveLimit; i++) {
+    const off = (i - (n - 1) / 2) * range(ROAM_PX(27), ROAM_PX(43)) * 1.6 + range(-.18, .18), along = range(-.7, .7);
+    const x = q.x + ax * off + ex / m * along, z = q.z + az * off + ez / m * along;
+    if (roamZoneAt(x, z) !== 'forest' || onScreen(x, z, 22) || !free(x, z, .3)) continue;
+    if (roamAdd(ravens ? 'raven' : 'skeleton', { x, z }, 'forest', { roadblock: true })) placed++;
+  }
+  if (placed) ROAM.stats.roadblocks++;
+  return placed;
+}
+// V338: four bears live in the woods, off the trail, in fixed territories (placed once; never in sight)
+function roamPlaceBears() {
+  const g = EASTERN_LAYOUT.forestGate.x, m = CASTLE_GROUNDS.moatWest, placed = [];
+  for (const [f, side, depth] of [[8400 / 19440, -1, 620], [9700 / 19440, 1, 680], [11000 / 19440, -1, 750], [15500 / 19440, 1, 720]]) {
+    const x0 = g + f * (m - g);
+    let zr = 130;                                       // the main trail through here: the trail cell nearest the gate's line
+    for (let d = 0; d < 80; d++) { if (roads(x0, 130 + d)) { zr = 130 + d; break } if (roads(x0, 130 - d)) { zr = 130 - d; break } }
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const grow = Math.floor(attempt / 15) * 2.5;      // widen the search where another trail crosses the territory
+      const x = x0 + range(-ROAM_PX(100), ROAM_PX(100)), z = zr + side * (ROAM_PX(depth) + grow + range(-ROAM_PX(95), ROAM_PX(95)));
+      if (roamZoneAt(x, z) !== 'forest' || roads(x, z) || roads(x, z + ROAM_PX(55)) || !free(x, z, .62) || onScreen(x, z, 40)) continue;
+      if (enemy.some(e => alive(e) && e.roamBear && Math.hypot(e.x - x, e.z - z) < ROAM_PX(500))) continue;
+      const e = roamAdd('forestBear', { x, z }, 'forest', { forced: false });
+      if (e) { e.aggro = false; placed.push(e); ROAM.stats.bears++; break }
+    }
+  }
+  return placed.length;
+}
+function roamForest(p, dt) {
+  const prog = roamForestProgress(p.x), late = prog > .55, nearKeep = prog > DarkFallEncounterRules.nearKeepThreshold;
+  if (!ROAM.bearsPlaced) { ROAM.bearsPlaced = true; roamPlaceBears() }
+  // V403: staying inside 75 % of the screen for more than 4 s cuts the random waves and roadblocks by 80 %
+  if (!ROAM.stayAnchor || Math.abs(p.x - ROAM.stayAnchor.x) > ROAM_RULES.stayBox || Math.abs(p.z - ROAM.stayAnchor.z) > ROAM_RULES.stayBox * 720 / 1280) { ROAM.stayAnchor = { x: p.x, z: p.z }; ROAM.stayTime = 0 }
+  else ROAM.stayTime += dt;
+  const quiet = ROAM.stayTime > 4;
+  // V959: every 2 minutes in the forest, ordinary spawns come 15 % more often, up to +60 % after 8 minutes
+  ROAM.forestTime += dt;
+  const freq = 1 + Math.min(4, Math.floor(ROAM.forestTime / 120)) * .15;
+  if (!ROAM.nextRoadblock) ROAM.nextRoadblock = now + range(13, 21) / .85 / freq;
+  if (now >= ROAM.nextRoadblock) {
+    ROAM.nextRoadblock = now + range(22, 34) / .85 / freq;
+    if (!quiet || rnd() < .20) roamRoadblock(p, prog);
+  }
+  if (!ROAM.nextWave) ROAM.nextWave = now + range(2.8, 4.5) / .85;
+  if (now >= ROAM.nextWave) {
+    const surge = rnd() < (nearKeep ? .36 : late ? .31 : .26);
+    ROAM.nextWave = now + (nearKeep ? (surge ? range(3.8, 5.5) : range(2.5, 4)) : late ? (surge ? range(4, 6) : range(2.8, 4.5)) : (surge ? range(4.5, 7) : range(3, 5))) / .85 / freq;
+    roamDiscard(p);
+    const living = roamCounts(p, ROAM_RULES.nearby).near, cap = DarkFallEncounterRules.nearbyEnemyLimit;
+    const allow = !quiet || rnd() < .20, onTrail = roads(p.x, p.z) || roads(p.x, p.z + ROAM_PX(24));
+    const count = Math.min(surge ? 3 + Math.floor(rnd() * 3) : 2, Math.max(0, cap - living));
+    const can = () => { const c = roamCounts(p, ROAM_RULES.nearby); return c.near < cap && c.visible < 8 && p.hp > 0 };
+    let n = 0;
+    for (let i = 0; allow && i < count && can(); i++) if (!onTrail || rnd() < .82) if (roamForestSpawn(false, prog)) n++;
+    // V245: dedicated skeletons as well (2, now and then 3), without replacing the wolves and ravens
+    const skel = Math.min(Math.max(0, cap - living - count), rnd() < .0625 ? 3 : 2);
+    for (let i = 0; allow && i < skel && can(); i++) if (!onTrail || rnd() < .82) if (roamForestSpawn(true, prog)) n++;
+    if (n) ROAM.stats.waves++;
+  }
+  // the Ashen Alpha: after 35 forest wolves (the old forest's boss rule)
+  if (!ROAM.alphaSpawned && ROAM.forestWolfKills >= 35) {
+    const q = roamPoint('forest', { road: 'off' });
+    if (q && roamAdd('alpha', q, 'forest')) { ROAM.alphaSpawned = true; ROAM.stats.alpha++; toast('Ashen Alpha has entered beyond view') }
+  }
+}
+
+// ---- the plains and the castle grounds: the old zone module (createDFCombat003) --------------------------------------
+function roamRoadNear(x, z0) {
+  for (let d = 0; d < 90; d += .5) { if (roads(x, z0 + d)) return z0 + d; if (roads(x, z0 - d)) return z0 - d }
+  return null;
+}
+function roamAnchors(zone) {
+  if (zone === 'plains') {                        // the route through the plains: from the East Gate to the Wildwood gate
+    const x0 = 122, x1 = EASTERN_LAYOUT.forestGate.x;
+    return [.16, .43, .72].map(f => { const x = x0 + f * (x1 - x0), z = roamRoadNear(x, 125); return z == null ? null : { id: 'plains-' + f, x, z } }).filter(Boolean);
+  }
+  if (zone === 'castle') {                        // the main way through the grounds: entry to the inner gate
+    const x0 = 2225, x1 = 2409;
+    return [.24, .49, .76].map(f => ({ id: 'castle-' + f, x: x0 + f * (x1 - x0), z: 135 }));
+  }
+  return [];
+}
+function roamPatrols(p, zone, kind) {
+  for (const a of roamAnchors(zone)) {
+    if (ROAM.patrolsDone[a.id]) continue;
+    const d = dist(p, a);
+    if (d > 45 || d < ROAM_PX(500)) continue;    // set down as the party nears, never on top of it
+    const members = [];
+    for (let j = 0; j < 2; j++) {
+      let spot = null;
+      for (const r of [55, 85, 120, 165, 210, 260]) {
+        for (let i = 0; i < 12; i++) {
+          const ang = i * 2 * Math.PI / 12 + j * 1.12, x = a.x + Math.cos(ang) * ROAM_PX(r), z = a.z + Math.sin(ang) * ROAM_PX(r);
+          if (roamZoneAt(x, z) !== zone || !free(x, z, .32) || onScreen(x, z, 30) || dist(p, { x, z }) < ROAM_PX(500)) continue;
+          if (kind === 'wolf' && roads(x, z)) continue;
+          if (members.some(e => Math.hypot(e.x - x, e.z - z) < ROAM_PX(80)) || !roamLine(a, { x, z })) continue;
+          spot = { x, z }; break;
+        }
+        if (spot) break;
+      }
+      if (!spot) continue;
+      const e = roamAdd(kind, spot, zone, { patrol: true, forced: false });
+      if (e) { e.aggro = false; members.push(e) }
+    }
+    if (members.length) { ROAM.patrolsDone[a.id] = true; ROAM.stats.patrols++ }
+  }
+}
+function roamModule(p, zone, kind) {
+  if (!ROAM.stillAnchor || dist(p, ROAM.stillAnchor) > ROAM_RULES.modStill) { ROAM.stillAnchor = { x: p.x, z: p.z }; ROAM.stillSince = now }
+  roamPatrols(p, zone, kind);
+  if (!ROAM.nextWave) ROAM.nextWave = now + 6;
+  if (now < ROAM.nextWave) return;
+  ROAM.nextWave = now + (3.8 + rnd() * 3.4) * (4 / 3) / .85;
+  if (now - ROAM.stillSince > 4 && rnd() > .20) return;     // standing still: only one wave in five
+  roamDiscard(p);
+  const nearby = roamCounts(p, ROAM_RULES.modNearby).near, total = enemy.filter(e => alive(e) && e.roamZone === zone).length;
+  const count = Math.min(2, 8 - nearby, 24 - total);
+  let n = 0;
+  for (let j = 0; j < count; j++) {
+    const q = roamPoint(zone, { line: true, sep: ROAM_PX(90), road: kind === 'wolf' ? 'off' : null,
+      check: zone === 'castle' ? (x, z) => dist({ x, z }, KEEP.outside) > 12 : null });
+    if (q && roamAdd(kind, q, zone)) n++;
+  }
+  if (n) ROAM.stats.waves++;
+}
+
+// ---- each game tick (after the combat tests' own spawner, 04-combat.js regularSpawn) ---------------------------------
+function roamTick() {
+  const p = player(), dt = ROAM.last == null ? 0 : clamp(now - ROAM.last, 0, .25);
+  ROAM.last = now;
+  // forest wolves killed (the Alpha's count) — only the Wildwood's own
+  for (const e of enemy) if (e.roamZone === 'forest' && e.kind === 'wolf' && !alive(e) && !e.roamCounted) { e.roamCounted = true; ROAM.forestWolfKills++ }
+  // roaming enemies do not follow the party into Haven or the keep: they turn back, and go once out of sight
+  const zone = p && alive(p) && !p.level && !p.stair && !keepActive(p) ? roamZoneAt(p.x, p.z) : 'hub';
+  for (const e of enemy) {
+    if (!e.roamZone || !alive(e) || zone !== 'hub') continue;
+    e.aggro = false;
+    if (dist(e, p) < 30 || onScreen(e.x, e.z, 40)) {
+      const d = dist(e, e.home);
+      if (d > .3) { const f = norm([e.home.x - e.x, 0, e.home.z - e.z]); e.face = f; e.moving = move(e, f[0] * Math.min(d, .1), f[2] * Math.min(d, .1), .28) > .002 }
+    }
+  }
+  if (zone === 'hub') roamDiscard(p, 30);
+  if (!ROAM.on || mode !== 'haven' || camera.plan || !p || !alive(p)) return;
+  if (zone !== ROAM.zone) { ROAM.zone = zone; ROAM.nextWave = 0; ROAM.nextRoadblock = 0; if (zone !== 'forest') ROAM.forestTime = 0 }
+  if (zone === 'hub') return;
+  const paused = roamPaused(p);
+  if (paused) { ROAM.stats.skipped++; return }
+  if (zone === 'forest') roamForest(p, dt);
+  else if (zone === 'plains') roamModule(p, 'plains', 'wolf');
+  else if (zone === 'castle') roamModule(p, 'castle', 'skeleton');
+}
+{ const base = regularSpawn; regularSpawn = function () { base(); roamTick() } }
+// while the party is in Haven, roaming enemies stand down (enemyAI would wake them again within 9 m)
+{ const base = enemyAI; enemyAI = function (e, dt) { if (e.roamZone && ROAM.zone === 'hub' && alive(e) && e.aggro === false && e.roamWave) { e.moving = false; return } return base(e, dt) } }
+// a combat test starts with an empty field: the bears and patrols are set down again on the next visit
+{ const base = beginTestMode; beginTestMode = function (...a) { const r = base(...a); ROAM.bearsPlaced = false; ROAM.patrolsDone = {}; ROAM.nextWave = ROAM.nextRoadblock = 0; return r } }
+
+{ const b = $('roamToggle'); if (b) b.addEventListener('click', () => roamSetOn(!ROAM.on)); roamButton() }
+window.DF_ROAM = { state: () => ({ on: ROAM.on, zone: ROAM.zone, nextWave: ROAM.nextWave, nextRoadblock: ROAM.nextRoadblock, forestTime: ROAM.forestTime, forestWolfKills: ROAM.forestWolfKills, alpha: ROAM.alphaSpawned, bears: enemy.filter(e => e.roamBear && alive(e)).length, roaming: enemy.filter(e => e.roamZone && alive(e)).length, stats: { ...ROAM.stats } }), set: roamSetOn };
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
