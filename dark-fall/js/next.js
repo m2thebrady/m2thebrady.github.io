@@ -4916,7 +4916,7 @@ const DF_ASSETS = (() => {
       clear = new T.Color();
       setQuality(wantedQuality);
       N.msaa = !!ctx.getContextAttributes().antialias;
-      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup();
+      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup(); N.lookPost.setup();   // M065: the diorama look
       N.assets.setup();                               // retire list first (the pack below asks it), then the models start decoding
       N.terrain.setup();                              // M019: painted ground for the zones' terrain sections (the pack asks it what it covers)
       N.world.build(DF_BUILD_TARGET === 'castle' ? 1 : 0);
@@ -5013,11 +5013,13 @@ const DF_ASSETS = (() => {
     if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide(), N.sky.hide();
     N.sprites.updateSprites(below, look);
     for (const fn of N.frameHooks) fn(N);
-    r.setRenderTarget(null);
+    const post = debug.spritesOnly ? null : N.lookPost.begin(r, width, height);   // M065: the diorama look draws the world into its target first
+    r.setRenderTarget(post);
     if (debug.spritesOnly) clear.setRGB(debug.clear[0], debug.clear[1], debug.clear[2]); else clear.setRGB(look.clear[0], look.clear[1], look.clear[2]);
     r.setClearColor(clear, 1); r.clear(true, true, false);
     r.render(N.scene, N.camera);
     perf.viewCalls = r.info.render.calls; perf.viewTriangles = r.info.render.triangles;
+    if (post) N.lookPost.end(r, look, { flat: !!camera.plan || !!below || scene === 1, indoor: scene === 1 || !!below });
     perf.cpuMs = perf.cpuMs * 0.9 + (performance.now() - t0) * 0.1;
     N.frames++;
   }
@@ -5046,7 +5048,7 @@ const DF_ASSETS = (() => {
       look: perf.look ? perf.look.name : null, weights: perf.look && perf.look.weights ? perf.look.weights.map(v => +v.toFixed(3)) : null,
       // M015-style counts (ranges and vertices drawn) are in DarkFall3D047.performance.render, unchanged in meaning.
       calls: perf.viewCalls, triangles: perf.viewTriangles, shadowCalls: N.shadow.state.on ? N.shadow.state.calls : 0,
-      cpuMs: +perf.cpuMs.toFixed(2), objects: N.scene.children.length,
+      cpuMs: +perf.cpuMs.toFixed(2), post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
       programs: r.info.programs ? r.info.programs.length : 0, textures: r.info.memory.textures, geometries: r.info.memory.geometries,
       world: worlds.map(w => ({ scene: w.scene, vertices: w.count, megabytes: +(w.bytes / 1048576).toFixed(1), ranges: w.rangeCount,
         materials: w.mats.size, materialsLive: w.live.length, smoothedVertices: w.smoothed, packMs: w.packMs })),
@@ -5056,4 +5058,155 @@ const DF_ASSETS = (() => {
       assets: N.assets.report(), terrain: N.terrain.report(), wet: N.weather.wet, rain: { amount: +N.rain.state.rain.toFixed(3), drops: N.rain.state.drops, splashes: N.rain.state.splashes },
     });
   };
+})();
+// Dark Fall 3D — the diorama look (M065).
+//
+// Mark, Dec 10, after the painted-look mock-ups ("what do you think would be the most visually impressive and stylized
+// way to go" … "lets do this"): a look laid over the finished picture, switchable in Menu → Camera so it can be judged
+// on the phone. Nothing in the world, the art or the heroes changes; "Look: plain" is today's picture, pixel for pixel.
+//   DIORAMA (default on): glow — bright parts bleed softly, and at night every warm light (windows, lanterns, torches,
+//     fires) throws a wide warm pool into the dark; a grade — warm lights, cool shadows, a touch more contrast and
+//     colour, a soft vignette; tilt-shift — a sharp band through the party, the near and far ground softly out of
+//     focus, strongest at the low tilts (the "little world" look), gentle at the default 44°, none in the map view.
+//   BRUSH (default off; an experiment): soft brush texture on the world — a small Kuwahara filter (flat areas break
+//     into strokes, edges stay) and a faint canvas grain; the party kept crisp.
+// One picture is drawn into a target, then 8 small passes (quarter and eighth size) and one full-size composite.
+// Remembered on this device (key df-look-v1), not part of a save. Address switches for QA: look=plain|diorama|brush.
+(() => {
+  'use strict';
+  const N = DF_NEXT, KEY = 'df-look-v1';
+  const state = { diorama: true, brush: false, on: false, ms: 0, w: 0, h: 0, partyY: .5, tilt: 0, night: 0 };
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof s.diorama === 'boolean') state.diorama = s.diorama; if (typeof s.brush === 'boolean') state.brush = s.brush } catch (_) { /* defaults */ }
+  const forced = N.flag('look'); if (forced === 'plain') state.diorama = state.brush = false; else if (forced === 'diorama') { state.diorama = true; state.brush = false } else if (forced === 'brush') state.diorama = state.brush = true;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ diorama: state.diorama, brush: state.brush })) } catch (_) { /* private mode */ } };
+
+  let T, full = null, q1, q2, t1, t2, e1, e2, quad, scene, cam, M = {};
+  const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const BRIGHT = `uniform sampler2D tSrc; uniform vec2 dfTexel; uniform vec4 dfB; varying vec2 vUv;   // dfB: threshold, night, warm weight, gain
+    vec3 tap(vec2 o){ return texture2D(tSrc, vUv + o * dfTexel).rgb; }
+    void main(){ vec3 c = (tap(vec2(-1.,-1.)) + tap(vec2(1.,-1.)) + tap(vec2(-1.,1.)) + tap(vec2(1.,1.))) * .25;
+      float l = dot(c, vec3(.299,.587,.114)), mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+      float sat = mx > .001 ? (mx - mn) / mx : 0.;
+      float warm = smoothstep(.02, .12, c.r - c.b) * smoothstep(.25, .55, sat);          // lamp, window, flame colours
+      float k = smoothstep(dfB.x, dfB.x + .25, l) + dfB.z * dfB.y * warm * smoothstep(.22, .5, mx);
+      gl_FragColor = vec4(c * min(k, 1.5) * dfB.w, 1.); }`;
+  const DOWN = `uniform sampler2D tSrc; uniform vec2 dfTexel; varying vec2 vUv;
+    void main(){ gl_FragColor = vec4((texture2D(tSrc, vUv + vec2(-1.,-1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(1.,-1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(-1.,1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(1.,1.)*dfTexel).rgb) * .25, 1.); }`;
+  const BLUR = `uniform sampler2D tSrc; uniform vec2 dfDir; varying vec2 vUv;
+    void main(){ vec3 s = texture2D(tSrc, vUv).rgb * .2270;
+      s += (texture2D(tSrc, vUv + dfDir * 1.3846).rgb + texture2D(tSrc, vUv - dfDir * 1.3846).rgb) * .3162;
+      s += (texture2D(tSrc, vUv + dfDir * 3.2308).rgb + texture2D(tSrc, vUv - dfDir * 3.2308).rgb) * .0703;
+      gl_FragColor = vec4(s, 1.); }`;
+  const COMPOSE = `uniform sampler2D tScene, tGlow, tWide, tSoft; uniform vec2 dfTexel, dfRes;
+    uniform vec4 dfA;      // diorama on, brush on, night, tilt-shift strength
+    uniform vec4 dfP;      // party: screen x, y (0..1), keep radius (uv of height), time
+    uniform vec4 dfG;      // glow gain, wide (warm pool) gain, vignette, contrast
+    varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    vec3 kuwahara(vec2 uv){          // 4 quadrants × 4 taps: the quadrant that varies least gives its mean
+      vec3 best = vec3(0.); float bv = 1e9;
+      for (int q = 0; q < 4; q++){
+        vec2 s = vec2(q == 0 || q == 2 ? -1. : 1., q < 2 ? -1. : 1.);
+        vec3 m = vec3(0.), m2 = vec3(0.);
+        for (int i = 0; i < 4; i++){ vec2 o = vec2(float(i - (i / 2) * 2), float(i / 2)) * 1.6 + .5; vec3 c = texture2D(tScene, uv + o * s * dfTexel).rgb; m += c; m2 += c * c; }
+        m *= .25; vec3 v = m2 * .25 - m * m; float vv = v.r + v.g + v.b;
+        if (vv < bv){ bv = vv; best = m; } }
+      return best; }
+    void main(){
+      vec3 c = texture2D(tScene, vUv).rgb;
+      float aspect = dfRes.x / dfRes.y;
+      float dParty = length(vec2((vUv.x - dfP.x) * aspect, vUv.y - dfP.y));
+      if (dfA.y > .5){ float keep = smoothstep(dfP.z, dfP.z * 1.6, dParty); vec3 k = kuwahara(vUv); c = mix(c, mix(c, k, .85), keep);
+        float g = hash(floor(vUv * dfRes)) - .5; float weave = sin(vUv.x * dfRes.x * 1.9) * sin(vUv.y * dfRes.y * 1.9);
+        c *= 1. + (g * .03 + weave * .012) * keep; }
+      if (dfA.x > .5){
+        // tilt-shift: a sharp band through the party, out of focus above and below
+        float band = smoothstep(.16, .44, abs(vUv.y - dfP.y)) * dfA.w;
+        vec3 soft = texture2D(tSoft, vUv).rgb;
+        c = mix(c, soft, band * smoothstep(.0, .12, dParty));
+        // glow: the bright parts, and at night the wide warm pools of the lights
+        vec3 glow = texture2D(tGlow, vUv).rgb * dfG.x + texture2D(tWide, vUv).rgb * dfG.y;
+        c = 1. - (1. - c) * (1. - min(glow, vec3(1.)));
+        c += texture2D(tWide, vUv).rgb * dfG.y * .35 * c * 2.0 * dfA.z;
+        // grade: contrast round mid grey, warm lights / cool shadows, a little more colour
+        c = clamp((c - .5) * dfG.w + .5, 0., 1.);
+        float l = dot(c, vec3(.299,.587,.114));
+        vec3 warm = mix(vec3(1.06, 1.0, .91), vec3(1.14, 1.0, .82), dfA.z), cool = mix(vec3(.93, 1.0, 1.07), vec3(.84, .98, 1.16), dfA.z);
+        c *= mix(vec3(1.), warm, smoothstep(.45, .95, l)) * mix(vec3(1.), cool, smoothstep(.5, .05, l));
+        float L = dot(c, vec3(.299,.587,.114)); c = mix(vec3(L), c, 1.1);
+        // vignette
+        vec2 v = (vUv - .5) * vec2(aspect, 1.) / max(1., aspect) * 2.; c *= 1. - dfG.z * pow(max(0., length(v) - .55), 1.6);
+      }
+      gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`;
+
+  function mat(frag, uniforms) { return new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false }) }
+  function target(w, h, o = {}) { const t = new T.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), Object.assign({ minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false }, o)); t.texture.generateMipmaps = false; return t }
+  function setup() {
+    T = N.THREE;
+    scene = new T.Scene(); cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    quad = new T.Mesh(g, null); quad.frustumCulled = false; scene.add(quad);
+    M.bright = mat(BRIGHT, { tSrc: { value: null }, dfTexel: { value: new T.Vector2() }, dfB: { value: new T.Vector4() } });
+    M.down = mat(DOWN, { tSrc: { value: null }, dfTexel: { value: new T.Vector2() } });
+    M.blur = mat(BLUR, { tSrc: { value: null }, dfDir: { value: new T.Vector2() } });
+    M.compose = mat(COMPOSE, { tScene: { value: null }, tGlow: { value: null }, tWide: { value: null }, tSoft: { value: null }, dfTexel: { value: new T.Vector2() }, dfRes: { value: new T.Vector2() },
+      dfA: { value: new T.Vector4() }, dfP: { value: new T.Vector4() }, dfG: { value: new T.Vector4() } });
+  }
+  function size(w, h) {
+    if (full && state.w === w && state.h === h && full.samples === (N.msaa ? 4 : 0)) return;
+    for (const t of [full, q1, q2, t1, t2, e1, e2]) if (t) t.dispose();
+    full = target(w, h, { depthBuffer: true, samples: N.msaa ? 4 : 0 });
+    const qw = Math.ceil(w / 4), qh = Math.ceil(h / 4), ew = Math.ceil(w / 8), eh = Math.ceil(h / 8);
+    q1 = target(qw, qh); q2 = target(qw, qh); t1 = target(qw, qh); t2 = target(qw, qh); e1 = target(ew, eh); e2 = target(ew, eh);
+    state.w = w; state.h = h;
+  }
+  function pass(r, m, out) { quad.material = m; r.setRenderTarget(out); r.render(scene, cam) }
+  function blur2(r, a, b, w, h, spread) { M.blur.uniforms.tSrc.value = a.texture; M.blur.uniforms.dfDir.value.set(spread / w, 0); pass(r, M.blur, b); M.blur.uniforms.tSrc.value = b.texture; M.blur.uniforms.dfDir.value.set(0, spread / h); pass(r, M.blur, a) }
+
+  // the renderer asks: draw the world into our target this frame? (null = straight to the screen, as before)
+  function begin(r, w, h) {
+    state.on = !!(N.active && (state.diorama || state.brush) && T);
+    if (!state.on) return null;
+    try { size(w, h) } catch (e) { console.warn('look: ' + e.message); state.on = false; return null }
+    return full;
+  }
+  function end(r, look, flags) {
+    if (!state.on) return;
+    const t0 = performance.now(), w = state.w, h = state.h, night = Math.min(1, Math.max(0, look.night || 0));
+    // where the party is on screen (the sharp band and the brush's keep-out follow it)
+    let px = .5, py = .5;
+    try { const p = typeof player === 'function' ? player() : null; if (p) { const v = new T.Vector3(p.x, groundY(p.x, p.z) + .9, p.z).applyMatrix4(N.camera.matrixWorldInverse).applyMatrix4(N.camera.projectionMatrix); if (isFinite(v.x) && isFinite(v.y)) { px = Math.min(.95, Math.max(.05, v.x * .5 + .5)); py = Math.min(.9, Math.max(.1, v.y * .5 + .5)) } } } catch (_) { /* centre */ }
+    state.partyY += (py - state.partyY) * .35;
+    const tilt = flags.flat ? 0 : (.3 + .7 * Math.min(1, Math.max(0, (.76 - camera.pitch) / (.76 - .5))));
+    state.tilt = tilt; state.night = night;
+    if (state.diorama) {
+      const B = M.bright.uniforms; B.tSrc.value = full.texture; B.dfTexel.value.set(1.5 / w, 1.5 / h);
+      B.dfB.value.set(.80 - night * .22, night, 2.6, 1);
+      pass(r, M.bright, q1); blur2(r, q1, q2, q1.width, q1.height, 1.4);
+      M.down.uniforms.tSrc.value = q1.texture; M.down.uniforms.dfTexel.value.set(.5 / q1.width, .5 / q1.height); pass(r, M.down, e1); blur2(r, e1, e2, e1.width, e1.height, 2.2); blur2(r, e1, e2, e1.width, e1.height, 3.4);
+      M.down.uniforms.tSrc.value = full.texture; M.down.uniforms.dfTexel.value.set(1.5 / w, 1.5 / h); pass(r, M.down, t1); blur2(r, t1, t2, t1.width, t1.height, 1.2);
+    }
+    const C = M.compose.uniforms;
+    C.tScene.value = full.texture; C.tGlow.value = q1.texture; C.tWide.value = e1.texture; C.tSoft.value = t1.texture;
+    C.dfTexel.value.set(1 / w, 1 / h); C.dfRes.value.set(w, h);
+    C.dfA.value.set(state.diorama ? 1 : 0, state.brush ? 1 : 0, night, tilt);
+    C.dfP.value.set(px, state.partyY, .075, now);
+    C.dfG.value.set(.55 + night * .1, night * 1.9, flags.indoor ? .2 : .32, 1.06 + night * .06);
+    pass(r, M.compose, null);
+    state.ms = state.ms * .9 + (performance.now() - t0) * .1;
+  }
+
+  // Menu → Camera: two buttons beside Reset view / Full screen
+  function mount() {
+    const row = document.getElementById('resetCam') && document.getElementById('resetCam').parentElement;
+    if (!row || document.getElementById('lookBtn')) return;
+    const a = document.createElement('button'), b = document.createElement('button'); a.id = 'lookBtn'; b.id = 'brushBtn';
+    const label = () => { a.textContent = 'Look: ' + (state.diorama ? 'diorama' : 'plain'); a.classList.toggle('active', state.diorama); b.textContent = 'Brush strokes: ' + (state.brush ? 'on' : 'off'); b.classList.toggle('active', state.brush) };
+    a.onclick = () => { state.diorama = !state.diorama; save(); label(); if (typeof toast === 'function') toast(a.textContent) };
+    b.onclick = () => { state.brush = !state.brush; save(); label(); if (typeof toast === 'function') toast(b.textContent) };
+    row.appendChild(a); row.appendChild(b); label(); N.lookPost.label = label;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else setTimeout(mount, 0);
+
+  N.lookPost = { setup, begin, end, state, mount, set(o) { if ('diorama' in o) state.diorama = !!o.diorama; if ('brush' in o) state.brush = !!o.brush; save(); if (N.lookPost.label) N.lookPost.label() } };
 })();
