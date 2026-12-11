@@ -26287,22 +26287,38 @@ function skyTarget() { return DF_DAYNIGHT ? DF_DAYNIGHT.target() : (SKY_PRESETS[
 //   - Ability 1 is the Big Fireball (it was Flameburst, the M015 port's double-damage bolt): see SPELL_FX.BIG below; where
 //     it bursts the ground burns (SPELL_FX.burns), drawn by the painted renderer as a patch of fire on a glowing bed;
 //   - her basic attack always throws its fireball: with no enemy in reach it flies straight ahead (SPELL_FX.free).
+// M085 — Mark (Dec 11 2026): "when she attacks i want it to automatically attack the closest enemy unless something is
+// specifically targetted. the fireball should much faster. right now i outrun the fire. it should be faster than the
+// characters. the range is about an entire screen":
+//   - her reach is the screen: any enemy on screen (its body's middle inside the view), up to 30 m (at the default zoom a
+//     landscape phone shows about 29-30 m from her to the side edge; 17 m up, 22 m down); SPELL_FX.REACH;
+//   - she attacks the enemy you targeted (Target enemy, or a tap on it) while it is in reach, otherwise the closest enemy
+//     in reach, otherwise straight ahead; the same for the Big Fireball; if her target falls or leaves her reach during
+//     the cast, the throw goes to the closest one in reach (or straight ahead) — she never casts and throws nothing;
+//   - every fireball homes (Mark: "make sure the fireballs home to enemys. it shouldn't be lagging in space in a straight
+//     line anywhere"): one whose target falls takes the closest enemy in reach; one thrown at nothing turns onto the first
+//     enemy that comes into reach while it flies; only with no enemy in reach at all does it fly straight and burst;
+//   - the fireball flies 32 m/s and the Big Fireball 26 m/s (was 6.8 and 6.4): exploring, the leader runs 14.5 m/s and a
+//     companion 16.7 m/s (3.46 m/s x 2.8 travel x 1.5 "fast", heroMoveSpeed); ticked in steps of at most 0.3 m so a wall
+//     or a body is never stepped over.
 // The enemies' bolts (the Lich's) are as they were.
 // With the M015 renderer (renderer=legacy, or a phone without WebGL 2) the overlay draws a small 2D fireball and flame.
 const SPELL_FX = {
   impacts: [],                       // { id, kind: 'hit' | 'wall' | 'fizzle', x, y, z, dx, dz, target, at, until, seed }
-  stats: { cast: 0, hit: 0, wall: 0, fizzle: 0, ground: 0, big: 0, free: 0, splash: 0, burnHits: 0 },
+  stats: { cast: 0, hit: 0, wall: 0, fizzle: 0, ground: 0, big: 0, free: 0, splash: 0, burnHits: 0, retarget: 0, seek: 0 },
   nextId: 1,
   HAND: { forward: 0.85, up: 1.32 }, // her free hand on the throw frame (the lit sheets, frame 4: about 0.85 m ahead, 1.3 m up)
   BURN: { hit: 1.6, wall: 1.2, fizzle: 0.55, ground: 0.7 },
   // M084: Ability 1, the Big Fireball (the old game's, V1705 — LEGACY-RULES-V1705 §4): a 115 bolt, + 22 to every other enemy
-  // within 1.85 m of where it bursts, burning ground 6 s, at a target within 10 m, cool-down 6 s. The ground's own burn
+  // within 1.85 m of where it bursts, burning ground 6 s, at a target within 10 m (M085: within her reach), cool-down 6 s. The ground's own burn
   // (10 a second to an enemy standing in it, every 0.5 s; not fliers) is this version's number: the old sources gave only
   // "burning ground 6 s".
-  BIG: { damage: 115, splash: 22, splashR: 1.85, range: 10, cooldown: 6, speed: 6.4, burnR: 1.6, burnFor: 6, burnTick: 0.5, burnDamage: 5 },
+  BIG: { damage: 115, splash: 22, splashR: 1.85, range: 10, cooldown: 6, speed: 26, burnR: 1.6, burnFor: 6, burnTick: 0.5, burnDamage: 5 },
   // M084: her basic attack with nothing in range still throws its fireball, the way she faces: it flies her reach + 1 m and
   // strikes the first enemy that comes within 0.6 m of it, a wall, or bursts in the air at the end
   FREE: { extra: 1.0, hitR: 0.6 },
+  // M085: her reach (the screen, at most 30 m), the fireballs' speeds, and the longest step a fireball is ticked in
+  REACH: { max: 30, margin: 6 }, SPEED: 32, STEP: 0.3,
   free: [],                          // fireballs thrown at nothing (M084): { kind, x, z, vx, vz, speed, dist, max, damage, source, fx }
   burns: [],                         // burning ground (M084): { id, x, z, y, r, at, until, next, source, seed }
   // M081: a body the ball crosses on screen (its half width with the ball, its height): the picture draws the ball in
@@ -26327,7 +26343,7 @@ function spellFx3D() { return typeof DF_NEXT !== 'undefined' && DF_NEXT.active &
   base(from, to, fire ? (kind === 'bigfire' ? 'bigfire' : 'fireball') : kind, damage, track);
   if (!fire) return;
   const s = shots[shots.length - 1], d0 = Math.hypot(to.x - from.x, to.z - from.z);
-  if (kind === 'bigfire') s.speed = SPELL_FX.BIG.speed;
+  s.speed = kind === 'bigfire' ? SPELL_FX.BIG.speed : SPELL_FX.SPEED;          // M085: faster than anyone runs
   s.fx = spellFxFor(from, d0, kind === 'bigfire');
   SPELL_FX.stats.cast++;
 } }
@@ -26349,6 +26365,7 @@ function spellBallAt(s, out) {
     out.x = s.x + f.hx * hand; out.z = s.z + f.hz * hand;
     const g = groundY(out.x, out.z), ease = p * p;
     out.y = f.big ? f.y0 + (g + 0.25 - f.y0) * ease + Math.sin(Math.PI * p) * 0.5 : f.y0 + (g + 1.0 - f.y0) * p * (2 - p) * 0.6;
+    if (s.seek && alive(s.seek)) { const d = Math.hypot(s.seek.x - s.x, s.seek.z - s.z), w = Math.max(0, Math.min(1, 1 - d / 5)); out.y = out.y * (1 - w) + spellHitY(s.seek) * w }   // M085
     out.y = Math.max(out.y, g + 0.22); out.p = p;
     return out;
   }
@@ -26365,22 +26382,44 @@ function spellBallAt(s, out) {
 
 // When a fireball ends, how it ended: its target fell first (fizzle), it reached it (hit), or a wall stopped it.
 { const base = tickShots; tickShots = function (dt) {
-  const fb = [];
-  for (const s of shots) if (spellShot(s)) fb.push({ s, wasAlive: alive(s.target) && now <= s.until });
-  base(dt);
+  // M085: the fireballs are ticked on their own in short steps (at 32 m/s one 30 fps step is a metre: it could step over a
+  // wall); every other shot as before, once. Before every step a fireball whose target has fallen takes the closest enemy
+  // in reach instead (Mark: "make sure the fireballs home to enemies"); with none it ends where it is (fizzle).
+  let n = 1; const ended = [];
+  if (shots.some(spellShot)) {
+    const all = shots; shots = all.filter(s => !spellShot(s)); base(dt); const rest = shots;
+    let mine = all.filter(spellShot);
+    n = Math.max(1, Math.min(16, Math.ceil(Math.max(...mine.map(s => s.speed)) * dt / SPELL_FX.STEP)));
+    for (let k = 0; k < n && mine.length; k++) {
+      for (const s of mine) { if (!s.target || !alive(s.target)) spellRetarget(s); s.wasAlive = !!s.target && alive(s.target) && now <= s.until }
+      shots = mine; base(dt / n); const live = new Set(shots);
+      for (const s of mine) if (!live.has(s)) ended.push(s);
+      mine = shots;
+    }
+    shots = rest.concat(mine);
+  } else base(dt);
   if (SPELL_FX.impacts.length) SPELL_FX.impacts = SPELL_FX.impacts.filter(m => now < m.until && m.at <= now + 0.05);
   spellTickFree(dt);
   spellTickBurns();
-  if (!fb.length) return;
-  const live = new Set(shots);
-  for (const { s, wasAlive } of fb) {
-    if (live.has(s)) continue;
-    const tg = s.target, d = Math.hypot(tg.x - s.x, tg.z - s.z), step = s.speed * dt;
-    let kind = !wasAlive ? 'fizzle' : d < Math.max(step + 0.06, 0.4) + 1e-6 ? 'hit' : 'wall';
+  for (const s of ended) {
+    const tg = s.target, d = Math.hypot(tg.x - s.x, tg.z - s.z), step = s.speed * dt / n;
+    let kind = !s.wasAlive ? 'fizzle' : d < Math.max(step + 0.06, 0.4) + 1e-6 ? 'hit' : 'wall';
     if (kind === 'fizzle' && s.fx.big) kind = 'ground';          // a big one whose target fell comes down where it was
     spellImpact(s, kind, kind === 'hit' ? tg : null);
   }
 } }
+// M085: a fireball's new target when its own has fallen: the closest to the ball of the enemies in its caster's reach. The
+// drawing's progress (spellBallAt's p) carries on from where it was, so the ball does not jump.
+function spellRetarget(s) {
+  let best = null, bd = 1e9;
+  for (const e of enemy) { if (e === s.target || !spellInReach(s.source, e)) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; best = e } }
+  if (!best) return false;
+  const old = s.target, f = s.fx, dOld = old ? Math.hypot(old.x - s.x, old.z - s.z) : f.d0;
+  const p = Math.min(0.95, Math.max(0, 1 - dOld / Math.max(f.d0, 0.01)));
+  f.d0 = Math.max(bd, 0.01) / (1 - p); s.target = best; s.until = Math.max(s.until, now + 3);
+  SPELL_FX.stats.retarget++;
+  return true;
+}
 
 // M084: nothing solid between where it burst and a body (the splash and the burning ground do not reach through a wall)
 function spellClear(x0, z0, x1, z1) {
@@ -26430,18 +26469,26 @@ function spellTickFree(dt) {
   const F = SPELL_FX.FREE;
   for (const s of SPELL_FX.free) {
     if (s.done) continue;
-    const step = s.speed * dt; s.x += s.vx * step; s.z += s.vz * step; s.dist += step;
-    let hit = null, best = 1e9;
-    for (const e of enemy) { if (!alive(e) || !e.def) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < F.hitR && d < best) { best = d; hit = e } }
-    if (hit) { s.done = true; hurt(hit, s.damage, s.source); spellImpact(s, 'hit', hit) }
-    else if (!free(s.x, s.z, 0.01)) { s.done = true; spellImpact(s, 'wall', null) }
-    else if (s.dist >= s.max) { s.done = true; spellImpact(s, s.fx.big ? 'ground' : 'fizzle', null) }
+    const n = Math.max(1, Math.min(16, Math.ceil(s.speed * dt / SPELL_FX.STEP))), step = s.speed * dt / n;     // M085: in short steps
+    for (let k = 0; k < n && !s.done; k++) {
+      // M085: it homes — on the closest enemy in its caster's reach as soon as there is one (and on the next if that falls)
+      if (!(s.seek && alive(s.seek))) { const had = !!s.seek; s.seek = null; let bd = 1e9;
+        for (const e of enemy) { if (!spellInReach(s.source, e)) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; s.seek = e } }
+        if (s.seek && !had) SPELL_FX.stats.seek++; }
+      if (s.seek) { const dx = s.seek.x - s.x, dz = s.seek.z - s.z, d = Math.hypot(dx, dz) || 1; s.vx = dx / d; s.vz = dz / d; s.max = Math.max(s.max, s.dist + d + 0.5) }
+      s.x += s.vx * step; s.z += s.vz * step; s.dist += step;
+      let hit = null, best = 1e9;
+      for (const e of enemy) { if (!alive(e) || !e.def) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < F.hitR && d < best) { best = d; hit = e } }
+      if (hit) { s.done = true; hurt(hit, s.damage, s.source); spellImpact(s, 'hit', hit) }
+      else if (!free(s.x, s.z, 0.01)) { s.done = true; spellImpact(s, 'wall', null) }
+      else if (s.dist >= s.max) { s.done = true; spellImpact(s, s.fx.big ? 'ground' : 'fizzle', null) }
+    }
   }
   SPELL_FX.free = SPELL_FX.free.filter(s => !s.done);
 }
 function spellThrowFree(a, big) {
-  const f = a.face || [0, 0, 1], fl = Math.hypot(f[0], f[2]) || 1, max = big ? SPELL_FX.BIG.range : META[a.i].range / UNIT + SPELL_FX.FREE.extra;
-  const s = { kind: big ? 'bigfire' : 'fireball', x: a.x, z: a.z, vx: f[0] / fl, vz: f[2] / fl, speed: big ? SPELL_FX.BIG.speed : 6.8, dist: 0, max,
+  const f = a.face || [0, 0, 1], fl = Math.hypot(f[0], f[2]) || 1, max = big ? SPELL_FX.BIG.range : SPELL_FX.REACH.max + SPELL_FX.FREE.extra;
+  const s = { kind: big ? 'bigfire' : 'fireball', x: a.x, z: a.z, vx: f[0] / fl, vz: f[2] / fl, speed: big ? SPELL_FX.BIG.speed : SPELL_FX.SPEED, dist: 0, max,
     damage: big ? SPELL_FX.BIG.damage : META[a.i].damage, source: a, target: null, fx: spellFxFor(a, max, big) };
   SPELL_FX.free.push(s); SPELL_FX.stats.cast++; SPELL_FX.stats.free++;
   return s;
@@ -26460,14 +26507,39 @@ function spellTickBurns() {
   SPELL_FX.burns = SPELL_FX.burns.filter(b => now < b.until + 3);      // the scorch stays a little after the fire
 }
 
-// Ability 1 is the Big Fireball (M084): at the enemy in focus within 10 m, or the nearest; with none, the way she faces —
-// it comes down 10 m away and the ground burns there. Cool-down 6 s (the pad's sweep reads it).
+// M085: her reach is the screen. An enemy is in reach when it is alive, within 30 m, and the middle of its body is on
+// screen; her target is the one you chose (focus) while it is in reach, otherwise the closest in reach.
+function spellInReach(a, e) {
+  if (!e || !alive(e) || !e.def || dist(a, e) > SPELL_FX.REACH.max) return false;
+  const q = project(V(e.x, groundY(e.x, e.z) + (e.def.height || 1) * 0.5, e.z)), m = SPELL_FX.REACH.margin;
+  return q[0] > m && q[0] < W - m && q[1] > m && q[1] < H - m && (q[3] === undefined || q[3] > 0);
+}
+function spellPick(a) {
+  if (spellInReach(a, focus)) return focus;
+  let best = null, bd = 1e9;
+  for (const e of enemy) { if (!spellInReach(a, e)) continue; const d = dist(a, e); if (d < bd) { bd = d; best = e } }
+  return best;
+}
+// The Caster you play attacks your target or the closest in reach (the companion AI chooses its own, as before)
+{ const base = attack; attack = function (a = player(), target = null, skill = false) {
+  if (!a || a.role !== 'caster' || a !== player() || skill) return base(a, target, skill);
+  const e = spellPick(a);
+  if (e) return base(a, e, skill);
+  // nothing in reach: attack() would fall back to your target or the nearest enemy anywhere within 30 m, on screen or not,
+  // and turn her to it; here it is given none, so she throws straight ahead (applyAttack below)
+  const all = enemy, f = focus; enemy = []; focus = null;
+  try { return base(a, null, skill) } finally { enemy = all; focus = f }
+} }
+
+// Ability 1 is the Big Fireball (M084): at your target or the closest enemy in her reach (M085: the screen; it was 10 m);
+// with none, the way she faces — it comes down 10 m away (BIG.range) and the ground burns there. Cool-down 6 s (the pad's
+// sweep reads it).
 { const base = useSkill; useSkill = function (a = player()) {
   if (!a || a.role !== 'caster') return base(a);
   if (!alive(a) || a.skillAt > now || a.stun > now) return;
   const B = SPELL_FX.BIG;
-  let e = focus && alive(focus) && dist(a, focus) <= B.range ? focus : null;
-  if (!e) for (const q of enemy) if (alive(q) && q.def && dist(a, q) <= B.range && (!e || dist(a, q) < dist(a, e))) e = q;
+  let e = a === player() ? spellPick(a) : null;                                // M085: your target, or the closest in reach
+  if (a !== player()) for (const q of enemy) if (alive(q) && q.def && dist(a, q) <= B.range && (!e || dist(a, q) < dist(a, e))) e = q;
   if (e) faceTo(a, e);
   a.skillAt = now + B.cooldown;
   a.cd = Math.max(a.cd, now + 0.6);
@@ -26481,10 +26553,19 @@ function spellTickBurns() {
   if (a.role === 'caster' && ac && !ac.done && now >= ac.impact) {
     if (ac.big) {
       ac.done = true;
-      if (ac.target && alive(ac.target)) bolt(a, ac.target, 'bigfire', SPELL_FX.BIG.damage, true); else spellThrowFree(a, true);
+      let t = ac.target && alive(ac.target) ? ac.target : null;
+      if (a === player() && t && !spellInReach(a, t)) t = spellPick(a);                // M085: it left her reach: the closest
+      if (t) { faceTo(a, t); bolt(a, t, 'bigfire', SPELL_FX.BIG.damage, true) } else spellThrowFree(a, true);
       return;
     }
-    if (!ac.skill && !ac.target) { ac.done = true; spellThrowFree(a, false); return }
+    if (!ac.skill) {
+      // M085: the throw frame. Her target fell or left her reach during the cast: the closest in reach, or straight ahead —
+      // she never casts and throws nothing
+      let t = ac.target && alive(ac.target) && dist(a, ac.target) <= META[a.i].range / UNIT + 0.25 ? ac.target : null;
+      if (a === player() && (!t || !spellInReach(a, t))) t = spellPick(a);
+      if (!t) { ac.done = true; spellThrowFree(a, false); return }
+      if (t !== ac.target) { ac.target = t; faceTo(a, t) }
+    }
   }
   return base(a);
 } }
@@ -26492,6 +26573,7 @@ function spellTickBurns() {
 { const base = beginTestMode; beginTestMode = function (...a) { SPELL_FX.free = []; SPELL_FX.burns = []; SPELL_FX.impacts = []; return base(...a) } }
 // the pad: its name and cool-down
 for (const m of META) if (m.skill === 'Flameburst') m.skill = 'Big Fireball';          // the Caster's row of the class table
+for (let i = 0; i < META.length; i++) if (ROLES[i] === 'caster') META[i].range = SPELL_FX.REACH.max * UNIT;   // M085: 30 m (was 330 px, 5.1 m)
 if (typeof PAD_SKILL_LABEL !== 'undefined') PAD_SKILL_LABEL['Big Fireball'] = 'Big<br>Fireball';
 if (typeof PAD_SKILL_COOLDOWN !== 'undefined') PAD_SKILL_COOLDOWN.caster = SPELL_FX.BIG.cooldown;
 

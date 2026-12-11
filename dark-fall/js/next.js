@@ -34,7 +34,7 @@
 //                         shade and water: layer weights, tint, hollows (no art files: built at load)
 //   88-terrain-decals.js  M019: painted patches on the ground (ruts, grass tongues, litter, moss, foam, wear)
 //   90-renderer.js        start-up, the frame, fall-backs, DF_NEXT.report()
-//   96-spell-fx.js        M078: spell effects — the Caster's fireball and the small flame where it strikes; M084: the Big Fireball and its burning ground (N.spells)
+//   96-spell-fx.js        M078: spell effects — the Caster's fireball and the small flame where it strikes; M084: the Big Fireball and its burning ground; M085: a trail by the metre for the fast fireball (N.spells)
 //
 // This script loads BEFORE the game script. Classic scripts share their top-level names, so
 // the functions here can use the game's own variables (gl, canvas, camera, geometry, ...) when
@@ -47,7 +47,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N140',
+    version: 'N141',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -6336,7 +6336,7 @@ const DF_ASSETS = (() => {
   }
   N.sunbeams = { setup, update, state, hide() { if (beams) beams.visible = motes.visible = false } };
 })();
-// Dark Fall 3D — spell effects in the 3D picture (M078; M079: a living fire on a body, the jet from her hand, wall fires at the foot; M081: fire sized for the default zoom, the throw leaning forward, a ball drawn in front of a body it crosses; M084: the Big Fireball, its burning ground, fireballs thrown at nothing): the Caster's fireball, and the small flame where it strikes.
+// Dark Fall 3D — spell effects in the 3D picture (M078; M079: a living fire on a body, the jet from her hand, wall fires at the foot; M081: fire sized for the default zoom, the throw leaning forward, a ball drawn in front of a body it crosses; M084: the Big Fireball, its burning ground, fireballs thrown at nothing; M085: a trail by the metre at 32 m/s): the Caster's fireball, and the small flame where it strikes.
 //
 // The game decides everything about a fireball (src/game/24-caster-spells.js: the bolt, when it lands, how it ended);
 // this file only draws it, from two lists the game keeps: `shots` (a fireball in flight: kind 'fireball', with s.fx) and
@@ -6541,7 +6541,8 @@ const DF_ASSETS = (() => {
         range(.1, .16), range(.08, .11), .04, { drag: 3, lift: .4, tail: range(.12, .2), ld: [fx, 0, fz] }); }
     // M079: for its first moments a jet of flame joins her hand to the ball — the flame her sheet still shows in the hand
     // for two frames after the throw reads as the fire it came from, not as a second fireball
-    const jet = 1 - (now - f.born) / .18, jd = Math.hypot(at.x - f.hx, at.y - f.hy, at.z - f.hz), sl = Math.hypot(s.vx, s.vz) || 1;
+    // (M085: it lasts while the ball is within 1.2 m of her hand — at 32 m/s a time would stretch it across the screen)
+    const jd = Math.hypot(at.x - f.hx, at.y - f.hy, at.z - f.hz), jet = Math.min(1 - (now - f.born) / .18 + .5, 1 - jd / 1.2), sl = Math.hypot(s.vx, s.vz) || 1;
     const jl = jd > .05 ? [(at.x - f.hx) / jd, (at.y - f.hy) / jd, (at.z - f.hz) / jd] : [s.vx / sl, 0, s.vz / sl];
     if (jet > 0 && dt > 0) { f.ej += 110 * jet * dt; while (f.ej >= 1) { f.ej--; const u = Math.pow(rnd(), .8);
       puff(1, f.hx + (at.x - f.hx) * u + range(-.03, .03), f.hy + (at.y - f.hy) * u + range(-.03, .03), f.hz + (at.z - f.hz) * u + range(-.03, .03),
@@ -6551,17 +6552,20 @@ const DF_ASSETS = (() => {
     if (dt > 0 && now > f.born) { const k = 1 / dt; f.vx = (at.x - f.x) * k; f.vy = (at.y - f.y) * k; f.vz = (at.z - f.z) * k; }
     const sp = Math.hypot(f.vx, f.vy, f.vz) || 1, ux = f.vx / sp, uy = f.vy / sp, uz = f.vz / sp;
     // what it sheds along the way, spread over the stretch it covered this frame
-    const emit = (rate, key, fn) => { f[key] += rate * dt; while (f[key] >= 1) { f[key] -= 1; const u = rnd(); fn(f.x + (at.x - f.x) * u, f.y + (at.y - f.y) * u, f.z + (at.z - f.z) * u); } };
+    // (M085: shed by the metre it flew, not by the second — at 32 m/s the trail of a time rate thins to dots; what it sheds
+    // lives shorter the faster it goes, so the trail stays a tail and not a line across the screen)
+    const run = Math.hypot(at.x - f.x, at.z - f.z), kL = Math.max(.45, Math.min(1, 9 / sp));
+    const emit = (rate, key, fn) => { f[key] += Math.max(rate * dt, rate / 6.8 * run); while (f[key] >= 1) { f[key] -= 1; const u = rnd(); fn(f.x + (at.x - f.x) * u, f.y + (at.y - f.y) * u, f.z + (at.z - f.z) * u); } };
     const B = s.fx.big ? 1.6 : 1;                     // M084: the Big Fireball
     emit(60 * B, 'ef', (x, y, z) => puff(1, x + range(-.05, .05), y + range(-.04, .04), z + range(-.05, .05), -ux * range(.3, .9) + range(-.25, .25), range(.2, .7), -uz * range(.3, .9) + range(-.25, .25),
-      range(.18, .34) * (B > 1 ? 1.3 : 1), range(.1, .15) * B, .04, { drag: 2.2, lift: 1.2, tail: range(.12, .22) * B }));
+      range(.18, .34) * (B > 1 ? 1.3 : 1) * kL, range(.1, .15) * B, .04, { drag: 2.2, lift: 1.2, tail: range(.12, .22) * B }));
     emit(26 * B, 'ee', (x, y, z) => puff(2, x, y, z, -ux * range(.6, 1.6) + range(-.7, .7), range(.1, 1.1), -uz * range(.6, 1.6) + range(-.7, .7),
-      range(.35, .75), range(.02, .03), .01, { drag: 1.4, lift: -2.2, streak: .05 }));
-    emit(11 * B, 'es', (x, y, z) => smoke(x, y + .05, z, range(.09, .13) * B, range(.6, .95), .28));
+      range(.35, .75) * kL, range(.02, .03), .01, { drag: 1.4, lift: -2.2, streak: .05 }));
+    emit(11 * B * kL, 'es', (x, y, z) => smoke(x, y + .05, z, range(.09, .13) * B, range(.6, .95) * kL, .28));
     f.x = at.x; f.y = at.y; f.z = at.z;
     const wob = 1 + .08 * Math.sin(now * 31 + s.fx.seed * 40);
     const big = 1 + .5 * (vis - 1);
-    cores.push({ x: at.x, y: at.y, z: at.z, s: .2 * B * big * wob * Math.min(1, (now - f.born) * 14 + .35), vx: ux, vy: uy, vz: uz, tail: (.55 + .25 * Math.min(1, sp / 7)) * big * (B > 1 ? 1.35 : 1), seed: s.fx.seed });
+    cores.push({ x: at.x, y: at.y, z: at.z, s: .2 * B * big * wob * Math.min(1, (now - f.born) * 14 + .35), vx: ux, vy: uy, vz: uz, tail: (.55 + .25 * Math.min(1, sp / 7) + Math.min(.9, Math.max(0, sp - 7) * .035)) * big * (B > 1 ? 1.35 : 1), seed: s.fx.seed });   // M085: a longer streak at speed
     return { x: at.x, y: at.y, z: at.z, r: B > 1 ? 4.6 : 3.6, k: B > 1 ? 1.3 : 1.0, seed: s.fx.seed, age: now - f.born };
   }
 
