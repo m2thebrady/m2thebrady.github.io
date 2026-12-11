@@ -34,6 +34,7 @@
 //                         shade and water: layer weights, tint, hollows (no art files: built at load)
 //   88-terrain-decals.js  M019: painted patches on the ground (ruts, grass tongues, litter, moss, foam, wear)
 //   90-renderer.js        start-up, the frame, fall-backs, DF_NEXT.report()
+//   96-spell-fx.js        M078: spell effects — the Caster's fireball and the small flame where it strikes (N.spells)
 //
 // This script loads BEFORE the game script. Classic scripts share their top-level names, so
 // the functions here can use the game's own variables (gl, canvas, camera, geometry, ...) when
@@ -46,7 +47,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N135',
+    version: 'N136',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -5588,7 +5589,7 @@ const DF_ASSETS = (() => {
       clear = new T.Color();
       setQuality(wantedQuality);
       N.msaa = !!ctx.getContextAttributes().antialias;
-      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup(); N.lookPost.setup(); N.fireflies.setup(); N.sunbeams.setup();   // M065: the diorama look; M072: fireflies
+      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup(); N.lookPost.setup(); N.fireflies.setup(); N.sunbeams.setup(); N.spells.setup();   // M065: the diorama look; M072: fireflies; M078: spell effects
       N.assets.setup();                               // retire list first (the pack below asks it), then the models start decoding
       N.terrain.setup();                              // M019: painted ground for the zones' terrain sections (the pack asks it what it covers)
       N.world.build(DF_BUILD_TARGET === 'castle' ? 1 : 0);
@@ -5679,13 +5680,14 @@ const DF_ASSETS = (() => {
     N.terrain.update(scene, below || debug.spritesOnly);   // M019: which pages of painted ground are in view
     N.water.update(scene, below, hidden, look);       // M069: which water is in view; the sky it mirrors, rain, rings
     N.lights.update(scene, look, hidden);
+    N.spells.update(scene, look, below);            // M078: the Caster's fireballs and their flames (and their light, in the lamp slots)
     N.shadow.update(world, look, hidden, hiddenKeyOf(hidden), scene === 0 && !below && !camera.plan);
     N.sprites.updateContact(hidden, below, look);
     N.atmosphere.update(sky);
     N.rain.update(sky, look, scene, below);           // M037: rain, splashes, and the wetness it brings
     N.fireflies.update(look, sky, scene, below, r);   // M072: fireflies and marsh lights at night
     N.sunbeams.update(look, sky, scene, below, r);    // M075: sunbeams through the Wildwood by day
-    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide(), N.sky.hide(), N.fireflies.hide(), N.sunbeams.hide();
+    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide(), N.sky.hide(), N.fireflies.hide(), N.sunbeams.hide(), N.spells.hide();
     N.sprites.updateSprites(below, look);
     for (const fn of N.frameHooks) fn(N);
     const post = debug.spritesOnly ? null : N.lookPost.begin(r, width, height);   // M065: the diorama look draws the world into its target first
@@ -5723,7 +5725,7 @@ const DF_ASSETS = (() => {
       look: perf.look ? perf.look.name : null, weights: perf.look && perf.look.weights ? perf.look.weights.map(v => +v.toFixed(3)) : null,
       // M015-style counts (ranges and vertices drawn) are in DarkFall3D047.performance.render, unchanged in meaning.
       calls: perf.viewCalls, triangles: perf.viewTriangles, shadowCalls: N.shadow.state.on ? N.shadow.state.calls : 0,
-      cpuMs: +perf.cpuMs.toFixed(2), fireflies: { ...N.fireflies.state }, sunbeams: { ...N.sunbeams.state }, daynight: typeof DF_DAYNIGHT !== 'undefined' && DF_DAYNIGHT ? { on: DF_DAYNIGHT.on, hour: +DF_DAYNIGHT.hour.toFixed(2), sky: DF_DAYNIGHT.nowId() } : null, mood: N.lookPost.state.mood, post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
+      cpuMs: +perf.cpuMs.toFixed(2), fireflies: { ...N.fireflies.state }, spells: { ...N.spells.state }, sunbeams: { ...N.sunbeams.state }, daynight: typeof DF_DAYNIGHT !== 'undefined' && DF_DAYNIGHT ? { on: DF_DAYNIGHT.on, hour: +DF_DAYNIGHT.hour.toFixed(2), sky: DF_DAYNIGHT.nowId() } : null, mood: N.lookPost.state.mood, post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
       programs: r.info.programs ? r.info.programs.length : 0, textures: r.info.memory.textures, geometries: r.info.memory.geometries,
       world: worlds.map(w => ({ scene: w.scene, vertices: w.count, megabytes: +(w.bytes / 1048576).toFixed(1), ranges: w.rangeCount,
         materials: w.mats.size, materialsLive: w.live.length, smoothedVertices: w.smoothed, packMs: w.packMs })),
@@ -6229,4 +6231,289 @@ const DF_ASSETS = (() => {
     let live = 0; for (let i = 0; i < n; i++) if (B[i * 16 + 1] > -400) live++; state.live = live;
   }
   N.sunbeams = { setup, update, state, hide() { if (beams) beams.visible = motes.visible = false } };
+})();
+// Dark Fall 3D — spell effects in the 3D picture (M078): the Caster's fireball, and the small flame where it strikes.
+//
+// The game decides everything about a fireball (src/game/24-caster-spells.js: the bolt, when it lands, how it ended);
+// this file only draws it, from two lists the game keeps: `shots` (a fireball in flight: kind 'fireball', with s.fx) and
+// SPELL_FX.impacts (where one ended: 'hit' on an enemy, 'wall', or 'fizzle').
+//
+//   in flight   a burning ball (hot white-yellow heart, orange body, red licks streaming back along its path), a trail of
+//               small flames that rise and redden as they die, sparks, a thin smoke; and its own light: a moving warm
+//               pool on the ground, the walls, the heroes and the enemies it passes (one of the lamp slots the world
+//               material and the lit sprites already have — the farthest lantern gives way for the moment)
+//   hit         a flash, a spray of sparks, a burst of flame; then a small fire on the enemy — two or three tongues of
+//               flame flickering upward on the side it was struck, throwing embers and a little smoke and its own light —
+//               that follows the enemy and dies down in about 1.6 s (sinking with the body if the blow killed it)
+//   wall        the same against the wall or rock that stopped it, a little shorter
+//   fizzle      its target fell first: a puff of flame and sparks where it was
+//
+// One draw call: camera-facing quads (instanced), shaded by a small procedural flame (no art files), premultiplied so a
+// flame keeps its colour on bright daylit ground and still adds light at night (the glow look blooms it). Depth-tested:
+// trees, walls and bodies hide what is behind them. Driven by the game clock (a paused game holds the flames still) and
+// its own random numbers (the game's are left as they were). Nothing is drawn, and no lamp is touched, when no spell is
+// in the air — every picture without a fight is the picture of M077.
+(() => {
+  'use strict';
+  const N = DF_NEXT;
+  const MAX = 512;
+  const state = { on: false, particles: 0, fireballs: 0, flames: 0, lights: 0, peak: 0, emitted: 0 };
+  let T = null, mesh = null, geo = null, mat = null, iPos = null, iA = null, iV = null, ok = false, last = null;
+  const P = [];                                   // live particles
+  const flights = new WeakMap(), burns = new Map();
+  let seed = 0x2f6b7a31;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const range = (a, b) => a + (b - a) * rnd();
+  const FIRE = [1.0, 0.56, 0.24];
+  // types (the shader's): 0 the fireball, 1 a flame (a lick: round foot, tip streaming up), 2 a spark, 3 smoke, 4 a flash
+  const LAYER = [2, 1, 3, 0, 3];
+
+  const VERT = `
+    attribute vec4 iPos;      // centre (m), size: the radius of the round part (m)
+    attribute vec4 iA;        // type, age 0..1, seed, opacity
+    attribute vec4 iV;        // the way the round part leads (world, any length), tail length (m)
+    uniform vec3 uRight, uUp;
+    varying vec2 vP; varying vec4 vA; varying float vTail;
+    void main(){
+      float s = max(iPos.w, 1e-4);
+      vec2 d = vec2(dot(iV.xyz, uRight), dot(iV.xyz, uUp)); float dl = length(d);
+      vec2 ax = dl > 1e-5 ? d / dl : vec2(0., 1.), ac = vec2(ax.y, -ax.x);
+      float tail = iV.w / s, m = iA.x < .5 ? 1.75 : (iA.x > 3.5 ? 1.0 : 1.3);
+      float u = position.x * m, v = mix(-(tail + m), m, position.y * .5 + .5);
+      vP = vec2(u, v); vA = iA; vTail = tail;
+      vec2 o = (ac * u + ax * v) * s;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos.xyz + uRight * o.x + uUp * o.y, 1.);
+    }`;
+  const FRAG = `
+    uniform float uTime; uniform vec3 uSmoke;
+    varying vec2 vP; varying vec4 vA; varying float vTail;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+    float fbm(vec2 p){ return vnoise(p) * .55 + vnoise(p * 2.03 + 7.1) * .3 + vnoise(p * 4.07 + 3.3) * .15; }
+    vec3 fire(float h){                                     // 0 the cool edge .. 1 the white heart
+      vec3 c = mix(vec3(.42, .04, .01), vec3(.95, .26, .03), smoothstep(0., .3, h));
+      c = mix(c, vec3(1., .58, .12), smoothstep(.28, .6, h));
+      return mix(c, vec3(1., .93, .7), smoothstep(.62, .95, h)); }
+    // a flame body: round part of radius 1 at the origin, a tail tapering to vTail behind it (-y); turbulence streams back
+    float flame(vec2 p, float sd, float rough, float flow){
+      float along = clamp(-p.y / max(vTail, .01), 0., 1.);
+      p.x += sin(p.y * 2.3 - uTime * 9. + sd * 6.) * .16 * along;          // the tail sways
+      float n = fbm(vec2(p.x * 1.6 + sd * 13., p.y * 1.15 + uTime * flow + sd * 5.));
+      float w = pow(max(1. - along, 0.), .8);
+      float r = p.y >= 0. ? length(p) : abs(p.x) / max(w, .03) + smoothstep(.85, 1., along);
+      r += (n - .5) * rough * (.55 + 1.2 * along);
+      return 1. - r - along * .38;                          // heat: 1 at the heart, 0 at the edge
+    }
+    void main(){
+      float type = vA.x, t = vA.y, sd = vA.z, op = vA.w; vec2 p = vP;
+      vec3 col = vec3(0.); float a = 0., add = 0.;
+      if (type < .5) {                                      // the fireball
+        float h = flame(p, sd, .55, 7.5);
+        float heart = smoothstep(.62, .12, length(p + vec2(0., .08)));
+        h = clamp(h * 1.25 + heart * .45, 0., 1.);
+        a = smoothstep(0., .22, h);
+        col = fire(h) * (1.15 + heart * .6);
+        float glow = exp(-dot(p, p) * .9) * .55;
+        col = col * a + vec3(1., .42, .1) * glow * (1. - a); a = max(a * .85, glow * .25); add = 1.;
+      } else if (type < 1.5) {                              // a flame lick
+        float h = flame(p, sd, .7, 5.5) * mix(1.25, .55, t);
+        a = smoothstep(0., .25, h) * op * smoothstep(1.05, .05, p.y);      // the foot melts into what burns (no hard edge below)
+        col = fire(clamp(h, 0., 1.)) * a * 1.1 + vec3(1., .4, .08) * exp(-dot(p, p) * 1.3) * .22 * op; a *= .8; add = 1.;
+      } else if (type < 2.5) {                              // a spark
+        float along = clamp(-p.y / max(vTail, .01), 0., 1.);
+        float r = p.y >= 0. ? length(p) : abs(p.x) / max(1. - along, .05) + along * .6;
+        float h = 1. - r;
+        a = smoothstep(0., .5, h) * op * (1. - t * .6);
+        col = mix(vec3(1., .35, .05), vec3(1., .9, .55), smoothstep(.2, .8, h) * (1. - t)) * a * 1.4; a *= .5; add = 1.;
+      } else if (type < 3.5) {                              // smoke
+        float n = fbm(p * 1.1 + vec2(sd * 9., -uTime * .5 + sd * 3.));
+        float r = length(p) + (n - .5) * .8;
+        a = smoothstep(1., .15, r) * op * smoothstep(0., .18, t) * (1. - t);
+        col = uSmoke * a;
+      } else {                                              // a flash
+        float r2 = dot(p, p);
+        a = exp(-r2 * 3.) * op;
+        col = mix(vec3(1., .45, .12), vec3(1., .95, .8), exp(-r2 * 9.)) * a * 1.5; a *= .35; add = 1.;
+      }
+      if (a < .003 && max(col.r, max(col.g, col.b)) < .003) discard;
+      gl_FragColor = vec4(col, a);
+    }`;
+
+  function setup() {
+    T = N.THREE;
+    geo = new T.InstancedBufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    iPos = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); iPos.setUsage(T.DynamicDrawUsage);
+    iA = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); iA.setUsage(T.DynamicDrawUsage);
+    iV = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); iV.setUsage(T.DynamicDrawUsage);
+    geo.setAttribute('iPos', iPos); geo.setAttribute('iA', iA); geo.setAttribute('iV', iV);
+    geo.instanceCount = 0;
+    mat = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide, toneMapped: false,
+      blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+      uniforms: { uRight: { value: new T.Vector3(1, 0, 0) }, uUp: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uSmoke: { value: new T.Vector3(.2, .19, .18) } } });
+    mesh = new T.Mesh(geo, mat);
+    mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 6400; mesh.visible = false;   // after the sprites, before the rain
+    N.scene.add(mesh);
+    ok = true;
+  }
+
+  function add(q) { if (P.length >= MAX - 24) return null; P.push(q); state.emitted++; return q; }
+  // a particle: type, where, how it moves (velocity, drag, rise / fall), how long, how big (start -> end), tail
+  function puff(type, x, y, z, vx, vy, vz, life, s0, s1, o) {
+    return add(Object.assign({ type, x, y, z, vx, vy, vz, age: 0, life, s0, s1, tail: 0, op: 1, drag: 1.5, lift: 0, seed: rnd(), streak: 0 }, o));
+  }
+  function sparks(x, y, z, n, dx, dz, speed) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, up = range(.15, 1), sp = speed * range(.45, 1);
+      const vx = Math.cos(a) * sp * (1 - up * .4) - dx * sp * .5, vz = Math.sin(a) * sp * (1 - up * .4) - dz * sp * .5, vy = up * sp * 1.1;
+      puff(2, x, y, z, vx, vy, vz, range(.3, .7), range(.022, .035), .012, { drag: 1.8, lift: -5.5, streak: .045 });
+    }
+  }
+  function flames(x, y, z, n, spread, size, life) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, r = rnd() * spread;
+      puff(1, x + Math.cos(a) * r * .5, y + range(-.05, .08), z + Math.sin(a) * r * .5, Math.cos(a) * r * 2.2, range(.4, 1.1), Math.sin(a) * r * 2.2,
+        range(life * .7, life), size * range(.7, 1.1), size * .45, { drag: 2.5, lift: 1.4, tail: size * range(1.2, 2) });
+    }
+  }
+  function smoke(x, y, z, size, life, op) {
+    puff(3, x + range(-.05, .05), y, z + range(-.05, .05), range(-.12, .12), range(.35, .6), range(-.12, .12), life, size, size * 2.6, { op, drag: .8, lift: .25 });
+  }
+
+  // ---- a fireball in flight
+  const at = { x: 0, y: 0, z: 0, p: 0 };
+  function fly(s, dt, cores) {
+    spellBallAt(s, at);
+    let f = flights.get(s);
+    if (!f) { f = { x: at.x, y: at.y, z: at.z, vx: s.vx * s.speed, vy: 0, vz: s.vz * s.speed, ef: 0, ee: 0, es: 0, born: now }; flights.set(s, f);
+      flames(at.x, at.y, at.z, 3, .25, .1, .2); }                        // it bursts out of her hand
+    if (dt > 0) { const k = 1 / dt; f.vx = (at.x - f.x) * k; f.vy = (at.y - f.y) * k; f.vz = (at.z - f.z) * k; }
+    const sp = Math.hypot(f.vx, f.vy, f.vz) || 1, ux = f.vx / sp, uy = f.vy / sp, uz = f.vz / sp;
+    // what it sheds along the way, spread over the stretch it covered this frame
+    const emit = (rate, key, fn) => { f[key] += rate * dt; while (f[key] >= 1) { f[key] -= 1; const u = rnd(); fn(f.x + (at.x - f.x) * u, f.y + (at.y - f.y) * u, f.z + (at.z - f.z) * u); } };
+    emit(60, 'ef', (x, y, z) => puff(1, x + range(-.05, .05), y + range(-.04, .04), z + range(-.05, .05), -ux * range(.3, .9) + range(-.25, .25), range(.2, .7), -uz * range(.3, .9) + range(-.25, .25),
+      range(.18, .34), range(.1, .15), .04, { drag: 2.2, lift: 1.2, tail: range(.12, .22) }));
+    emit(26, 'ee', (x, y, z) => puff(2, x, y, z, -ux * range(.6, 1.6) + range(-.7, .7), range(.1, 1.1), -uz * range(.6, 1.6) + range(-.7, .7),
+      range(.35, .75), range(.02, .03), .01, { drag: 1.4, lift: -2.2, streak: .05 }));
+    emit(11, 'es', (x, y, z) => smoke(x, y + .05, z, range(.09, .13), range(.6, .95), .28));
+    f.x = at.x; f.y = at.y; f.z = at.z;
+    const wob = 1 + .08 * Math.sin(now * 31 + s.fx.seed * 40);
+    cores.push({ x: at.x, y: at.y, z: at.z, s: .2 * wob * Math.min(1, (now - f.born) * 14 + .35), vx: ux, vy: uy, vz: uz, tail: .55 + .25 * Math.min(1, sp / 7), seed: s.fx.seed });
+    return { x: at.x, y: at.y, z: at.z, r: 3.6, k: 1.0, seed: s.fx.seed, age: now - f.born };
+  }
+
+  // ---- where one ended
+  function burnPos(m, b, out) {
+    if (m.target) {
+      const e = m.target, dead = !alive(e), sink = dead ? Math.min(1, (now - (e.deathAt || now)) / .45) : 0;
+      const y = spellHitY(e), floor = groundY(e.x, e.z) + .18;
+      out.x = e.x - m.dx * b.side; out.z = e.z - m.dz * b.side; out.y = y + (floor - y) * sink;
+    } else { out.x = m.x; out.y = m.y; out.z = m.z; }
+    // a little toward the eye, so a flame on a body is drawn in front of it
+    const B = camera.back; out.x += B[0] * .42; out.y += B[1] * .42; out.z += B[2] * .42;
+    return out;
+  }
+  function begin(m) {
+    const b = { side: m.target ? .22 : 0, tongues: [], ef: 0, ee: 0, es: 0, p: { x: 0, y: 0, z: 0 } };
+    burnPos(m, b, b.p); const { x, y, z } = b.p;
+    puff(4, x, y, z, 0, 0, 0, .11, m.kind === 'fizzle' ? .3 : .4, m.kind === 'fizzle' ? .45 : .62, { drag: 0, op: .8 });     // a quick flash, not a sun
+    sparks(x, y, z, m.kind === 'fizzle' ? 8 : 14, m.dx, m.dz, m.kind === 'fizzle' ? 2.6 : 3.8);
+    flames(x, y, z, m.kind === 'fizzle' ? 4 : 7, .35, .15, .32);
+    smoke(x, y + .1, z, .14, .9, .3);
+    if (m.kind !== 'fizzle') {
+      const n = m.kind === 'hit' ? 3 : 2;
+      // the tongues: uneven (a fire caught on a flank, not a camp fire), spread along the body as the camera sees it
+      const lean = rnd() < .5 ? -1 : 1;
+      for (let i = 0; i < n; i++) { const c = i - (n - 1) / 2, main = Math.abs(c) < .01;
+        b.tongues.push({ ox: c * .17 + lean * .04 + range(-.03, .03), oy: (main ? .02 : -.07) + range(-.03, .03), s: (main ? .13 : .095) * range(.88, 1.1),
+          tail: (main ? .44 : .27 + .08 * (c * lean > 0 ? 1 : 0)) * range(.9, 1.15), seed: rnd(), rate: range(7, 12) }); }
+    }
+    burns.set(m.id, b);
+    return b;
+  }
+  function burn(m, b, dt, out) {
+    const life = m.until - m.at, t = Math.min(1, Math.max(0, (now - m.at) / life));
+    burnPos(m, b, b.p); const { x, y, z } = b.p;
+    const grow = Math.min(1, (now - m.at) / .12), fade = Math.max(0, Math.min(1, (m.until - now) / .6));   // dies down over its last 0.6 s
+    const R = camera.right;
+    for (const q of b.tongues) {
+      const fl = .78 + .22 * Math.sin(now * q.rate + q.seed * 30) + .1 * Math.sin(now * q.rate * 2.3 + q.seed * 11);
+      out.push({ type: 1, x: x + R[0] * q.ox, y: y + q.oy, z: z + R[2] * q.ox, s: q.s * grow * (.55 + .45 * fade), vx: 0, vy: -1, vz: 0,
+        tail: q.tail * fl * grow * fade, age: .1 + .5 * t, seed: q.seed, op: Math.min(1, fade * 1.4) });
+    }
+    if (b.tongues.length && dt > 0) {
+      const k = fade * fade;
+      b.ef += 16 * k * dt; while (b.ef >= 1) { b.ef--; flames(x, y + .05, z, 1, .12, .09, .3); }
+      b.ee += 9 * k * dt; while (b.ee >= 1) { b.ee--; puff(2, x + range(-.1, .1), y + .1, z + range(-.1, .1), range(-.5, .5), range(.9, 1.9), range(-.5, .5), range(.5, .9), range(.018, .026), .01, { drag: 1.2, lift: -1.2, streak: .05 }); }
+      b.es += 5 * k * dt; while (b.es >= 1) { b.es--; smoke(x, y + .25, z, range(.1, .14), range(.8, 1.2), .26); }
+    }
+    // its light: a flash, then the small fire's flicker, dying with it
+    const flash = Math.max(0, 1 - (now - m.at) / .16);
+    const k = m.kind === 'fizzle' ? flash * .9 : flash * 1.1 + .75 * fade * (b.tongues.length ? 1 : 0);
+    return k > .02 ? { x, y: y + .2, z, r: m.kind === 'fizzle' ? 2.4 : 3.1, k, seed: m.seed, age: 1 } : null;
+  }
+
+  // ---- the frame
+  function update(scene, look, below) {
+    if (!ok) return;
+    let dt = last === null ? 0 : now - last; last = now;
+    if (dt < 0 || dt > .5) { P.length = 0; burns.clear(); dt = 0; }          // the clock jumped (a new session, a test): start clean
+    const fbs = typeof shots !== 'undefined' ? shots.filter(s => s.kind === 'fireball' && s.fx && s.target) : [];
+    const ims = typeof SPELL_FX !== 'undefined' ? SPELL_FX.impacts : [];
+    if (!fbs.length && !ims.length && !P.length) { if (mesh.visible) { mesh.visible = false; geo.instanceCount = 0; } burns.clear(); state.on = false; state.particles = state.fireballs = state.flames = state.lights = 0; return; }
+    const cores = [], tongues = [], lights = [];
+    for (const s of fbs) lights.push(fly(s, dt, cores));
+    const keep = new Set();
+    for (const m of ims) { keep.add(m.id); const b = burns.get(m.id) || begin(m), L = burn(m, b, dt, tongues); if (L) lights.push(L); }
+    for (const id of burns.keys()) if (!keep.has(id)) burns.delete(id);
+    // move what is loose
+    for (const q of P) {
+      q.age += dt;
+      const dr = Math.exp(-q.drag * dt); q.vx *= dr; q.vy = q.vy * dr + q.lift * dt; q.vz *= dr;
+      q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      if (q.type === 2) { const g = groundY(q.x, q.z) + .02; if (q.y < g) { q.y = g; q.vy = Math.abs(q.vy) * .25; q.vx *= .5; q.vz *= .5; } }
+    }
+    for (let i = P.length - 1; i >= 0; i--) if (P[i].age >= P[i].life) P.splice(i, 1);
+    // write: smoke, flames, the fireballs, sparks and flashes (so the fire sits over its smoke)
+    const list = [];
+    for (const q of P) { const t = q.age / q.life; list.push({ layer: LAYER[q.type], type: q.type, x: q.x, y: q.y, z: q.z, s: q.s0 + (q.s1 - q.s0) * t, t, seed: q.seed, op: q.op,
+      vx: q.type === 2 ? q.vx : q.type === 1 ? 0 : q.vx, vy: q.type === 2 ? q.vy : q.type === 1 ? -1 : q.vy, vz: q.type === 2 ? q.vz : 0,
+      tail: q.type === 2 ? Math.hypot(q.vx, q.vy, q.vz) * q.streak : q.type === 1 ? q.tail * (1 - t * .4) : 0 }); }
+    for (const c of tongues) list.push(Object.assign({ layer: 1, t: c.age }, c));
+    for (const c of cores) list.push({ layer: 2, type: 0, x: c.x, y: c.y, z: c.z, s: c.s, t: 0, seed: c.seed, op: 1, vx: c.vx, vy: c.vy, vz: c.vz, tail: c.tail });
+    list.sort((a, b) => a.layer - b.layer);
+    const n = Math.min(MAX, list.length), A = iPos.array, B = iA.array, C = iV.array;
+    for (let i = 0; i < n; i++) {
+      const q = list[i], o = i * 4;
+      A[o] = q.x; A[o + 1] = q.y; A[o + 2] = q.z; A[o + 3] = q.s;
+      B[o] = q.type; B[o + 1] = q.t; B[o + 2] = q.seed; B[o + 3] = q.op;
+      C[o] = q.vx; C[o + 1] = q.vy; C[o + 2] = q.vz; C[o + 3] = q.tail;
+    }
+    iPos.needsUpdate = iA.needsUpdate = iV.needsUpdate = true;
+    geo.instanceCount = n;
+    const U = mat.uniforms, R = camera.right, Up = camera.up, night = Math.min(1, Math.max(0, look.night || 0));
+    U.uRight.value.set(R[0], R[1], R[2]); U.uUp.value.set(Up[0], Up[1], Up[2]); U.uTime.value = now;
+    const lv = .3 * (1 - .72 * night) * (below || scene === 1 ? .6 : 1);
+    U.uSmoke.value.set(lv * 1.0, lv * .95, lv * .9);
+    mesh.visible = n > 0 && !camera.plan;
+    state.on = mesh.visible; state.particles = P.length; state.fireballs = cores.length; state.flames = tongues.length; state.peak = Math.max(state.peak, n);
+    // their light: the nearest two, in the lamp slots past the lanterns of this frame (the farthest lanterns give way)
+    state.lights = 0;
+    if (!camera.plan && lights.length && N.quality.lamps > 0) {
+      lights.sort((a, b) => Math.hypot(a.x - camera.x, a.z - camera.z) - Math.hypot(b.x - camera.x, b.z - camera.z));
+      const Un = N.material.uniforms(), L = N.quality.lamps, used = N.lights.chosen.length, strength = Math.min(1.3, Math.max(.42, (look.pools || 0) * 1.2));
+      for (let i = 0; i < Math.min(2, lights.length, L); i++) {
+        const s = lights[i], slot = used + i < L ? used + i : L - 1 - i;
+        const fl = 1 + .1 * Math.sin(now * 23 + s.seed * 50) + .06 * Math.sin(now * 37 + s.seed * 17);
+        const k = s.k * strength * fl * Math.min(1, s.age * 10 + .3);
+        Un['dfLampP' + slot].value.set(s.x, s.y, s.z, 1 / (s.r * s.r));
+        Un['dfLampC' + slot].value.set(FIRE[0] * k, FIRE[1] * k, FIRE[2] * k);
+        state.lights++;
+      }
+    }
+  }
+
+  N.spells = { setup, update, state, ok: () => ok, hide() { if (mesh) mesh.visible = false; } };
 })();

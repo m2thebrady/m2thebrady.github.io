@@ -26231,6 +26231,141 @@ var DF_DAYNIGHT = (() => {   // (var: the sky may ask before this file has run)
 })();
 // engine/01's tickSky asks for the target through this name
 function skyTarget() { return DF_DAYNIGHT ? DF_DAYNIGHT.target() : (SKY_PRESETS[SKY.id] || SKY_PRESETS.highland) }
+// Dark Fall 3D — M078: the Caster's spells, beginning with her basic attack: a fireball, and a small flame where it strikes.
+//
+// Mark (Dec 11 2026): "I want to start adding in the casters spells. on her basic attack she should be shooting a fireball
+// at enemies that produces a small flame on contact."
+//
+// The rules of the fight do not change. Her basic attack is still the bolt of 04-combat.js: made on the cast clip's throw
+// frame (frame 4 of 9, 0.24 s into the cast — the frame on which her free hand flings the flame forward), the same damage,
+// speed (6.8 m/s), homing, and the wall that stops it. What changes is what it is:
+//   - its kind is 'fireball' (it was the purple 'mana' mote) and it carries what the picture needs (s.fx): where her hand
+//     was, how high, how far the target stood;
+//   - the painted renderer draws it in the 3D world (src/next/96-spell-fx.js): a burning ball with a streaming tail, a
+//     trail of flame, sparks and smoke, and its own moving light on the ground, the heroes and the enemies;
+//   - where it ends, a small flame (SPELL_FX.impacts):
+//       hit     on the enemy it struck, at the height of its body, on the side it came from; it burns about 1.6 s and
+//               follows the enemy (sinking with it if the blow killed it);
+//       wall    on the wall or rock that stopped it, about 1.2 s;
+//       fizzle  its target fell before it arrived: a puff of sparks where it was.
+//     The flame does no damage of its own (a burn is a rule for the combat port, not a picture).
+// The enemies' bolts (the Lich's) and her Flameburst (Ability 1) are as they were.
+// With the M015 renderer (renderer=legacy, or a phone without WebGL 2) the overlay draws a small 2D fireball and flame.
+const SPELL_FX = {
+  impacts: [],                       // { id, kind: 'hit' | 'wall' | 'fizzle', x, y, z, dx, dz, target, at, until, seed }
+  stats: { cast: 0, hit: 0, wall: 0, fizzle: 0 },
+  nextId: 1,
+  HAND: { forward: 0.85, up: 1.32 }, // her free hand on the throw frame (the lit sheets, frame 4: about 0.85 m ahead, 1.3 m up)
+  BURN: { hit: 1.6, wall: 1.2, fizzle: 0.55 },
+};
+
+// How tall an enemy stands on screen (the lit wolf is drawn larger than its old art's height) and where a fireball meets it.
+function spellBodyHeight(e) {
+  const L = typeof ENEMY_LIT !== 'undefined' ? ENEMY_LIT[e.def.art] : null;
+  return L && L.height && e.litSize ? L.height * e.litSize : e.def.height;
+}
+function spellHitY(e) {
+  if (!e.def) return (e.y || groundY(e.x, e.z)) + 1.1;
+  return groundY(e.x, e.z) + (e.def.flight ? 1.05 : 0) + spellBodyHeight(e) * (e.def.flight ? 0.35 : 0.56);
+}
+function spellFx3D() { return typeof DF_NEXT !== 'undefined' && DF_NEXT.active && !!DF_NEXT.spells && DF_NEXT.spells.ok(); }
+
+// Her basic attack's bolt becomes a fireball (only hers: the kind 'mana' from a hero whose role is the Caster).
+{ const base = bolt; bolt = function (from, to, kind, damage, track = true) {
+  const fire = kind === 'mana' && from && from.role === 'caster' && to && to.def;
+  base(from, to, fire ? 'fireball' : kind, damage, track);
+  if (!fire) return;
+  const s = shots[shots.length - 1], d0 = Math.hypot(to.x - from.x, to.z - from.z);
+  const f = from.face || [0, 0, 1], fl = Math.hypot(f[0], f[2]) || 1;
+  s.fx = { born: now, d0, hx: f[0] / fl, hz: f[2] / fl, hand: Math.min(SPELL_FX.HAND.forward, d0 * 0.45),
+    y0: (from.y || groundY(from.x, from.z)) + SPELL_FX.HAND.up, arc: Math.min(0.32, 0.06 * d0), seed: (SPELL_FX.stats.cast * 0.618034) % 1 };
+  SPELL_FX.stats.cast++;
+} }
+
+// Where a fireball is drawn this moment: from her hand to the body it flies at, on a low arc. The game's own shot (its
+// x, z) decides when it arrives; this only says where to draw it.
+function spellBallAt(s, out) {
+  const f = s.fx, tg = s.target, d = Math.hypot(tg.x - s.x, tg.z - s.z);
+  const p = Math.min(1, Math.max(0, 1 - d / Math.max(f.d0, 0.01))), ease = p * p * (3 - 2 * p), hand = f.hand * (1 - p);
+  out.x = s.x + f.hx * hand; out.z = s.z + f.hz * hand;
+  out.y = f.y0 + (spellHitY(tg) - f.y0) * ease + Math.sin(Math.PI * p) * f.arc;
+  out.y = Math.max(out.y, groundY(out.x, out.z) + 0.3);
+  out.p = p;
+  return out;
+}
+
+// When a fireball ends, how it ended: its target fell first (fizzle), it reached it (hit), or a wall stopped it.
+{ const base = tickShots; tickShots = function (dt) {
+  const fb = [];
+  for (const s of shots) if (s.kind === 'fireball' && s.fx) fb.push({ s, wasAlive: alive(s.target) && now <= s.until });
+  base(dt);
+  if (SPELL_FX.impacts.length) SPELL_FX.impacts = SPELL_FX.impacts.filter(m => now < m.until && m.at <= now + 0.05);
+  if (!fb.length) return;
+  const live = new Set(shots), at = { x: 0, y: 0, z: 0, p: 0 };
+  for (const { s, wasAlive } of fb) {
+    if (live.has(s)) continue;
+    const tg = s.target, d = Math.hypot(tg.x - s.x, tg.z - s.z), step = s.speed * dt;
+    const kind = !wasAlive ? 'fizzle' : d < Math.max(step + 0.06, 0.4) + 1e-6 ? 'hit' : 'wall';
+    spellBallAt(s, at);
+    const dl = Math.hypot(tg.x - s.x, tg.z - s.z) || 1;
+    const m = { id: SPELL_FX.nextId++, kind, x: at.x, y: at.y, z: at.z, dx: (tg.x - s.x) / dl, dz: (tg.z - s.z) / dl,
+      target: kind === 'hit' ? tg : null, at: now, until: now + SPELL_FX.BURN[kind], seed: s.fx.seed };
+    if (kind === 'hit') {
+      m.x = tg.x; m.z = tg.z; m.y = spellHitY(tg);
+      // a body already burning: the old flame dies down as the new one takes, so a run of hits stays a small fire
+      for (const o of SPELL_FX.impacts) if (o.target === tg) o.until = Math.min(o.until, now + 0.45);
+    }
+    SPELL_FX.impacts.push(m); SPELL_FX.stats[kind]++;
+  }
+} }
+
+// The overlay drew every shot as a dot. A fireball is drawn by the painted renderer in the 3D picture, so the overlay
+// leaves it out there; with the M015 renderer the overlay draws it (and its flame) itself, after the rest.
+{ const base = drawOverlay; drawOverlay = function () {
+  const in3D = spellFx3D();
+  if (shots.some(s => s.kind === 'fireball')) { const all = shots; shots = all.filter(s => s.kind !== 'fireball'); try { base() } finally { shots = all } }
+  else base();
+  if (!in3D && !(typeof strategicPlan === 'function' && strategicPlan())) spellDraw2D();
+} }
+
+function spellDraw2D() {
+  const list = shots.filter(s => s.kind === 'fireball' && s.fx);
+  if (!list.length && !SPELL_FX.impacts.length) return;
+  const pxm = H / (camera.halfHeight * 2), at = { x: 0, y: 0, z: 0, p: 0 };
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter';
+  const blob = (x, y, r, a, hot) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,${hot ? 236 : 190},${hot ? 170 : 90},${a})`); g.addColorStop(0.35, `rgba(255,150,40,${a * 0.85})`);
+    g.addColorStop(0.7, `rgba(200,60,10,${a * 0.35})`); g.addColorStop(1, 'rgba(120,20,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  };
+  for (const s of list) {
+    spellBallAt(s, at); const q = project(V(at.x, at.y, at.z)), k = pxm * (q[3] || 1), r = Math.max(4, 0.32 * k);
+    const b = project(V(at.x - s.vx * 0.5, at.y, at.z - s.vz * 0.5));
+    for (let i = 4; i >= 1; i--) { const u = i / 5; blob(q[0] + (b[0] - q[0]) * u, q[1] + (b[1] - q[1]) * u, r * (1 - u * 0.55), 0.35 * (1 - u), false) }
+    blob(q[0], q[1], r, 0.95, true);
+  }
+  for (const m of SPELL_FX.impacts) {
+    const t = (now - m.at) / (m.until - m.at); if (t < 0 || t > 1) continue;
+    const x = m.target ? m.target.x : m.x, z = m.target ? m.target.z : m.z, y = m.target ? spellHitY(m.target) : m.y;
+    const q = project(V(x, y, z)), k = pxm * (q[3] || 1), fade = Math.min(1, (1 - t) * 2.5);
+    if (t < 0.12) blob(q[0], q[1], (0.5 + t * 3) * k, (1 - t / 0.12) * 0.9, true);
+    if (m.kind === 'fizzle') { blob(q[0], q[1], 0.3 * k, fade * 0.6, false); continue }
+    for (let i = 0; i < 3; i++) {
+      const fl = 0.75 + 0.25 * Math.sin(now * (13 + i * 4) + m.seed * 20 + i * 2), h = (0.45 + 0.12 * i) * k * fl * fade, w = (0.13 - 0.02 * i) * k;
+      const x0 = q[0] + (i - 1) * 0.12 * k, g = ctx.createLinearGradient(x0, q[1], x0, q[1] - h);
+      g.addColorStop(0, `rgba(255,220,120,${0.9 * fade})`); g.addColorStop(0.45, `rgba(255,120,30,${0.7 * fade})`); g.addColorStop(1, 'rgba(160,30,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0 - w, q[1]);
+      ctx.quadraticCurveTo(x0 - w * 1.1, q[1] - h * 0.5, x0 + Math.sin(now * 7 + i) * w * 0.6, q[1] - h);
+      ctx.quadraticCurveTo(x0 + w * 1.1, q[1] - h * 0.5, x0 + w, q[1]); ctx.closePath(); ctx.fill();
+    }
+    blob(q[0], q[1], 0.28 * k, 0.55 * fade, false);
+  }
+  ctx.restore();
+}
+
+// For tests and the readout: window.DF_SPELLS.state()
+window.DF_SPELLS = { state: () => ({ ...SPELL_FX.stats, flying: shots.filter(s => s.kind === 'fireball').length, flames: SPELL_FX.impacts.length, drawn3D: spellFx3D() }) };
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
