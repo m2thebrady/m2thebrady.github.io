@@ -5557,7 +5557,7 @@ const DF_ASSETS = (() => {
       clear = new T.Color();
       setQuality(wantedQuality);
       N.msaa = !!ctx.getContextAttributes().antialias;
-      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup(); N.lookPost.setup();   // M065: the diorama look
+      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup(); N.lookPost.setup(); N.fireflies.setup();   // M065: the diorama look; M072: fireflies
       N.assets.setup();                               // retire list first (the pack below asks it), then the models start decoding
       N.terrain.setup();                              // M019: painted ground for the zones' terrain sections (the pack asks it what it covers)
       N.world.build(DF_BUILD_TARGET === 'castle' ? 1 : 0);
@@ -5652,7 +5652,8 @@ const DF_ASSETS = (() => {
     N.sprites.updateContact(hidden, below, look);
     N.atmosphere.update(sky);
     N.rain.update(sky, look, scene, below);           // M037: rain, splashes, and the wetness it brings
-    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide(), N.sky.hide();
+    N.fireflies.update(look, sky, scene, below, r);   // M072: fireflies and marsh lights at night
+    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide(), N.sky.hide(), N.fireflies.hide();
     N.sprites.updateSprites(below, look);
     for (const fn of N.frameHooks) fn(N);
     const post = debug.spritesOnly ? null : N.lookPost.begin(r, width, height);   // M065: the diorama look draws the world into its target first
@@ -5690,7 +5691,7 @@ const DF_ASSETS = (() => {
       look: perf.look ? perf.look.name : null, weights: perf.look && perf.look.weights ? perf.look.weights.map(v => +v.toFixed(3)) : null,
       // M015-style counts (ranges and vertices drawn) are in DarkFall3D047.performance.render, unchanged in meaning.
       calls: perf.viewCalls, triangles: perf.viewTriangles, shadowCalls: N.shadow.state.on ? N.shadow.state.calls : 0,
-      cpuMs: +perf.cpuMs.toFixed(2), post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
+      cpuMs: +perf.cpuMs.toFixed(2), fireflies: { ...N.fireflies.state }, post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
       programs: r.info.programs ? r.info.programs.length : 0, textures: r.info.memory.textures, geometries: r.info.memory.geometries,
       world: worlds.map(w => ({ scene: w.scene, vertices: w.count, megabytes: +(w.bytes / 1048576).toFixed(1), ranges: w.rangeCount,
         materials: w.mats.size, materialsLive: w.live.length, smoothedVertices: w.smoothed, packMs: w.packMs })),
@@ -5854,4 +5855,92 @@ const DF_ASSETS = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else setTimeout(mount, 0);
 
   N.lookPost = { setup, begin, end, state, mount, set(o) { if ('diorama' in o) state.diorama = !!o.diorama; if ('brush' in o) state.brush = !!o.brush; save(); if (N.lookPost.label) N.lookPost.label() } };
+})();
+// Dark Fall 3D — fireflies and marsh lights (M072, "lighting the world").
+//
+// At night, over the green and dark country outside the town: fireflies — small warm-yellow lights that drift and blink
+// out of step, about a metre or two above the ground, thickest in the Wildwood. Over still water and bog
+// (EP_FIREFLY_PLACES in src/world/16i-eastern-lights.js: Willow Fen, the mire round Mirewatch, the Broken Ring, the
+// beavers' pool) a few marsh lights — larger, pale blue-green, slow — and in a few places (the hidden dell, the Mossy
+// Saint's ford) a cloud of fireflies of their own. Two draw calls (points, additive, depth-tested so trees and walls hide
+// them); none by day, in rain, indoors, in the keep, the crypt or the map view. The glow look (92) makes them bloom.
+// Their drift and blinking run in the vertex shader; the CPU only moves a firefly to new ground when it falls out of the
+// box round the view.
+(() => {
+  'use strict';
+  const N = DF_NEXT;
+  const state = { flies: 0, wisps: 0, shown: 0, alpha: 0 };
+  let T, flies = null, wisps = null, homes = null, last = 0;
+  const BOX = 38;                     // m round the centre of the view
+
+  const VERT = `attribute vec4 seed; uniform float uTime, uPx, uSize, uAlpha, uDrift, uBlink; varying float vA;
+    void main(){
+      float w = seed.w * 6.2832;
+      vec3 p = position + vec3(sin(uTime * (.22 + seed.x * .3) + w) * uDrift, sin(uTime * (.5 + seed.y * .4) + w * 2.) * uDrift * .28, cos(uTime * (.18 + seed.z * .3) + w * 3.) * uDrift);
+      float b = sin(uTime * (.7 + seed.x * 1.1) * uBlink + w * 7.);
+      vA = uAlpha * mix(1., .08 + .92 * pow(max(0., b), 3.), step(.01, uBlink));
+      vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
+      gl_PointSize = max(2.0, uSize * uPx * (.8 + .4 * seed.y)); }`;
+  const FRAG = `uniform vec3 uColor; varying float vA;
+    void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., 0., d); a = a * a * .55 + 1.6 * smoothstep(.3, 0., d);
+      if (a * vA < .004) discard; gl_FragColor = vec4(uColor * a * vA, 1.); }`;
+  function make(n, color, size, drift, blink) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
+    const s = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) s[i] = Math.random(); g.setAttribute('seed', new T.BufferAttribute(s, 4));
+    g.setDrawRange(0, 0);
+    const m = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true, blending: T.AdditiveBlending, toneMapped: false,
+      uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uSize: { value: size }, uAlpha: { value: 0 }, uDrift: { value: drift }, uBlink: { value: blink }, uColor: { value: new T.Color(...color) } } });
+    const p = new T.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; p.visible = false; return p;
+  }
+  function setup() {
+    T = N.THREE;
+    const n = N.quality && N.quality.lamps >= 8 ? 170 : 110;
+    flies = make(n + 60, [1.0, .9, .45], .42, 1.25, 1); N.scene.add(flies);
+    wisps = make(40, [.6, 1.0, .95], 1.6, 2.0, .25); N.scene.add(wisps);
+    homes = { n, list: new Float32Array(n * 2).fill(1e9) };
+    state.flies = n;
+  }
+  // where fireflies live: outside the town and the castle, on open ground; thickest in the Wildwood
+  function habitat(x, z) {
+    if (x < 230 || x > 2196) return 0;
+    if (typeof terrainWalkableIgnoringGate === 'function' && !terrainWalkableIgnoringGate(x, z)) return 0;
+    return x > 1150 ? 1 : .4;
+  }
+  function rehome(cx, cz, all) {
+    const pos = flies.geometry.attributes.position, a = pos.array, H = homes.list, rnd = Math.random;
+    let moved = 0;
+    for (let i = 0; i < homes.n; i++) {
+      if (!all && Math.abs(H[i * 2] - cx) < BOX && Math.abs(H[i * 2 + 1] - cz) < BOX) continue;
+      let ok = false;
+      for (let t = 0; t < 6 && !ok; t++) { const x = cx + (rnd() * 2 - 1) * BOX, z = cz + (rnd() * 2 - 1) * BOX; if (rnd() < habitat(x, z)) { H[i * 2] = x; H[i * 2 + 1] = z; a[i * 3] = x; a[i * 3 + 1] = groundY(x, z) + .5 + rnd() * 1.8; a[i * 3 + 2] = z; ok = true } }
+      if (!ok) { H[i * 2] = cx + 1e5; H[i * 2 + 1] = cz; a[i * 3] = 0; a[i * 3 + 1] = -500; a[i * 3 + 2] = 0 }     // nowhere to live here: out of sight
+      moved++;
+    }
+    // the places of their own: a cloud of fireflies (dell, ford) and the marsh lights
+    let k = homes.n, w = 0; const wa = wisps.geometry.attributes.position.array, P = typeof EP_FIREFLY_PLACES !== 'undefined' ? EP_FIREFLY_PLACES : [];
+    for (const q of P) {
+      if (Math.hypot(q.x - cx, q.z - cz) > BOX + q.r + 30) continue;
+      const r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(Math.round(q.x * 31 + q.z));
+      for (let j = 0; j < (q.flies || 0) && k < homes.n + 60; j++, k++) { const an = r() * 6.283, d = Math.sqrt(r()) * q.r, x = q.x + Math.cos(an) * d, z = q.z + Math.sin(an) * d; a[k * 3] = x; a[k * 3 + 1] = groundY(x, z) + .4 + r() * 1.6; a[k * 3 + 2] = z }
+      if (q.wisp) for (let j = 0; j < q.n && w < 40; j++, w++) { const an = r() * 6.283, d = Math.sqrt(r()) * q.r, x = q.x + Math.cos(an) * d, z = q.z + Math.sin(an) * d; wa[w * 3] = x; wa[w * 3 + 1] = Math.max(groundY(x, z), 0) + .5 + r() * .8; wa[w * 3 + 2] = z }
+    }
+    flies.geometry.setDrawRange(0, k); wisps.geometry.setDrawRange(0, w); state.wisps = w;
+    if (moved || all) pos.needsUpdate = true; wisps.geometry.attributes.position.needsUpdate = true; flies.geometry.attributes.position.needsUpdate = true;
+  }
+  function update(look, sky, scene, below, r) {
+    if (!flies) return;
+    const night = Math.max(0, Math.min(1, look.night || 0)), rain = N.rain && N.rain.state ? N.rain.state.rain : 0;
+    let alpha = scene === 0 && !below && !camera.plan && !(sky && sky.indoor) ? Math.max(0, Math.min(1, (night - .25) / .45)) * Math.max(0, 1 - rain * 2.5) : 0;
+    state.alpha = alpha;
+    flies.visible = wisps.visible = alpha > .01;
+    if (!flies.visible) { homes.list.fill(1e9); return }
+    const cx = camera.x, cz = camera.z, t = performance.now() / 1000;
+    if (t - last > .5 || homes.list[0] > 1e8) { rehome(cx, cz, homes.list[0] > 1e8); last = t }
+    const H = r.getDrawingBufferSize ? r.getDrawingBufferSize(new T.Vector2()).y : innerHeight;
+    const px = H / Math.max(1, 2 * camera.halfHeight);
+    for (const p of [flies, wisps]) { const u = p.material.uniforms; u.uTime.value = t; u.uPx.value = px; u.uAlpha.value = alpha * (p === wisps ? 1.3 : 1) }
+    state.shown = flies.geometry.drawRange.count;
+  }
+  N.fireflies = { setup, update, state, hide() { if (flies) flies.visible = wisps.visible = false } };
 })();
