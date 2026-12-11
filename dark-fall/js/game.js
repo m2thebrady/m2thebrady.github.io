@@ -24784,9 +24784,13 @@ function drawOverlay(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
  if(!party.some(alive)){ctx.fillStyle='#152017d9';ctx.fillRect(W/2-135,H/2-50,270,100);ctx.fillStyle='#e6cba2';ctx.font='bold 20px Georgia';ctx.textAlign='center';ctx.fillText('The party has fallen',W/2,H/2-10);ctx.font='13px system-ui';ctx.fillText(CAMPAIGN.play==='idle'?'Menu → Combat tests':'Menu → Journal · rally party',W/2,H/2+19)}
 }
 // Small adaptive HUD. The game remains fully controllable with the old bindings.
-const HUD_PREFS={combat:'adaptive',joystick:'auto',labels:'nearby',gait:'natural',speed:'fast',graphics:'auto'};
+// M082: the combat pad is always shown by default (Mark: "the buttons still minimize sometimes") — like his old game's pad
+const HUD_PREFS={combat:'always',joystick:'auto',labels:'nearby',gait:'natural',speed:'fast',graphics:'auto'};
 const HUD_UI={menu:false,peek:false,lastCombat:false,fightUntil:-1};
 try{let stored=JSON.parse(window.localStorage?.getItem('darkfall-hud-prefs-v1'+(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET))||'{}');for(let [k,v]of Object.entries(stored))if(({combat:['adaptive','always'],joystick:['auto','on','off'],labels:['nearby','all','minimal'],gait:['relaxed','natural','brisk'],speed:['normal','fast'],graphics:['auto','performance','high']}[k]||[]).includes(v))HUD_PREFS[k]=v}catch(_){}
+// M082: once per device, a stored 'adaptive' (saving any interface setting stored it) becomes 'always'; a later choice of
+// 'adaptive' in Menu -> Interface is kept (the marker says the switch has been made)
+try{if(window.localStorage?.getItem('darkfall-pad-always-v1')!=='1'){HUD_PREFS.combat='always';window.localStorage.setItem('darkfall-pad-always-v1','1');window.localStorage.setItem('darkfall-hud-prefs-v1'+(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET),JSON.stringify(HUD_PREFS))}}catch(_){}
 // M075: a fight lasts until 4 s after the last enemy has left 18 m (roaming enemies came and went at the edge, M072)
 function hudFighting(){let near=enemy.some(e=>alive(e)&&dist(e,player())<18);if(near||!(HUD_UI.fightUntil-now<=4))HUD_UI.fightUntil=near?now+4:-1;return mode!=='haven'||near||now<HUD_UI.fightUntil}
 function hudSnapshot(){let fighting=hudFighting();return {menu:HUD_UI.menu,combat:fighting||HUD_PREFS.combat==='always'||HUD_UI.peek,fighting,toggle:!fighting&&HUD_PREFS.combat==='adaptive',route:!!destination,plan:camera.plan,labels:HUD_PREFS.labels,joystick:HUD_PREFS.joystick,gait:HUD_PREFS.gait,speed:HUD_PREFS.speed}}
