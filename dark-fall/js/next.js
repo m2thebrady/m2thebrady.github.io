@@ -47,7 +47,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N138',
+    version: 'N139',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -56,6 +56,7 @@ const DF_NEXT = (() => {
     options: {
       shadows: onOff('shadows', true), pools: onOff('pools', true), rim: onOff('rim', true), wind: onOff('wind', true),
       smooth: onOff('smooth', true), multidraw: onOff('multidraw', true),
+      beams: onOff('beams', true),                    // M079: ?beams=0 — no sunbeams (M076), which are placed by an unseeded random: spot comparisons in the Wildwood
       msaa: flag('msaa') === null ? null : flag('msaa') === '1',
       quality: flag('quality'),                       // force 'high' | 'auto' | 'performance' for a test
     },
@@ -772,6 +773,7 @@ const DF_NEXT = (() => {
       dfBounce: v3(),                               // M025: warm light thrown back from sunlit ground onto faces in shade (0 = none)
       dfWindA: v4(), dfMossDir: v3(),               // wind: direction x, z; strength (m); time (s). Moss side: up and away from the sun
       dfHero0: v4(), dfHero1: v4(), dfHero2: v4(),  // party members a crown or roof may not hide: chest position, w = 1 when it counts
+      dfFoe0: v4(), dfFoe1: v4(), dfFoe2: v4(), dfFoe3: v4(), dfFoe4: v4(), dfFoe5: v4(), dfFoe6: v4(), dfFoe7: v4(),   // M079 (WR001 R1): enemies in the fight — chest, w = how open (eased)
       dfOpen: v4(),                                 // x = 1: every cover part is open (plan view)
       // M038 (the low camera, src/engine/03-camera-view.js): all zero at 44°, where the picture is M037's exactly
       dfEye: v4(),                                  // the eye (perspective camera), w = 1; w = 0: orthographic, the view direction is dfViewBack
@@ -833,6 +835,7 @@ varying vec4 vInst; varying vec2 vVary;
 #if defined(DF_COVER) && defined(DF_SPRITE) && !defined(DF_A2C)
 #define DF_SPRITE_OPEN 1
 uniform vec4 dfHero0, dfHero1, dfHero2, dfOpen, dfCover;
+uniform vec4 dfFoe0, dfFoe1, dfFoe2, dfFoe3, dfFoe4, dfFoe5, dfFoe6, dfFoe7;   // M079: enemies in the fight
 uniform vec3 dfViewBack;
 uniform vec4 dfEye;
 varying vec2 vOpen;                          // M032: x = how far this leaf sprite's centre lies in the opening, y = its own threshold
@@ -974,10 +977,13 @@ void main() {
     // a per-pixel dither, which read as a dotted halo round the party.
     float open = dfOpen.x;
     float reach = 0.45 * length(corner);       // M033: a large card reaches further than its centre says (fill cards are up to 2.6 m)
-    #define DF_OPENING_V(H) if (H.w > 0.5) { vec3 d = wp.xyz - H.xyz; float al = dot(d, dfViewBack); if (al > -0.35) open = max(open, 1.0 - smoothstep(dfCover.x - dfCover.y, dfCover.x, length(d - dfViewBack * al) - reach)); }
-    #define DF_OPENING_P(H) if (H.w > 0.5) { vec3 vb = normalize(dfEye.xyz - H.xyz), d = wp.xyz - H.xyz; float al = dot(d, vb); if (al > -0.35) open = max(open, 1.0 - smoothstep(dfCover.x - dfCover.y, dfCover.x, length(d - vb * al) - reach)); }
-    if (dfEye.w > 0.5) { DF_OPENING_P(dfHero0) DF_OPENING_P(dfHero1) DF_OPENING_P(dfHero2) }     // M038: toward the eye of the perspective camera
-    else { DF_OPENING_V(dfHero0) DF_OPENING_V(dfHero1) DF_OPENING_V(dfHero2) }
+    // M079 (WR001 R1): w scales the opening (heroes 1; an enemy in the fight eases in and out), K is its radius's share
+    #define DF_OPENING_V(H, K) if (H.w > 0.01) { vec3 d = wp.xyz - H.xyz; float al = dot(d, dfViewBack); if (al > -0.35) open = max(open, H.w * (1.0 - smoothstep(dfCover.x * K - dfCover.y, dfCover.x * K, length(d - dfViewBack * al) - reach))); }
+    #define DF_OPENING_P(H, K) if (H.w > 0.01) { vec3 vb = normalize(dfEye.xyz - H.xyz), d = wp.xyz - H.xyz; float al = dot(d, vb); if (al > -0.35) open = max(open, H.w * (1.0 - smoothstep(dfCover.x * K - dfCover.y, dfCover.x * K, length(d - vb * al) - reach))); }
+    if (dfEye.w > 0.5) { DF_OPENING_P(dfHero0, 1.0) DF_OPENING_P(dfHero1, 1.0) DF_OPENING_P(dfHero2, 1.0)     // M038: toward the eye of the perspective camera
+      DF_OPENING_P(dfFoe0, 0.85) DF_OPENING_P(dfFoe1, 0.85) DF_OPENING_P(dfFoe2, 0.85) DF_OPENING_P(dfFoe3, 0.85) DF_OPENING_P(dfFoe4, 0.85) DF_OPENING_P(dfFoe5, 0.85) DF_OPENING_P(dfFoe6, 0.85) DF_OPENING_P(dfFoe7, 0.85) }
+    else { DF_OPENING_V(dfHero0, 1.0) DF_OPENING_V(dfHero1, 1.0) DF_OPENING_V(dfHero2, 1.0)
+      DF_OPENING_V(dfFoe0, 0.85) DF_OPENING_V(dfFoe1, 0.85) DF_OPENING_V(dfFoe2, 0.85) DF_OPENING_V(dfFoe3, 0.85) DF_OPENING_V(dfFoe4, 0.85) DF_OPENING_V(dfFoe5, 0.85) DF_OPENING_V(dfFoe6, 0.85) DF_OPENING_V(dfFoe7, 0.85) }
     vOpen = vec2(open, fract(sin(dot(position.xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 0.96 + 0.02);
   }
 #endif
@@ -1155,18 +1161,23 @@ float wGustNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2
 #define DF_SPRITE_OPEN 1
 varying vec2 vOpen;
 #endif
-#ifdef DF_COVER
+#if defined(DF_COVER) || defined(DF_COVER_WORLD)
 uniform vec4 dfHero0, dfHero1, dfHero2, dfOpen;
+uniform vec4 dfFoe0, dfFoe1, dfFoe2, dfFoe3, dfFoe4, dfFoe5, dfFoe6, dfFoe7;   // M079 (WR001 R1): enemies in the fight
 uniform vec4 dfCover;                        // x: radius of the opening round a hero (m), y: width of its soft rim (m)
-// 1 inside the opening: this fragment lies between the camera and a party member.
-float coverOpening() {
-  float open = dfOpen.x;
-  #define DF_OPENING(H) if (H.w > 0.5) { vec3 d = vPos - H.xyz; float along = dot(d, dfViewBack); if (along > -0.35) open = max(open, 1.0 - smoothstep(dfCover.x - dfCover.y, dfCover.x, length(d - dfViewBack * along))); }
-  #define DF_OPENING_P(H) if (H.w > 0.5) { vec3 vb = normalize(dfEye.xyz - H.xyz), d = vPos - H.xyz; float along = dot(d, vb); if (along > -0.35) open = max(open, 1.0 - smoothstep(dfCover.x - dfCover.y, dfCover.x, length(d - vb * along))); }
-  if (dfEye.w > 0.5) { DF_OPENING_P(dfHero0) DF_OPENING_P(dfHero1) DF_OPENING_P(dfHero2) }       // M038: toward the eye of the perspective camera
-  else { DF_OPENING(dfHero0) DF_OPENING(dfHero1) DF_OPENING(dfHero2) }
+// 1 inside the opening: this fragment lies between the camera and a party member — or (M079) an enemy in the fight,
+// whose slot's w eases the opening in and out and whose opening is a little smaller (K).
+float coverAround() {
+  float open = 0.0;
+  #define DF_OPENING(H, K) if (H.w > 0.01) { vec3 d = vPos - H.xyz; float along = dot(d, dfViewBack); if (along > -0.35) open = max(open, H.w * (1.0 - smoothstep(dfCover.x * K - dfCover.y, dfCover.x * K, length(d - dfViewBack * along)))); }
+  #define DF_OPENING_P(H, K) if (H.w > 0.01) { vec3 vb = normalize(dfEye.xyz - H.xyz), d = vPos - H.xyz; float along = dot(d, vb); if (along > -0.35) open = max(open, H.w * (1.0 - smoothstep(dfCover.x * K - dfCover.y, dfCover.x * K, length(d - vb * along)))); }
+  if (dfEye.w > 0.5) { DF_OPENING_P(dfHero0, 1.0) DF_OPENING_P(dfHero1, 1.0) DF_OPENING_P(dfHero2, 1.0)       // M038: toward the eye of the perspective camera
+    DF_OPENING_P(dfFoe0, 0.85) DF_OPENING_P(dfFoe1, 0.85) DF_OPENING_P(dfFoe2, 0.85) DF_OPENING_P(dfFoe3, 0.85) DF_OPENING_P(dfFoe4, 0.85) DF_OPENING_P(dfFoe5, 0.85) DF_OPENING_P(dfFoe6, 0.85) DF_OPENING_P(dfFoe7, 0.85) }
+  else { DF_OPENING(dfHero0, 1.0) DF_OPENING(dfHero1, 1.0) DF_OPENING(dfHero2, 1.0)
+    DF_OPENING(dfFoe0, 0.85) DF_OPENING(dfFoe1, 0.85) DF_OPENING(dfFoe2, 0.85) DF_OPENING(dfFoe3, 0.85) DF_OPENING(dfFoe4, 0.85) DF_OPENING(dfFoe5, 0.85) DF_OPENING(dfFoe6, 0.85) DF_OPENING(dfFoe7, 0.85) }
   return open;
 }
+float coverOpening() { return max(dfOpen.x, coverAround()); }
 #endif
 #ifdef DF_LAND
 ${landGLSL()}
@@ -1331,6 +1342,13 @@ void main() {
     #else
   if (cover < dfCut) discard;
     #endif
+  #endif
+  #ifdef DF_COVER_WORLD
+  { // M079 (WR001 R1): the old card trees' crowns open round the heroes and the enemies in the fight as the grown trees'
+    // do; the rim drops out in tufts (a threshold per 0.4 m cell of the world), not as a per-pixel dither (M032's lesson)
+    float o = coverAround();
+    if (o > 0.001) { vec3 q = floor(vPos * 2.5); if (o >= fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 0.97 + 0.02) discard; }
+  }
   #endif
   vec3 painted = c.rgb * vTint; vec3 albedo = painted; float alpha = c.a;
   #ifdef DF_DECAL
@@ -1560,11 +1578,16 @@ void main() {
   const made = [];
   const defines = extra => Object.assign({ DF_PCF: N.quality.pcf, DF_LAMPS: N.quality.lamps }, extra);
 
+  // M079 (WR001 R1): the leaf materials of the old card trees' crowns (not their floor cards, shrubs or flowers)
+  const WORLD_CROWNS = /^(gardenCanopy(Oak|Cypress|Forest(Oak|Yew|Spruce|Copper)|North(Oak|Pine|SpruceBough|Yew))|ridgePlainsR14Crown_Oak)/;
   // The material for one of the world's M015 materials (m is a material record from 20-world-pack.js).
   function world(m) {
     const T = N.THREE, info = m.info || (m.info = classify(m.name));
     const extra = {}; if (info.land) extra.DF_LAND = 1; if (info.rock) extra.DF_ROCK = 1; if (info.cutout) extra.DF_CUTOUT = 1;
-    const u = Object.assign({}, uniforms(), info.land ? landUniforms() : null, {
+    // M079 (WR001 R1): an old card tree's crown (M015 and its packs) opens round the heroes and the enemies in the fight
+    const crownW = info.cutout && N.flag('crownopen') !== '0' && WORLD_CROWNS.test(m.name);
+    if (crownW) extra.DF_COVER_WORLD = 1;
+    const u = Object.assign({}, uniforms(), info.land ? landUniforms() : null, crownW ? { dfCover: { value: new T.Vector4(3.0, 1.3, 0, 0) } } : null, {
       map: { value: worldTex(m.name) }, dfCut: { value: info.cut }, dfKind: { value: new T.Vector4(info.emissive ? 1 : 0, info.window ? 1 : 0, 0, 0) } });
     const mat = new T.ShaderMaterial({ name: 'DFWorld:' + m.name, uniforms: u, vertexShader: VERT, fragmentShader: frag(), defines: defines(extra),
       side: T.DoubleSide, transparent: info.cutout, depthWrite: true, depthTest: true });
@@ -1936,7 +1959,38 @@ void main() {
   const N = DF_NEXT;
   const MAX_SPRITES = 160, MAX_BLOBS = 1400;
   let sprite = null, contact = null, worldBlobs = null;
-  const stats = { sprites: 0, spriteCalls: 0, heroes: 0, rims: 0, blobs: 0 };
+  const stats = { sprites: 0, spriteCalls: 0, heroes: 0, rims: 0, blobs: 0, foeOutlines: 0 };
+  // M079 (WR001 R1): enemy outlines — on by default, Menu → Camera → Enemy outlines (remembered); ?foeoutline=0 for one visit
+  const FOE_KEY = 'darkfall-foe-outline-v1';
+  let foeOutline = true;
+  try { if (localStorage.getItem(FOE_KEY) === 'off') foeOutline = false; } catch (e) { /* storage refused */ }
+  const foeOutlineOn = () => foeOutline && N.flag('foeoutline') !== '0';
+  const bossOf = e => !!(e.def && e.def.boss);
+  // how much of the view is the Wildwood (the zone look's weights of its entry and its deep wood)
+  function forestShare(look) {
+    const W = look && look.weights, O = N.look && N.look.ORDER; if (!W || !O) return 0;
+    let f = 0; for (let i = 0; i < O.length; i++) if (O[i] === 'wildEntry' || O[i] === 'wildDeep') f += W[i] || 0;
+    return Math.min(1, f);
+  }
+  // M079 (WR001 R1): in the Wildwood an enemy is pale or dark by design, never the forest floor's middle — the dark
+  // ones (bear, wolf, raven) a step darker (their rim draws their edge), the pale ones (the skeletons) a step lighter;
+  // blended in by the wood's share of the view. ?foetone=0 turns it off (QA).
+  const TONE = { forestBear: 0.80, bear: 0.80, stoneBear: 0.84, wolf: 0.88, alpha: 0.88, raven: 0.86, skeleton: 1.12, skeletonAlt: 1.12, boneguard: 1.08 };
+  // At night the floor itself is dark, so a dark enemy is not pushed darker (measured: the bear lost its edge at night).
+  function foeTone(s, fw, night) {
+    if (s.kind !== 'enemy' || !s.entity || fw <= 0 || N.flag('foetone') === '0' || N.flag('foelight') === '0') return 1;
+    const t = TONE[s.entity.kind]; if (!t) return 1;
+    return 1 + (t - 1) * fw * (t < 1 ? 1 - night : 1);
+  }
+  function mountFoeOutline() {
+    const row = document.getElementById('resetCam') && document.getElementById('resetCam').parentElement;
+    if (!row || document.getElementById('dfFoeOutline')) return;
+    const b = document.createElement('button'); b.id = 'dfFoeOutline';
+    const label = () => { b.textContent = 'Enemy outlines: ' + (foeOutline ? 'on' : 'off'); b.classList.toggle('active', foeOutline); };
+    b.onclick = () => { foeOutline = !foeOutline; try { localStorage.setItem(FOE_KEY, foeOutline ? 'on' : 'off'); } catch (e) { /* storage refused */ } label(); if (typeof toast === 'function') toast(b.textContent); };
+    row.appendChild(b); label();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountFoeOutline); else setTimeout(mountFoeOutline, 0);
 
   const SPRITE_VERT = `
 attribute vec4 dfSprite;      // tint, opacity, rim strength
@@ -1963,7 +2017,7 @@ void main() {
   }
   // M041 (step 2.0b), until the lit sprites of step 4.1: at night a sprite takes the cool moonlight and the warm light of
   // the lamps near it (vSprite.w, from the lamps the world uses this frame) — never applied by day
-  if (dfSpriteNight.a > 0.0) col *= mix(vec3(1.0), dfSpriteNight.rgb + vec3(1.0, 0.70, 0.40) * (vSprite.w - (vSprite.w > 1.5 ? 2.0 : 0.0)), dfSpriteNight.a);   // w: lamp light (+ 2 for a hero, M042)
+  if (dfSpriteNight.a > 0.0) col *= mix(vec3(1.0), dfSpriteNight.rgb + vec3(1.0, 0.70, 0.40) * (vSprite.w - (vSprite.w > 3.5 ? 4.0 : vSprite.w > 1.5 ? 2.0 : 0.0)), dfSpriteNight.a);   // w: lamp light (+ 2 for a hero, M042; + 4 for an enemy in the fight, M079)
   gl_FragColor = vec4(col, c.a * vSprite.y);
 }`;
   // M042 — THE PARTY OUTLINE. Mark (M039 decision, Dec 8): houses, walls and the castle stay solid (M039), and a hero
@@ -1982,7 +2036,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(position + to * dfXray.w, 1.0);
 }`;
   const XRAY_FRAG = `
-uniform sampler2D map; uniform vec3 dfXrayColor; uniform vec2 dfXrayTexel;
+uniform sampler2D map; uniform vec3 dfXrayColor; uniform vec3 dfXrayFoe; uniform vec2 dfXrayTexel;
 varying vec2 vUv; varying vec4 vSprite; varying vec4 vRect;
 float alphaAt(vec2 uv) {
   vec2 lo = min(vRect.xy, vRect.zw), hi = max(vRect.xy, vRect.zw);
@@ -1990,7 +2044,7 @@ float alphaAt(vec2 uv) {
   return texture2D(map, uv).a;
 }
 void main() {
-  if (vSprite.w < 1.5) discard;                                   // heroes only
+  if (vSprite.w < 1.5) discard;                                   // heroes (w + 2) and, since M079, enemies in the fight (w + 4)
   float up = (vUv.y - min(vRect.y, vRect.w)) / max(1e-5, abs(vRect.w - vRect.y));   // 0 at the top of the frame, 1 at the feet
   if (up > 0.80) discard;                                         // not the legs below the knee
   float a = texture2D(map, vUv).a;
@@ -1999,7 +2053,9 @@ void main() {
   float inner = min(min(alphaAt(vUv + vec2(t.x, 0.0)), alphaAt(vUv - vec2(t.x, 0.0))), min(alphaAt(vUv + vec2(0.0, t.y)), alphaAt(vUv - vec2(0.0, t.y))));
   float edge = 1.0 - smoothstep(0.25, 0.85, inner);              // the outline: where a neighbour is empty
   float fade = smoothstep(0.80, 0.68, up);                        // soft toward the knees
-  gl_FragColor = vec4(dfXrayColor, (0.28 + 0.57 * edge) * fade * vSprite.y);
+  // M079 (WR001 R1): an enemy in the fight shows through what hides it in a muted red — a thin fill, the edge carrying it
+  bool foe = vSprite.w > 3.5;
+  gl_FragColor = vec4(foe ? dfXrayFoe : dfXrayColor, (foe ? 0.14 + 0.72 * edge : 0.28 + 0.57 * edge) * fade * vSprite.y);
 }`;
   const CONTACT_VERT = `
 attribute float dfAlpha; varying vec2 vUv; varying float vAlpha;
@@ -2031,7 +2087,7 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
     const xmesh = new T.Mesh(sg, []);
     xmesh.frustumCulled = false; xmesh.matrixAutoUpdate = false; xmesh.renderOrder = 6001;
     sprite.xray = { mesh: xmesh, materials: new Map(), eye: { value: new T.Vector4() }, back: { value: new T.Vector4() },
-      color: { value: new T.Vector3(1.0, 0.88, 0.62) } };
+      color: { value: new T.Vector3(1.0, 0.88, 0.62) }, foe: { value: new T.Vector3(0.94, 0.36, 0.25) } };
     N.scene.add(xmesh);
     // contact shade: M015's blob (dark centre, soft edge)
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -2069,7 +2125,7 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
     if (!m) {
       const T = N.THREE, X = sprite.xray;
       m = new T.ShaderMaterial({ name: 'DFSpriteOutline', vertexShader: XRAY_VERT, fragmentShader: XRAY_FRAG,
-        uniforms: { map: { value: tex || N.material.plain(img, false) }, dfXray: X.eye, dfXrayBack: X.back, dfXrayColor: X.color,
+        uniforms: { map: { value: tex || N.material.plain(img, false) }, dfXray: X.eye, dfXrayBack: X.back, dfXrayColor: X.color, dfXrayFoe: X.foe,
           dfXrayTexel: { value: new T.Vector2(1 / (img.naturalWidth || 1), 1 / (img.naturalHeight || 1)) } },
         transparent: true, depthWrite: false, depthTest: true, depthFunc: T.GreaterDepth, side: T.DoubleSide });
       sprite.xray.materials.set(img, m);
@@ -2106,7 +2162,8 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
     X.eye.value.set(persp ? DF_VIEW.eye[0] : 0, persp ? DF_VIEW.eye[1] : 0, persp ? DF_VIEW.eye[2] : 0, 1.6 / Math.min(1, lowTilt));
     X.back.value.set(camera.back[0], camera.back[1], camera.back[2], persp ? 1 : 0);
     let n = 0, last = null, groupStart = 0, heroes = 0;
-    stats.heroes = stats.rims = 0;
+    stats.heroes = stats.rims = stats.foeOutlines = 0;
+    const lead = typeof player === 'function' ? player() : null, forestW = forestShare(look);
     // M057 (step 4.1): a hero whose kit has lit sheets is drawn from them (src/next/62-sprites-lit.js): `e` is one lit
     // entry — its albedo atlas, frame rectangle, material, opacity and height — or null for the baked sheet of M017.
     const BD = g.attributes.dfBody.array, LIT = N.heroLit ? N.heroLit.begin(look, below) : null, upright = Math.abs(Up[1]) > 0.02;
@@ -2116,8 +2173,8 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
       const [sx, sy, w, h, ox, oy] = e ? e.rect : s.rect, k = e && e.scale ? e.scale : s.scale, bx = s.x, by = s.y || 0, bz = s.z, iw = img.naturalWidth, ih = img.naturalHeight;
       let u0 = sx / iw, u1 = (sx + w) / iw; const v0 = sy / ih, v1 = (sy + h) / ih;
       if (s.flip && !e) { const t = u0; u0 = u1; u1 = t; }              // M070: a lit enemy has eight directions (only the old two-way art flips)
-      const hero = s.kind === 'hero', tint = hero ? 1 : (s.tint || 1), opacity = (s.opacity ?? 1) * (e ? e.opacity : 1);
-      const rim = !hero && N.options.rim ? 0.48 : 0;
+      const hero = s.kind === 'hero', tint = hero ? 1 : (s.tint || 1) * foeTone(s, forestW, night), opacity = (s.opacity ?? 1) * (e ? e.opacity : 1);
+      const rim = !hero && N.options.rim ? 0.48 + (s.kind === 'enemy' && N.flag('foelight') !== '0' ? 0.22 * forestW : 0) : 0;   // M079: a stronger rim on enemies in the Wildwood (WR001 R1)
       // rim width: about 4.5 cm of the sprite, expressed in atlas texels
       // M070: a lit enemy's rim is a little wider (dark fur, seen small) and comes mostly from above (moon- and sky-light on
       // the back, the head and the tail; not a pale streak down every leg)
@@ -2132,8 +2189,12 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
       const vm = lay ? v0 + (-oy / h) * (v1 - v0) : v1;
       const quads = lay ? [[[ox, oy, u0, v0], [ox + w, oy, u1, v0], [ox + w, 0, u1, vm], [ox, 0, u0, vm]], [[ox, 0, u0, vm], [ox + w, 0, u1, vm], [ox + w, oy + h, u1, v1], [ox, oy + h, u0, v1]]]
         : [[[ox, oy, u0, v0], [ox + w, oy, u1, v0], [ox + w, oy + h, u1, v1], [ox, oy + h, u0, v1]]];
-      const lamp = (night > 0 && !e ? lampsAt(bx, by + 0.9, bz) : 0) + (counts && N.options.outline !== false ? 2 : 0);   // M042: + 2 = a hero (its outline shows)
-      if (counts) { heroes++; xmats[xmats.length - 1].uniforms.dfXrayTexel.value.set(0.08 / k / iw, 0.08 / k / ih); }
+      // M079 (WR001 R1): an enemy in the fight (alive, and set on the party or within 18 m of the leader) shows through what
+      // hides it, as the heroes do since M042 — Menu → Camera → Enemy outlines
+      const foe = !hero && s.kind === 'enemy' && foeOutlineOn() && s.entity && s.entity.hp > 0 && (s.entity.aggro || bossOf(s.entity) || (lead && Math.hypot(s.entity.x - lead.x, s.entity.z - lead.z) < 18));
+      const lamp = (night > 0 && !e ? lampsAt(bx, by + 0.9, bz) : 0) + (counts && N.options.outline !== false ? 2 : 0) + (foe ? 4 : 0);   // M042: + 2 = a hero (its outline shows); M079: + 4 = an enemy in the fight
+      if (counts || foe) { if (counts) heroes++; xmats[xmats.length - 1].uniforms.dfXrayTexel.value.set(0.08 / k / iw, 0.08 / k / ih); }
+      if (foe) stats.foeOutlines++;
       const ys = e ? e.sy : 1, inv = e ? e.inv : 1;                 // lit: drawn at the height a real figure has at this tilt; inv: sprite height -> the figure's own
       quads.forEach((corner, qi) => {
         const ground = qi === 1, gk = ground ? 1 / (hz * hz) : 0;   // on the ground: y below the feet line -> y / sin^2 toward the camera
@@ -2285,6 +2346,12 @@ DF_NEXT.heroLitData = {"caster":{"kit":"Caster v8","finishes":["crisp","soft"],"
   // pixels, which the sheet builder grows by two pixels so they survive the half-size, lossy ne atlas). Under a tree (the
   // Wildwood) a wolf in the crown's shadow went near-black against the dark crown: of a cast shadow it takes 0.65 (M057:
   // 0.80) and keeps half its rim there (rimShade).
+  // M079 (WR001 R1): "gameplay light" for enemies in the Wildwood, blended in by the zone look's share of the wood — a
+  // stronger cool rim that stays on in a crown's shade, the eyes catching the light in deep shade by day too (a little),
+  // measured with tools/qa/enemy_cover.py (WR001: enemies in view stood only ~7 L* off
+  // what is behind them there, and the lit wolf went black under trees).
+  const ENEMY_FOREST = { rim: 0.60, rimDark: 0.62, rimShade: 0.85, eyeDay: 0.35 };
+  const forestShare = look => { const W = look && look.weights, O = N.look && N.look.ORDER; if (!W || !O) return 0; let f = 0; for (let i = 0; i < O.length; i++) if (O[i] === 'wildEntry' || O[i] === 'wildDeep') f += W[i] || 0; return Math.min(1, f); };
   const KINDS = { hero: TUNE, enemy: Object.assign({}, TUNE, { avgFloor: 0.60, avgFloorIn: 0.72, avgFloorNight: 0.45, floor: 0.32, castShare: 0.65, toward: 0.20, rim: 0.38, rimDark: 0.44, rimShade: 0.5, rimFrom: 0.07, rimTo: 0.13, coolRim: true, eyeShine: 0.9, eyeFrom: 0.30, gain: 0.88, tint: 0.65, tintDark: 0.55 }) };
   // M079 (WR001: "pale or dark by design, never the floor's middle"): a PALE enemy — the Hollow Skeleton. The enemies' rim
   // and eyes, a floor and gain near the heroes' and less of a cast shadow, so its bone stands ~5-10 L* above the ground
@@ -2578,8 +2645,11 @@ void main() {
     stats.dark = +dark.toFixed(3); stats.night = +night.toFixed(3); stats.shadow = +(look.shadow || 0).toFixed(3);   // M070: for QA (enemy_views)
     const mixd = (a, b) => a + (b - a) * dark, mix3 = (d, i, n) => { const a = d + (i - d) * nosun; return a + (n - a) * night; };
     let heroLevel = 1, heroLift = 1, heroKey = 1;
+    const fw = N.flag('foelight') === '0' ? 0 : forestShare(look);
     for (const kind in KINDS) {
-      const K = KINDS[kind], U = byKind[kind];
+      let K = KINDS[kind]; const U = byKind[kind];   // M081: the Wildwood's light below goes to every enemy kind (M080's enemyPale too)
+      if (kind !== 'hero' && fw > 0) { const F = ENEMY_FOREST, m = (a, b) => a + (b - a) * fw; K = Object.assign({}, K, { rim: m(K.rim, F.rim), rimDark: m(K.rimDark ?? K.rim, F.rimDark), rimShade: m(K.rimShade || 0, F.rimShade) }); }
+      const eyeK = kind !== 'hero' ? Math.max(dark, ENEMY_FOREST.eyeDay * fw) : dark;
       // the key light's direction: the sun's (or moon's), pulled toward the viewer
       const tw = K.toward, hs = [sd[0] * (1 - tw) + B[0] / bh * 0.8 * tw, sd[1] * (1 - tw) + 0.6 * tw, sd[2] * (1 - tw) + B[2] / bh * 0.8 * tw], hl = Math.hypot(hs[0], hs[1], hs[2]) || 1;
       U.dfHeroSun.value.set(hs[0] / hl, hs[1] / hl, hs[2] / hl);
@@ -2596,7 +2666,7 @@ void main() {
       U.dfHeroE.value.set(K.specEdge[0], K.specEdge[1], K.spec * (1 - nosun) * (1 - 0.35 * night), K.specLamp);   // no sun (the keep): only lamps glint
       U.dfHeroRef.value.fromArray(K.ref);
       // rim: heroes — the key light's own colour (warm by day, cool under the moon); enemies — the zone's cool rim
-      U.dfHeroF.value.set(K.rimFrom, K.rimTo, (K.eyeShine || 0) * dark, K.eyeFrom || 0.30);
+      U.dfHeroF.value.set(K.rimFrom, K.rimTo, (K.eyeShine || 0) * eyeK, K.eyeFrom || 0.30);
       if (K.coolRim) U.dfHeroRim.value.set(look.rim[0], look.rim[1], look.rim[2]);
       else { const kr = look.key.map((v, i) => v * level / K.ref[i]), km = Math.max(kr[0], kr[1], kr[2], 0.001); U.dfHeroRim.value.set(kr[0] / km * 0.5 + 0.12, kr[1] / km * 0.5 + 0.12, kr[2] / km * 0.5 + 0.12); }
       if (kind === 'hero') { heroLevel = level; heroLift = lift; heroKey = keyRel; }
@@ -4147,6 +4217,30 @@ const DF_ASSETS = (() => {
     }
   }
 
+  // --- M079 (WR001 R1): the enemies in the fight a crown may not hide -----------------------------------
+  // In the fight = alive and either set on the party (aggro) or within 18 m of the leader (as the enemy outline in
+  // 60-sprites-contact.js). Each enemy's own amount eases in and out over ~0.3 s, so an opening never pops; the eight
+  // nearest the leader get the shader's slots. `?foeopen=0` turns this off (QA).
+  const FOE_SLOTS = 8, FOE_REACH = 18, foeAmt = new Map();
+  function inFight(e, p) { return e.hp > 0 && (e.aggro || Math.hypot(e.x - p.x, e.z - p.z) < FOE_REACH); }
+  function foeOpeners(dt, below) {
+    if (N.flag('foeopen') === '0' || below || camera.plan || typeof enemy === 'undefined' || typeof player !== 'function') { foeAmt.clear(); return []; }
+    const p = player(), k = 1 - Math.exp(-dt * 7), seen = new Set(), out = [];
+    for (const e of enemy) {
+      seen.add(e);
+      const t = inFight(e, p) ? 1 : 0; let a = foeAmt.get(e) || 0;
+      a += (t - a) * k; if (Math.abs(t - a) < 0.01) a = t;
+      if (a > 0) foeAmt.set(e, a); else foeAmt.delete(e);
+      if (a > 0.01) out.push({ e, a, d: Math.hypot(e.x - p.x, e.z - p.z) });
+    }
+    for (const e of foeAmt.keys()) if (!seen.has(e)) foeAmt.delete(e);
+    out.sort((u, v) => u.d - v.d);
+    return out.slice(0, FOE_SLOTS).map(({ e, a }) => {
+      const h = e.def || {}, fly = h.flight ? 1.6 : 0;
+      return { x: e.x, y: groundY(e.x, e.z) + fly + Math.min(1.0, (h.height || 1) * 0.6), z: e.z, w: a };
+    });
+  }
+
   // --- once per frame -----------------------------------------------------------------------------
   let last = 0;
   // scene: 0 outdoors / 1 keep. below: the party is in the crypt (nothing outdoors is drawn).
@@ -4167,11 +4261,17 @@ const DF_ASSETS = (() => {
     const B = camera.back, U = N.material.uniforms();
     for (let i = 0; i < 3; i++) { const a = heroes[i], h = U['dfHero' + i].value; if (a) h.set(a.x, (a.y || 0) + 1.0, a.z, 1); else h.set(0, 0, 0, 0); }
     U.dfOpen.value.set(camera.plan ? 1 : 0, 0, 0, 0);
+    // M079 (WR001 R1): crowns open round the enemies in the fight too — up to eight, nearest the leader first
+    const foes = foeOpeners(dt, below);
+    for (let i = 0; i < FOE_SLOTS; i++) { const f = foes[i], h = U['dfFoe' + i].value; if (f) h.set(f.x, f.y, f.z, f.w); else h.set(0, 0, 0, 0); }
     // M038: the perspective camera of the low tilt: each cell takes the level of detail its distance from the eye gives
     // (the zoom a cell at that distance is seen at), and far cells leave their fine ground detail out (as zoom > 24
     // does); a hero's line of sight runs to the eye, not along the view's middle.
     const persp = DF_VIEW.g > 0, eyeD = DF_VIEW.dist, perfLod = N.qualityName === 'performance' ? 1 : 0;
-    const sight = heroes.map(a => { if (!persp) return B; const E = DF_VIEW.eye, x = E[0] - a.x, y = E[1] - (a.y || 0) - 1.0, z = E[2] - a.z, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
+    // who a crown may not hide: the heroes (chest at 1 m, a full opening) and (M079) the enemies in the fight (their own
+    // chest height, a smaller opening, eased in and out)
+    const openers = heroes.map(a => ({ x: a.x, y: (a.y || 0) + 1.0, z: a.z, w: 1, k: 1 })).concat(foes.map(f => ({ x: f.x, y: f.y, z: f.z, w: f.w, k: 0.85 })));
+    for (const o of openers) { if (!persp) { o.L = B; continue; } const E = DF_VIEW.eye, x = E[0] - o.x, y = E[1] - o.y, z = E[2] - o.z, l = Math.hypot(x, y, z) || 1; o.L = [x / l, y / l, z / l]; }
     for (const cell of A.cells.values()) {
       const show = cell.scene === scene && !below && inViewBox(cell, 1.5);
       cell.visible = show;
@@ -4200,11 +4300,11 @@ const DF_ASSETS = (() => {
             let cover = camera.plan ? 1 : 0;
             const q_ = b.list[i], follow = (q_.followParts && q_.followParts[part.P.def.key]) || q_.follow;   // (M059: P.def.key — P.key was never set, so no wall with followParts had opened since the parts were regrouped: the two gate houses' walls stayed up round the party)
             if (follow) cover = Math.max(cover, hidden && hidden.has(follow) ? 1 : 0);
-            else if (!cover && b.def.type === 'tree') for (const s of part.spheres[i]) for (let hi = 0; hi < heroes.length; hi++) {   // M039: crowns only
-              const a = heroes[hi], L = sight[hi], dx = a.x - s[0], dy = (a.y || 0) + 1.0 - s[1], dz = a.z - s[2], along = dx * L[0] + dy * L[1] + dz * L[2];
-              if (along > s[3] + 0.4) continue;                        // the hero stands in front of it
+            else if (!cover && b.def.type === 'tree') for (const s of part.spheres[i]) for (let hi = 0; hi < openers.length; hi++) {   // M039: crowns only
+              const a = openers[hi], L = a.L, hl = hole * a.k, dx = a.x - s[0], dy = a.y - s[1], dz = a.z - s[2], along = dx * L[0] + dy * L[1] + dz * L[2];
+              if (along > s[3] + 0.4) continue;                        // the hero (or enemy) stands in front of it
               const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along));
-              const k = 1 - Math.min(1, Math.max(0, (off - s[3] - hole * 0.35) / (hole * 0.65 + 0.5)));
+              const k = (1 - Math.min(1, Math.max(0, (off - s[3] - hl * 0.35) / (hl * 0.65 + 0.5)))) * a.w;
               if (k > cover) cover = k;
             }
             const target = 1 - (1 - part.P.fadeTo) * cover * cover * (3 - 2 * cover);
