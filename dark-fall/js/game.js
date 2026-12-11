@@ -24784,14 +24784,16 @@ function drawOverlay(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
 }
 // Small adaptive HUD. The game remains fully controllable with the old bindings.
 const HUD_PREFS={combat:'adaptive',joystick:'auto',labels:'nearby',gait:'natural',speed:'fast',graphics:'auto'};
-const HUD_UI={menu:false,peek:false,lastCombat:false};
+const HUD_UI={menu:false,peek:false,lastCombat:false,fightUntil:-1};
 try{let stored=JSON.parse(window.localStorage?.getItem('darkfall-hud-prefs-v1'+(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET))||'{}');for(let [k,v]of Object.entries(stored))if(({combat:['adaptive','always'],joystick:['auto','on','off'],labels:['nearby','all','minimal'],gait:['relaxed','natural','brisk'],speed:['normal','fast'],graphics:['auto','performance','high']}[k]||[]).includes(v))HUD_PREFS[k]=v}catch(_){}
-function hudSnapshot(){let fighting=mode!=='haven'||enemy.some(e=>alive(e)&&dist(e,player())<18);return {menu:HUD_UI.menu,combat:fighting||HUD_PREFS.combat==='always'||HUD_UI.peek,fighting,toggle:!fighting&&HUD_PREFS.combat==='adaptive',route:!!destination,plan:camera.plan,labels:HUD_PREFS.labels,joystick:HUD_PREFS.joystick,gait:HUD_PREFS.gait,speed:HUD_PREFS.speed}}
+// M075: a fight lasts until 4 s after the last enemy has left 18 m (roaming enemies came and went at the edge, M072)
+function hudFighting(){let near=enemy.some(e=>alive(e)&&dist(e,player())<18);if(near||!(HUD_UI.fightUntil-now<=4))HUD_UI.fightUntil=near?now+4:-1;return mode!=='haven'||near||now<HUD_UI.fightUntil}
+function hudSnapshot(){let fighting=hudFighting();return {menu:HUD_UI.menu,combat:fighting||HUD_PREFS.combat==='always'||HUD_UI.peek,fighting,toggle:!fighting&&HUD_PREFS.combat==='adaptive',route:!!destination,plan:camera.plan,labels:HUD_PREFS.labels,joystick:HUD_PREFS.joystick,gait:HUD_PREFS.gait,speed:HUD_PREFS.speed}}
 function setMenu(open){
  HUD_UI.menu=!!open;$('quickMenu').classList.toggle('open',HUD_UI.menu);$('menuToggle').classList.toggle('active',HUD_UI.menu);$('menuToggle').setAttribute?.('aria-expanded',String(HUD_UI.menu))
 }
 function refreshHudUI(){
- let fighting=mode!=='haven'||enemy.some(e=>alive(e)&&dist(e,player())<18);if(fighting!==HUD_UI.lastCombat){HUD_UI.peek=false;HUD_UI.lastCombat=fighting}
+ HUD_UI.lastCombat=hudFighting();// M075: no longer folds a pad the player opened (Mark: it closed by itself after 4-5 s)
  let q=hudSnapshot();
  $('actions').classList.toggle('expanded',q.combat);$('combatToggle').style.display=q.toggle?'':'none';
  $('combatToggle').textContent=HUD_UI.peek?'Hide combat':'Combat';$('combatToggle').setAttribute?.('aria-expanded',String(q.combat));$('cancelRoute').classList.toggle('route-active',q.route);
