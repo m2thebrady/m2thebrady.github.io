@@ -3163,6 +3163,7 @@ void main() {
     rain:     { zenith: [0.36, 0.39, 0.41], horizon: [0.50, 0.53, 0.54], lit: [0.48, 0.50, 0.51], shade: [0.31, 0.33, 0.35], glow: [0.80, 0.82, 0.82], cover: 1.00, sun: 0.00 },
     dusk:     { zenith: [0.28, 0.31, 0.43], horizon: [0.82, 0.60, 0.42], lit: [0.94, 0.69, 0.48], shade: [0.40, 0.34, 0.40], glow: [1.00, 0.64, 0.34], cover: 0.42, sun: 0.55 },
     // M041 (step 2.0b): night — a deep blue sky, a paler band at the horizon, thin moonlit clouds; the glow is the moon's halo
+    dawn:     { zenith: [0.36, 0.42, 0.58], horizon: [0.92, 0.70, 0.62], lit: [0.98, 0.80, 0.70], shade: [0.46, 0.42, 0.50], glow: [1.00, 0.74, 0.56], cover: 0.40, sun: 0.50 },   // M075: the cycle's morning
     night:    { zenith: [0.035, 0.050, 0.095], horizon: [0.13, 0.16, 0.23], lit: [0.30, 0.33, 0.40], shade: [0.07, 0.08, 0.12], glow: [0.62, 0.68, 0.82], cover: 0.30, sun: 0.30 },
   };
   const KEYS = ['zenith', 'horizon', 'lit', 'shade', 'glow'];
@@ -3236,7 +3237,13 @@ void main() {
 
   // The colours of the current weather, eased toward the preset as the game's own sky is (rate 2.65 / s).
   function ease(dt) {
-    const want = PAINT[SKY.id] || PAINT.highland;
+    // M075: with the day and night cycle the paint is a blend of the presets the hour falls between
+    let want = PAINT[SKY.id] || PAINT.highland;
+    const mix = typeof DF_DAYNIGHT !== 'undefined' && DF_DAYNIGHT.on ? DF_DAYNIGHT.weights() : null;
+    if (mix && !(mix.length === 1 && mix[0][0] === SKY.id)) {
+      want = { cover: 0, sun: 0 }; for (const k of KEYS) want[k] = [0, 0, 0];
+      for (const [id, w] of mix) { const P = PAINT[id] || PAINT.highland; for (const k of KEYS) for (let i = 0; i < 3; i++) want[k][i] += P[k][i] * w; want.cover += P.cover * w; want.sun += P.sun * w; }
+    }
     if (now.id === null || dt === null) { for (const k of KEYS) now[k] = want[k].slice(); now.cover = want.cover; now.sun = want.sun; now.id = SKY.id; return; }
     const f = 1 - Math.exp(-Math.max(0, dt) * (typeof skyEaseRate === 'function' ? skyEaseRate() : 2.65));   // M041: slow into and out of night
     for (const k of KEYS) for (let i = 0; i < 3; i++) now[k][i] += (want[k][i] - now[k][i]) * f;
@@ -5581,7 +5588,7 @@ const DF_ASSETS = (() => {
       clear = new T.Color();
       setQuality(wantedQuality);
       N.msaa = !!ctx.getContextAttributes().antialias;
-      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup(); N.lookPost.setup(); N.fireflies.setup();   // M065: the diorama look; M072: fireflies
+      N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup(); N.lookPost.setup(); N.fireflies.setup(); N.sunbeams.setup();   // M065: the diorama look; M072: fireflies
       N.assets.setup();                               // retire list first (the pack below asks it), then the models start decoding
       N.terrain.setup();                              // M019: painted ground for the zones' terrain sections (the pack asks it what it covers)
       N.world.build(DF_BUILD_TARGET === 'castle' ? 1 : 0);
@@ -5677,7 +5684,8 @@ const DF_ASSETS = (() => {
     N.atmosphere.update(sky);
     N.rain.update(sky, look, scene, below);           // M037: rain, splashes, and the wetness it brings
     N.fireflies.update(look, sky, scene, below, r);   // M072: fireflies and marsh lights at night
-    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide(), N.sky.hide(), N.fireflies.hide();
+    N.sunbeams.update(look, sky, scene, below, r);    // M075: sunbeams through the Wildwood by day
+    if (debug.spritesOnly) N.sprites.hideContact(), N.atmosphere.hide(), N.rain.hide(), N.sky.hide(), N.fireflies.hide(), N.sunbeams.hide();
     N.sprites.updateSprites(below, look);
     for (const fn of N.frameHooks) fn(N);
     const post = debug.spritesOnly ? null : N.lookPost.begin(r, width, height);   // M065: the diorama look draws the world into its target first
@@ -5715,7 +5723,7 @@ const DF_ASSETS = (() => {
       look: perf.look ? perf.look.name : null, weights: perf.look && perf.look.weights ? perf.look.weights.map(v => +v.toFixed(3)) : null,
       // M015-style counts (ranges and vertices drawn) are in DarkFall3D047.performance.render, unchanged in meaning.
       calls: perf.viewCalls, triangles: perf.viewTriangles, shadowCalls: N.shadow.state.on ? N.shadow.state.calls : 0,
-      cpuMs: +perf.cpuMs.toFixed(2), fireflies: { ...N.fireflies.state }, post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
+      cpuMs: +perf.cpuMs.toFixed(2), fireflies: { ...N.fireflies.state }, sunbeams: { ...N.sunbeams.state }, daynight: typeof DF_DAYNIGHT !== 'undefined' && DF_DAYNIGHT ? { on: DF_DAYNIGHT.on, hour: +DF_DAYNIGHT.hour.toFixed(2), sky: DF_DAYNIGHT.nowId() } : null, mood: N.lookPost.state.mood, post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
       programs: r.info.programs ? r.info.programs.length : 0, textures: r.info.memory.textures, geometries: r.info.memory.geometries,
       world: worlds.map(w => ({ scene: w.scene, vertices: w.count, megabytes: +(w.bytes / 1048576).toFixed(1), ranges: w.rangeCount,
         materials: w.mats.size, materialsLive: w.live.length, smoothedVertices: w.smoothed, packMs: w.packMs })),
@@ -5768,6 +5776,7 @@ const DF_ASSETS = (() => {
     uniform vec4 dfA;      // diorama on, brush on, night, tilt-shift strength
     uniform vec4 dfP;      // party: screen x, y (0..1), keep radius (uv of height), time
     uniform vec4 dfG;      // glow gain, wide (warm pool) gain, vignette, contrast
+    uniform vec4 dfMlo, dfMhi, dfMlift;   // M075: the zone's colour mood — shadow tint, light tint (w: saturation), a lift of the darks toward its air (w: strength)
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 kuwahara(vec2 uv){          // 4 quadrants × 4 taps: the quadrant that varies least gives its mean
@@ -5803,11 +5812,40 @@ const DF_ASSETS = (() => {
         vec3 warm = mix(vec3(1.06, 1.0, .91), vec3(1.14, 1.0, .82), dfA.z), cool = mix(vec3(.93, 1.0, 1.07), vec3(.84, .98, 1.16), dfA.z);
         c *= mix(vec3(1.), warm, smoothstep(.45, .95, l)) * mix(vec3(1.), cool, smoothstep(.5, .05, l));
         float L = dot(c, vec3(.299,.587,.114)); c = mix(vec3(L), c, 1.1);
+        // M075: the zone's mood — its own shadows and lights, its own amount of colour, its air in the darks
+        float lm = dot(c, vec3(.299,.587,.114));
+        c *= mix(vec3(1.), mix(dfMlo.rgb, dfMhi.rgb, smoothstep(.12, .78, lm)), dfMlift.w);
+        float Lm = dot(c, vec3(.299,.587,.114)); c = mix(vec3(Lm), c, mix(1., dfMhi.w, dfMlift.w));
+        c += dfMlift.rgb * (1. - smoothstep(.05, .55, lm)) * dfMlift.w;
         // vignette
         vec2 v = (vUv - .5) * vec2(aspect, 1.) / max(1., aspect) * 2.; c *= 1. - dfG.z * pow(max(0., length(v) - .55), 1.6);
       }
       gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`;
 
+  // M075: a colour mood per zone (the look's route, Mark Dec 10–11): Haven warm gold, the plains straw under a sky-blue
+  // shade, the Wildwood cool green with mist in its darks (deeper further in), the castle grounds cold grey and iron.
+  // lo = shadow tint, hi = light tint, sat = amount of colour, lift = the zone's air in the darks. Blended by the zone
+  // weights the world's own look uses; weaker at night (night has its own grade) and indoors.
+  const MOOD = {
+    haven:     { lo: [1.03, .98, .90], hi: [1.06, 1.01, .89], sat: 1.06, lift: [.030, .020, .004] },
+    plains:    { lo: [.94, .98, 1.05], hi: [1.05, 1.02, .91], sat: 1.05, lift: [.006, .014, .026] },
+    wildEntry: { lo: [.93, 1.01, .98], hi: [.98, 1.03, .95], sat: .97,  lift: [.016, .034, .028] },
+    wildDeep:  { lo: [.91, 1.00, .98], hi: [.96, 1.03, .97], sat: .94,  lift: [.022, .042, .038] },
+    castle:    { lo: [.92, .95, 1.03], hi: [.97, .98, 1.00], sat: .80,  lift: [.022, .024, .034] },
+  };
+  state.mood = '';
+  function moodOf(look) {
+    const W = look.weights, O = N.look && N.look.ORDER, m = { lo: [0, 0, 0], hi: [0, 0, 0], sat: 0, lift: [0, 0, 0] };
+    if (!W || !O) return null;
+    let best = 0;
+    for (let i = 0; i < O.length; i++) { const z = MOOD[O[i]], w = W[i] || 0; if (!z || !w) continue; if (w > (W[best] || 0)) best = i;
+      for (let j = 0; j < 3; j++) { m.lo[j] += z.lo[j] * w; m.hi[j] += z.hi[j] * w; m.lift[j] += z.lift[j] * w } m.sat += z.sat * w }
+    let sum = 0; for (let i = 0; i < O.length; i++) if (MOOD[O[i]]) sum += W[i] || 0;
+    if (sum < 1e-3) return null;
+    for (let j = 0; j < 3; j++) { m.lo[j] /= sum; m.hi[j] /= sum; m.lift[j] /= sum } m.sat /= sum;
+    state.mood = O[best];
+    return m;
+  }
   function mat(frag, uniforms) { return new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false }) }
   function target(w, h, o = {}) { const t = new T.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), Object.assign({ minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false }, o)); t.texture.generateMipmaps = false; return t }
   function setup() {
@@ -5819,7 +5857,7 @@ const DF_ASSETS = (() => {
     M.down = mat(DOWN, { tSrc: { value: null }, dfTexel: { value: new T.Vector2() } });
     M.blur = mat(BLUR, { tSrc: { value: null }, dfDir: { value: new T.Vector2() } });
     M.compose = mat(COMPOSE, { tScene: { value: null }, tGlow: { value: null }, tWide: { value: null }, tSoft: { value: null }, dfTexel: { value: new T.Vector2() }, dfRes: { value: new T.Vector2() },
-      dfA: { value: new T.Vector4() }, dfP: { value: new T.Vector4() }, dfG: { value: new T.Vector4() } });
+      dfA: { value: new T.Vector4() }, dfP: { value: new T.Vector4() }, dfG: { value: new T.Vector4() }, dfMlo: { value: new T.Vector4(1, 1, 1, 1) }, dfMhi: { value: new T.Vector4(1, 1, 1, 1) }, dfMlift: { value: new T.Vector4() } });
   }
   function size(w, h) {
     if (full && state.w === w && state.h === h && full.samples === (N.msaa ? 4 : 0)) return;
@@ -5861,6 +5899,9 @@ const DF_ASSETS = (() => {
     C.dfA.value.set(state.diorama ? 1 : 0, state.brush ? 1 : 0, night, tilt);
     C.dfP.value.set(px, state.partyY, .075, now);
     C.dfG.value.set(.55 + night * .1, night * 1.9, flags.indoor ? .2 : .32, 1.06 + night * .06);
+    const mood = flags.flat ? null : moodOf(look), mk = mood ? (flags.indoor ? .3 : 1) * (1 - .6 * night) : 0;
+    if (mood) { C.dfMlo.value.set(mood.lo[0], mood.lo[1], mood.lo[2], 1); C.dfMhi.value.set(mood.hi[0], mood.hi[1], mood.hi[2], mood.sat); C.dfMlift.value.set(mood.lift[0], mood.lift[1], mood.lift[2], mk) }
+    else C.dfMlift.value.set(0, 0, 0, 0);
     pass(r, M.compose, null);
     state.ms = state.ms * .9 + (performance.now() - t0) * .1;
   }
@@ -5880,91 +5921,312 @@ const DF_ASSETS = (() => {
 
   N.lookPost = { setup, begin, end, state, mount, set(o) { if ('diorama' in o) state.diorama = !!o.diorama; if ('brush' in o) state.brush = !!o.brush; save(); if (N.lookPost.label) N.lookPost.label() } };
 })();
-// Dark Fall 3D — fireflies and marsh lights (M072, "lighting the world").
+// Dark Fall 3D — fireflies and marsh lights (M072, "lighting the world"; M075: they live, blink and wander each on its own).
 //
-// At night, over the green and dark country outside the town: fireflies — small warm-yellow lights that drift and blink
-// out of step, about a metre or two above the ground, thickest in the Wildwood. Over still water and bog
-// (EP_FIREFLY_PLACES in src/world/16i-eastern-lights.js: Willow Fen, the mire round Mirewatch, the Broken Ring, the
-// beavers' pool) a few marsh lights — larger, pale blue-green, slow — and in a few places (the hidden dell, the Mossy
-// Saint's ford) a cloud of fireflies of their own. Two draw calls (points, additive, depth-tested so trees and walls hide
-// them); none by day, in rain, indoors, in the keep, the crypt or the map view. The glow look (92) makes them bloom.
-// Their drift and blinking run in the vertex shader; the CPU only moves a firefly to new ground when it falls out of the
-// box round the view.
+// At night, over the green and dark country outside the town: fireflies — small warm-yellow lights about a metre or two
+// above the ground, thickest in the Wildwood. Over still water and bog (EP_FIREFLY_PLACES in src/world/16i-eastern-lights.js:
+// Willow Fen, the mire round Mirewatch, the Broken Ring, the beavers' pool) a few marsh lights — larger, pale blue-green,
+// slow — and in a few places (the hidden dell, the Mossy Saint's ford) a cloud of fireflies of their own. Two draw calls
+// (points, additive, depth-tested so trees and walls hide them); none by day, in rain, indoors, in the keep, the crypt or
+// the map view. The glow look (92) makes them bloom.
+//
+// M075 (Mark: "too many pop up at once around me … they blink at the same time robotically … they don't seem to appear in
+// the distance, just around me"):
+//   * WHERE: a firefly is put down on the ground under a random point of the SCREEN (a ray from the camera to the land),
+//     so they fill the whole view — out to the horizon at the low camera, smaller with distance there — not a box
+//     round the party.
+//   * WHEN: each lives 20–60 s and is then put down somewhere else; a new one starts in the dark part of its rhythm, so it
+//     is first seen when it first flashes (as a real firefly is). One that drifts out of view is moved while out of view.
+//     At nightfall they come in staggered, never all at once.
+//   * BLINKING: three kinds, as in a real field: most flash — a quick rise and a slower fade, ~0.5 s — on their own
+//     period (2.2–6.7 s), the flash falling at a different moment in each cycle, now and then a double flash or a skipped
+//     one; between flashes almost dark. About one in five glows dimly and breathes slowly instead. A flashing one lifts
+//     a little as it flashes (the "J" of a rising firefly).
+//   * MOVING: each wanders a slow loop of its own (1.5–4 m, its own speed and way round) with two meanders on top at
+//     its own unrelated frequencies, and bobs; nothing shared, so no two move together.
 (() => {
   'use strict';
   const N = DF_NEXT;
-  const state = { flies: 0, wisps: 0, shown: 0, alpha: 0 };
-  let T, flies = null, wisps = null, homes = null, last = 0;
-  const BOX = 38;                     // m round the centre of the view
+  const state = { flies: 0, wisps: 0, shown: 0, alpha: 0, respawned: 0, far: 0 };
+  let T, flies = null, wisps = null, pool = null, t0 = 0, scan = 0, placesDone = false;
+  const PLACE_SLOTS = 60, WISP_SLOTS = 40, FAR = 210;
 
-  const VERT = `attribute vec4 seed; uniform float uTime, uPx, uSize, uAlpha, uDrift, uBlink; varying float vA;
+  // seed: x,y,z,w random 0..1;  life: birth time, span (s)
+  const VERT = `attribute vec4 seed; attribute vec2 life; uniform float uTime, uH, uSize, uAlpha, uMode; varying float vA;
+    float h1(float n){ return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
     void main(){
-      float w = seed.w * 6.2832;
-      vec3 p = position + vec3(sin(uTime * (.22 + seed.x * .3) + w) * uDrift, sin(uTime * (.5 + seed.y * .4) + w * 2.) * uDrift * .28, cos(uTime * (.18 + seed.z * .3) + w * 3.) * uDrift);
-      float b = sin(uTime * (.7 + seed.x * 1.1) * uBlink + w * 7.);
-      vA = uAlpha * mix(1., .08 + .92 * pow(max(0., b), 3.), step(.01, uBlink));
+      float t = uTime, age = t - life.x, left = life.x + life.y - t;
+      float fade = clamp(age / 2.5, 0., 1.) * clamp(left / 2.5, 0., 1.);
+      // a slow loop of its own and two meanders at its own frequencies
+      float ph = seed.w * 6.2832, dir = seed.z < .5 ? -1. : 1.;
+      float R = (1.5 + seed.x * 2.5) * (1. - uMode * .4), om = (.05 + seed.y * .09) * dir * (1. - uMode * .5);
+      vec3 p = position;
+      p.x += cos(t * om + ph) * R + sin(t * (.21 + seed.x * .37) + ph * 3.1) * .55 + sin(t * (.53 + seed.z * .61) + ph * 5.3) * .22;
+      p.z += sin(t * om + ph) * R + cos(t * (.17 + seed.y * .41) + ph * 2.3) * .55 + cos(t * (.61 + seed.w * .47) + ph * 4.7) * .22;
+      p.y += sin(t * (.29 + seed.z * .33) + ph * 1.7) * .28 + sin(t * (.83 + seed.x * .5) + ph) * .08;
+      // blinking
+      float glow;
+      if (uMode > .5 || seed.w < .2){                       // glowers (all the marsh lights): dim, slow breathing
+        float b = .5 + .5 * sin(t * (.35 + seed.y * .5) + ph * 9.);
+        glow = mix(.18, .55, b * b) * (uMode > .5 ? 1.6 : 1.);
+      } else {                                              // flashers
+        float P = 2.2 + seed.x * 4.5, tt = t + seed.z * P, k = floor(tt / P), u = tt - k * P;
+        float r1 = h1(k + seed.y * 917.), r2 = h1(k * 1.37 + seed.x * 311.), r3 = h1(k * .71 + seed.w * 523.);
+        float s = r1 * (P - 1.1), x = u - s;
+        float f = smoothstep(0., .1, x) * exp(-max(0., x - .1) * 6.5) * step(0., x);
+        if (r2 < .25){ float x2 = x - .38; f = max(f, smoothstep(0., .08, x2) * exp(-max(0., x2 - .08) * 7.) * step(0., x2) * .8); }
+        f *= step(.13, r3);                                 // now and then a cycle with no flash
+        p.y += f * .22;                                     // the rising "J"
+        glow = .05 + f * (1.2 + seed.y * .6);
+      }
+      vA = uAlpha * fade * glow;
       vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
-      gl_PointSize = max(2.0, uSize * uPx * (.8 + .4 * seed.y)); }`;
+      float ppm = projectionMatrix[1][1] * uH * .5 / gl_Position.w;            // pixels a metre here (orthographic: w = 1)
+      float sz = uSize * ppm * (.8 + .4 * seed.y);
+      if (sz < 2.2) vA *= sz / 2.2 * .6 + .4;                                   // far ones: a speck, a little dimmer
+      gl_PointSize = clamp(sz, 1.6, 64.);
+      if (vA < .003) gl_Position = vec4(2., 2., 2., 1.); }`;
   const FRAG = `uniform vec3 uColor; varying float vA;
     void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., 0., d); a = a * a * .55 + 1.6 * smoothstep(.3, 0., d);
       if (a * vA < .004) discard; gl_FragColor = vec4(uColor * a * vA, 1.); }`;
-  function make(n, color, size, drift, blink) {
+
+  function make(n, color, size, mode) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
     const s = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) s[i] = Math.random(); g.setAttribute('seed', new T.BufferAttribute(s, 4));
-    g.setDrawRange(0, 0);
+    const l = new Float32Array(n * 2); for (let i = 0; i < n; i++) { l[i * 2] = -1e6; l[i * 2 + 1] = 1 } g.setAttribute('life', new T.BufferAttribute(l, 2));
+    g.setDrawRange(0, n);
     const m = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true, blending: T.AdditiveBlending, toneMapped: false,
-      uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uSize: { value: size }, uAlpha: { value: 0 }, uDrift: { value: drift }, uBlink: { value: blink }, uColor: { value: new T.Color(...color) } } });
+      uniforms: { uTime: { value: 0 }, uH: { value: 1 }, uSize: { value: size }, uAlpha: { value: 0 }, uMode: { value: mode }, uColor: { value: new T.Color(...color) } } });
     const p = new T.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; p.visible = false; return p;
   }
   function setup() {
-    T = N.THREE;
-    const n = N.quality && N.quality.lamps >= 8 ? 170 : 110;
-    flies = make(n + 60, [1.0, .9, .45], .42, 1.25, 1); N.scene.add(flies);
-    wisps = make(40, [.6, 1.0, .95], 1.6, 2.0, .25); N.scene.add(wisps);
-    homes = { n, list: new Float32Array(n * 2).fill(1e9) };
+    T = N.THREE; t0 = performance.now();
+    const n = N.quality && N.quality.lamps >= 8 ? 340 : 230;
+    flies = make(n + PLACE_SLOTS, [1.0, .9, .45], .42, 0); N.scene.add(flies);
+    wisps = make(WISP_SLOTS, [.6, 1.0, .95], 1.6, 1); N.scene.add(wisps);
+    pool = { n, alive: false };
     state.flies = n;
   }
   // where fireflies live: outside the town and the castle, on open ground; thickest in the Wildwood
   function habitat(x, z) {
     if (x < 230 || x > 2196) return 0;
     if (typeof terrainWalkableIgnoringGate === 'function' && !terrainWalkableIgnoringGate(x, z)) return 0;
-    return x > 1150 ? 1 : .4;
+    return x > 1150 ? 1 : .35;
   }
-  function rehome(cx, cz, all) {
-    const pos = flies.geometry.attributes.position, a = pos.array, H = homes.list, rnd = Math.random;
-    let moved = 0;
-    for (let i = 0; i < homes.n; i++) {
-      if (!all && Math.abs(H[i * 2] - cx) < BOX && Math.abs(H[i * 2 + 1] - cz) < BOX) continue;
-      let ok = false;
-      for (let t = 0; t < 6 && !ok; t++) { const x = cx + (rnd() * 2 - 1) * BOX, z = cz + (rnd() * 2 - 1) * BOX; if (rnd() < habitat(x, z)) { H[i * 2] = x; H[i * 2 + 1] = z; a[i * 3] = x; a[i * 3 + 1] = groundY(x, z) + .5 + rnd() * 1.8; a[i * 3 + 2] = z; ok = true } }
-      if (!ok) { H[i * 2] = cx + 1e5; H[i * 2 + 1] = cz; a[i * 3] = 0; a[i * 3 + 1] = -500; a[i * 3 + 2] = 0 }     // nowhere to live here: out of sight
-      moved++;
+  // the ground under a point of the screen (ndc), or null
+  const A = { a: null, b: null };
+  function groundUnder(u, v) {
+    const a = A.a.set(u, v, -1).unproject(N.camera), b = A.b.set(u, v, 1).unproject(N.camera);
+    let gy = groundY(camera.x, camera.z), x = 0, z = 0;
+    for (let it = 0; it < 4; it++) {
+      const dy = b.y - a.y; if (Math.abs(dy) < 1e-6) return null;
+      const s = (gy - a.y) / dy; if (s < 0 || s > 1) return null;
+      x = a.x + (b.x - a.x) * s; z = a.z + (b.z - a.z) * s; gy = groundY(x, z);
     }
-    // the places of their own: a cloud of fireflies (dell, ford) and the marsh lights
-    let k = homes.n, w = 0; const wa = wisps.geometry.attributes.position.array, P = typeof EP_FIREFLY_PLACES !== 'undefined' ? EP_FIREFLY_PLACES : [];
+    return [x, gy, z];
+  }
+  // put firefly i somewhere new in view; it starts in the dark part of its rhythm (first seen when it flashes)
+  function spawn(i, t, initial) {
+    const pa = flies.geometry.attributes.position.array, la = flies.geometry.attributes.life.array, rnd = Math.random;
+    for (let tries = 0; tries < 8; tries++) {
+      const g = groundUnder(rnd() * 2.3 - 1.15, rnd() * 2.3 - 1.15); if (!g) continue;
+      if (Math.hypot(g[0] - camera.x, g[2] - camera.z) > FAR) continue;
+      if (rnd() >= habitat(g[0], g[2])) continue;
+      pa[i * 3] = g[0]; pa[i * 3 + 1] = g[1] + .45 + rnd() * 1.7; pa[i * 3 + 2] = g[2];
+      const span = 20 + rnd() * 40;
+      la[i * 2] = initial ? t - rnd() * span * .8 + rnd() * 6 : t + .2;   // at nightfall at every stage of their lives (some still to come)
+      la[i * 2 + 1] = span;
+      state.respawned++;
+      return true;
+    }
+    pa[i * 3 + 1] = -500; la[i * 2] = t + 1 + rnd() * 3; la[i * 2 + 1] = 0.01;      // nowhere to live here just now: try again soon
+    return false;
+  }
+  // the places of their own: fixed slots, placed once (no shuffling as the party moves)
+  function places() {
+    const P = typeof EP_FIREFLY_PLACES !== 'undefined' ? EP_FIREFLY_PLACES : [];
+    const pa = flies.geometry.attributes.position.array, la = flies.geometry.attributes.life.array, wa = wisps.geometry.attributes.position.array, wl = wisps.geometry.attributes.life.array;
+    let k = pool.n, w = 0;
     for (const q of P) {
-      if (Math.hypot(q.x - cx, q.z - cz) > BOX + q.r + 30) continue;
-      const r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(Math.round(q.x * 31 + q.z));
-      for (let j = 0; j < (q.flies || 0) && k < homes.n + 60; j++, k++) { const an = r() * 6.283, d = Math.sqrt(r()) * q.r, x = q.x + Math.cos(an) * d, z = q.z + Math.sin(an) * d; a[k * 3] = x; a[k * 3 + 1] = groundY(x, z) + .4 + r() * 1.6; a[k * 3 + 2] = z }
-      if (q.wisp) for (let j = 0; j < q.n && w < 40; j++, w++) { const an = r() * 6.283, d = Math.sqrt(r()) * q.r, x = q.x + Math.cos(an) * d, z = q.z + Math.sin(an) * d; wa[w * 3] = x; wa[w * 3 + 1] = Math.max(groundY(x, z), 0) + .5 + r() * .8; wa[w * 3 + 2] = z }
+      const r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(Math.round(q.x * 31 + q.z) || 7);
+      for (let j = 0; j < (q.flies || 0) && k < pool.n + PLACE_SLOTS; j++, k++) { const an = r() * 6.283, d = Math.sqrt(r()) * q.r, x = q.x + Math.cos(an) * d, z = q.z + Math.sin(an) * d; pa[k * 3] = x; pa[k * 3 + 1] = groundY(x, z) + .4 + r() * 1.6; pa[k * 3 + 2] = z; la[k * 2] = -1e5; la[k * 2 + 1] = 1e9 }
+      if (q.wisp) for (let j = 0; j < q.n && w < WISP_SLOTS; j++, w++) { const an = r() * 6.283, d = Math.sqrt(r()) * q.r, x = q.x + Math.cos(an) * d, z = q.z + Math.sin(an) * d; wa[w * 3] = x; wa[w * 3 + 1] = Math.max(groundY(x, z), 0) + .5 + r() * .8; wa[w * 3 + 2] = z; wl[w * 2] = -1e5; wl[w * 2 + 1] = 1e9 }
     }
-    flies.geometry.setDrawRange(0, k); wisps.geometry.setDrawRange(0, w); state.wisps = w;
-    if (moved || all) pos.needsUpdate = true; wisps.geometry.attributes.position.needsUpdate = true; flies.geometry.attributes.position.needsUpdate = true;
+    for (; k < pool.n + PLACE_SLOTS; k++) { pa[k * 3 + 1] = -500; la[k * 2 + 1] = 0 }
+    flies.geometry.setDrawRange(0, pool.n + PLACE_SLOTS); wisps.geometry.setDrawRange(0, w); state.wisps = w;
+    wisps.geometry.attributes.position.needsUpdate = wisps.geometry.attributes.life.needsUpdate = true;
+    placesDone = P.length > 0 || typeof EP_FIREFLY_PLACES !== 'undefined';
+  }
+  function inView(x, y, z) {
+    const v = A.a.set(x, y, z).project(N.camera);
+    return v.z < 1 && Math.abs(v.x) < 1.3 && Math.abs(v.y) < 1.3;
   }
   function update(look, sky, scene, below, r) {
     if (!flies) return;
+    if (!A.a) { A.a = new T.Vector3(); A.b = new T.Vector3() }
     const night = Math.max(0, Math.min(1, look.night || 0)), rain = N.rain && N.rain.state ? N.rain.state.rain : 0;
     let alpha = scene === 0 && !below && !camera.plan && !(sky && sky.indoor) ? Math.max(0, Math.min(1, (night - .25) / .45)) * Math.max(0, 1 - rain * 2.5) : 0;
     state.alpha = alpha;
     flies.visible = wisps.visible = alpha > .01;
-    if (!flies.visible) { homes.list.fill(1e9); return }
-    const cx = camera.x, cz = camera.z, t = performance.now() / 1000;
-    if (t - last > .5 || homes.list[0] > 1e8) { rehome(cx, cz, homes.list[0] > 1e8); last = t }
+    if (!flies.visible) { pool.alive = false; return }
+    const t = (performance.now() - t0) / 1000;
+    if (!placesDone) places();
+    const pa = flies.geometry.attributes.position.array, la = flies.geometry.attributes.life.array;
+    let changed = false;
+    if (!pool.alive) { for (let i = 0; i < pool.n; i++) spawn(i, t, true); pool.alive = true; changed = true }
+    else {
+      // the ones whose life is over, and (a slice a frame) the ones that have drifted out of view: put down anew
+      let budget = 24;
+      for (let i = 0; i < pool.n && budget > 0; i++) if (t > la[i * 2] + la[i * 2 + 1]) { spawn(i, t, false); budget--; changed = true }
+      for (let j = 0; j < 40; j++) {
+        const i = scan = (scan + 1) % pool.n;
+        if (pa[i * 3 + 1] < -400) continue;
+        if (!inView(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]) || Math.hypot(pa[i * 3] - camera.x, pa[i * 3 + 2] - camera.z) > FAR + 20) { spawn(i, t, false); changed = true }
+      }
+    }
+    if (changed) { flies.geometry.attributes.position.needsUpdate = true; flies.geometry.attributes.life.needsUpdate = true }
     const H = r.getDrawingBufferSize ? r.getDrawingBufferSize(new T.Vector2()).y : innerHeight;
-    const px = H / Math.max(1, 2 * camera.halfHeight);
-    for (const p of [flies, wisps]) { const u = p.material.uniforms; u.uTime.value = t; u.uPx.value = px; u.uAlpha.value = alpha * (p === wisps ? 1.3 : 1) }
-    state.shown = flies.geometry.drawRange.count;
+    for (const p of [flies, wisps]) { const u = p.material.uniforms; u.uTime.value = t; u.uH.value = H; u.uAlpha.value = alpha * (p === wisps ? 1.3 : 1) }
+    let far = 0, live = 0; for (let i = 0; i < pool.n; i++) if (pa[i * 3 + 1] > -400) { live++; if (Math.hypot(pa[i * 3] - camera.x, pa[i * 3 + 2] - camera.z) > 60) far++ }
+    state.shown = live; state.far = far;
   }
   N.fireflies = { setup, update, state, hide() { if (flies) flies.visible = wisps.visible = false } };
+})();
+// Dark Fall 3D — sunbeams through the trees (M075).
+//
+// The look's route (Mark, Dec 10–11): "sunbeams through the trees" in the Wildwood. By day, where the wood is thick
+// (forestDensity), soft shafts of light come down slanting along the sun's own direction from the canopy to the floor,
+// with dust motes turning in them. Long and gold at dawn and dusk, short and pale at noon, strongest in a misty morning;
+// none at night, in rain, indoors, in the keep, the crypt or the map view. Like the fireflies (94) they are put down
+// under random points of the screen, each lives 25–55 s (as the leaves shift and the sun moves through a gap) fading in
+// and out over 5 s, and one that leaves the view is moved while out of view. Two draw calls (the shafts; the motes),
+// additive, depth-tested, so crowns and trunks stand in front of them. The glow look (92) blooms them a little.
+(() => {
+  'use strict';
+  const N = DF_NEXT;
+  const state = { beams: 0, live: 0, alpha: 0 };
+  let T, beams = null, motes = null, n = 0, t0 = 0, scan = 0, alive = false;
+  const MOTES = 7, FAR = 150;
+
+  const COMMON = `attribute vec4 base; attribute vec4 prm; uniform vec3 uSun, uBack; uniform float uTime, uAlpha;
+    vec3 beamAt(float along, float across, out float vLife){
+      float L = min(prm.y / max(uSun.y, .55), 16.);
+      vec3 side = normalize(cross(uSun, uBack) + vec3(1e-4, 0., 0.));
+      float age = uTime - prm.z, left = prm.z + prm.w - uTime;
+      vLife = clamp(age / 5., 0., 1.) * clamp(left / 5., 0., 1.);
+      return base.xyz + uSun * (along * L) + side * across * prm.x * (.55 + .45 * along); }`;
+  const BEAM_V = COMMON + `
+    attribute vec2 corner; varying vec2 vC; varying float vA, vS;
+    void main(){ float life; vec3 p = beamAt(corner.y, corner.x, life);
+      vA = uAlpha * life * (.62 + .38 * sin(uTime * (.11 + base.w * .17) + base.w * 40.));
+      vC = corner; vS = base.w;
+      gl_Position = vA < .002 ? vec4(2., 2., 2., 1.) : projectionMatrix * modelViewMatrix * vec4(p, 1.); }`;
+  const BEAM_F = `uniform vec3 uColor; uniform float uTime; varying vec2 vC; varying float vA, vS;
+    void main(){ float across = 1. - smoothstep(0., 1., abs(vC.x)); across *= across;
+      float len = smoothstep(0., .3, vC.y) * (1. - smoothstep(.5, 1., vC.y));
+      float streak = .72 + .28 * sin(vC.x * 7.3 + vS * 31. + uTime * .21) * sin(vC.x * 12.7 - vS * 17. - uTime * .13);
+      float a = across * len * streak * vA; if (a < .002) discard;
+      gl_FragColor = vec4(uColor * a, 1.); }`;
+  const MOTE_V = COMMON + `
+    attribute vec3 mote; uniform float uH; varying float vA;
+    void main(){ float life, ph = mote.z * 6.2832;
+      float along = .06 + .5 * fract(mote.x + uTime * (.004 + mote.z * .006) * (mote.y < .5 ? -1. : 1.));
+      float across = (mote.y * 2. - 1.) * .7 + sin(uTime * (.23 + mote.z * .3) + ph) * .12;
+      vec3 p = beamAt(along, across, life); p.y += sin(uTime * (.31 + mote.x * .4) + ph * 2.) * .15;
+      float tw = .5 + .5 * sin(uTime * (.6 + mote.y * .9) + ph * 3.);
+      vA = uAlpha * life * (.25 + .75 * tw * tw * tw) * (1. - smoothstep(.5, 1., abs(across)));
+      vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
+      gl_PointSize = clamp(.07 * projectionMatrix[1][1] * uH * .5 / gl_Position.w, 1.2, 4.);
+      if (vA < .003) gl_Position = vec4(2., 2., 2., 1.); }`;
+  const MOTE_F = `uniform vec3 uColor; varying float vA;
+    void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., .2, d) * vA; if (a < .003) discard; gl_FragColor = vec4(uColor * a, 1.); }`;
+
+  function uniforms() { return { uSun: { value: new T.Vector3(0, 1, 0) }, uBack: { value: new T.Vector3(0, 0, 1) }, uTime: { value: 0 }, uAlpha: { value: 0 }, uH: { value: 1 }, uColor: { value: new T.Color(1, .93, .75) } } }
+  function material(v, f, u) { return new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: u, transparent: true, depthWrite: false, depthTest: true, blending: T.AdditiveBlending, toneMapped: false }) }
+  function setup() {
+    T = N.THREE; t0 = performance.now();
+    n = N.quality && N.quality.lamps >= 8 ? 14 : 10; state.beams = n;
+    // shafts: one quad each (4 corners)
+    let g = new T.BufferGeometry(); const corner = new Float32Array(n * 8), idx = [];
+    for (let i = 0; i < n; i++) { corner.set([-1, 0, 1, 0, -1, 1, 1, 1], i * 8); const k = i * 4; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) }
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 12), 3));
+    g.setAttribute('corner', new T.BufferAttribute(corner, 2));
+    g.setAttribute('base', new T.BufferAttribute(new Float32Array(n * 16), 4));
+    g.setAttribute('prm', new T.BufferAttribute(new Float32Array(n * 16), 4));
+    g.setIndex(idx);
+    beams = new T.Mesh(g, material(BEAM_V, BEAM_F, uniforms())); beams.frustumCulled = false; beams.renderOrder = 6; beams.visible = false; N.scene.add(beams);
+    // motes: MOTES points a shaft, carrying their shaft's base and prm
+    g = new T.BufferGeometry(); const m = n * MOTES, ms = new Float32Array(m * 3); for (let i = 0; i < m * 3; i++) ms[i] = Math.random();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(m * 3), 3));
+    g.setAttribute('mote', new T.BufferAttribute(ms, 3));
+    g.setAttribute('base', new T.BufferAttribute(new Float32Array(m * 4), 4));
+    g.setAttribute('prm', new T.BufferAttribute(new Float32Array(m * 4), 4));
+    motes = new T.Points(g, material(MOTE_V, MOTE_F, uniforms())); motes.frustumCulled = false; motes.renderOrder = 6; motes.visible = false; N.scene.add(motes);
+  }
+  const A = { a: null, b: null };
+  function groundUnder(u, v) {
+    const a = A.a.set(u, v, -1).unproject(N.camera), b = A.b.set(u, v, 1).unproject(N.camera);
+    let gy = groundY(camera.x, camera.z), x = 0, z = 0;
+    for (let it = 0; it < 4; it++) { const dy = b.y - a.y; if (Math.abs(dy) < 1e-6) return null; const s = (gy - a.y) / dy; if (s < 0 || s > 1) return null; x = a.x + (b.x - a.x) * s; z = a.z + (b.z - a.z) * s; gy = groundY(x, z) }
+    return [x, gy, z];
+  }
+  function habitat(x, z) {
+    if (typeof forestDensity !== 'function') return 0;
+    const d = forestDensity(x, z); if (d < .45) return 0;
+    if (typeof terrainWalkableIgnoringGate === 'function' && !terrainWalkableIgnoringGate(x, z)) return 0;
+    return Math.min(1, (d - .45) * 2.5);
+  }
+  function write(i, b, p) {
+    const B = beams.geometry.attributes.base.array, P = beams.geometry.attributes.prm.array;
+    for (let c = 0; c < 4; c++) { B.set(b, (i * 4 + c) * 4); P.set(p, (i * 4 + c) * 4) }
+    const MB = motes.geometry.attributes.base.array, MP = motes.geometry.attributes.prm.array;
+    for (let c = 0; c < MOTES; c++) { MB.set(b, (i * MOTES + c) * 4); MP.set(p, (i * MOTES + c) * 4) }
+  }
+  function spawn(i, t, initial) {
+    const rnd = Math.random;
+    for (let tries = 0; tries < 10; tries++) {
+      const g = groundUnder(rnd() * 2.2 - 1.1, rnd() * 2.2 - 1.1); if (!g) continue;
+      if (Math.hypot(g[0] - camera.x, g[2] - camera.z) > FAR) continue;
+      if (rnd() >= habitat(g[0], g[2])) continue;
+      const span = 25 + rnd() * 30;
+      write(i, [g[0], g[1], g[2], rnd()], [1.1 + rnd() * 1.6, 6.5 + rnd() * 3.5, initial ? t - rnd() * span * .7 : t + .3, span]);
+      return true;
+    }
+    write(i, [0, -500, 0, 0], [0, 1, t + 1 + rnd() * 3, .01]);
+    return false;
+  }
+  function inView(x, y, z) { const v = A.a.set(x, y, z).project(N.camera); return v.z < 1 && Math.abs(v.x) < 1.35 && Math.abs(v.y) < 1.35 }
+  function update(look, sky, scene, below, r) {
+    if (!beams) return;
+    if (!A.a) { A.a = new T.Vector3(); A.b = new T.Vector3() }
+    const v = SKY.visual, sd = look.sunDir || [0, 1, 0], night = Math.max(0, Math.min(1, look.night || 0));
+    const rain = N.rain && N.rain.state ? N.rain.state.rain : 0, low = 1 - Math.min(1, Math.max(0, sd[1]));
+    let alpha = scene === 0 && !below && !camera.plan && !(sky && sky.indoor) && N.options.beams !== false
+      ? Math.max(0, Math.min(1, ((v.diffuse || 0) - .13) / .2)) * Math.max(0, 1 - night * 1.6) * Math.max(0, 1 - rain * 3) * (1 + Math.min(1, (v.mist || 0) * 4) * .6 + low * .5) : 0;
+    // only where the Wildwood is in the picture (the zone weights the world's look uses)
+    const W = look.weights, O = N.look && N.look.ORDER; let wood = 0;
+    if (W && O) for (let i = 0; i < O.length; i++) if (O[i] === 'wildEntry' || O[i] === 'wildDeep') wood += W[i] || 0;
+    alpha *= Math.min(1, wood * 1.5);
+    state.alpha = alpha;
+    beams.visible = motes.visible = alpha > .01;
+    if (!beams.visible) { alive = false; return }
+    const t = (performance.now() - t0) / 1000, B = beams.geometry.attributes.base.array, P = beams.geometry.attributes.prm.array;
+    let changed = false;
+    if (!alive) { for (let i = 0; i < n; i++) spawn(i, t, true); alive = true; changed = true }
+    else {
+      for (let i = 0; i < n; i++) if (t > P[i * 16 + 2] + P[i * 16 + 3]) { spawn(i, t, false); changed = true }
+      for (let j = 0; j < 6; j++) { const i = scan = (scan + 1) % n; if (B[i * 16 + 1] < -400) continue; if (!inView(B[i * 16], B[i * 16 + 1] + 4, B[i * 16 + 2])) { spawn(i, t, false); changed = true } }
+    }
+    if (changed) for (const g of [beams.geometry, motes.geometry]) { g.attributes.base.needsUpdate = true; g.attributes.prm.needsUpdate = true }
+    const H = r.getDrawingBufferSize ? r.getDrawingBufferSize(new T.Vector2()).y : innerHeight;
+    const warm = Math.min(1, low * 1.25);
+    for (const o of [beams, motes]) {
+      const u = o.material.uniforms; u.uSun.value.set(sd[0], sd[1], sd[2]).normalize(); u.uBack.value.fromArray(camera.back); u.uTime.value = t; u.uH.value = H;
+      u.uAlpha.value = Math.min(1.15, alpha) * (o === beams ? .17 : .55);
+      u.uColor.value.setRGB(1, .93 - warm * .17, .75 - warm * .27);
+    }
+    let live = 0; for (let i = 0; i < n; i++) if (B[i * 16 + 1] > -400) live++; state.live = live;
+  }
+  N.sunbeams = { setup, update, state, hide() { if (beams) beams.visible = motes.visible = false } };
 })();

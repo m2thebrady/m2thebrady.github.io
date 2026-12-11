@@ -69,6 +69,7 @@ const SKY_PRESETS=Object.freeze({
  drizzle:{label:'Light drizzle',description:'A restrained rain effect over cool, clouded scenery.',tint:[.87,.92,.95],fog:[.57,.63,.65],amount:.35,mist:.08,glow:.38,rain:.34,sun:[-.55,1,.43],ambient:.78,diffuse:.22,shadow:.71},
  rain:{label:'Steady rain',description:'Low grey cloud, a steady fall of rain, wet stone and standing water.',tint:[.89,.92,.95],fog:[.56,.62,.65],amount:.40,mist:.10,glow:.46,rain:.85,sun:[-.55,1,.43],ambient:.86,diffuse:.15,shadow:.58},   // M037 (step 2.0): real rain in the 3D picture
  dusk:{label:'Amber dusk',description:'Warm low sunlight, muted shadows and softly glowing lanterns.',tint:[.91,.82,.71],fog:[.54,.53,.55],amount:.24,mist:.075,glow:.92,rain:0,sun:[-.94,.57,.39],ambient:.64,diffuse:.38,shadow:.83},
+ dawn:{label:'Rose dawn',description:'Low pale-gold light, rose haze and mist in the hollows. Part of the day and night cycle.',tint:[.97,.86,.80],fog:[.66,.62,.66],amount:.34,mist:.20,glow:.62,rain:0,sun:[-.88,.50,.46],ambient:.70,diffuse:.30,shadow:.80},   // M075: the day and night cycle's morning (game/23-day-night.js)
  night:{label:'Moonlit night',description:'Cool moonlight; lanterns, torches and house windows glow warm. Dusk deepens into it slowly.',tint:[.50,.58,.77],fog:[.20,.24,.31],amount:.30,mist:.09,glow:1.0,rain:0,sun:[-.50,1,.62],ambient:.52,diffuse:.28,shadow:.86,night:1}   // M041 (step 2.0b): night (src/next/10-zone-look.js, 74-sky.js)
 });
 const SKY_LAMPS=[],SKY_MIST_PATCHES=[
@@ -78,13 +79,13 @@ const SKY={id:'highland',timestamp:0,visual:null,clock:0,lastFrame:null,mistText
 function skyCopy(p){return {tint:p.tint.slice(),fog:p.fog.slice(),amount:p.amount,mist:p.mist,glow:p.glow,rain:p.rain,sun:p.sun.slice(),ambient:p.ambient,diffuse:p.diffuse,shadow:p.shadow,night:p.night||0}}
 SKY.visual=skyCopy(SKY_PRESETS.highland);
 function setSky(id,instant=false){
- if(!Object.hasOwn(SKY_PRESETS,id))return false;SKY.id=id;if(instant)SKY.visual=skyCopy(SKY_PRESETS[id]);
+ if(!Object.hasOwn(SKY_PRESETS,id))return false;SKY.id=id;if(instant)SKY.visual=skyCopy(typeof skyTarget==='function'?skyTarget():SKY_PRESETS[id]);
  const btn=$('sky');if(btn){btn.title='Atmosphere: '+SKY_PRESETS[id].label+' (B)';btn.setAttribute?.('aria-label',btn.title)}
  return true
 }
 // M041: into or out of the night the whole sky eases slowly (dusk deepens into night over about ten seconds); other changes as before
-function skyEaseRate(){const t=SKY_PRESETS[SKY.id],v=SKY.visual;return Math.abs((t.night||0)-(v.night||0))>.002?.32:2.65}
-function tickSky(dt){SKY.clock+=Math.min(.10,Math.max(0,dt));let target=SKY_PRESETS[SKY.id],v=SKY.visual,k=1-Math.exp(-Math.max(0,dt)*skyEaseRate());
+function skyEaseRate(){const t=typeof skyTarget==='function'?skyTarget():SKY_PRESETS[SKY.id],v=SKY.visual;return Math.abs((t.night||0)-(v.night||0))>.002?.32:2.65}
+function tickSky(dt){SKY.clock+=Math.min(.10,Math.max(0,dt));let target=typeof skyTarget==='function'?skyTarget():SKY_PRESETS[SKY.id],v=SKY.visual,k=1-Math.exp(-Math.max(0,dt)*skyEaseRate());
  for(let n of ['amount','mist','glow','rain','ambient','diffuse','shadow'])v[n]=lerp(v[n],target[n],k);v.night=lerp(v.night||0,target.night||0,k);
  for(let n of ['tint','fog','sun'])for(let i=0;i<3;i++)v[n][i]=lerp(v[n][i],target[n][i],k)
 }
@@ -25418,7 +25419,7 @@ const DF_HAPPEN = (() => {
  const on = () => typeof EP_HAPPEN !== 'undefined' && typeof EP_XP !== 'undefined' && typeof EP_LAYOUT !== 'undefined' && EP_LAYOUT.on;
  const slot = id => EP_XP.slots.find(s => s.id === id);
  function sky() {
-  const id = typeof SKY !== 'undefined' ? SKY.id : '';
+  const id = typeof DF_DAYNIGHT !== 'undefined' && DF_DAYNIGHT ? DF_DAYNIGHT.nowId() : typeof SKY !== 'undefined' ? SKY.id : '';   // M075: the hour's sky
   return id === 'night' ? 'night' : id === 'rain' || id === 'drizzle' ? 'rain' : id === 'mist' ? 'mist' : id === 'dusk' ? 'dusk' : '';
  }
  const done = id => S.deeds.has(id);
@@ -26100,6 +26101,109 @@ function roamTick() {
 
 { const b = $('roamToggle'); if (b) b.addEventListener('click', () => roamSetOn(!ROAM.on)); roamButton() }
 window.DF_ROAM = { state: () => ({ on: ROAM.on, zone: ROAM.zone, nextWave: ROAM.nextWave, nextRoadblock: ROAM.nextRoadblock, forestTime: ROAM.forestTime, forestWolfKills: ROAM.forestWolfKills, alpha: ROAM.alphaSpawned, bears: enemy.filter(e => e.roamBear && alive(e)).length, roaming: enemy.filter(e => e.roamZone && alive(e)).length, stats: { ...ROAM.stats } }), set: roamSetOn };
+// Dark Fall 3D — day and night (M075).
+//
+// Mark (Dec 11): "let's make all the improvements there" — the look's route: lights (M073), a colour mood per zone, sunbeams,
+// and day and night coming round by themselves. A day of the game is 24 real minutes (an hour a minute):
+//   night 21:00–04:30 · dawn 04:30–07:00 (Rose dawn) · day 07:00–18:00 · dusk 18:00–21:00 (Amber dusk) · night.
+// The sky is not a new system: the hour picks a blend of the existing presets (SKY_PRESETS: the day's weather, `dawn`,
+// `dusk`, `night`), and the game's own sky (engine/01 tickSky, next/74 paint) eases toward that blend as it eased toward
+// one preset before. So every lamp, window, the moon, the stars, the fireflies, the water and the lit heroes follow by
+// themselves. The day's weather is SKY.id (what the Weather panel sets and the save keeps); in rain the rain goes on
+// through the night.
+//   Weather panel: "Day & night: cycling / fixed" (remembered on this device, darkfall-daynight-v1; default cycling).
+//   Choosing Rose dawn, Amber dusk or Moonlit night with the cycle on sets the hour; choosing a day weather while it is
+//   dark brings the morning. The hour is saved (world.hour). It stops while the game is paused.
+//   QA: off under automation (navigator.webdriver) unless ?daynight=1, so the picture tools stay fixed; ?daynight=0 off.
+//   setSky(id, true) — instant, as the tools and a loaded save use it — puts the hour at the start of that preset's plateau.
+var DF_DAYNIGHT = (() => {   // (var: the sky may ask before this file has run)
+ const KEY = 'darkfall-daynight-v1', HOURS_PER_SEC = 1 / 60;
+ const KF = [[0, 'night'], [4.5, 'night'], [5.4, 'dawn'], [6.0, 'dawn'], [7.0, 'day'], [18.0, 'day'], [19.0, 'dusk'], [19.9, 'dusk'], [21.0, 'night'], [24, 'night']];
+ const PLATEAU = { dawn: 5.4, dusk: 19.0, night: 22.0 };
+ const S = { on: true, hour: 9 };
+ try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v.on === 'boolean') S.on = v.on } catch (_) { /* default */ }
+ try { const q = new URLSearchParams(location.search).get('daynight'); if (q === '0') S.on = false; else if (q === '1') S.on = true; else if (navigator.webdriver) S.on = false } catch (_) { /* default */ }
+ const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ on: S.on })) } catch (_) { /* private mode */ } };
+ const TIMES = { dawn: 1, dusk: 1, night: 1 };
+ const sm = x => x * x * (3 - 2 * x);
+ // [[presetId, weight], …] for an hour
+ function weights(h = S.hour) {
+  if (!S.on) return [[SKY.id, 1]];
+  h = ((h % 24) + 24) % 24;
+  for (let i = 0; i < KF.length - 1; i++) {
+   const [h0, a] = KF[i], [h1, b] = KF[i + 1];
+   if (h >= h0 && h < h1) {
+    const A = a === 'day' ? SKY.id : a, B = b === 'day' ? SKY.id : b;
+    if (A === B) return [[A, 1]];
+    const k = sm((h - h0) / (h1 - h0)); return [[A, 1 - k], [B, k]];
+   }
+  }
+  return [['night', 1]];
+ }
+ // the preset-shaped target the sky eases toward
+ function target() {
+  const W = SKY_PRESETS[SKY.id] || SKY_PRESETS.highland;
+  if (!S.on) return W;
+  const mix = weights(); if (mix.length === 1 && mix[0][0] === SKY.id) return W;
+  const o = { tint: [0, 0, 0], fog: [0, 0, 0], sun: [0, 0, 0], amount: 0, mist: 0, glow: 0, rain: 0, ambient: 0, diffuse: 0, shadow: 0, night: 0 };
+  const wet = (W.rain || 0) > 0;
+  for (const [id, w0] of mix) {
+   const P = SKY_PRESETS[id] || W, day = id === SKY.id, wd = !day && wet ? .4 : 0;   // in rain the dark hours keep some of the rain's grey
+   for (const n of ['amount', 'mist', 'glow', 'ambient', 'diffuse', 'shadow']) o[n] += w0 * (P[n] * (1 - wd) + W[n] * wd);
+   for (const n of ['tint', 'fog']) for (let i = 0; i < 3; i++) o[n][i] += w0 * (P[n][i] * (1 - wd) + W[n][i] * wd);
+   for (let i = 0; i < 3; i++) o.sun[i] += w0 * P.sun[i];
+   o.night += w0 * (P.night || 0);
+  }
+  o.rain = W.rain || 0;
+  return o;
+ }
+ // the preset the sky most looks like now (the Look cards' sky lines, the happenings)
+ function nowId() {
+  if (!S.on) return SKY.id;
+  const mix = weights(); let best = mix[0]; for (const m of mix) if (m[1] > best[1]) best = m;
+  return best[0];
+ }
+ function setHour(h) { if (Number.isFinite(h)) S.hour = ((h % 24) + 24) % 24 }
+ function clock() { const h = Math.floor(S.hour), m = Math.floor((S.hour - h) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') }
+ // the sky ticks: the hour moves on (not while paused)
+ const realTick = tickSky;
+ tickSky = function (dt) {
+  if (S.on && !(typeof paused !== 'undefined' && paused)) setHour(S.hour + Math.min(.25, Math.max(0, dt)) * HOURS_PER_SEC);
+  return realTick(dt);
+ };
+ // Choosing a sky: with the cycle on, a time-of-day preset sets the hour; a day weather becomes the day's weather
+ const realSet = setSky;
+ setSky = function (id, instant) {
+  if (!S.on || !Object.hasOwn(SKY_PRESETS, id)) return realSet(id, instant);
+  if (TIMES[id]) { setHour(PLATEAU[id]); if (instant) SKY.visual = skyCopy(target()); return true }
+  if (S.hour < 7 || S.hour >= 18) setHour(instant ? 9 : 7.6);
+  return realSet(id, instant);
+ };
+ function set(on) {
+  if (on === S.on) return;
+  if (!on) { const id = nowId(); S.on = false; realSet(id) }   // keep the look of the moment as a fixed sky
+  else { const id = SKY.id; S.on = true; if (TIMES[id]) { setHour(PLATEAU[id]); realSet('highland') } else setHour(9) }
+  save();
+ }
+ // the Weather panel: a switch and the hour
+ if (typeof skyPanel === 'function') {
+  const realPanel = skyPanel;
+  skyPanel = function () {
+   realPanel();
+   const panel = typeof $ === 'function' ? $('panel') : null, chip = panel && panel.querySelector('.sky-chip');
+   if (!chip) return;
+   const b = document.createElement('button'); b.id = 'dfDayNight';
+   const label = () => { b.textContent = 'Day & night: ' + (S.on ? 'cycling · ' + clock() : 'fixed'); b.classList.toggle('active', S.on) };
+   b.onclick = () => { set(!S.on); label(); if (typeof toast === 'function') toast(S.on ? 'Day and night come round (a day is 24 minutes)' : 'The sky stays as it is') };
+   chip.insertAdjacentElement('afterend', b); label();
+   if (S.on) chip.textContent = 'Now · ' + clock() + ' · ' + (SKY_PRESETS[nowId()] || {}).label + (nowId() !== SKY.id ? ' · weather by day: ' + SKY_PRESETS[SKY.id].label : '');
+  };
+  try { const b = $('sky'); if (b) b.onclick = skyPanel } catch (_) { /* no button */ }   // (game/08 bound the old function)
+ }
+ return { get on() { return S.on }, get hour() { return S.hour }, weights, target, nowId, setHour, set, clock };
+})();
+// engine/01's tickSky asks for the target through this name
+function skyTarget() { return DF_DAYNIGHT ? DF_DAYNIGHT.target() : (SKY_PRESETS[SKY.id] || SKY_PRESETS.highland) }
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
@@ -26185,7 +26289,7 @@ const DF_SAVE=(()=>{
    story:{play:c.play,stage:c.stage,index:c.index,completed:!!c.completed,bossDown:!!c.bossDown,storyKills:c.storyKills,ambushes:c.ambushes,
     cleared:c.cleared,guided:!!c.guided,quests:JSON.parse(JSON.stringify(c.quests))},
    gates:{wood:!!GATE_STATE.wood,castle:!!GATE_STATE.castle},
-   world:{sky:SKY.id,skyClock:r3(SKY.clock),wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0,found:typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.snapshot():{},lore:typeof DF_LORE!=='undefined'?DF_LORE.snapshot():{},deeds:typeof DF_HAPPEN!=='undefined'?DF_HAPPEN.snapshot():{}},
+   world:{sky:SKY.id,skyClock:r3(SKY.clock),hour:typeof DF_DAYNIGHT!=='undefined'&&DF_DAYNIGHT?r3(DF_DAYNIGHT.hour):9,wet:typeof DF_NEXT!=='undefined'&&DF_NEXT.weather?r3(+DF_NEXT.weather.wet||0):0,found:typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.snapshot():{},lore:typeof DF_LORE!=='undefined'?DF_LORE.snapshot():{},deeds:typeof DF_HAPPEN!=='undefined'?DF_HAPPEN.snapshot():{}},
    camera:(vb=>({yaw:+(vb?vb.yaw:camera.plan?camera.normalYaw??camera.targetYaw:camera.targetYaw).toFixed(4),zoom:+(vb?vb.zoom:camera.plan?camera.normalZoom??camera.targetZoom:camera.targetZoom).toFixed(3)}))(typeof DF_VISTA!=='undefined'?DF_VISTA.base():null)};   // (M052: during a viewpoint, the player's own zoom and turn)
  }
  // The start of a new game (what a first start gives, without the Act I record).
@@ -26251,7 +26355,7 @@ const DF_SAVE=(()=>{
   if(!party.some(alive))resetSquad();
   selected=alive(party[r.party.leader])?r.party.leader:party.findIndex(alive);
   // the world and the camera
-  setSky(r.world.sky,true);SKY.clock=r.world.skyClock;st.wet={v:Math.max(0,Math.min(1,r.world.wet)),frames:2};
+  setSky(r.world.sky,true);SKY.clock=r.world.skyClock;if(typeof DF_DAYNIGHT!=='undefined'&&DF_DAYNIGHT&&DF_DAYNIGHT.on&&fin(r.world.hour)){DF_DAYNIGHT.setHour(r.world.hour);SKY.visual=skyCopy(skyTarget())}st.wet={v:Math.max(0,Math.min(1,r.world.wet)),frames:2};
   if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.restore(r.world.found);   // (M052) the places found
   if(typeof DF_LORE!=='undefined')DF_LORE.restore(r.world.lore);          // (M054) the things looked at and read
   if(typeof DF_HAPPEN!=='undefined')DF_HAPPEN.restore(r.world.deeds);     // (M055) what the heroes have done
