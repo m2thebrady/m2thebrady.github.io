@@ -26261,7 +26261,7 @@ var DF_DAYNIGHT = (() => {   // (var: the sky may ask before this file has run)
 })();
 // engine/01's tickSky asks for the target through this name
 function skyTarget() { return DF_DAYNIGHT ? DF_DAYNIGHT.target() : (SKY_PRESETS[SKY.id] || SKY_PRESETS.highland) }
-// Dark Fall 3D — M078 (M079: the fire on a body, the wall; M081: a straight shot drawn in front of bodies it crosses): the Caster's spells, beginning with her basic attack: a fireball, and a small flame where it strikes.
+// Dark Fall 3D — M078 (M079: the fire on a body, the wall; M081: a straight shot drawn in front of bodies it crosses; M084: the Big Fireball, burning ground, a basic attack at nothing): the Caster's spells, beginning with her basic attack: a fireball, and a small flame where it strikes.
 //
 // Mark (Dec 11 2026): "I want to start adding in the casters spells. on her basic attack she should be shooting a fireball
 // at enemies that produces a small flame on contact."
@@ -26282,14 +26282,29 @@ function skyTarget() { return DF_DAYNIGHT ? DF_DAYNIGHT.target() : (SKY_PRESETS[
 // M081: where it crosses a hero or another enemy on screen it is drawn in front of them (moved along the line of sight, so
 // not a pixel of its path on screen changes — M079 lobbed it over the party instead, which in a fight was nearly every
 // throw); it is never drawn inside a wall the game's shot has not reached yet.
-// The enemies' bolts (the Lich's) and her Flameburst (Ability 1) are as they were.
+// M084 — Mark (Dec 11 2026): "her basic attack is supposed to be the basic fire ball, her 1st special attack is a bigger
+// fireball that leaves a flame on the ground" and "make it so when she uses basic attack it shoots the regular fireball":
+//   - Ability 1 is the Big Fireball (it was Flameburst, the M015 port's double-damage bolt): see SPELL_FX.BIG below; where
+//     it bursts the ground burns (SPELL_FX.burns), drawn by the painted renderer as a patch of fire on a glowing bed;
+//   - her basic attack always throws its fireball: with no enemy in reach it flies straight ahead (SPELL_FX.free).
+// The enemies' bolts (the Lich's) are as they were.
 // With the M015 renderer (renderer=legacy, or a phone without WebGL 2) the overlay draws a small 2D fireball and flame.
 const SPELL_FX = {
   impacts: [],                       // { id, kind: 'hit' | 'wall' | 'fizzle', x, y, z, dx, dz, target, at, until, seed }
-  stats: { cast: 0, hit: 0, wall: 0, fizzle: 0 },
+  stats: { cast: 0, hit: 0, wall: 0, fizzle: 0, ground: 0, big: 0, free: 0, splash: 0, burnHits: 0 },
   nextId: 1,
   HAND: { forward: 0.85, up: 1.32 }, // her free hand on the throw frame (the lit sheets, frame 4: about 0.85 m ahead, 1.3 m up)
-  BURN: { hit: 1.6, wall: 1.2, fizzle: 0.55 },
+  BURN: { hit: 1.6, wall: 1.2, fizzle: 0.55, ground: 0.7 },
+  // M084: Ability 1, the Big Fireball (the old game's, V1705 — LEGACY-RULES-V1705 §4): a 115 bolt, + 22 to every other enemy
+  // within 1.85 m of where it bursts, burning ground 6 s, at a target within 10 m, cool-down 6 s. The ground's own burn
+  // (10 a second to an enemy standing in it, every 0.5 s; not fliers) is this version's number: the old sources gave only
+  // "burning ground 6 s".
+  BIG: { damage: 115, splash: 22, splashR: 1.85, range: 10, cooldown: 6, speed: 6.4, burnR: 1.6, burnFor: 6, burnTick: 0.5, burnDamage: 5 },
+  // M084: her basic attack with nothing in range still throws its fireball, the way she faces: it flies her reach + 1 m and
+  // strikes the first enemy that comes within 0.6 m of it, a wall, or bursts in the air at the end
+  FREE: { extra: 1.0, hitR: 0.6 },
+  free: [],                          // fireballs thrown at nothing (M084): { kind, x, z, vx, vz, speed, dist, max, damage, source, fx }
+  burns: [],                         // burning ground (M084): { id, x, z, y, r, at, until, next, source, seed }
   // M081: a body the ball crosses on screen (its half width with the ball, its height): the picture draws the ball in
   // front of it, moved along the line of sight (src/next/96-spell-fx.js) — the shot itself stays straight
   CROSS: { side: 0.62, head: 1.95, front: 0.5 },
@@ -26308,21 +26323,36 @@ function spellFx3D() { return typeof DF_NEXT !== 'undefined' && DF_NEXT.active &
 
 // Her basic attack's bolt becomes a fireball (only hers: the kind 'mana' from a hero whose role is the Caster).
 { const base = bolt; bolt = function (from, to, kind, damage, track = true) {
-  const fire = kind === 'mana' && from && from.role === 'caster' && to && to.def;
-  base(from, to, fire ? 'fireball' : kind, damage, track);
+  const fire = (kind === 'mana' || kind === 'bigfire') && from && from.role === 'caster' && to && to.def;
+  base(from, to, fire ? (kind === 'bigfire' ? 'bigfire' : 'fireball') : kind, damage, track);
   if (!fire) return;
   const s = shots[shots.length - 1], d0 = Math.hypot(to.x - from.x, to.z - from.z);
-  const f = from.face || [0, 0, 1], fl = Math.hypot(f[0], f[2]) || 1;
-  s.fx = { born: now, d0, hx: f[0] / fl, hz: f[2] / fl, hand: Math.min(SPELL_FX.HAND.forward, d0 * 0.45),
-    y0: (from.y || groundY(from.x, from.z)) + SPELL_FX.HAND.up, arc: Math.min(0.32, 0.06 * d0), seed: (SPELL_FX.stats.cast * 0.618034) % 1 };
+  if (kind === 'bigfire') s.speed = SPELL_FX.BIG.speed;
+  s.fx = spellFxFor(from, d0, kind === 'bigfire');
   SPELL_FX.stats.cast++;
 } }
+
+function spellFxFor(from, d0, big) {
+  const f = from.face || [0, 0, 1], fl = Math.hypot(f[0], f[2]) || 1;
+  return { born: now, d0, hx: f[0] / fl, hz: f[2] / fl, hand: Math.min(SPELL_FX.HAND.forward, d0 * 0.45), big: !!big,
+    y0: (from.y || groundY(from.x, from.z)) + SPELL_FX.HAND.up, arc: big ? Math.min(0.6, 0.08 * d0) : Math.min(0.32, 0.06 * d0), seed: (SPELL_FX.stats.cast * 0.618034) % 1 };
+}
+const spellShot = s => (s.kind === 'fireball' || s.kind === 'bigfire') && !!s.fx;
 
 // Where a fireball is drawn this moment: from her hand to the body it flies at, on a low arc. The game's own shot (its
 // x, z) decides when it arrives; this only says where to draw it.
 function spellLineY(f, tg, p) { const ease = p * p * (3 - 2 * p); return f.y0 + (spellHitY(tg) - f.y0) * ease + Math.sin(Math.PI * p) * f.arc; }
 function spellBallAt(s, out) {
-  const f = s.fx, tg = s.target, d = Math.hypot(tg.x - s.x, tg.z - s.z);
+  const f = s.fx, tg = s.target;
+  if (!tg) {                                   // M084: thrown at nothing — its own course; a big one comes down to the ground
+    const p = Math.min(1, s.dist / Math.max(0.01, s.max)), hand = f.hand * (1 - p);
+    out.x = s.x + f.hx * hand; out.z = s.z + f.hz * hand;
+    const g = groundY(out.x, out.z), ease = p * p;
+    out.y = f.big ? f.y0 + (g + 0.25 - f.y0) * ease + Math.sin(Math.PI * p) * 0.5 : f.y0 + (g + 1.0 - f.y0) * p * (2 - p) * 0.6;
+    out.y = Math.max(out.y, g + 0.22); out.p = p;
+    return out;
+  }
+  const d = Math.hypot(tg.x - s.x, tg.z - s.z);
   const p = Math.min(1, Math.max(0, 1 - d / Math.max(f.d0, 0.01))), hand = f.hand * (1 - p);
   out.x = s.x + f.hx * hand; out.z = s.z + f.hz * hand;
   // M079: drawn ahead of the game's shot (her hand's lead), it must not be drawn inside a wall the shot has not reached yet
@@ -26336,48 +26366,147 @@ function spellBallAt(s, out) {
 // When a fireball ends, how it ended: its target fell first (fizzle), it reached it (hit), or a wall stopped it.
 { const base = tickShots; tickShots = function (dt) {
   const fb = [];
-  for (const s of shots) if (s.kind === 'fireball' && s.fx) fb.push({ s, wasAlive: alive(s.target) && now <= s.until });
+  for (const s of shots) if (spellShot(s)) fb.push({ s, wasAlive: alive(s.target) && now <= s.until });
   base(dt);
   if (SPELL_FX.impacts.length) SPELL_FX.impacts = SPELL_FX.impacts.filter(m => now < m.until && m.at <= now + 0.05);
+  spellTickFree(dt);
+  spellTickBurns();
   if (!fb.length) return;
-  const live = new Set(shots), at = { x: 0, y: 0, z: 0, p: 0 };
+  const live = new Set(shots);
   for (const { s, wasAlive } of fb) {
     if (live.has(s)) continue;
     const tg = s.target, d = Math.hypot(tg.x - s.x, tg.z - s.z), step = s.speed * dt;
-    const kind = !wasAlive ? 'fizzle' : d < Math.max(step + 0.06, 0.4) + 1e-6 ? 'hit' : 'wall';
-    spellBallAt(s, at);
-    const dl = Math.hypot(tg.x - s.x, tg.z - s.z) || 1;
-    const m = { id: SPELL_FX.nextId++, kind, x: at.x, y: at.y, z: at.z, dx: (tg.x - s.x) / dl, dz: (tg.z - s.z) / dl,
-      target: kind === 'hit' ? tg : null, at: now, until: now + SPELL_FX.BURN[kind], seed: s.fx.seed };
-    if (kind === 'wall') {
-      // M079: where it struck — backed out of the wall's own cell along its way (it was drawn ahead of the game's shot,
-      // which can be past the wall's face) — the flash there, and what burns falls to the wall's foot
-      const vx = s.vx || 0, vz = s.vz || 0; let bx = s.x, bz = s.z;
-      for (let k = 0; k < 12; k++) { bx = s.x - vx * (0.2 + 0.1 * k); bz = s.z - vz * (0.2 + 0.1 * k); if (free(bx, bz, 0.05)) break; }
-      m.x = bx; m.z = bz; m.y = at.y;      // at the height it was drawn (over a companion's head too): what burns falls from there
-    }
-    m.foot = groundY(m.x, m.z) + 0.06;
-    if (kind === 'hit') {
-      m.x = tg.x; m.z = tg.z; m.y = spellHitY(tg);
-      // a body already burning: the old flame dies down as the new one takes, so a run of hits stays a small fire
-      for (const o of SPELL_FX.impacts) if (o.target === tg) o.until = Math.min(o.until, now + 0.45);
-    }
-    SPELL_FX.impacts.push(m); SPELL_FX.stats[kind]++;
+    let kind = !wasAlive ? 'fizzle' : d < Math.max(step + 0.06, 0.4) + 1e-6 ? 'hit' : 'wall';
+    if (kind === 'fizzle' && s.fx.big) kind = 'ground';          // a big one whose target fell comes down where it was
+    spellImpact(s, kind, kind === 'hit' ? tg : null);
   }
 } }
+
+// M084: nothing solid between where it burst and a body (the splash and the burning ground do not reach through a wall)
+function spellClear(x0, z0, x1, z1) {
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.25);
+  for (let i = 1; i < n; i++) { const t = i / n; if (!free(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.01)) return false }
+  return true;
+}
+
+// One fireball ends: the burst (and, for the big one, its splash and the burning ground it leaves).
+function spellImpact(s, kind, tg) {
+  const at = { x: 0, y: 0, z: 0, p: 0 }, big = !!s.fx.big;
+  spellBallAt(s, at);
+  const vx = s.vx || 0, vz = s.vz || 0;
+  const m = { id: SPELL_FX.nextId++, kind, big, x: at.x, y: at.y, z: at.z, dx: vx, dz: vz, target: kind === 'hit' ? tg : null, at: now,
+    until: now + SPELL_FX.BURN[kind], seed: s.fx.seed };
+  if (s.target) { const dl = Math.hypot(s.target.x - s.x, s.target.z - s.z) || 1; m.dx = (s.target.x - s.x) / dl; m.dz = (s.target.z - s.z) / dl }
+  if (kind === 'wall') {
+    // M079: where it struck — backed out of the wall's own cell along its way (it was drawn ahead of the game's shot,
+    // which can be past the wall's face) — the flash there, and what burns falls to the wall's foot
+    let bx = s.x, bz = s.z;
+    for (let k = 0; k < 12; k++) { bx = s.x - vx * (0.2 + 0.1 * k); bz = s.z - vz * (0.2 + 0.1 * k); if (free(bx, bz, 0.05)) break; }
+    m.x = bx; m.z = bz;      // at the height it was drawn: what burns falls from there
+  }
+  if (kind === 'ground' && s.target) { m.x = s.target.x; m.z = s.target.z }
+  if (kind === 'ground') m.y = groundY(m.x, m.z) + 0.3;
+  m.foot = groundY(m.x, m.z) + 0.06;
+  if (kind === 'hit') {
+    m.x = tg.x; m.z = tg.z; m.y = spellHitY(tg);
+    // a body already burning: the old flame dies down as the new one takes, so a run of hits stays a small fire
+    for (const o of SPELL_FX.impacts) if (o.target === tg) o.until = Math.min(o.until, now + 0.45);
+  }
+  SPELL_FX.impacts.push(m); SPELL_FX.stats[kind]++;
+  if (!big) return m;
+  // the Big Fireball: every other enemy within 1.85 m takes 22, and the ground burns where it came down
+  const B = SPELL_FX.BIG;
+  for (const e of enemy) if (alive(e) && e.def && e !== tg && Math.hypot(e.x - m.x, e.z - m.z) < B.splashR && spellClear(m.x, m.z, e.x, e.z)) { hurt(e, B.splash, s.source); SPELL_FX.stats.splash++ }
+  if (kind !== 'fizzle') {
+    const gx = m.x, gz = m.z;
+    SPELL_FX.burns.push({ id: SPELL_FX.nextId++, x: gx, z: gz, y: groundY(gx, gz), r: B.burnR, at: now, until: now + B.burnFor, next: now + B.burnTick, source: s.source, seed: s.fx.seed });
+  }
+  return m;
+}
+
+// M084: fireballs thrown at nothing — their own course, the way she faced; the first enemy in their way, a wall, or the end
+function spellTickFree(dt) {
+  if (!SPELL_FX.free.length) return;
+  const F = SPELL_FX.FREE;
+  for (const s of SPELL_FX.free) {
+    if (s.done) continue;
+    const step = s.speed * dt; s.x += s.vx * step; s.z += s.vz * step; s.dist += step;
+    let hit = null, best = 1e9;
+    for (const e of enemy) { if (!alive(e) || !e.def) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < F.hitR && d < best) { best = d; hit = e } }
+    if (hit) { s.done = true; hurt(hit, s.damage, s.source); spellImpact(s, 'hit', hit) }
+    else if (!free(s.x, s.z, 0.01)) { s.done = true; spellImpact(s, 'wall', null) }
+    else if (s.dist >= s.max) { s.done = true; spellImpact(s, s.fx.big ? 'ground' : 'fizzle', null) }
+  }
+  SPELL_FX.free = SPELL_FX.free.filter(s => !s.done);
+}
+function spellThrowFree(a, big) {
+  const f = a.face || [0, 0, 1], fl = Math.hypot(f[0], f[2]) || 1, max = big ? SPELL_FX.BIG.range : META[a.i].range / UNIT + SPELL_FX.FREE.extra;
+  const s = { kind: big ? 'bigfire' : 'fireball', x: a.x, z: a.z, vx: f[0] / fl, vz: f[2] / fl, speed: big ? SPELL_FX.BIG.speed : 6.8, dist: 0, max,
+    damage: big ? SPELL_FX.BIG.damage : META[a.i].damage, source: a, target: null, fx: spellFxFor(a, max, big) };
+  SPELL_FX.free.push(s); SPELL_FX.stats.cast++; SPELL_FX.stats.free++;
+  return s;
+}
+// M084: the burning ground burns whoever stands in it (not fliers), every half second, without staggering them
+function spellTickBurns() {
+  if (!SPELL_FX.burns.length) return;
+  const B = SPELL_FX.BIG;
+  for (const b of SPELL_FX.burns) {
+    if (b.at > now + 0.05) { b.until = 0; continue }          // the clock jumped back (a new game)
+    while (now >= b.next && b.next <= b.until) {
+      b.next += B.burnTick;
+      for (const e of enemy) if (alive(e) && e.def && !e.def.flight && Math.hypot(e.x - b.x, e.z - b.z) < b.r + 0.25 && spellClear(b.x, b.z, e.x, e.z)) { const st = e.stun; hurt(e, B.burnDamage, b.source); e.stun = st; SPELL_FX.stats.burnHits++ }
+    }
+  }
+  SPELL_FX.burns = SPELL_FX.burns.filter(b => now < b.until + 3);      // the scorch stays a little after the fire
+}
+
+// Ability 1 is the Big Fireball (M084): at the enemy in focus within 10 m, or the nearest; with none, the way she faces —
+// it comes down 10 m away and the ground burns there. Cool-down 6 s (the pad's sweep reads it).
+{ const base = useSkill; useSkill = function (a = player()) {
+  if (!a || a.role !== 'caster') return base(a);
+  if (!alive(a) || a.skillAt > now || a.stun > now) return;
+  const B = SPELL_FX.BIG;
+  let e = focus && alive(focus) && dist(a, focus) <= B.range ? focus : null;
+  if (!e) for (const q of enemy) if (alive(q) && q.def && dist(a, q) <= B.range && (!e || dist(a, q) < dist(a, e))) e = q;
+  if (e) faceTo(a, e);
+  a.skillAt = now + B.cooldown;
+  a.cd = Math.max(a.cd, now + 0.6);
+  a.action = { clip: 'cast', at: now, end: now + .55, impact: now + .24, target: e, skill: true, big: true, done: false };
+  SPELL_FX.stats.big++;
+  toast('Big Fireball');
+} }
+// The cast's throw frame: the Big Fireball; and a basic attack with nothing in range still throws its fireball (M084).
+{ const base = applyAttack; applyAttack = function (a) {
+  const ac = a.action;
+  if (a.role === 'caster' && ac && !ac.done && now >= ac.impact) {
+    if (ac.big) {
+      ac.done = true;
+      if (ac.target && alive(ac.target)) bolt(a, ac.target, 'bigfire', SPELL_FX.BIG.damage, true); else spellThrowFree(a, true);
+      return;
+    }
+    if (!ac.skill && !ac.target) { ac.done = true; spellThrowFree(a, false); return }
+  }
+  return base(a);
+} }
+// a new combat test or a new game: nothing of the last one stays in the air or burns on
+{ const base = beginTestMode; beginTestMode = function (...a) { SPELL_FX.free = []; SPELL_FX.burns = []; SPELL_FX.impacts = []; return base(...a) } }
+// the pad: its name and cool-down
+for (const m of META) if (m.skill === 'Flameburst') m.skill = 'Big Fireball';          // the Caster's row of the class table
+if (typeof PAD_SKILL_LABEL !== 'undefined') PAD_SKILL_LABEL['Big Fireball'] = 'Big<br>Fireball';
+if (typeof PAD_SKILL_COOLDOWN !== 'undefined') PAD_SKILL_COOLDOWN.caster = SPELL_FX.BIG.cooldown;
 
 // The overlay drew every shot as a dot. A fireball is drawn by the painted renderer in the 3D picture, so the overlay
 // leaves it out there; with the M015 renderer the overlay draws it (and its flame) itself, after the rest.
 { const base = drawOverlay; drawOverlay = function () {
   const in3D = spellFx3D();
-  if (shots.some(s => s.kind === 'fireball')) { const all = shots; shots = all.filter(s => s.kind !== 'fireball'); try { base() } finally { shots = all } }
+  if (shots.some(spellShot)) { const all = shots; shots = all.filter(s => !spellShot(s)); try { base() } finally { shots = all } }
   else base();
   if (!in3D && !(typeof strategicPlan === 'function' && strategicPlan())) spellDraw2D();
 } }
 
 function spellDraw2D() {
-  const list = shots.filter(s => s.kind === 'fireball' && s.fx);
-  if (!list.length && !SPELL_FX.impacts.length) return;
+  const list = shots.filter(spellShot).concat(SPELL_FX.free);
+  if (!list.length && !SPELL_FX.impacts.length && !SPELL_FX.burns.length) return;
   const pxm = H / (camera.halfHeight * 2), at = { x: 0, y: 0, z: 0, p: 0 };
   ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter';
   const blob = (x, y, r, a, hot) => {
@@ -26387,7 +26516,7 @@ function spellDraw2D() {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
   };
   for (const s of list) {
-    spellBallAt(s, at); const q = project(V(at.x, at.y, at.z)), k = pxm * (q[3] || 1), r = Math.max(4, 0.32 * k);
+    spellBallAt(s, at); const q = project(V(at.x, at.y, at.z)), k = pxm * (q[3] || 1), r = Math.max(4, (s.fx.big ? 0.5 : 0.32) * k);
     const b = project(V(at.x - s.vx * 0.5, at.y, at.z - s.vz * 0.5));
     for (let i = 4; i >= 1; i--) { const u = i / 5; blob(q[0] + (b[0] - q[0]) * u, q[1] + (b[1] - q[1]) * u, r * (1 - u * 0.55), 0.35 * (1 - u), false) }
     blob(q[0], q[1], r, 0.95, true);
@@ -26408,11 +26537,17 @@ function spellDraw2D() {
     }
     blob(q[0], q[1], 0.28 * k, 0.55 * fade, false);
   }
+  for (const b of SPELL_FX.burns) {                        // M084: the burning ground
+    const fade = Math.max(0, Math.min(1, (b.until - now) / 1.2, (now - b.at) * 6)); if (fade <= 0) continue;
+    const q = project(V(b.x, b.y + 0.05, b.z)), k = pxm * (q[3] || 1);
+    for (let i = 0; i < 6; i++) { const an = i * 1.047 + b.seed * 6, rr = b.r * (0.3 + 0.5 * ((i * 0.37 + b.seed) % 1)) * k;
+      const fl = 0.7 + 0.3 * Math.sin(now * (9 + i) + i * 2); blob(q[0] + Math.cos(an) * rr, q[1] + Math.sin(an) * rr * 0.55 - 0.15 * k, 0.3 * k * fl, 0.55 * fade, false) }
+  }
   ctx.restore();
 }
 
 // For tests and the readout: window.DF_SPELLS.state()
-window.DF_SPELLS = { state: () => ({ ...SPELL_FX.stats, flying: shots.filter(s => s.kind === 'fireball').length, flames: SPELL_FX.impacts.length, drawn3D: spellFx3D() }) };
+window.DF_SPELLS = { state: () => ({ ...SPELL_FX.stats, flying: shots.filter(spellShot).length + SPELL_FX.free.length, flames: SPELL_FX.impacts.length, burning: SPELL_FX.burns.filter(b => now < b.until).length, drawn3D: spellFx3D() }) };
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
