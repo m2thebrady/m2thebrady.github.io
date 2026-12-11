@@ -47,7 +47,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N137',
+    version: 'N138',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -6236,7 +6236,7 @@ const DF_ASSETS = (() => {
   }
   N.sunbeams = { setup, update, state, hide() { if (beams) beams.visible = motes.visible = false } };
 })();
-// Dark Fall 3D — spell effects in the 3D picture (M078; M079: a living fire on a body, the jet from her hand, wall fires at the foot): the Caster's fireball, and the small flame where it strikes.
+// Dark Fall 3D — spell effects in the 3D picture (M078; M079: a living fire on a body, the jet from her hand, wall fires at the foot; M081: fire sized for the default zoom, the throw leaning forward, a ball drawn in front of a body it crosses): the Caster's fireball, and the small flame where it strikes.
 //
 // The game decides everything about a fireball (src/game/24-caster-spells.js: the bolt, when it lands, how it ended);
 // this file only draws it, from two lists the game keeps: `shots` (a fireball in flight: kind 'fireball', with s.fx) and
@@ -6260,14 +6260,17 @@ const DF_ASSETS = (() => {
 // flame keeps its colour on bright daylit ground and still adds light at night (the glow look blooms it). Depth-tested:
 // trees, walls and bodies hide what is behind them. Driven by the game clock (a paused game holds the flames still) and
 // its own random numbers (the game's are left as they were). Nothing is drawn, and no lamp is touched, when no spell is
-// in the air — every picture without a fight is the picture of M078.
+// in the air — every picture without a fight is the picture of M080.
 (() => {
   'use strict';
   const N = DF_NEXT;
   const MAX = 512;
-  const state = { on: false, particles: 0, fireballs: 0, flames: 0, lights: 0, peak: 0, emitted: 0 };
+  const state = { on: false, particles: 0, fireballs: 0, flames: 0, lights: 0, peak: 0, emitted: 0, front: 0 };   // front: frames a ball was drawn in front of a body it crossed
   let T = null, mesh = null, geo = null, mat = null, iPos = null, iA = null, iV = null, ok = false, last = null;
   const P = [];                                   // live particles
+  // M081: how much bigger fire is drawn as the camera pulls back (1 up close, 1.45 at the default zoom of 13.4): at the
+  // default zoom a phone shows a metre as ~19 px, and a fire made for the close-up was a flicker there
+  let vis = 1;
   const flights = new WeakMap(), burns = new Map();
   let seed = 0x2f6b7a31;
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -6392,18 +6395,48 @@ const DF_ASSETS = (() => {
 
   // ---- a fireball in flight
   const at = { x: 0, y: 0, z: 0, p: 0 };
+  // M081: a ball that crosses a body on screen (a companion, an enemy — its target too, as it arrives) is moved along the line
+  // of sight to just in front of that body's figure: not a pixel of its path on screen changes, but it is never cut by the
+  // flat figure it passes (M078 went through, M079 lobbed over the party). Its caster is left out: a ball thrown away from
+  // the camera is hidden behind her for a moment, as it should be.
+  function inFront(s, at) {
+    const C = SPELL_FX.CROSS, R = camera.right, Up = camera.up, persp = typeof DF_VIEW !== 'undefined' && DF_VIEW.g > 0;
+    let dx = camera.back[0], dy = camera.back[1], dz = camera.back[2];
+    if (persp) { const E = DF_VIEW.eye; dx = E[0] - at.x; dy = E[1] - at.y; dz = E[2] - at.z; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l }
+    const bx = at.x * R[0] + at.y * R[1] + at.z * R[2], by = at.x * Up[0] + at.y * Up[1] + at.z * Up[2];
+    let push = 0;
+    const test = (x, z, foot, h, half) => {
+      const sx = x * R[0] + foot * R[1] + z * R[2], fy = x * Up[0] + foot * Up[1] + z * Up[2];
+      if (Math.abs(bx - sx) > half || by < fy - .15 || by > fy + h * Up[1] + .25) return;
+      const cy = foot + h * .5, d = (x - at.x) * dx + (cy - at.y) * dy + (z - at.z) * dz + C.front;
+      if (d > push) push = d;
+    };
+    for (const a of party) if (a !== s.source && alive(a)) test(a.x, a.z, a.y || groundY(a.x, a.z), C.head, C.side);
+    for (const e of enemy) if (alive(e) && e.def) { const h = spellBodyHeight(e); test(e.x, e.z, groundY(e.x, e.z) + (e.def.flight ? 1.05 : 0), h, .4 + .5 * h) }
+    push = Math.min(push, 3);
+    if (push > 0) { at.x += dx * push; at.y += dy * push; at.z += dz * push }
+    return push;
+  }
   function fly(s, dt, cores) {
     spellBallAt(s, at);
+    if (inFront(s, at) > 0) state.front++;
     let f = flights.get(s);
     if (!f) { f = { x: at.x, y: at.y, z: at.z, vx: s.vx * s.speed, vy: 0, vz: s.vz * s.speed, ef: 0, ee: 0, es: 0, ej: 0, born: now, hx: at.x, hy: at.y, hz: at.z }; flights.set(s, f);
-      flames(at.x, at.y, at.z, 3, .25, .1, .2); }                        // it bursts out of her hand
+      // it bursts out of her hand (M081: forward, its flames' tails back toward her hand — M079's upright licks stood
+      // under the hand for a frame like a candle)
+      const dl = Math.hypot(s.vx, s.vz) || 1, fx = s.vx / dl, fz = s.vz / dl;
+      for (let i = 0; i < 3; i++) puff(1, at.x + range(-.04, .04), at.y + range(-.03, .03), at.z + range(-.04, .04), fx * range(1, 2.2), range(0, .3), fz * range(1, 2.2),
+        range(.1, .16), range(.08, .11), .04, { drag: 3, lift: .4, tail: range(.12, .2), ld: [fx, 0, fz] }); }
     // M079: for its first moments a jet of flame joins her hand to the ball — the flame her sheet still shows in the hand
     // for two frames after the throw reads as the fire it came from, not as a second fireball
-    const jet = 1 - (now - f.born) / .18;
+    const jet = 1 - (now - f.born) / .18, jd = Math.hypot(at.x - f.hx, at.y - f.hy, at.z - f.hz), sl = Math.hypot(s.vx, s.vz) || 1;
+    const jl = jd > .05 ? [(at.x - f.hx) / jd, (at.y - f.hy) / jd, (at.z - f.hz) / jd] : [s.vx / sl, 0, s.vz / sl];
     if (jet > 0 && dt > 0) { f.ej += 110 * jet * dt; while (f.ej >= 1) { f.ej--; const u = Math.pow(rnd(), .8);
       puff(1, f.hx + (at.x - f.hx) * u + range(-.03, .03), f.hy + (at.y - f.hy) * u + range(-.03, .03), f.hz + (at.z - f.hz) * u + range(-.03, .03),
-        (at.x - f.hx) * .8, range(.1, .5), (at.z - f.hz) * .8, range(.08, .16), range(.06, .09) * (.6 + .4 * u), .03, { drag: 4, lift: .8, tail: range(.06, .12) }); } }
-    if (dt > 0) { const k = 1 / dt; f.vx = (at.x - f.x) * k; f.vy = (at.y - f.y) * k; f.vz = (at.z - f.z) * k; }
+        (at.x - f.hx) * .8, range(.1, .5), (at.z - f.hz) * .8, range(.08, .16), range(.06, .09) * (.6 + .4 * u), .03, { drag: 4, lift: .8, tail: range(.06, .12), ld: jl }); } }
+    // its velocity from where it was drawn last frame (on its first frame, the shot's own: from zero it would be drawn as
+    // a teardrop hanging down — M079's upright flame under her hand on the throw frame)
+    if (dt > 0 && now > f.born) { const k = 1 / dt; f.vx = (at.x - f.x) * k; f.vy = (at.y - f.y) * k; f.vz = (at.z - f.z) * k; }
     const sp = Math.hypot(f.vx, f.vy, f.vz) || 1, ux = f.vx / sp, uy = f.vy / sp, uz = f.vz / sp;
     // what it sheds along the way, spread over the stretch it covered this frame
     const emit = (rate, key, fn) => { f[key] += rate * dt; while (f[key] >= 1) { f[key] -= 1; const u = rnd(); fn(f.x + (at.x - f.x) * u, f.y + (at.y - f.y) * u, f.z + (at.z - f.z) * u); } };
@@ -6414,7 +6447,8 @@ const DF_ASSETS = (() => {
     emit(11, 'es', (x, y, z) => smoke(x, y + .05, z, range(.09, .13), range(.6, .95), .28));
     f.x = at.x; f.y = at.y; f.z = at.z;
     const wob = 1 + .08 * Math.sin(now * 31 + s.fx.seed * 40);
-    cores.push({ x: at.x, y: at.y, z: at.z, s: .2 * wob * Math.min(1, (now - f.born) * 14 + .35), vx: ux, vy: uy, vz: uz, tail: .55 + .25 * Math.min(1, sp / 7), seed: s.fx.seed });
+    const big = 1 + .5 * (vis - 1);
+    cores.push({ x: at.x, y: at.y, z: at.z, s: .2 * big * wob * Math.min(1, (now - f.born) * 14 + .35), vx: ux, vy: uy, vz: uz, tail: (.55 + .25 * Math.min(1, sp / 7)) * big, seed: s.fx.seed });
     return { x: at.x, y: at.y, z: at.z, r: 3.6, k: 1.0, seed: s.fx.seed, age: now - f.born };
   }
 
@@ -6437,9 +6471,10 @@ const DF_ASSETS = (() => {
   function begin(m) {
     const b = { side: m.target ? .22 : 0, tongues: [], ef: 0, ee: 0, es: 0, p: { x: 0, y: 0, z: 0 }, vx: 0, vz: 0, px: null, pz: null };
     burnPos(m, b, b.p); const { x, y, z } = b.p;
-    puff(4, x, y, z, 0, 0, 0, .11, m.kind === 'fizzle' ? .3 : .4, m.kind === 'fizzle' ? .45 : .62, { drag: 0, op: .8 });     // a quick flash, not a sun
+    const vf = Math.sqrt(vis);
+    puff(4, x, y, z, 0, 0, 0, .11, (m.kind === 'fizzle' ? .3 : .4) * vf, (m.kind === 'fizzle' ? .45 : .62) * vf, { drag: 0, op: .8 });     // a quick flash, not a sun
     sparks(x, y, z, m.kind === 'fizzle' ? 8 : 14, m.dx, m.dz, m.kind === 'fizzle' ? 2.6 : 3.8);
-    flames(x, y, z, m.kind === 'fizzle' ? 4 : 7, .35, .15, .32);
+    flames(x, y, z, m.kind === 'fizzle' ? 4 : 7, .35, .15 * vis, .32);
     smoke(x, y + .1, z, .14, .9, .3);
     if (m.kind === 'wall') for (let i = 0; i < 4; i++) puff(1, x + range(-.12, .12), y - range(0, .2), z + range(-.12, .12), range(-.2, .2), -range(1.5, 3), range(-.2, .2), range(.25, .4), range(.06, .09), .04, { drag: .5, lift: -4, tail: .12 });
     if (m.kind !== 'fizzle') {
@@ -6477,12 +6512,12 @@ const DF_ASSETS = (() => {
       }
       const env = Math.min(1, a / .22) * (1 - Math.max(0, (a - .65) / .35) ** 2);    // licks up, holds, thins away
       const fl = .8 + .2 * Math.sin(now * q.rate + q.seed * 30) + .12 * Math.sin(now * q.rate * 2.7 + q.seed * 11);
-      out.push({ type: 1, x: x + R[0] * q.ox, y: y + q.oy, z: z + R[2] * q.ox, s: q.s * grow * (.6 + .4 * fade) * (.7 + .3 * env), vx: -ux, vy: -uy, vz: -uz,
-        tail: q.tail * fl * env * grow * fade, age: .15 + .45 * t + .25 * a, seed: q.seed, op: Math.min(1, fade * 1.4) * (.55 + .45 * env) });
+      out.push({ type: 1, x: x + R[0] * q.ox, y: y + q.oy, z: z + R[2] * q.ox, s: q.s * vis * grow * (.6 + .4 * fade) * (.7 + .3 * env), vx: -ux, vy: -uy, vz: -uz,
+        tail: q.tail * vis * fl * env * grow * fade, age: .15 + .45 * t + .25 * a, seed: q.seed, op: Math.min(1, fade * 1.4) * (.55 + .45 * env) });
     }
     if (b.tongues.length && dt > 0) {
       const k = fade * fade;
-      b.ef += 14 * k * dt; while (b.ef >= 1) { b.ef--; flames(x + range(-.08, .08), y + .05, z + range(-.08, .08), 1, .08, .075, .26); }
+      b.ef += 14 * k * dt; while (b.ef >= 1) { b.ef--; flames(x + range(-.08, .08), y + .05, z + range(-.08, .08), 1, .08, .075 * vis, .26); }
       b.ee += 9 * k * dt; while (b.ee >= 1) { b.ee--; puff(2, x + range(-.1, .1), y + .1, z + range(-.1, .1), range(-.5, .5), range(.9, 1.9), range(-.5, .5), range(.5, .9), range(.018, .026), .01, { drag: 1.2, lift: -1.2, streak: .05 }); }
       b.es += 5 * k * dt; while (b.es >= 1) { b.es--; smoke(x, y + .25, z, range(.1, .14), range(.8, 1.2), .26); }
     }
@@ -6501,6 +6536,7 @@ const DF_ASSETS = (() => {
     const ims = typeof SPELL_FX !== 'undefined' ? SPELL_FX.impacts : [];
     if (!fbs.length && !ims.length && !P.length) { if (mesh.visible) { mesh.visible = false; geo.instanceCount = 0; } burns.clear(); state.on = false; state.particles = state.fireballs = state.flames = state.lights = 0; return; }
     const cores = [], tongues = [], lights = [];
+    vis = Math.min(1.45, Math.max(1, (camera.zoom || 13.4) / 9.2));
     for (const s of fbs) lights.push(fly(s, dt, cores));
     const keep = new Set();
     for (const m of ims) { keep.add(m.id); const b = burns.get(m.id) || begin(m), L = burn(m, b, dt, tongues); if (L) lights.push(L); }
@@ -6516,7 +6552,7 @@ const DF_ASSETS = (() => {
     // write: smoke, flames, the fireballs, sparks and flashes (so the fire sits over its smoke)
     const list = [];
     for (const q of P) { const t = q.age / q.life; list.push({ layer: LAYER[q.type], type: q.type, x: q.x, y: q.y, z: q.z, s: q.s0 + (q.s1 - q.s0) * t, t, seed: q.seed, op: q.op,
-      vx: q.type === 2 ? q.vx : q.type === 1 ? 0 : q.vx, vy: q.type === 2 ? q.vy : q.type === 1 ? -1 : q.vy, vz: q.type === 2 ? q.vz : 0,
+      vx: q.type === 2 ? q.vx : q.type === 1 ? (q.ld ? q.ld[0] : 0) : q.vx, vy: q.type === 2 ? q.vy : q.type === 1 ? (q.ld ? q.ld[1] : -1) : q.vy, vz: q.type === 2 ? q.vz : q.type === 1 && q.ld ? q.ld[2] : 0,
       tail: q.type === 2 ? Math.hypot(q.vx, q.vy, q.vz) * q.streak : q.type === 1 ? q.tail * (1 - t * .4) : 0 }); }
     for (const c of tongues) list.push(Object.assign({ layer: 1, t: c.age }, c));
     for (const c of cores) list.push({ layer: 2, type: 0, x: c.x, y: c.y, z: c.z, s: c.s, t: 0, seed: c.seed, op: 1, vx: c.vx, vy: c.vy, vz: c.vz, tail: c.tail });
