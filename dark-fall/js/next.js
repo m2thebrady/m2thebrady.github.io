@@ -1095,7 +1095,7 @@ uniform vec4 dfFogColor, dfFogRange;         // rgb + amount ; depth start/end, 
 uniform vec3 dfViewOrigin, dfViewBack;
 uniform vec4 dfEye, dfFar, dfShadowFar;      // M038: the low camera (see uniforms())
 uniform vec3 dfFarColor;
-uniform vec4 dfNight;                        // M041: x = night (window glass glows); 0 by day
+uniform vec4 dfNight;                        // M041: x = night (window glass glows); 0 by day. M068: y = the glow look on (glass brighter)
 uniform vec4 dfGradeA;                       // exposure, contrast, pivot, saturation
 uniform vec3 dfGradeLow, dfGradeHigh, dfFloor;
 uniform vec4 dfWet;                          // weather hook: x wetness 0..1, y darkening, z sheen
@@ -1316,12 +1316,12 @@ void main() {
   // M041: at night window glass glows warm, its leading and panes kept from the painted texture. After the final colour,
   // like the far haze: by day dfNight.x = 0 and the 44° picture is the one before M041.
   // (glass that looks up — a skylight, a glass roof — glows less: the light inside shows mostly through upright windows)
-  if (dfNight.x * dfKind.y > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.64, 0.30) * (0.50 + 0.80 * dot(painted, vec3(0.3333))), dfNight.x * dfKind.y * 0.86 * (1.0 - 0.85 * smoothstep(0.25, 0.70, N.y)));
+  if (dfNight.x * dfKind.y > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.64, 0.30) * (0.50 + 0.80 * dot(painted, vec3(0.3333))) * (1.0 + 0.32 * dfNight.y), dfNight.x * dfKind.y * 0.86 * (1.0 - 0.85 * smoothstep(0.25, 0.70, N.y)));
 #ifdef DF_GLASS
   // M059: a kit wall's own glass (the strip of its albedo): the same glow for the lit band, a lantern's panes as painted
   if (vUv.y < dfGlass.z) {
     if (vUv.x < dfGlass.x) gl_FragColor.rgb = mix(gl_FragColor.rgb, painted, 0.90);
-    else if (vUv.x < dfGlass.y && dfNight.x > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.64, 0.30) * (0.50 + 0.80 * dot(painted, vec3(0.3333))), dfNight.x * 0.86 * (1.0 - 0.85 * smoothstep(0.25, 0.70, N.y)));
+    else if (vUv.x < dfGlass.y && dfNight.x > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.64, 0.30) * (0.50 + 0.80 * dot(painted, vec3(0.3333))) * (1.0 + 0.32 * dfNight.y), dfNight.x * 0.86 * (1.0 - 0.85 * smoothstep(0.25, 0.70, N.y)));
   }
 #endif
 }`;
@@ -4978,7 +4978,7 @@ const DF_ASSETS = (() => {
     U.dfViewOrigin.value.set(camera.x, camera.y, camera.z); U.dfViewBack.value.fromArray(camera.back);
     U.dfGradeA.value.set(g.exposure, g.contrast, g.pivot, g.saturation);
     U.dfGradeLow.value.fromArray(g.low); U.dfGradeHigh.value.fromArray(g.high); U.dfFloor.value.fromArray(g.floor);
-    U.dfNight.value.set(look.night || 0, 0, 0, 0);                  // M041 (step 2.0b): night (window glass glows)
+    U.dfNight.value.set(look.night || 0, N.lookPost && N.lookPost.state.diorama ? 1 : 0, 0, 0);   // (M068: y = the glow look is on: window glass a step brighter)                  // M041 (step 2.0b): night (window glass glows)
     // Weather hook: ONE number, DF_NEXT.weather.wet (0 dry .. 1 soaked). Since M037 the rain sets it (72-rain.js).
     const wet = Math.min(1, Math.max(0, +N.weather.wet || 0)) * (N.weather.indoorDamp ?? 1);    // M037: less inside a house
     U.dfWet.value.set(wet, N.weather.darken, N.weather.sheen, 0);
@@ -5084,12 +5084,12 @@ const DF_ASSETS = (() => {
   const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const BRIGHT = `uniform sampler2D tSrc; uniform vec2 dfTexel; uniform vec4 dfB; varying vec2 vUv;   // dfB: threshold, night, warm weight, gain
     vec3 tap(vec2 o){ return texture2D(tSrc, vUv + o * dfTexel).rgb; }
+    float warmOf(vec3 c){ float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = mx > .001 ? (mx - mn) / mx : 0.;
+      return smoothstep(.02, .12, c.r - c.b) * smoothstep(.25, .55, sat) * smoothstep(.22, .5, mx); }   // lamp, window, flame colours
     void main(){ vec3 c = (tap(vec2(-1.,-1.)) + tap(vec2(1.,-1.)) + tap(vec2(-1.,1.)) + tap(vec2(1.,1.))) * .25;
-      float l = dot(c, vec3(.299,.587,.114)), mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
-      float sat = mx > .001 ? (mx - mn) / mx : 0.;
-      float warm = smoothstep(.02, .12, c.r - c.b) * smoothstep(.25, .55, sat);          // lamp, window, flame colours
-      float k = smoothstep(dfB.x, dfB.x + .25, l) + dfB.z * dfB.y * warm * smoothstep(.22, .5, mx);
-      gl_FragColor = vec4(c * min(k, 1.5) * dfB.w, 1.); }`;
+      float l = dot(c, vec3(.299,.587,.114));
+      vec3 o = c * min(smoothstep(dfB.x, dfB.x + .25, l) + dfB.z * dfB.y * warmOf(c), 1.5);
+      gl_FragColor = vec4(min(o, vec3(1.5)) * dfB.w, 1.); }`;
   const DOWN = `uniform sampler2D tSrc; uniform vec2 dfTexel; varying vec2 vUv;
     void main(){ gl_FragColor = vec4((texture2D(tSrc, vUv + vec2(-1.,-1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(1.,-1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(-1.,1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(1.,1.)*dfTexel).rgb) * .25, 1.); }`;
   const BLUR = `uniform sampler2D tSrc; uniform vec2 dfDir; varying vec2 vUv;
@@ -5125,9 +5125,11 @@ const DF_ASSETS = (() => {
         vec3 soft = texture2D(tSoft, vUv).rgb;
         c = mix(c, soft, band * smoothstep(.0, .12, dParty));
         // glow: the bright parts, and at night the wide warm pools of the lights
-        vec3 glow = texture2D(tGlow, vUv).rgb * dfG.x + texture2D(tWide, vUv).rgb * dfG.y;
+        float lb = dot(c, vec3(.299,.587,.114));
+        vec3 wide = texture2D(tWide, vUv).rgb;
+        vec3 glow = (texture2D(tGlow, vUv).rgb * dfG.x + wide * dfG.y) * (1. - .75 * smoothstep(.45, .85, lb));   // (M068) less where it is already bright
         c = 1. - (1. - c) * (1. - min(glow, vec3(1.)));
-        c += texture2D(tWide, vUv).rgb * dfG.y * .35 * c * 2.0 * dfA.z;
+        c += wide * dfG.y * .1 * (1. - smoothstep(.15, .6, lb)) * dfA.z;                                       // (M068) warm light reaching the dark around a lamp
         // grade: contrast round mid grey, warm lights / cool shadows, a little more colour
         c = clamp((c - .5) * dfG.w + .5, 0., 1.);
         float l = dot(c, vec3(.299,.587,.114));
