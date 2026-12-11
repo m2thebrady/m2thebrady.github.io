@@ -24963,7 +24963,8 @@ function cameraLeadOffset(dt,p){
 const DF_PERF=(()=>{
  const KEY='df-perf-readout';let on=false;try{on=localStorage.getItem(KEY)==='1'}catch(e){}
  if(/[?&]perf=1/.test(location.search))on=true;
- const marks={world:null,art:null},times=[];let last=performance.now(),panel=null,btn=null,tick=0;
+ // M086: marks.first = the first frame the painted renderer drew (the benchmark's start time)
+ const marks={world:null,art:null,first:null},times=[];let last=performance.now(),panel=null,btn=null,tick=0;
  function el(){
   if(panel)return panel;
   panel=document.createElement('div');panel.id='perfReadout';
@@ -24981,6 +24982,7 @@ const DF_PERF=(()=>{
   const dt=now-last;last=now;times.push([now,dt]);while(times.length&&now-times[0][0]>2000)times.shift();
   if(marks.world===null&&typeof loading!=='undefined'&&loading===false)marks.world=now;
   const N=typeof DF_NEXT!=='undefined'?DF_NEXT:null;
+  if(marks.first===null&&N&&N.frames>0)marks.first=now;
   if(marks.art===null&&marks.world!==null&&N&&N.assets&&N.assets.ready&&(!N.terrain||N.terrain.ready))marks.art=now;
   if(on&&++tick%15===0){
    const n=times.length,span=n>1?times[n-1][0]-times[0][0]:0,fps=span>0?(n-1)*1000/span:0;let worst=0;for(const t of times)worst=Math.max(worst,t[1]);
@@ -26141,7 +26143,7 @@ function roamTick() {
     }
   }
   if (zone === 'hub') roamDiscard(p, 30);
-  if (!ROAM.on || mode !== 'haven' || camera.plan || !p || !alive(p)) return;
+  if (!ROAM.on || ROAM.held || mode !== 'haven' || camera.plan || !p || !alive(p)) return;   // (M086: held while the benchmark runs; the setting itself untouched)
   if (zone !== ROAM.zone) { ROAM.zone = zone; ROAM.nextWave = 0; ROAM.nextRoadblock = 0; if (zone !== 'forest') ROAM.forestTime = 0 }
   if (zone === 'hub') return;
   const paused = roamPaused(p);
@@ -26157,7 +26159,7 @@ function roamTick() {
 { const base = beginTestMode; beginTestMode = function (...a) { const r = base(...a); ROAM.bearsPlaced = false; ROAM.patrolsDone = {}; ROAM.nextWave = ROAM.nextRoadblock = 0; return r } }
 
 { const b = $('roamToggle'); if (b) b.addEventListener('click', () => roamSetOn(!ROAM.on)); roamButton() }
-window.DF_ROAM = { state: () => ({ on: ROAM.on, zone: ROAM.zone, nextWave: ROAM.nextWave, nextRoadblock: ROAM.nextRoadblock, forestTime: ROAM.forestTime, forestWolfKills: ROAM.forestWolfKills, alpha: ROAM.alphaSpawned, bears: enemy.filter(e => e.roamBear && alive(e)).length, roaming: enemy.filter(e => e.roamZone && alive(e)).length, stats: { ...ROAM.stats } }), set: roamSetOn };
+window.DF_ROAM = { hold: v => { ROAM.held = !!v; if (!v) ROAM.nextWave = ROAM.nextRoadblock = 0 }, state: () => ({ on: ROAM.on, held: !!ROAM.held, zone: ROAM.zone, nextWave: ROAM.nextWave, nextRoadblock: ROAM.nextRoadblock, forestTime: ROAM.forestTime, forestWolfKills: ROAM.forestWolfKills, alpha: ROAM.alphaSpawned, bears: enemy.filter(e => e.roamBear && alive(e)).length, roaming: enemy.filter(e => e.roamZone && alive(e)).length, stats: { ...ROAM.stats } }), set: roamSetOn };
 // Dark Fall 3D — day and night (M075).
 //
 // Mark (Dec 11): "let's make all the improvements there" — the look's route: lights (M073), a colour mood per zone, sunbeams,
@@ -26225,7 +26227,7 @@ var DF_DAYNIGHT = (() => {   // (var: the sky may ask before this file has run)
  // the sky ticks: the hour moves on (not while paused)
  const realTick = tickSky;
  tickSky = function (dt) {
-  if (S.on && !(typeof paused !== 'undefined' && paused)) setHour(S.hour + Math.min(.25, Math.max(0, dt)) * HOURS_PER_SEC);
+  if (S.on && !S.held && !(typeof paused !== 'undefined' && paused)) setHour(S.hour + Math.min(.25, Math.max(0, dt)) * HOURS_PER_SEC);
   return realTick(dt);
  };
  // Choosing a sky: with the cycle on, a time-of-day preset sets the hour; a day weather becomes the day's weather
@@ -26257,7 +26259,9 @@ var DF_DAYNIGHT = (() => {   // (var: the sky may ask before this file has run)
   };
   try { const b = $('sky'); if (b) b.onclick = skyPanel } catch (_) { /* no button */ }   // (game/08 bound the old function)
  }
- return { get on() { return S.on }, get hour() { return S.hour }, weights, target, nowId, setHour, set, clock };
+ // M086: the benchmark holds the hour still while it runs (the setting itself untouched, nothing saved)
+ function hold(v) { S.held = !!v }
+ return { get on() { return S.on }, get hour() { return S.hour }, weights, target, nowId, setHour, set, clock, hold };
 })();
 // engine/01's tickSky asks for the target through this name
 function skyTarget() { return DF_DAYNIGHT ? DF_DAYNIGHT.target() : (SKY_PRESETS[SKY.id] || SKY_PRESETS.highland) }
@@ -26630,6 +26634,391 @@ function spellDraw2D() {
 
 // For tests and the readout: window.DF_SPELLS.state()
 window.DF_SPELLS = { state: () => ({ ...SPELL_FX.stats, flying: shots.filter(spellShot).length + SPELL_FX.free.length, flames: SPELL_FX.impacts.length, burning: SPELL_FX.burns.filter(b => now < b.until).length, drawn3D: spellFx3D() }) };
+// M086 (roadmap RM001, step P1): the phone benchmark — Menu → Development → Benchmark.
+//
+// WHY: from M057 to M084 nothing was measured on a real GPU (the test browser renders in software). This is a fixed tour
+// the game drives by itself, so the same five minutes on Mark's Pixel give numbers every later step can be judged by.
+//
+// THE TOUR: twelve views (below), each at 44° and then at 25°: the party is set down, the sky fixed (Highland light, or
+// Moonlit night for the two night views), roaming held, the day-and-night hour held, rain and wetness off. Each view first
+// sweeps the camera fast through the arc it will measure (so the ground pages there are painted before the clock starts),
+// rests a second, waits until the ground round the place is painted (the painter at full speed, at most 25 s), then
+// measures 6 s while the camera turns slowly through 90°. The deep wood by day has a fixed "wave" of
+// eight enemies round the party (wolves, skeletons, a bear; their AI held, too strong to die), as the old spawn rules would
+// set on it, so the crowns open round a fight and the outlines show.
+//
+// WHAT IT RECORDS per view and tilt: frames per second (average), the 1 % low (the average of the slowest 1 % of frames,
+// as frames per second), the slowest frame, the median frame; the game's own work per frame on the CPU (the simulation's
+// tick and the renderer's frame); draw calls, triangles and sun-shadow calls; the drawing resolution Auto chose (canvas
+// pixels and its scale); and the GPU's own time per frame where the browser has EXT_disjoint_timer_query_webgl2 (most
+// phones' Chrome does not: then "—").
+//
+// WHAT EACH FEATURE COSTS: at the two slowest rows the 6 s is repeated with everything on and then with one feature off at a
+// time — the look (glow & colour), the water, the lit sprites, the crown openings, shadows, ground cover, fireflies and
+// sunbeams — with the drawing resolution held where Auto had it, so the rows compare like with like; everything on is
+// measured at the start and again at the end, and the costs are taken against the mean of the two (their difference is
+// how steady the phone was).
+//
+// ALSO: the time from opening the page to the first frame, the world shown and the art ready (12-perf-readout.js's marks);
+// the GPU's name, the screen, its pixel ratio; and (full run) 3 minutes of the slowest row at the end, resolution held, to
+// see whether the phone heats up and slows down.
+//
+// OUTPUT: a panel with the table, Copy report (text to paste into the chat) and Export (.json).
+//
+// IT CHANGES NOTHING IN THE GAME: before the tour the game is recorded exactly as the save system records it (the party,
+// its health, the story, the gates, the sky, the hour, the places found, the camera) plus the things a save does not hold
+// (the enemies about, the kill counts, the tilt, the look, the hero look); while it runs, the save system does nothing
+// (no autosave, no play time, no discovery — 14-save-system.js) and roaming and the hour are held without touching their
+// settings; afterwards everything is put back as it was. Nothing is written to the device. It will not start in a fight, a
+// combat test or with the party down. A save made by closing the app during the tour is not written (the last one stays).
+//
+// QA: DF_BENCH.run({ heat: 0, secs: 6 }) returns the report; tools/qa/bench_check.py runs the whole tour headless.
+const DF_BENCH=(()=>{
+ 'use strict';
+ const TAU=Math.PI*2,T44=.76,T25=25*Math.PI/180,ARC=Math.PI/2,PAINT_CAP=25;
+ // id, name, where (x, z or 'keep'), sky, base turn, a wave of enemies
+ const VIEWS=[
+  {id:'gate',name:'East Gate',x:126,z:21,sky:'highland'},
+  {id:'square',name:'Royal Square',x:0,z:4,sky:'highland'},
+  {id:'road',name:'Road east',x:172,z:21,sky:'highland'},
+  {id:'oakhanger',name:'Oakhanger Wood',x:912,z:428,sky:'highland'},
+  {id:'wildmere',name:'Wildmere shore',x:1602,z:306,sky:'highland',yaw:2.73},   // the sweep's middle looks south over the lake (gate_views 'wa-wildmere-far')
+  {id:'entry',name:'Wildwood entry',x:1150,z:130.15,sky:'highland'},
+  {id:'mossgate',name:'Mossgate Rest',x:1215,z:147.5,sky:'highland'},
+  {id:'deep',name:'Deep wood + wave',x:1853.38,z:123.246,sky:'highland',wave:true},
+  {id:'castle',name:'Castle grounds',x:2226,z:135,sky:'highland'},
+  {id:'keep',name:'Keep, floor 1',keep:true,sky:'highland'},
+  {id:'gate-night',name:'East Gate, night',x:126,z:21,sky:'night'},
+  {id:'deep-night',name:'Deep wood, night',x:1853.38,z:123.246,sky:'night'},
+ ];
+ const WAVE=['wolf','skeleton','wolf','skeleton','wolf','forestBear','skeleton','wolf'];
+ const FEATURES=[
+  {id:'look',name:'Look (glow & colour)'},{id:'water',name:'Water'},{id:'lit',name:'Lit sprites'},{id:'openings',name:'Crown openings'},
+  {id:'shadows',name:'Shadows'},{id:'cover',name:'Ground cover'},{id:'lights',name:'Fireflies & sunbeams'},
+ ];
+ const S={running:false,stop:false,phase:'',step:0,steps:0,report:null,stopWhy:null};
+ const N=()=>typeof DF_NEXT!=='undefined'&&DF_NEXT.active?DF_NEXT:null;
+ const r1=v=>v==null||!isFinite(v)?null:Math.round(v*10)/10,r0=v=>v==null||!isFinite(v)?null:Math.round(v);
+
+ // --- frames: the game's own renderGPU() and tick() wrapped while the tour runs --------------------------------------------
+ let waiters=[],rec=null,ctl=null,prevT0=0,tickMs=0,origRender=null,origTick=null,origAI=null,origProfile=null;
+ const timer={ext:null,pending:[],on:false};
+ function nextFrame(){return new Promise(res=>{waiters.push(res);setTimeout(res,1500)})}
+ function applyCamera(){
+  if(!ctl)return;
+  const t=(performance.now()-ctl.t0)/1000;let y=ctl.yaw0;
+  if(ctl.kind==='sweep')y=ctl.yaw0+ARC*Math.min(1,t/ctl.secs);
+  else if(ctl.kind==='turn')y=ctl.yaw0+ARC*Math.min(1,t/ctl.secs);
+  else if(ctl.kind==='swing'){const u=(t/12)%2;y=ctl.yaw0+ARC*(u<1?u:2-u)}
+  camera.targetYaw=camera.yaw=y;camera.targetZoom=camera.zoom=ctl.zoom;
+  if(typeof DF_VIEW!=='undefined'){DF_VIEW.tilt=ctl.pitch;DF_VIEW.pan.x=DF_VIEW.pan.z=0}   // the tilt as the player's own (13-camera-touch.js still lifts it over ground that would hide the party)
+ }
+ function gpuBegin(){
+  if(!timer.ext||!gl||timer.on||timer.pending.length>6)return null;
+  const q=gl.createQuery();if(!q)return null;gl.beginQuery(timer.ext.TIME_ELAPSED_EXT,q);timer.on=true;return q;
+ }
+ function gpuEnd(q,bucket){if(!q)return;gl.endQuery(timer.ext.TIME_ELAPSED_EXT);timer.on=false;timer.pending.push({q,bucket})}
+ function gpuPoll(){
+  if(!timer.ext||!gl||!timer.pending.length)return;
+  const disjoint=gl.getParameter(timer.ext.GPU_DISJOINT_EXT);
+  while(timer.pending.length){
+   const p=timer.pending[0];if(!gl.getQueryParameter(p.q,gl.QUERY_RESULT_AVAILABLE))break;
+   const ns=gl.getQueryParameter(p.q,gl.QUERY_RESULT);timer.pending.shift();gl.deleteQuery(p.q);
+   if(!disjoint&&p.bucket)p.bucket.gpu.push(ns/1e6);
+  }
+ }
+ function hookOn(){
+  origRender=renderGPU;origTick=tick;origAI=enemyAI;origProfile=profileFrame;
+  renderGPU=function(){
+   applyCamera();basis();
+   const t0=performance.now(),bucket=rec,q=gpuBegin();let t1;
+   try{origRender()}finally{gpuEnd(q,bucket);t1=performance.now()}
+   gpuPoll();
+   if(bucket&&prevT0){const n=N();bucket.dt.push(t0-prevT0);bucket.cpu.push(tickMs+(t1-t0));bucket.render.push(t1-t0);bucket.tick.push(tickMs);
+    if(n){bucket.calls.push(n.perf.viewCalls);bucket.tris.push(n.perf.viewTriangles);bucket.shadow.push(n.shadow&&n.shadow.state.on?n.shadow.state.calls:0)}
+    if(document.hidden)bucket.hidden=true}
+   prevT0=t0;tickMs=0;
+   const w=waiters;waiters=[];for(const f of w)f();
+  };
+  tick=function(dt){applyCamera();const a=performance.now();try{return origTick(dt)}finally{tickMs+=performance.now()-a}};
+  enemyAI=function(e,dt){if(e&&e.benchWave){e.moving=false;return}return origAI(e,dt)};
+ }
+ function hookOff(){
+  if(origRender)renderGPU=origRender;if(origTick)tick=origTick;if(origAI)enemyAI=origAI;if(origProfile)profileFrame=origProfile;
+  origRender=origTick=origAI=origProfile=null;
+  const n=N();if(n&&n.terrain)n.terrain.rush=false;
+  if(timer.ext&&gl)for(const p of timer.pending)try{gl.deleteQuery(p.q)}catch(_){}timer.pending=[];timer.on=false;
+ }
+ function holdResolution(on){profileFrame=on?function(){}:origProfile}
+
+ // --- what the game is before the tour, and putting it back -----------------------------------------------------------
+ function capture(){
+  const n=N(),L=n&&n.heroLit?n.heroLit.state():null;
+  return {rec:DF_SAVE.snapshot('benchmark'),now,
+   enemy,shots,effects,focus,selected,wolfKills,totalKills,alphaSpawned,alphaDefeated,boneguardDefeated,lichSpawned,
+   nextWave:nextWave-now,nextRoadblock:nextRoadblock-now,cwave:CAMPAIGN.wave,cnext:(CAMPAIGN.nextWave||now)-now,rare:CAMPAIGN.rareSpawned,
+   tilt:typeof DF_VIEW!=='undefined'?DF_VIEW.tilt:null,pitch:camera.pitch,
+   look:n&&n.lookPost?n.lookPost.state.diorama:null,hero:L?{mode:L.mode,finish:L.finish}:null,
+   options:n?{...n.options}:null,wet:n&&n.weather?n.weather.wet:0,scale:PERFORMANCE_MEMORY.scale,
+   // each hero exactly as it stands (a Load would put companions back in formation; the tour puts them back where they were)
+   heroes:party.map(a=>({x:a.x,y:a.y,z:a.z,level:a.level,face:a.face&&a.face.slice(),settled:a.settled,move:a.move,followPath:(a.followPath||[]).slice(),followTarget:a.followTarget,
+    followNext:a.followNext,followHeading:a.followHeading,stair:a.stair,stairS:a.stairS,gaitSpeed:a.gaitSpeed,anim:a.anim}))};
+ }
+ function restore(c){
+  const n=N();
+  if(n){Object.assign(n.options,c.options);if(n.lookPost&&c.look!==null)n.lookPost.state.diorama=c.look;
+   if(n.heroLit&&c.hero)n.heroLit.set({mode:c.hero.mode,finish:c.hero.finish,save:false});if(n.shadow)n.shadow.invalidate()}
+  PERFORMANCE_MEMORY.scale=c.scale;if(typeof resizeWorld==='function')resizeWorld();
+  if(typeof DF_VIEW!=='undefined'&&c.tilt!==null)DF_VIEW.tilt=c.tilt;
+  if(typeof DF_DAYNIGHT!=='undefined'&&DF_DAYNIGHT)DF_DAYNIGHT.hold(false);
+  if(typeof DF_ROAM!=='undefined')DF_ROAM.hold(false);
+  DF_SAVE.apply(DF_SAVE.validate(c.rec));                            // the party, the story, the sky, the hour, the camera … as a Load would
+  camera.pitch=camera.targetPitch=c.pitch;
+  // what a save does not hold
+  enemy=c.enemy;shots=c.shots;effects=c.effects;focus=c.focus&&c.enemy.includes(c.focus)?c.focus:null;
+  wolfKills=c.wolfKills;totalKills=c.totalKills;alphaSpawned=c.alphaSpawned;alphaDefeated=c.alphaDefeated;boneguardDefeated=c.boneguardDefeated;lichSpawned=c.lichSpawned;
+  party.forEach((a,i)=>Object.assign(a,c.heroes[i],{face:c.heroes[i].face&&c.heroes[i].face.slice(),followPath:c.heroes[i].followPath.slice()}));
+  nextWave=now+c.nextWave;nextRoadblock=now+c.nextRoadblock;CAMPAIGN.wave=c.cwave;CAMPAIGN.nextWave=now+c.cnext;CAMPAIGN.rareSpawned=c.rare;
+  if(n&&n.weather)n.weather.wet=c.wet;
+ }
+
+ // --- setting a view down ---------------------------------------------------------------------------------------------
+ function place(v,pitch){
+  const n=N();
+  enemy=[];shots=[];effects=[];focus=null;
+  if(typeof DF_DAYNIGHT!=='undefined'&&DF_DAYNIGHT)DF_DAYNIGHT.hold(true);
+  setSky(v.sky,true);if(n&&n.weather)n.weather.wet=0;
+  if(v.keep)movePartyTo(KEEP.entry);else movePartyTo({x:v.x,z:v.z,level:null});
+  for(const a of party){a.hp=a.max;a.downAt=0;a.action=null;a.move=false;a.guard=false;a.settled=false}
+  if(v.wave){
+   const p=player();
+   WAVE.forEach((k,i)=>{const ang=i*TAU/WAVE.length+.3,r=i%2?9.5:6.5,e=spawn(k,p.x+Math.cos(ang)*r,p.z+Math.sin(ang)*r,{forced:true,hp:1e9});
+    if(!e)return;e.benchWave=true;e.aggro=true;const dx=p.x-e.x,dz=p.z-e.z,l=Math.hypot(dx,dz)||1;e.face=[dx/l,0,dz/l]});
+  }
+  ctl={kind:'hold',t0:performance.now(),yaw0:v.yaw??.38,pitch,zoom:W<H?12.0:13.4,secs:1};
+  camera.pitch=camera.targetPitch=pitch;camera.x=player().x;camera.z=player().z;
+ }
+ async function phase(kind,secs,bucket){
+  ctl.kind=kind;ctl.secs=secs;ctl.t0=performance.now();rec=bucket||null;prevT0=0;
+  while(!S.stop){
+   if((performance.now()-ctl.t0)/1000>=secs)break;
+   if(typeof paused!=='undefined'&&paused&&modalOpen){S.stop=true;S.stopWhy='a panel opened';break}
+   await nextFrame();
+  }
+  rec=null;
+ }
+ // the ground painter still at work round a place just reached (src/next/84-terrain.js): wait for it, at most `cap` s
+ async function painted(cap){
+  const n=N(),t0=performance.now();if(!n||!n.terrain||!n.terrain.stats)return true;
+  n.terrain.rush=true;                                               // whole pages a frame while nothing is measured (the painter's 5 ms a frame would take long)
+  try{while(!S.stop&&n.terrain.stats.busy&&(performance.now()-t0)/1000<cap){ctl.kind='hold';await nextFrame()}}finally{n.terrain.rush=false}
+  await phase('hold',.5);
+  return !n.terrain.stats.busy;
+ }
+ function newBucket(){return {dt:[],cpu:[],render:[],tick:[],calls:[],tris:[],shadow:[],gpu:[],hidden:false}}
+ function sum(b){
+  const dt=b.dt.slice().sort((a,c)=>a-c),n=dt.length;if(!n)return {frames:0};
+  const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,total=b.dt.reduce((s,v)=>s+v,0);
+  const k=Math.max(1,Math.round(n*.01)),worst=dt.slice(n-k),gpu=b.gpu.slice().sort((a,c)=>a-c);
+  return {frames:n,fps:r1(n*1000/total),low1:r1(1000/mean(worst)),slowest:r0(dt[n-1]),median:r1(dt[Math.floor(n/2)]),mean:r1(total/n),
+   cpu:r1(mean(b.cpu)),render:r1(mean(b.render)),tick:r1(mean(b.tick)),gpu:gpu.length?r1(gpu[Math.floor(gpu.length/2)]):null,gpuFrames:gpu.length,
+   calls:r0(mean(b.calls)),tris:r0(mean(b.tris)),shadow:r0(mean(b.shadow)),hidden:b.hidden||undefined};
+ }
+ function resolution(){const c=document.getElementById('world');return {w:c.width,h:c.height,scale:r1(100*(typeof worldDPR!=='undefined'?worldDPR:1))/100,auto:r1(100*PERFORMANCE_MEMORY.scale)/100}}
+ async function measureView(v,pitch,secs,settle){
+  place(v,pitch);
+  await phase('hold',.4);
+  await phase('sweep',settle);                                       // paint the ground pages of the arc before the clock starts
+  ctl.yaw0=v.yaw??.38;await phase('hold',1);const idle=await painted(PAINT_CAP);
+  const b=newBucket();await phase('turn',secs,b);
+  return Object.assign({view:v.id,name:v.name,tilt:pitch===T44?44:25},sum(b),{res:resolution()},idle?{}:{painting:true});
+ }
+
+ // --- one feature off at a time ---------------------------------------------------------------------------------------
+ function feature(id,off,c){
+  const n=N();if(!n)return;
+  if(id==='look'&&n.lookPost)n.lookPost.state.diorama=off?false:c.look;
+  if(id==='water')n.options.water=!off;
+  if(id==='lit'&&n.heroLit&&c.hero)n.heroLit.set(off?{mode:'baked',save:false}:{mode:c.hero.mode,finish:c.hero.finish,save:false});
+  if(id==='openings')n.options.openings=!off;
+  if(id==='shadows'){n.options.shadows=off?false:c.options.shadows;n.shadow.invalidate()}
+  if(id==='cover'){n.options.groundCover=!off;n.shadow.invalidate()}
+  if(id==='lights'){n.options.fireflies=!off;n.options.beams=off?false:c.options.beams}
+ }
+ async function measureFeatures(row,secs,settle,c){
+  const v=VIEWS.find(q=>q.id===row.view),pitch=row.tilt===44?T44:T25;
+  place(v,pitch);await phase('hold',.4);await phase('sweep',settle);ctl.yaw0=v.yaw??.38;await phase('hold',1);
+  const idle=await painted(PAINT_CAP);
+  holdResolution(true);
+  const out={view:row.view,name:row.name,tilt:row.tilt,res:resolution(),runs:{}};if(!idle)out.painting=true;
+  S.phase='Feature costs · '+row.name+' '+row.tilt+'° · all on';
+  let b=newBucket();await phase('turn',secs,b);out.runs.all=sum(b);
+  for(const f of FEATURES){
+   if(S.stop)break;
+   S.phase='Feature costs · '+row.name+' '+row.tilt+'° · '+f.name+' off';
+   feature(f.id,true,c);await phase('hold',1);
+   b=newBucket();await phase('turn',secs,b);out.runs[f.id]=sum(b);
+   feature(f.id,false,c);
+  }
+  // everything on again at the end: the two "all on" runs show how steady the phone was (heat, the painter); the costs are
+  // taken against their mean
+  if(!S.stop){S.phase='Feature costs · '+row.name+' '+row.tilt+'° · all on again';await phase('hold',1);b=newBucket();await phase('turn',secs,b);out.runs.again=sum(b)}
+  const a1=out.runs.all,a2=out.runs.again;
+  if(a1&&a1.frames&&a2&&a2.frames){out.base={mean:r1((a1.mean+a2.mean)/2),fps:r1((a1.fps+a2.fps)/2),gpu:a1.gpu!=null&&a2.gpu!=null?r1((a1.gpu+a2.gpu)/2):null,drift:r1(a2.mean-a1.mean)}}
+  else if(a1&&a1.frames)out.base={mean:a1.mean,fps:a1.fps,gpu:a1.gpu,drift:null};
+  holdResolution(false);
+  return out;
+ }
+ async function measureHeat(row,secs,settle){
+  const v=VIEWS.find(q=>q.id===row.view),pitch=row.tilt===44?T44:T25;
+  place(v,pitch);await phase('hold',.4);await phase('sweep',settle);ctl.yaw0=v.yaw??.38;await phase('hold',1);await painted(PAINT_CAP);
+  holdResolution(true);
+  const out={view:row.view,name:row.name,tilt:row.tilt,secs,res:resolution(),buckets:[]};
+  ctl.kind='swing';ctl.t0=performance.now();
+  const t0=performance.now();
+  while(!S.stop&&(performance.now()-t0)/1000<secs){
+   const b=newBucket();rec=b;prevT0=0;const t1=performance.now();
+   while(!S.stop&&performance.now()-t1<10000&&(performance.now()-t0)/1000<secs)await nextFrame();
+   rec=null;const s=sum(b);out.buckets.push({t:r0((t1-t0)/1000),fps:s.fps,mean:s.mean,low1:s.low1,gpu:s.gpu});
+   S.phase='Heat test · '+row.name+' '+row.tilt+'° · '+Math.round((performance.now()-t0)/1000)+' of '+secs+' s';
+  }
+  holdResolution(false);
+  const k=Math.min(3,Math.floor(out.buckets.length/2)),avg=a=>a.length?a.reduce((s,q)=>s+q.fps,0)/a.length:null;
+  if(k>0){out.first=r1(avg(out.buckets.slice(0,k)));out.last=r1(avg(out.buckets.slice(-k)));out.change=r1(100*(out.last-out.first)/out.first)}
+  return out;
+ }
+
+ // --- the device and the start ----------------------------------------------------------------------------------------
+ function device(){
+  const d={ua:navigator.userAgent,cores:navigator.hardwareConcurrency||null,memoryGB:navigator.deviceMemory||null,
+   screen:{w:innerWidth,h:innerHeight,dpr:r1(100*(devicePixelRatio||1))/100,screenW:screen.width,screenH:screen.height},
+   quality:typeof perfMode==='function'?perfMode():null,renderer:typeof DF_NEXT!=='undefined'?(DF_NEXT.active?'painted '+DF_NEXT.version:'M015 fallback'+(DF_NEXT.error?' ('+String(DF_NEXT.error).slice(0,80)+')':'')):'M015',
+   gpu:null,vendor:null,msaa:typeof DF_NEXT!=='undefined'?!!DF_NEXT.msaa:null,gpuTimer:!!timer.ext,app:/[?&]app=twa/.test(location.search)};
+  try{const x=gl&&gl.getExtension('WEBGL_debug_renderer_info');d.gpu=gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER);d.vendor=gl.getParameter(x?x.UNMASKED_VENDOR_WEBGL:gl.VENDOR)}catch(_){}
+  const n=N();if(n){d.look=n.lookPost&&n.lookPost.state.diorama?'glow & colour':'plain';d.heroLook=n.heroLit?n.heroLit.state().mode:null;d.shadowSize=n.quality&&n.quality.shadowSize}
+  return d;
+ }
+ function startTimes(){
+  const m=typeof DF_PERF!=='undefined'?DF_PERF.marks:{},s=v=>v==null?null:r1(v/1000),nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||null;
+  return {firstFrame:s(m.first),world:s(m.world),art:s(m.art),pageLoaded:nav?s(nav.loadEventEnd||nav.domContentLoadedEventEnd):null};
+ }
+
+ // --- the run ----------------------------------------------------------------------------------------------------------
+ function refuse(){
+  if(typeof loading!=='undefined'&&loading)return 'The game is still starting';
+  if(mode!=='haven')return 'Leave the combat test first';
+  if(!party.some(alive))return 'The party is down';
+  const b=DF_SAVE.manualBlock();if(b)return /fight/.test(b)?'Finish the fight first':b;
+  return '';
+ }
+ async function run(o={}){
+  if(S.running)return null;
+  const why=refuse();if(why){toast(why+' · the benchmark did not start');return null}
+  const secs=o.secs??6,settle=o.settle??2,heat=o.heat??180,views=o.views?VIEWS.filter(v=>o.views.includes(v.id)):VIEWS,tilts=o.tilts||[44,25];
+  if(camera.plan)togglePlan();if(modalOpen)closeModal();setMenu(false);
+  const c=capture();
+  S.running=true;S.stop=false;S.stopWhy=null;S.step=0;S.steps=views.length*tilts.length+(o.features===false?0:2)+(heat>0?1:0);
+  timer.ext=gl&&typeof gl.getExtension==='function'?gl.getExtension('EXT_disjoint_timer_query_webgl2'):null;
+  const report={kind:'dark-fall-benchmark',format:1,build:(typeof DF_BUILD!=='undefined'&&DF_BUILD.master_revision)||'',
+   at:new Date().toISOString(),device:device(),start:startTimes(),settings:{secs,settle,heat,views:views.length,tilts},rows:[],features:[],heat:null,stopped:null};
+  CAMPAIGN.play==='story'&&(CAMPAIGN.play='idle');                   // (restored with the rest: no story step happens while the party is set about)
+  if(typeof DF_ROAM!=='undefined')DF_ROAM.hold(true);
+  overlay(true);hookOn();
+  const t0=performance.now();
+  try{
+   for(const tilt of tilts)for(const v of views){
+    if(S.stop)break;S.step++;S.phase=v.name+' · '+tilt+'°';
+    report.rows.push(await measureView(v,tilt===44?T44:T25,secs,settle));
+   }
+   if(o.features!==false&&!S.stop){
+    const slow=report.rows.filter(r=>r.frames>0).sort((a,b)=>b.mean-a.mean).slice(0,2);
+    for(const row of slow){if(S.stop)break;S.step++;report.features.push(await measureFeatures(row,secs,settle,c))}
+   }
+   if(heat>0&&!S.stop&&report.rows.length){
+    const row=report.rows.filter(r=>r.frames>0).sort((a,b)=>b.mean-a.mean)[0];S.step++;
+    if(row)report.heat=await measureHeat(row,heat,settle);
+   }
+  }catch(e){report.error=String(e&&e.stack||e).slice(0,600);console.error(e)}
+  finally{
+   report.seconds=r0((performance.now()-t0)/1000);
+   if(S.stop)report.stopped=S.stopWhy||'stopped';
+   ctl=null;rec=null;hookOff();
+   try{restore(c)}catch(e){report.restoreError=String(e&&e.message||e);console.error(e)}
+   S.running=false;overlay(false);
+  }
+  report.text=text(report);S.report=report;
+  if(o.panel!==false)results(report);
+  return report;
+ }
+
+ // --- the report as text (to paste into the chat) -----------------------------------------------------------------------
+ const pad=(s,n)=>{s=s==null?'—':String(s);return s.length>=n?s.slice(0,n):s+' '.repeat(n-s.length)},lp=(s,n)=>{s=s==null?'—':String(s);return s.length>=n?s:' '.repeat(n-s.length)+s};
+ function text(R){
+  const d=R.device,st=R.start,L=[];
+  L.push('Dark Fall benchmark · '+R.build+' · '+R.at.replace('T',' ').slice(0,16)+' UTC'+(R.stopped?' · STOPPED ('+R.stopped+')':''));
+  L.push('GPU: '+(d.gpu||'?')+(d.vendor?' ('+d.vendor+')':'')+' · '+d.renderer+(d.msaa?' · MSAA':''));
+  L.push('Screen '+d.screen.w+'×'+d.screen.h+' CSS px @ '+d.screen.dpr+' (device '+d.screen.screenW+'×'+d.screen.screenH+') · quality '+d.quality+' · look '+(d.look||'?')+' · heroes '+(d.heroLook||'?')+(d.app?' · in the app':''));
+  L.push('Start: first frame '+(st.firstFrame??'—')+' s · world '+(st.world??'—')+' s · art ready '+(st.art??'—')+' s · GPU timer '+(d.gpuTimer?'yes':'not provided')+(d.cores?' · '+d.cores+' cores':'')+(d.memoryGB?' · '+d.memoryGB+' GB':''));
+  L.push('');
+  L.push(pad('view',19)+lp('tilt',4)+lp('fps',6)+lp('1%low',6)+lp('worst',6)+lp('med',6)+lp('cpu',6)+lp('gpu',6)+lp('calls',6)+lp('shadw',6)+lp('tris',7)+'  drawn at');
+  for(const r of R.rows)L.push(pad(r.name,19)+lp(r.tilt+'°',4)+lp(r.fps,6)+lp(r.low1,6)+lp(r.slowest,6)+lp(r.median,6)+lp(r.cpu,6)+lp(r.gpu,6)+lp(r.calls,6)+lp(r.shadow,6)+lp(r.tris!=null?Math.round(r.tris/1000)+'k':null,7)+'  '+(r.res?r.res.w+'×'+r.res.h+' (×'+r.res.scale+')':'')+(r.hidden?' · app hidden':'')+(r.painting?' · still painting':''));
+  L.push('fps = average; 1%low = the slowest 1% of frames as fps; worst/med = the slowest and the median frame (ms); cpu = the game\'s own JS per frame (ms); gpu = the GPU\'s time per frame (ms, median).');
+  for(const F of R.features){
+   const a=F.base;if(!a)continue;
+   L.push('');L.push('What each feature costs · '+F.name+' '+F.tilt+'° (drawn at '+F.res.w+'×'+F.res.h+'): all on '+a.fps+' fps, '+a.mean+' ms a frame'+(a.gpu!=null?', gpu '+a.gpu+' ms':'')+(a.drift!=null?' (all on at the start and the end differ by '+a.drift+' ms)':'')+(F.painting?' · the ground was still being painted':''));
+   for(const f of FEATURES){const q=F.runs[f.id];if(!q||!q.frames)continue;const dm=r1(a.mean-q.mean),dg=a.gpu!=null&&q.gpu!=null?r1(a.gpu-q.gpu):null;
+    L.push('  '+pad(f.name+' off',26)+lp(q.fps,6)+' fps '+lp(q.mean,6)+' ms   saves '+lp(dm,5)+' ms'+(dg!=null?' (gpu '+dg+')':''))}
+  }
+  if(R.heat){const h=R.heat;L.push('');L.push('Heat test · '+h.name+' '+h.tilt+'° for '+h.secs+' s (drawn at '+h.res.w+'×'+h.res.h+'): first 30 s '+(h.first??'—')+' fps, last 30 s '+(h.last??'—')+' fps ('+(h.change!=null?(h.change>0?'+':'')+h.change+' %':'—')+')');
+   L.push('  every 10 s: '+h.buckets.map(b=>b.fps).join(' '))}
+  if(R.error)L.push('','Error: '+R.error);if(R.restoreError)L.push('Restore error: '+R.restoreError);
+  L.push('','Took '+R.seconds+' s.');
+  return L.join('\n');
+ }
+
+ // --- what the player sees ----------------------------------------------------------------------------------------------
+ let ov=null,ovTimer=0;
+ function overlay(on){
+  if(on){
+   if(!ov){ov=document.createElement('div');ov.id='benchOverlay';
+    ov.style.cssText='position:fixed;inset:0;z-index:80;pointer-events:auto;touch-action:none;background:transparent';
+    ov.innerHTML='<div style="position:absolute;left:50%;top:8px;transform:translateX(-50%);max-width:92vw;font:600 12px/1.4 system-ui;color:#f2ead7;background:rgba(14,18,14,.78);border:1px solid rgba(232,214,160,.4);border-radius:8px;padding:7px 10px;display:flex;gap:10px;align-items:center"><span id="benchStatus">Benchmark</span><button id="benchStop" style="pointer-events:auto;min-height:30px;padding:4px 10px">Stop</button></div>';
+    for(const ev of ['pointerdown','pointermove','pointerup','touchstart','touchmove','wheel','contextmenu'])ov.addEventListener(ev,e=>{if(e.target&&e.target.id==='benchStop')return;e.preventDefault();e.stopPropagation()},{passive:false});
+    document.body.appendChild(ov);ov.querySelector('#benchStop').onclick=()=>{S.stop=true;S.stopWhy='stopped by the player'}}
+   ov.style.display='block';
+   clearInterval(ovTimer);ovTimer=setInterval(()=>{const s=document.getElementById('benchStatus');if(s)s.textContent='Benchmark · '+S.step+' of '+S.steps+' · '+S.phase+' · the game is driving itself'},250);
+  }else{clearInterval(ovTimer);if(ov)ov.style.display='none'}
+ }
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ function panel(){
+  openModal('<h2>Benchmark</h2><p>A fixed tour the game drives by itself: twelve views (the East Gate, Royal Square, the road east, Oakhanger Wood, Wildmere, the Wildwood, a fight in the deep wood, the castle grounds, the keep, two at night), each at 44° and at 25°, then what each feature costs at the two slowest views. Lay the phone down and don’t touch it. Afterwards the party is back where it was and nothing in your game has changed.</p>'
+   +'<div class="places"><button data-run="full"><span>Run the benchmark</span><small>with a 3-minute heat test at the end · about 10 minutes</small></button><button data-run="quick"><span>Run without the heat test</span><small>about 7 minutes</small></button>'
+   +(S.report?'<button data-show><span>Last report</span><small>'+esc(S.report.at.replace('T',' ').slice(0,16))+' UTC</small></button>':'')+'</div><button id="close">Return to game</button>');
+  for(const b of $('panel').querySelectorAll('[data-run]'))b.onclick=()=>{closeModal();run({heat:b.dataset.run==='full'?180:0})};
+  const sh=$('panel').querySelector('[data-show]');if(sh)sh.onclick=()=>results(S.report);
+  $('close').onclick=closeModal;
+ }
+ function results(R){
+  const td=v=>'<td style="text-align:right;padding:1px 5px">'+(v==null?'—':esc(v))+'</td>';
+  let rows='';for(const r of R.rows)rows+='<tr><td style="padding:1px 5px;white-space:nowrap">'+esc(r.name)+'</td>'+td(r.tilt+'°')+td(r.fps)+td(r.low1)+td(r.slowest)+td(r.cpu)+td(r.gpu)+td(r.calls)+td(r.tris!=null?Math.round(r.tris/1000)+'k':null)+td(r.res?r.res.w+'×'+r.res.h:null)+'</tr>';
+  openModal('<h2>Benchmark report</h2>'+(R.stopped?'<p>Stopped ('+esc(R.stopped)+') — the rows measured so far:</p>':'<p>Copy the report and paste it into the chat.</p>')
+   +'<div style="overflow:auto;max-height:42vh;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace"><table style="border-collapse:collapse"><tr><th style="text-align:left;padding:1px 5px">view</th>'+['tilt','fps','1% low','worst ms','cpu ms','gpu ms','calls','tris','drawn at'].map(h=>'<th style="text-align:right;padding:1px 5px">'+h+'</th>').join('')+'</tr>'+rows+'</table></div>'
+   +'<textarea id="benchText" readonly style="width:100%;height:110px;margin-top:8px;font:10px/1.3 ui-monospace,Menlo,Consolas,monospace;background:#151a14;color:#e8dfc6;border:1px solid #5b5440;border-radius:4px">'+esc(R.text)+'</textarea>'
+   +'<div class="places" style="margin-top:8px"><button id="benchCopy"><span>Copy report</span><small>text to paste into the chat</small></button><button id="benchExport"><span>Export</span><small>the whole report as a .json file</small></button></div><button id="close">Return to game</button>');
+  $('benchCopy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(R.text);ok=true}catch(_){try{const t=$('benchText');t.focus();t.select();ok=document.execCommand('copy')}catch(__){}}toast(ok?'Report copied · paste it into the chat':'Could not copy · press and hold the text to select it')};
+  $('benchExport').onclick=()=>{const blob=new Blob([JSON.stringify(R,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);
+   a.download='dark-fall-benchmark-'+(R.build||'')+'-'+R.at.replace(/[-:]/g,'').slice(0,13)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Report exported')};
+  $('close').onclick=closeModal;
+ }
+ let btn=null;
+ function mount(){
+  const grid=document.querySelector('#quickMenu .menu-heading + .menu-grid #zoneMenu')?.parentElement;
+  if(!grid||btn)return;btn=document.createElement('button');btn.id='benchMenu';btn.textContent='Benchmark';
+  btn.onclick=()=>{setMenu(false);panel()};grid.appendChild(btn);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+ return {VIEWS,FEATURES,run,panel,results,text,get running(){return S.running},state:()=>({running:S.running,phase:S.phase,step:S.step,steps:S.steps}),get report(){return S.report},stop(){S.stop=true;S.stopWhy='stopped'}};
+})();
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
@@ -26831,6 +27220,7 @@ const DF_SAVE=(()=>{
  // Called from tick() (05-campaign-saves.js) every game step.
  function tick(dt){
   if(!st.ready)return;
+  if(typeof DF_BENCH!=='undefined'&&DF_BENCH.running)return;   // M086: the benchmark tour moves the party about: no play time, no discovery, no autosave while it runs
   st.play+=dt;
   if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.tick(dt);    // (M052) the places of the new south, found by walking there
   if(typeof DF_LORE!=='undefined')DF_LORE.tick(dt);            // (M054) the Look button
@@ -26926,7 +27316,7 @@ const DF_SAVE=(()=>{
   }else st.booted='fresh';
   if(broken.length||st.booted==='failed')toast('A save could not be read · it was kept aside; the game starts normally');
  }
- function onHide(){if(!st.ready||manualBlock())return;write('auto','close')}
+ function onHide(){if(!st.ready||manualBlock())return;if(typeof DF_BENCH!=='undefined'&&DF_BENCH.running)return;write('auto','close')}   // (M086: not during the benchmark — the last save stays)
 
  // Menu entries
  for(const [id,fn] of [['saveGame',saveGame],['loadGame',()=>{setMenu(false);loadPanel()}],['exportSave',()=>{setMenu(false);exportSave()}],['importSave',importSave]]){const b=$(id);if(b)b.onclick=fn}

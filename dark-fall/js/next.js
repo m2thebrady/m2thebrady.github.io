@@ -34,6 +34,7 @@
 //                         shade and water: layer weights, tint, hollows (no art files: built at load)
 //   88-terrain-decals.js  M019: painted patches on the ground (ruts, grass tongues, litter, moss, foam, wear)
 //   90-renderer.js        start-up, the frame, fall-backs, DF_NEXT.report()
+//   (M086: src/game/25-benchmark.js — Menu → Development → Benchmark — reads perf, report() and the options above)
 //   96-spell-fx.js        M078: spell effects — the Caster's fireball and the small flame where it strikes; M084: the Big Fireball and its burning ground; M085: a trail by the metre for the fast fireball (N.spells)
 //
 // This script loads BEFORE the game script. Classic scripts share their top-level names, so
@@ -47,7 +48,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N141',
+    version: 'N142',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -56,7 +57,13 @@ const DF_NEXT = (() => {
     options: {
       shadows: onOff('shadows', true), pools: onOff('pools', true), rim: onOff('rim', true), wind: onOff('wind', true),
       smooth: onOff('smooth', true), multidraw: onOff('multidraw', true),
-      beams: onOff('beams', true),                    // M079: ?beams=0 — no sunbeams (M076), which are placed by an unseeded random: spot comparisons in the Wildwood
+      beams: onOff('beams', true),                    // M079: ?beams=0 — no sunbeams (M076); since M086 they are seeded and on the sky clock, so spots compare without it
+      // M086 (RM001 P1, the benchmark): switches that can change while the game runs — the benchmark turns one feature off at
+      // a time to see what it costs (src/game/25-benchmark.js). Nothing else sets them; true = as always.
+      water: true,                                    // the water method's surfaces (76-water.js)
+      openings: true,                                 // crowns opening round heroes and enemies in a fight (80-assets.js, the world material's slots)
+      groundCover: true,                              // ground-cover assets: grass, flowers, bracken … (80-assets.js)
+      fireflies: true,                                // fireflies and marsh lights at night (94-fireflies.js)
       msaa: flag('msaa') === null ? null : flag('msaa') === '1',
       quality: flag('quality'),                       // force 'high' | 'auto' | 'performance' for a test
     },
@@ -3756,7 +3763,7 @@ void main() {
     const W = built[scene]; stats.drawn = 0; stats.ranges = 0;
     if (!W || !W.mesh) return;
     const mesh = W.mesh; mesh._multiDrawCount = 0;
-    if (N.debug.spritesOnly) { mesh.visible = false; return; }
+    if (N.debug.spritesOnly || N.options.water === false) { mesh.visible = false; return; }   // (M086: the benchmark's water-off run)
     for (const c of W.cells) {
       if (below && !c.crypt || c.roofId && hidden.has(c.roofId) || !inViewBox(c, 1.5)) continue;
       N.world.pushRange(mesh, c.first, c.count); stats.drawn += c.count / 3;
@@ -4256,13 +4263,14 @@ const DF_ASSETS = (() => {
     else raw = z < down0 ? 0 : z < down1 ? 1 : 2;
     A.zoomLod = raw;
     const lod = A.lod = Math.min(2, raw + (N.qualityName === 'performance' ? 1 : 0));        // Performance quality: one level coarser
-    const skipDetail = skipFineDetail(), ease = 1 - Math.exp(-dt * 9);
-    const heroes = !below && !camera.plan ? party.filter(a => a.hp > 0 && !a.level && !a.stair) : [];
+    const skipDetail = skipFineDetail(), ease = 1 - Math.exp(-dt * 9), noCover = N.options.groundCover === false;
+    const opens = N.options.openings !== false;                       // M086: the benchmark's openings-off run (no slot counts)
+    const heroes = !below && !camera.plan && opens ? party.filter(a => a.hp > 0 && !a.level && !a.stair) : [];
     const B = camera.back, U = N.material.uniforms();
     for (let i = 0; i < 3; i++) { const a = heroes[i], h = U['dfHero' + i].value; if (a) h.set(a.x, (a.y || 0) + 1.0, a.z, 1); else h.set(0, 0, 0, 0); }
     U.dfOpen.value.set(camera.plan ? 1 : 0, 0, 0, 0);
     // M079 (WR001 R1): crowns open round the enemies in the fight too — up to eight, nearest the leader first
-    const foes = foeOpeners(dt, below);
+    const foes = opens ? foeOpeners(dt, below) : [];
     for (let i = 0; i < FOE_SLOTS; i++) { const f = foes[i], h = U['dfFoe' + i].value; if (f) h.set(f.x, f.y, f.z, f.w); else h.set(0, 0, 0, 0); }
     // M038: the perspective camera of the low tilt: each cell takes the level of detail its distance from the eye gives
     // (the zoom a cell at that distance is seen at), and far cells leave their fine ground detail out (as zoom > 24
@@ -4285,7 +4293,7 @@ const DF_ASSETS = (() => {
         cell.zoomLod = r; cellLod = Math.min(2, r + perfLod); cellSkip = skipDetail || ze > 24;
       } else cell.zoomLod = null;
       for (const b of cell.buckets) {
-        const on = show && !(b.detail && cellSkip);
+        const on = show && !(b.detail && cellSkip) && !(noCover && b.def.type === 'ground-cover');   // (M086: the benchmark's ground-cover-off run)
         for (const part of b.parts) {
           for (let i = 0; i < 3; i++) part.meshes[i].visible = false;
           if (!on) continue;
@@ -4330,6 +4338,7 @@ const DF_ASSETS = (() => {
         on = Math.abs(px - cx) <= ex + rx && Math.abs(py - cy) <= ey + ry;
       }
       for (const b of cell.buckets) for (const part of b.parts) if (part.caster) {
+        if (N.options.groundCover === false && b.def.type === 'ground-cover') { part.caster.visible = false; continue; }   // (M086: the benchmark's ground-cover-off run)
         // M059: a roof or wall that follows the game's own cut-away does not cast while that cut-away is open (M015's hidden
         // roofs never cast: a kit roof left its shadow in the opened house, and the rooms stood in the dark)
         let cast = on;
@@ -4963,10 +4972,11 @@ const DF_ASSETS = (() => {
     if (next && (!job || (job.page !== next && nextD < 1000 && job.k >= 1000))) job = { page: next, steps: T.paintSteps(next), k: nextD };   // a page ahead goes before one of the ring
     if (job) {                                                             // the background: a few milliseconds of one page
       const t = performance.now(); let r;
-      const budget = typeof window !== 'undefined' && window.__qa && window.__qa.frozen ? Infinity : BUDGET;   // the QA tools' stepped frames: a whole page, as before, so their pictures stay comparable
+      const budget = (typeof window !== 'undefined' && window.__qa && window.__qa.frozen) || T.rush ? Infinity : BUDGET;   // the QA tools' stepped frames: a whole page, as before, so their pictures stay comparable (M086: and the benchmark's settle, T.rush)
       do r = job.steps.next(); while (!r.done && performance.now() - t < budget);
       if (r.done) { const p = job.page; job = null; buildPage(p, r.value); p.built = true; }
     }
+    st.busy = !!job || !!next;                                             // M086: still painting pages near the party (the benchmark waits for this)
     st.pages = 0; for (const p of T.list) if (p.built && !p.empty) st.pages++;
     for (const p of T.list) {
       if (!p.mesh) continue;
@@ -6172,7 +6182,7 @@ const DF_ASSETS = (() => {
     if (!flies) return;
     if (!A.a) { A.a = new T.Vector3(); A.b = new T.Vector3() }
     const night = Math.max(0, Math.min(1, look.night || 0)), rain = N.rain && N.rain.state ? N.rain.state.rain : 0;
-    let alpha = scene === 0 && !below && !camera.plan && !(sky && sky.indoor) ? Math.max(0, Math.min(1, (night - .25) / .45)) * Math.max(0, 1 - rain * 2.5) : 0;
+    let alpha = scene === 0 && !below && !camera.plan && !(sky && sky.indoor) && N.options.fireflies !== false ? Math.max(0, Math.min(1, (night - .25) / .45)) * Math.max(0, 1 - rain * 2.5) : 0;
     state.alpha = alpha;
     flies.visible = wisps.visible = alpha > .01;
     if (!flies.visible) { pool.alive = false; return }
@@ -6208,12 +6218,23 @@ const DF_ASSETS = (() => {
 // under random points of the screen, each lives 25–55 s (as the leaves shift and the sun moves through a gap) fading in
 // and out over 5 s, and one that leaves the view is moved while out of view. Two draw calls (the shafts; the motes),
 // additive, depth-tested, so crowns and trunks stand in front of them. The glow look (92) blooms them a little.
+//
+// M086 (RM001 step P1): the beams are SEEDED and run on the game's sky clock (SKY.clock), not on Math.random and the wall
+// clock — every time they come out (alive again) their random sequence starts from the same fixed number, and their ages
+// are counted in the sky clock's seconds. So two runs that set the same place, camera and clock see the same beams (the
+// QA spots in the Wildwood compare again without ?beams=0, and the benchmark tour sees the same beams every time). In
+// play nothing looks different: the sky clock runs with the wall clock (at most 0.1 s a frame). A clock that goes back
+// (a QA tool sets SKY.clock = 0, a save is loaded) puts the beams down afresh.
 (() => {
   'use strict';
   const N = DF_NEXT;
   const state = { beams: 0, live: 0, alpha: 0 };
-  let T, beams = null, motes = null, n = 0, t0 = 0, scan = 0, alive = false;
-  const MOTES = 7, FAR = 150;
+  let T, beams = null, motes = null, n = 0, t0 = 0, scan = 0, alive = false, lastT = -1;
+  const MOTES = 7, FAR = 150, SEED = 20261211;
+  // M086: the beams' own random sequence (mulberry32), started again from SEED whenever the beams come out
+  let seed = SEED;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const clockNow = () => (typeof SKY !== 'undefined' && SKY && Number.isFinite(SKY.clock)) ? SKY.clock : (performance.now() - t0) / 1000;
 
   const COMMON = `attribute vec4 base; attribute vec4 prm; uniform vec3 uSun, uBack; uniform float uTime, uAlpha;
     vec3 beamAt(float along, float across, out float vLife){
@@ -6263,7 +6284,7 @@ const DF_ASSETS = (() => {
     g.setIndex(idx);
     beams = new T.Mesh(g, material(BEAM_V, BEAM_F, uniforms())); beams.frustumCulled = false; beams.renderOrder = 6; beams.visible = false; N.scene.add(beams);
     // motes: MOTES points a shaft, carrying their shaft's base and prm
-    g = new T.BufferGeometry(); const m = n * MOTES, ms = new Float32Array(m * 3); for (let i = 0; i < m * 3; i++) ms[i] = Math.random();
+    g = new T.BufferGeometry(); const m = n * MOTES, ms = new Float32Array(m * 3); seed = SEED + 7; for (let i = 0; i < m * 3; i++) ms[i] = rnd();   // (M086: a fixed sequence)
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(m * 3), 3));
     g.setAttribute('mote', new T.BufferAttribute(ms, 3));
     g.setAttribute('base', new T.BufferAttribute(new Float32Array(m * 4), 4));
@@ -6290,7 +6311,6 @@ const DF_ASSETS = (() => {
     for (let c = 0; c < MOTES; c++) { MB.set(b, (i * MOTES + c) * 4); MP.set(p, (i * MOTES + c) * 4) }
   }
   function spawn(i, t, initial) {
-    const rnd = Math.random;
     for (let tries = 0; tries < 10; tries++) {
       const g = groundUnder(rnd() * 2.2 - 1.1, rnd() * 2.2 - 1.1); if (!g) continue;
       if (Math.hypot(g[0] - camera.x, g[2] - camera.z) > FAR) continue;
@@ -6316,10 +6336,12 @@ const DF_ASSETS = (() => {
     alpha *= Math.min(1, wood * 1.5);
     state.alpha = alpha;
     beams.visible = motes.visible = alpha > .01;
-    if (!beams.visible) { alive = false; return }
-    const t = (performance.now() - t0) / 1000, B = beams.geometry.attributes.base.array, P = beams.geometry.attributes.prm.array;
+    if (!beams.visible) { alive = false; lastT = -1; return }
+    const t = clockNow(), B = beams.geometry.attributes.base.array, P = beams.geometry.attributes.prm.array;   // M086: the sky clock
+    if (t < lastT) alive = false;                                    // M086: the clock went back (QA, a loaded save): put them down afresh
+    lastT = t;
     let changed = false;
-    if (!alive) { for (let i = 0; i < n; i++) spawn(i, t, true); alive = true; changed = true }
+    if (!alive) { seed = SEED; scan = 0; for (let i = 0; i < n; i++) spawn(i, t, true); alive = true; changed = true }   // M086: from the same seed (and the same out-of-view scan) every time
     else {
       for (let i = 0; i < n; i++) if (t > P[i * 16 + 2] + P[i * 16 + 3]) { spawn(i, t, false); changed = true }
       for (let j = 0; j < 6; j++) { const i = scan = (scan + 1) % n; if (B[i * 16 + 1] < -400) continue; if (!inView(B[i * 16], B[i * 16 + 1] + 4, B[i * 16 + 2])) { spawn(i, t, false); changed = true } }
