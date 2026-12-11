@@ -25698,7 +25698,8 @@ currentShadows = function () {
 // grid did (07-hud-panels.js: in a fight, Menu → Interface "always", or the Combat button). Test potion (H) moved to
 // Menu → Development; Guard is still Shift on a keyboard. Keys: Space attack, F ability 1, R ability 2, Tab target enemy,
 // C target ally. Targets are not saved (as M015's focus was not).
-const COMBAT_PAD = { ally: null, key: '', cd: -1 };
+const COMBAT_PAD = { ally: null, key: '', cd: -1, buffer: null };
+const PAD_BUFFER = .45;     // M076: a press up to this long before the hero is ready is kept, not lost
 const PAD_SKILL_LABEL = { 'Defend': 'Defend', 'Flameburst': 'Flame<br>burst', 'Lesser Heal': 'Lesser<br>Heal' };
 const PAD_SKILL_COOLDOWN = { fighter: 0, caster: 5, warden: 6 };   // seconds, as useSkill() sets skillAt (04-combat.js)
 
@@ -25795,15 +25796,41 @@ function padPress(id, fn) {
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => b.classList.remove('pressed'));
   b.addEventListener('click', e => { if (e.detail === 0) fn() });     // a keyboard press on the focused button
 }
-padPress('ability1', () => { useSkill(); combatPadRefresh(player(), true) });
+padPress('ability1', () => {
+  const a = player();
+  if (alive(a) && (a.skillAt > now || a.stun > now)) {           // cooling: keep the press if it is nearly ready
+    const ready = Math.max(a.skillAt, a.stun || 0);
+    if (ready - now <= PAD_BUFFER) COMBAT_PAD.buffer = { kind: 'skill', who: a, until: ready + .05 };
+    else { const b = $('ability1'); b.classList.remove('denied'); void b.offsetWidth; b.classList.add('denied') }
+    return;
+  }
+  useSkill(); combatPadRefresh(player(), true);
+});
 padPress('ability2', () => dodge());
 padPress('targetEnemy', () => { focusNext(); combatPadRefresh(player(), true) });
 padPress('targetAlly', targetAllyNext);
 {
   const b = $('attack');
-  b.addEventListener('pointerdown', () => b.classList.add('pressed'));
+  // 08's handler (registered first) swings at once when it can; a tap that could not (the last swing's cool-down, a
+  // stun) is kept for PAD_BUFFER s and swings the moment the hero is ready (M076: such taps were lost)
+  b.addEventListener('pointerdown', () => {
+    b.classList.add('pressed');
+    const a = player();
+    if (alive(a) && !(a.action && a.action.at === now)) COMBAT_PAD.buffer = { kind: 'attack', who: a, until: now + PAD_BUFFER };
+  });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => b.classList.remove('pressed'));
 }
+// M076: the kept press fires on the first tick the hero is ready (at most one frame late)
+function padBufferTick() {
+  const B = COMBAT_PAD.buffer;
+  if (!B) return;
+  const a = player();
+  if (now > B.until || B.who !== a || !alive(a)) { COMBAT_PAD.buffer = null; return }
+  if (a.stun > now) return;
+  if (B.kind === 'attack' && now >= a.cd) { if (attack(a, focus)) COMBAT_PAD.buffer = null }
+  else if (B.kind === 'skill' && now >= a.skillAt) { COMBAT_PAD.buffer = null; useSkill(a); combatPadRefresh(a, true) }
+}
+{ const base = tick; tick = function (dt) { base(dt); padBufferTick() } }
 window.addEventListener('keydown', e => {
   if (modalOpen || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key.toLowerCase() === 'c') targetAllyNext();
