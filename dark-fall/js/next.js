@@ -47,7 +47,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N136',
+    version: 'N137',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -6232,7 +6232,7 @@ const DF_ASSETS = (() => {
   }
   N.sunbeams = { setup, update, state, hide() { if (beams) beams.visible = motes.visible = false } };
 })();
-// Dark Fall 3D — spell effects in the 3D picture (M078): the Caster's fireball, and the small flame where it strikes.
+// Dark Fall 3D — spell effects in the 3D picture (M078; M079: a living fire on a body, the jet from her hand, wall fires at the foot): the Caster's fireball, and the small flame where it strikes.
 //
 // The game decides everything about a fireball (src/game/24-caster-spells.js: the bolt, when it lands, how it ended);
 // this file only draws it, from two lists the game keeps: `shots` (a fireball in flight: kind 'fireball', with s.fx) and
@@ -6242,17 +6242,21 @@ const DF_ASSETS = (() => {
 //               small flames that rise and redden as they die, sparks, a thin smoke; and its own light: a moving warm
 //               pool on the ground, the walls, the heroes and the enemies it passes (one of the lamp slots the world
 //               material and the lit sprites already have — the farthest lantern gives way for the moment)
-//   hit         a flash, a spray of sparks, a burst of flame; then a small fire on the enemy — two or three tongues of
-//               flame flickering upward on the side it was struck, throwing embers and a little smoke and its own light —
-//               that follows the enemy and dies down in about 1.6 s (sinking with the body if the blow killed it)
-//   wall        the same against the wall or rock that stopped it, a little shorter
+//               (M079) For its first moments a jet of flame joins her hand to the ball, so the flame her sheet still shows in
+//               the hand reads as the fire it came from.
+//   hit         a flash, a spray of sparks, a burst of flame; then a small fire on the enemy (M079: a living one) — four
+//               small tongues of flame on the side it was struck, each licking up for a fraction of a second, letting its
+//               tip go and giving way to another, streaming back from the way the body runs (and a little downwind),
+//               leaving loose flames, embers and smoke behind it, with its own light — that follows the enemy and dies
+//               down in about 1.6 s (sinking with the body if the blow killed it)
+//   wall        the flash where the ball was drawn when the wall stopped it; what burns falls and burns at the wall's foot
 //   fizzle      its target fell first: a puff of flame and sparks where it was
 //
 // One draw call: camera-facing quads (instanced), shaded by a small procedural flame (no art files), premultiplied so a
 // flame keeps its colour on bright daylit ground and still adds light at night (the glow look blooms it). Depth-tested:
 // trees, walls and bodies hide what is behind them. Driven by the game clock (a paused game holds the flames still) and
 // its own random numbers (the game's are left as they were). Nothing is drawn, and no lamp is touched, when no spell is
-// in the air — every picture without a fight is the picture of M077.
+// in the air — every picture without a fight is the picture of M078.
 (() => {
   'use strict';
   const N = DF_NEXT;
@@ -6387,8 +6391,14 @@ const DF_ASSETS = (() => {
   function fly(s, dt, cores) {
     spellBallAt(s, at);
     let f = flights.get(s);
-    if (!f) { f = { x: at.x, y: at.y, z: at.z, vx: s.vx * s.speed, vy: 0, vz: s.vz * s.speed, ef: 0, ee: 0, es: 0, born: now }; flights.set(s, f);
+    if (!f) { f = { x: at.x, y: at.y, z: at.z, vx: s.vx * s.speed, vy: 0, vz: s.vz * s.speed, ef: 0, ee: 0, es: 0, ej: 0, born: now, hx: at.x, hy: at.y, hz: at.z }; flights.set(s, f);
       flames(at.x, at.y, at.z, 3, .25, .1, .2); }                        // it bursts out of her hand
+    // M079: for its first moments a jet of flame joins her hand to the ball — the flame her sheet still shows in the hand
+    // for two frames after the throw reads as the fire it came from, not as a second fireball
+    const jet = 1 - (now - f.born) / .18;
+    if (jet > 0 && dt > 0) { f.ej += 110 * jet * dt; while (f.ej >= 1) { f.ej--; const u = Math.pow(rnd(), .8);
+      puff(1, f.hx + (at.x - f.hx) * u + range(-.03, .03), f.hy + (at.y - f.hy) * u + range(-.03, .03), f.hz + (at.z - f.hz) * u + range(-.03, .03),
+        (at.x - f.hx) * .8, range(.1, .5), (at.z - f.hz) * .8, range(.08, .16), range(.06, .09) * (.6 + .4 * u), .03, { drag: 4, lift: .8, tail: range(.06, .12) }); } }
     if (dt > 0) { const k = 1 / dt; f.vx = (at.x - f.x) * k; f.vy = (at.y - f.y) * k; f.vz = (at.z - f.z) * k; }
     const sp = Math.hypot(f.vx, f.vy, f.vz) || 1, ux = f.vx / sp, uy = f.vy / sp, uz = f.vz / sp;
     // what it sheds along the way, spread over the stretch it covered this frame
@@ -6405,8 +6415,9 @@ const DF_ASSETS = (() => {
   }
 
   // ---- where one ended
-  function burnPos(m, b, out) {
-    if (m.target) {
+  function burnPos(m, b, out, foot) {
+    if (!m.target && foot && m.kind === 'wall' && m.foot !== undefined) { out.x = m.x; out.y = m.foot; out.z = m.z; }   // M079: what burns falls to the wall's foot
+    else if (m.target) {
       const e = m.target, dead = !alive(e), sink = dead ? Math.min(1, (now - (e.deathAt || now)) / .45) : 0;
       const y = spellHitY(e), floor = groundY(e.x, e.z) + .18;
       out.x = e.x - m.dx * b.side; out.z = e.z - m.dz * b.side; out.y = y + (floor - y) * sink;
@@ -6415,37 +6426,59 @@ const DF_ASSETS = (() => {
     const B = camera.back; out.x += B[0] * .42; out.y += B[1] * .42; out.z += B[2] * .42;
     return out;
   }
+  function tongue(b, main) {
+    return { main, ox: (rnd() * 2 - 1) * b.spread + b.lean * .03, oy: range(-.06, .04) - (main ? 0 : .03), s: main ? range(.09, .11) : range(.06, .085),
+      tail: main ? range(.26, .36) : range(.14, .26), born: now, life: range(.26, .55), seed: rnd(), rate: range(9, 16) };
+  }
   function begin(m) {
-    const b = { side: m.target ? .22 : 0, tongues: [], ef: 0, ee: 0, es: 0, p: { x: 0, y: 0, z: 0 } };
+    const b = { side: m.target ? .22 : 0, tongues: [], ef: 0, ee: 0, es: 0, p: { x: 0, y: 0, z: 0 }, vx: 0, vz: 0, px: null, pz: null };
     burnPos(m, b, b.p); const { x, y, z } = b.p;
     puff(4, x, y, z, 0, 0, 0, .11, m.kind === 'fizzle' ? .3 : .4, m.kind === 'fizzle' ? .45 : .62, { drag: 0, op: .8 });     // a quick flash, not a sun
     sparks(x, y, z, m.kind === 'fizzle' ? 8 : 14, m.dx, m.dz, m.kind === 'fizzle' ? 2.6 : 3.8);
     flames(x, y, z, m.kind === 'fizzle' ? 4 : 7, .35, .15, .32);
     smoke(x, y + .1, z, .14, .9, .3);
+    if (m.kind === 'wall') for (let i = 0; i < 4; i++) puff(1, x + range(-.12, .12), y - range(0, .2), z + range(-.12, .12), range(-.2, .2), -range(1.5, 3), range(-.2, .2), range(.25, .4), range(.06, .09), .04, { drag: .5, lift: -4, tail: .12 });
     if (m.kind !== 'fizzle') {
-      const n = m.kind === 'hit' ? 3 : 2;
-      // the tongues: uneven (a fire caught on a flank, not a camp fire), spread along the body as the camera sees it
-      const lean = rnd() < .5 ? -1 : 1;
-      for (let i = 0; i < n; i++) { const c = i - (n - 1) / 2, main = Math.abs(c) < .01;
-        b.tongues.push({ ox: c * .17 + lean * .04 + range(-.03, .03), oy: (main ? .02 : -.07) + range(-.03, .03), s: (main ? .13 : .095) * range(.88, 1.1),
-          tail: (main ? .44 : .27 + .08 * (c * lean > 0 ? 1 : 0)) * range(.9, 1.15), seed: rnd(), rate: range(7, 12) }); }
+      // M079: a living fire, not three fixed tongues — a few small tongues of flame, each licking up for a fraction of a
+      // second, letting its tip go and giving way to another a little to one side (uneven, never two alike)
+      b.spread = m.kind === 'hit' ? .13 : .11; b.lean = rnd() < .5 ? -1 : 1;
+      const n = m.kind === 'hit' ? 4 : 3;
+      for (let i = 0; i < n; i++) { const q = tongue(b, i === 0); q.born = now - rnd() * q.life * .6; b.tongues.push(q); }
     }
     burns.set(m.id, b);
     return b;
   }
   function burn(m, b, dt, out) {
     const life = m.until - m.at, t = Math.min(1, Math.max(0, (now - m.at) / life));
-    burnPos(m, b, b.p); const { x, y, z } = b.p;
+    burnPos(m, b, b.p, true); const { x, y, z } = b.p;
     const grow = Math.min(1, (now - m.at) / .12), fade = Math.max(0, Math.min(1, (m.until - now) / .6));   // dies down over its last 0.6 s
     const R = camera.right;
-    for (const q of b.tongues) {
-      const fl = .78 + .22 * Math.sin(now * q.rate + q.seed * 30) + .1 * Math.sin(now * q.rate * 2.3 + q.seed * 11);
-      out.push({ type: 1, x: x + R[0] * q.ox, y: y + q.oy, z: z + R[2] * q.ox, s: q.s * grow * (.55 + .45 * fade), vx: 0, vy: -1, vz: 0,
-        tail: q.tail * fl * grow * fade, age: .1 + .5 * t, seed: q.seed, op: Math.min(1, fade * 1.4) });
+    // the body's own movement (smoothed): its fire streams back from the way it runs, and a little downwind
+    if (m.target) {
+      const e = m.target;
+      if (b.px !== null && dt > 0) { const k = 1 - Math.exp(-dt * 8); b.vx += ((e.x - b.px) / dt - b.vx) * k; b.vz += ((e.z - b.pz) / dt - b.vz) * k; }
+      b.px = e.x; b.pz = e.z;
+    }
+    const W = N.weather.wind, wl = Math.hypot(W.x, W.z) || 1;
+    let lx = -b.vx * .14 + W.x / wl * W.strength * .6, lz = -b.vz * .14 + W.z / wl * W.strength * .6;
+    const ll = Math.hypot(lx, lz); if (ll > .9) { lx *= .9 / ll; lz *= .9 / ll; }
+    const tl = Math.hypot(lx, 1, lz), ux = lx / tl, uy = 1 / tl, uz = lz / tl;          // the way the tongues stream
+    for (let i = 0; i < b.tongues.length; i++) {
+      let q = b.tongues[i], a = (now - q.born) / q.life;
+      if (a >= 1) {
+        // its tip goes up on its own and dies; a new tongue takes its place
+        const tx = x + R[0] * q.ox + ux * q.tail * .8, ty = y + q.oy + uy * q.tail * .8, tz = z + R[2] * q.ox + uz * q.tail * .8;
+        if (fade > .15 && rnd() < .7) puff(1, tx, ty, tz, ux * .6 + range(-.15, .15), range(.6, 1.1), uz * .6 + range(-.15, .15), range(.14, .24), q.s * .55, q.s * .2, { drag: 2, lift: 1, tail: q.tail * .35 });
+        q = b.tongues[i] = tongue(b, q.main); a = 0;
+      }
+      const env = Math.min(1, a / .22) * (1 - Math.max(0, (a - .65) / .35) ** 2);    // licks up, holds, thins away
+      const fl = .8 + .2 * Math.sin(now * q.rate + q.seed * 30) + .12 * Math.sin(now * q.rate * 2.7 + q.seed * 11);
+      out.push({ type: 1, x: x + R[0] * q.ox, y: y + q.oy, z: z + R[2] * q.ox, s: q.s * grow * (.6 + .4 * fade) * (.7 + .3 * env), vx: -ux, vy: -uy, vz: -uz,
+        tail: q.tail * fl * env * grow * fade, age: .15 + .45 * t + .25 * a, seed: q.seed, op: Math.min(1, fade * 1.4) * (.55 + .45 * env) });
     }
     if (b.tongues.length && dt > 0) {
       const k = fade * fade;
-      b.ef += 16 * k * dt; while (b.ef >= 1) { b.ef--; flames(x, y + .05, z, 1, .12, .09, .3); }
+      b.ef += 14 * k * dt; while (b.ef >= 1) { b.ef--; flames(x + range(-.08, .08), y + .05, z + range(-.08, .08), 1, .08, .075, .26); }
       b.ee += 9 * k * dt; while (b.ee >= 1) { b.ee--; puff(2, x + range(-.1, .1), y + .1, z + range(-.1, .1), range(-.5, .5), range(.9, 1.9), range(-.5, .5), range(.5, .9), range(.018, .026), .01, { drag: 1.2, lift: -1.2, streak: .05 }); }
       b.es += 5 * k * dt; while (b.es >= 1) { b.es--; smoke(x, y + .25, z, range(.1, .14), range(.8, 1.2), .26); }
     }

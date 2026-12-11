@@ -26231,7 +26231,7 @@ var DF_DAYNIGHT = (() => {   // (var: the sky may ask before this file has run)
 })();
 // engine/01's tickSky asks for the target through this name
 function skyTarget() { return DF_DAYNIGHT ? DF_DAYNIGHT.target() : (SKY_PRESETS[SKY.id] || SKY_PRESETS.highland) }
-// Dark Fall 3D — M078: the Caster's spells, beginning with her basic attack: a fireball, and a small flame where it strikes.
+// Dark Fall 3D — M078 (M079: the fire on a body, over the party's heads, the wall): the Caster's spells, beginning with her basic attack: a fireball, and a small flame where it strikes.
 //
 // Mark (Dec 11 2026): "I want to start adding in the casters spells. on her basic attack she should be shooting a fireball
 // at enemies that produces a small flame on contact."
@@ -26246,9 +26246,11 @@ function skyTarget() { return DF_DAYNIGHT ? DF_DAYNIGHT.target() : (SKY_PRESETS[
 //   - where it ends, a small flame (SPELL_FX.impacts):
 //       hit     on the enemy it struck, at the height of its body, on the side it came from; it burns about 1.6 s and
 //               follows the enemy (sinking with it if the blow killed it);
-//       wall    on the wall or rock that stopped it, about 1.2 s;
+//       wall    where it struck the wall or rock that stopped it, then at its foot, about 1.2 s;
 //       fizzle  its target fell before it arrived: a puff of sparks where it was.
 //     The flame does no damage of its own (a burn is a rule for the combat port, not a picture).
+// M079: where a companion stands in its way on screen, the ball is drawn lobbing over their head (spellOver), and it is
+// never drawn inside a wall the game's shot has not reached yet.
 // The enemies' bolts (the Lich's) and her Flameburst (Ability 1) are as they were.
 // With the M015 renderer (renderer=legacy, or a phone without WebGL 2) the overlay draws a small 2D fireball and flame.
 const SPELL_FX = {
@@ -26257,6 +26259,7 @@ const SPELL_FX = {
   nextId: 1,
   HAND: { forward: 0.85, up: 1.32 }, // her free hand on the throw frame (the lit sheets, frame 4: about 0.85 m ahead, 1.3 m up)
   BURN: { hit: 1.6, wall: 1.2, fizzle: 0.55 },
+  OVER: { side: 0.62, head: 1.95, clear: 0.48 },  // M079: a hero's figure on screen (half its width with the ball, its height) and the room over its head
 };
 
 // How tall an enemy stands on screen (the lit wolf is drawn larger than its old art's height) and where a fireball meets it.
@@ -26278,17 +26281,51 @@ function spellFx3D() { return typeof DF_NEXT !== 'undefined' && DF_NEXT.active &
   const s = shots[shots.length - 1], d0 = Math.hypot(to.x - from.x, to.z - from.z);
   const f = from.face || [0, 0, 1], fl = Math.hypot(f[0], f[2]) || 1;
   s.fx = { born: now, d0, hx: f[0] / fl, hz: f[2] / fl, hand: Math.min(SPELL_FX.HAND.forward, d0 * 0.45),
-    y0: (from.y || groundY(from.x, from.z)) + SPELL_FX.HAND.up, arc: Math.min(0.32, 0.06 * d0), seed: (SPELL_FX.stats.cast * 0.618034) % 1 };
+    y0: (from.y || groundY(from.x, from.z)) + SPELL_FX.HAND.up, arc: Math.min(0.32, 0.06 * d0), seed: (SPELL_FX.stats.cast * 0.618034) % 1, over: [] };
+  // M079: a companion in its way: where the ball's path crosses a hero's figure ON SCREEN (the camera at the throw), it is
+  // drawn rising over their head and dropping onto its target — never across a body. (The party forms round the leader,
+  // often between her and the enemy; a hero 0.65 m off the line still covers it from 44°.) Measured once, at the throw.
+  const ux = (to.x - from.x) / (d0 || 1), uz = (to.z - from.z) / (d0 || 1), F = s.fx, R = camera.right, U = camera.up, O = SPELL_FX.OVER;
+  const uy = Math.max(0.25, U[1]);
+  for (const a of party) {
+    if (a === from || !alive(a)) continue;
+    const ay = a.y || groundY(a.x, a.z), foot = a.x * U[0] + ay * U[1] + a.z * U[2], head = foot + O.head * U[1];
+    const ax = a.x * R[0] + a.z * R[2];
+    let lo = 2, hi = -1, need = 0;
+    for (let p = 0.02; p <= 0.96; p += 0.02) {
+      const hand = F.hand * (1 - p), x = from.x + ux * p * d0 + F.hx * hand, z = from.z + uz * p * d0 + F.hz * hand, y = spellLineY(F, to, p);
+      const bx = x * R[0] + y * R[1] + z * R[2], by = x * U[0] + y * U[1] + z * U[2];
+      if (Math.abs(bx - ax) > O.side || by < foot - 0.15 || by > head + O.clear) continue;
+      lo = Math.min(lo, p); hi = Math.max(hi, p); need = Math.max(need, (head + O.clear - by) / uy);
+    }
+    if (hi >= lo && need > 0) F.over.push({ a: lo, b: hi, h: need });
+  }
   SPELL_FX.stats.cast++;
+  if (F.over.length) SPELL_FX.stats.over = (SPELL_FX.stats.over || 0) + 1;
 } }
 
 // Where a fireball is drawn this moment: from her hand to the body it flies at, on a low arc. The game's own shot (its
 // x, z) decides when it arrives; this only says where to draw it.
+function spellLineY(f, tg, p) { const ease = p * p * (3 - 2 * p); return f.y0 + (spellHitY(tg) - f.y0) * ease + Math.sin(Math.PI * p) * f.arc; }
+// how far over a companion's head it rises at progress p: up from the hand, over them, down onto the target
+function spellOver(f, p) {
+  let up = 0;
+  for (const o of f.over || []) {
+    const r0 = Math.max(0, o.a - 0.3), r1 = Math.min(1, o.b + 0.3);
+    let k = 1;
+    if (p < o.a) { const u = Math.max(0, (p - r0) / Math.max(0.01, o.a - r0)); k = u * u * (3 - 2 * u) }
+    else if (p > o.b) { const u = Math.min(1, (p - o.b) / Math.max(0.01, r1 - o.b)); k = 1 - u * u * (3 - 2 * u) }
+    up = Math.max(up, o.h * k);
+  }
+  return up;
+}
 function spellBallAt(s, out) {
   const f = s.fx, tg = s.target, d = Math.hypot(tg.x - s.x, tg.z - s.z);
-  const p = Math.min(1, Math.max(0, 1 - d / Math.max(f.d0, 0.01))), ease = p * p * (3 - 2 * p), hand = f.hand * (1 - p);
+  const p = Math.min(1, Math.max(0, 1 - d / Math.max(f.d0, 0.01))), hand = f.hand * (1 - p);
   out.x = s.x + f.hx * hand; out.z = s.z + f.hz * hand;
-  out.y = f.y0 + (spellHitY(tg) - f.y0) * ease + Math.sin(Math.PI * p) * f.arc;
+  // M079: drawn ahead of the game's shot (her hand's lead), it must not be drawn inside a wall the shot has not reached yet
+  for (let k = 0; k < 6 && hand > 0.05 && !free(out.x, out.z, 0.02) && free(s.x, s.z, 0.02); k++) { const h = hand * (1 - (k + 1) / 6); out.x = s.x + f.hx * h; out.z = s.z + f.hz * h }
+  out.y = spellLineY(f, tg, p) + spellOver(f, p);
   out.y = Math.max(out.y, groundY(out.x, out.z) + 0.3);
   out.p = p;
   return out;
@@ -26310,6 +26347,14 @@ function spellBallAt(s, out) {
     const dl = Math.hypot(tg.x - s.x, tg.z - s.z) || 1;
     const m = { id: SPELL_FX.nextId++, kind, x: at.x, y: at.y, z: at.z, dx: (tg.x - s.x) / dl, dz: (tg.z - s.z) / dl,
       target: kind === 'hit' ? tg : null, at: now, until: now + SPELL_FX.BURN[kind], seed: s.fx.seed };
+    if (kind === 'wall') {
+      // M079: where it struck — backed out of the wall's own cell along its way (it was drawn ahead of the game's shot,
+      // which can be past the wall's face) — the flash there, and what burns falls to the wall's foot
+      const vx = s.vx || 0, vz = s.vz || 0; let bx = s.x, bz = s.z;
+      for (let k = 0; k < 12; k++) { bx = s.x - vx * (0.2 + 0.1 * k); bz = s.z - vz * (0.2 + 0.1 * k); if (free(bx, bz, 0.05)) break; }
+      m.x = bx; m.z = bz; m.y = at.y;      // at the height it was drawn (over a companion's head too): what burns falls from there
+    }
+    m.foot = groundY(m.x, m.z) + 0.06;
     if (kind === 'hit') {
       m.x = tg.x; m.z = tg.z; m.y = spellHitY(tg);
       // a body already burning: the old flame dies down as the new one takes, so a run of hits stays a small fire
@@ -26347,7 +26392,7 @@ function spellDraw2D() {
   }
   for (const m of SPELL_FX.impacts) {
     const t = (now - m.at) / (m.until - m.at); if (t < 0 || t > 1) continue;
-    const x = m.target ? m.target.x : m.x, z = m.target ? m.target.z : m.z, y = m.target ? spellHitY(m.target) : m.y;
+    const x = m.target ? m.target.x : m.x, z = m.target ? m.target.z : m.z, y = m.target ? spellHitY(m.target) : m.kind === 'wall' && t > 0.1 ? m.foot : m.y;
     const q = project(V(x, y, z)), k = pxm * (q[3] || 1), fade = Math.min(1, (1 - t) * 2.5);
     if (t < 0.12) blob(q[0], q[1], (0.5 + t * 3) * k, (1 - t / 0.12) * 0.9, true);
     if (m.kind === 'fizzle') { blob(q[0], q[1], 0.3 * k, fade * 0.6, false); continue }
