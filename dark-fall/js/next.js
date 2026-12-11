@@ -5199,8 +5199,8 @@ const DF_ASSETS = (() => {
   // Menu → Camera: two buttons beside Reset view / Full screen
   function mount() {
     const row = document.getElementById('resetCam') && document.getElementById('resetCam').parentElement;
-    if (!row || document.getElementById('lookBtn')) return;
-    const a = document.createElement('button'), b = document.createElement('button'); a.id = 'lookBtn'; b.id = 'brushBtn';
+    if (!row || document.getElementById('dfLookMode')) return;
+    const a = document.createElement('button'), b = document.createElement('button'); a.id = 'dfLookMode'; b.id = 'dfBrushMode';   // (M066: not 'lookBtn' — that is M054's Look button, which hid this one)
     const label = () => { a.textContent = 'Look: ' + (state.diorama ? 'diorama' : 'plain'); a.classList.toggle('active', state.diorama); b.textContent = 'Brush strokes: ' + (state.brush ? 'on' : 'off'); b.classList.toggle('active', state.brush) };
     a.onclick = () => { state.diorama = !state.diorama; save(); label(); if (typeof toast === 'function') toast(a.textContent) };
     b.onclick = () => { state.brush = !state.brush; save(); label(); if (typeof toast === 'function') toast(b.textContent) };
