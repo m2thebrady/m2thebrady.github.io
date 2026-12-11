@@ -46,7 +46,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N133',
+    version: 'N134',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -1434,6 +1434,13 @@ void main() {
     float nv = max(dot(wNx, wV), 0.0), fres = 0.09 + 0.91 * pow(1.0 - nv, 4.0);
     vec3 rd = reflect(-wV, wN);
     vec3 wSky = mix(dfSkyLow, dfSkyTop, pow(clamp(rd.y, 0.0, 1.0), 0.6));
+    if (dfNight.x > 0.0) {
+      // M071 — night. What is under the surface has gone dark (M069's night water was black: L* 0–3 beside land at 7–17),
+      // so the surface carries the picture: the pale moonlit band low in the sky lies on water from every angle, and the
+      // moon's flecks (below) do not wait for the day's key light. (dfNight.x = 0 by day: this block is not run.)
+      wSky = mix(wSky, dfSkyLow * 1.35, 0.85 * dfNight.x);
+      fres = mix(fres, max(fres, 0.62), dfNight.x);
+    }
     float mirror = vWaterB.z * (1.0 - 0.9 * wFoam);
     col = mix(col, wSky, min(fres, 0.94) * mirror);
     // painted marks: the crests of the ripples and a river's current lines catch the sky, the troughs between show the deep
@@ -1446,6 +1453,9 @@ void main() {
     float sp = pow(max(dot(wNx, hv), 0.0), 16.0);
     float fleck = smoothstep(0.80, 0.94, wB.b * 0.55 + wA.b * 0.50 + 0.10 * wLine * wRun) * min(1.0, (wA1 + wA2) * 3.2);
     col += dfWaterSun.rgb * (fleck * sp * dfWaterSun.a * direct * wKey * mirror * 0.55);
+    // M071: the moon's flecks do not wait for the day's key light (a low moon gave none), and a cast shadow only dims them
+    // (and a few show from every side, not only toward the moon; the ripples' crests are drawn a little stronger on the dark sheet)
+    if (dfNight.x > 0.0) col += (dfWaterSun.rgb * (fleck * dfWaterSun.a * (max(sp, 0.35) * (0.40 + 0.60 * direct) * 2.2 - sp * direct * wKey) * 0.55) + wSky * (mark * 0.16)) * (dfNight.x * mirror);
 #if DF_LAMPS > 0
     // a lamp, a torch, a flame near the water lies on it as a broken warm light
     #undef DF_LAMP
@@ -3300,7 +3310,7 @@ void main() {
     brook: { deep: [0.100, 0.160, 0.135], clear: 0.86, open: 0.22, sky: 0.90, foam: 0.30 },
     lake:  { deep: [0.066, 0.128, 0.140], clear: 0.55, open: 1.00, sky: 1.00, foam: 0.75 },
     pond:  { deep: [0.080, 0.132, 0.112], clear: 0.50, open: 0.40, sky: 0.95, foam: 0.25 },
-    moat:  { deep: [0.078, 0.128, 0.112], clear: 0.30, open: 0.36, sky: 1.00, foam: 0.20 },
+    moat:  { deep: [0.120, 0.185, 0.165], clear: 0.36, open: 0.50, sky: 1.00, foam: 0.20 },   // M071: lighter and livelier (M069's lay at L* 11 beside a lawn at 23 from the default camera)
     fen:   { deep: [0.046, 0.058, 0.038], clear: 0.16, open: 0.05, sky: 0.85, foam: 0.00 },
     black: { deep: [0.012, 0.016, 0.020], clear: 0.10, open: 0.00, sky: 0.12, foam: 0.00 },
     basin: { deep: [0.200, 0.330, 0.310], clear: 0.90, open: 0.15, sky: 1.00, foam: 0.00, depth: 0.14, stone: 1 },
