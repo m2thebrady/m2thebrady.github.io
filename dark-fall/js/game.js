@@ -25610,6 +25610,23 @@ const DF_HERO_LOOK=(()=>{
 //            small (1.15 / 1.4) and medium (1.0), mixed by the enemy's id (3 in 5 small). Red-eyed: not yet (Mark: "just roll
 //            out regular eyes for now"); the sheets carry the red finish's support, the game does not ship it.
 const ENEMY_IMPACT_S = 0.28;                     // combat: an enemy's blow lands this long after its swing starts (e.impactAt)
+// M078 (step 4.2's second enemy): the Hollow Skeleton v7 — v6 (EK001 / kits/enemies) rendered again with the lit passes.
+// A humanoid at the heroes' own scale (the kits share 98.46 px per metre, so 1.0 keeps him the size the kits were drawn
+// against the heroes; the wolf took 0.8, Mark's choice, because an animal at 1.0 read as a horse). Sizes: the kit's small
+// (0.93 / 1.09) and medium, 2 in 5 small. He walks (a shamble, his walk clip at the game's 1.43 m/s by the measured stride),
+// swipes standing (the blow on frame 4), and if he moves on during the swipe's long follow-through he plays the kit's
+// walk_swipe from the same moment (its blow on frame 3) — the legs carry on the walk instead of sliding in a standing pose.
+const SKELETON_LIT_ENTRY = {
+  key: 'skeleton', scale: 0.0133 * 1.0, sizes: [0.93 / 1.09, 1.0], sizeOf: e => (Math.floor(e.id) % 5 < 2 ? 0 : 1),
+  litKind: 'enemyPale',                           // WR001: the skeleton stays pale when lit (src/next/62: KINDS.enemyPale; the bone lifted in its sheets)
+  attack: 'swipe', hitFrame: 4,
+  moveAttack: 'walk_swipe', moveHitFrame: 3,
+  run: 'walk', stride: 0.89,                      // metres one walk cycle covers at the medium size: measured from the kit's side views
+                                                  // (E and W) — a planted foot slides back 81-119 px (1248 px renders) over 4 of the 8
+                                                  // frames, 0.68 kit metres a 1 s cycle, x 1.31 in game (0.0133 m/px against 1/98.46);
+                                                  // at the game's 1.43 m/s the cycle is 0.62 s (the right leg drags: E and W differ)
+  height: 1.98,                                   // the medium skeleton's height on screen (149 sheet px x 0.0133 m): its contact shade
+};
 const ENEMY_LIT = {
   wolf: {                                          // Dire Wolf v9 (= v8 with the lit passes): EK001 / kits/enemies
     key: 'wolf', scale: 0.0133 * 0.8, sizes: [1.15 / 1.4, 1.0], sizeOf: e => (Math.floor(e.id) % 5 < 3 ? 0 : 1),
@@ -25621,6 +25638,8 @@ const ENEMY_LIT = {
                                                   // is 0.55 s: the kit's own 70 ms frames
     height: 1.62,                                 // the medium wolf's height on screen, side view, feet to ear tips (metres): its contact shade
   },
+  skeleton: SKELETON_LIT_ENTRY,                    // M078: the Hollow Skeleton v7 (= v6 with the lit passes) — both skeleton arts
+  skeletonAlt: SKELETON_LIT_ENTRY,
 };
 function enemyLitData(L) { return typeof DF_NEXT !== 'undefined' && DF_NEXT.heroLitData ? DF_NEXT.heroLitData[L.key] : null; }
 function enemyLitOn() { return typeof DF_NEXT !== 'undefined' && DF_NEXT.heroLit && DF_NEXT.heroLit.on; }
@@ -25641,7 +25660,11 @@ enemySprite = function (e) {
   e.litPx = e.x; e.litPz = e.z;
   const moving = e.moving || now - (e.litMovedAt ?? -1) < 0.12;
   let clip = 'idle', t = now * 1000 + e.id * 37;
-  const swinging = A && e.swingAt > 0 && now < e.swingAt + clipLength(A) / 1000 && !(moving && now > e.swingUntil);
+  const swingClip = A && e.swingAt > 0 && now < e.swingAt + clipLength(A) / 1000;
+  const swinging = swingClip && !(moving && now > e.swingUntil);
+  // M078: moving on during the follow-through: the kit's moving attack (the skeleton's walk_swipe), from the same moment
+  const MA = L.moveAttack && C[L.moveAttack];
+  const moveSwing = MA && swingClip && !swinging && now < e.swingAt + ENEMY_IMPACT_S + clipLength(MA) / 1000 - MA.ms.slice(0, L.moveHitFrame).reduce((a, b) => a + b, 0) / 1000;
   // a blow still to land (combat lands it even if the enemy is struck meanwhile): the attack plays on through its hit frame
   const blowDue = swinging && now < e.swingAt + ENEMY_IMPACT_S + 0.08;
   if (!alive(e)) { clip = 'death'; t = (now - e.deathAt) * 1000; }
@@ -25650,12 +25673,15 @@ enemySprite = function (e) {
     // the hit frame starts when the blow lands: the clip runs at its own timings, shifted by the difference
     const start = A.ms.slice(0, L.hitFrame).reduce((a, b) => a + b, 0);
     clip = L.attack; t = Math.max(0, (now - e.swingAt) * 1000 - (ENEMY_IMPACT_S * 1000 - start));
+  } else if (moveSwing) {
+    const start = MA.ms.slice(0, L.moveHitFrame).reduce((a, b) => a + b, 0);
+    clip = L.moveAttack; t = Math.max(0, (now - e.swingAt) * 1000 - (ENEMY_IMPACT_S * 1000 - start));
   } else if (moving && C[L.run]) {
     const speed = e.def.speed / UNIT * (e.speedScale || 1), cyc = clipLength(C[L.run]);
     clip = L.run; t = now * 1000 * (speed * cyc / 1000) / (L.stride * size) + e.id * 13;
   }
   const m = C[clip]; if (!m) return s;
-  return Object.assign(s, { litKey: L.key, clip, row: dirIndex(e.face), index: getFrame(m, t), litScale: L.scale * size, kind: 'enemy', entity: e });
+  return Object.assign(s, { litKey: L.key, clip, row: dirIndex(e.face), index: getFrame(m, t), litScale: L.scale * size, kind: 'enemy', litKind: L.litKind, entity: e });
 };
 
 // The contact shade under a lit enemy is the size of the figure drawn, not of the old art.
