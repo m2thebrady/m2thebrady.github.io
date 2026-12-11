@@ -5066,18 +5066,18 @@ const DF_ASSETS = (() => {
 // on the phone. Nothing in the world, the art or the heroes changes; "Look: plain" is today's picture, pixel for pixel.
 //   DIORAMA (default on): glow — bright parts bleed softly, and at night every warm light (windows, lanterns, torches,
 //     fires) throws a wide warm pool into the dark; a grade — warm lights, cool shadows, a touch more contrast and
-//     colour, a soft vignette; tilt-shift — a sharp band through the party, the near and far ground softly out of
-//     focus, strongest at the low tilts (the "little world" look), gentle at the default 44°, none in the map view.
+//     colour, a soft vignette. (M065 also had tilt-shift — the near and far ground out of focus; M067, Mark: "i like
+//     the glow and colour but not the blur" — off: TILT_SHIFT = false keeps its code for a later try.)
 //   BRUSH (default off; an experiment): soft brush texture on the world — a small Kuwahara filter (flat areas break
 //     into strokes, edges stay) and a faint canvas grain; the party kept crisp.
 // One picture is drawn into a target, then 8 small passes (quarter and eighth size) and one full-size composite.
 // Remembered on this device (key df-look-v1), not part of a save. Address switches for QA: look=plain|diorama|brush.
 (() => {
   'use strict';
-  const N = DF_NEXT, KEY = 'df-look-v1';
+  const N = DF_NEXT, KEY = 'df-look-v1', TILT_SHIFT = false, BRUSH = false;   // M067: both off (Mark: no blur, no brush strokes)
   const state = { diorama: true, brush: false, on: false, ms: 0, w: 0, h: 0, partyY: .5, tilt: 0, night: 0 };
-  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof s.diorama === 'boolean') state.diorama = s.diorama; if (typeof s.brush === 'boolean') state.brush = s.brush } catch (_) { /* defaults */ }
-  const forced = N.flag('look'); if (forced === 'plain') state.diorama = state.brush = false; else if (forced === 'diorama') { state.diorama = true; state.brush = false } else if (forced === 'brush') state.diorama = state.brush = true;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof s.diorama === 'boolean') state.diorama = s.diorama; if (BRUSH && typeof s.brush === 'boolean') state.brush = s.brush } catch (_) { /* defaults */ }
+  const forced = N.flag('look'); if (forced === 'plain') state.diorama = state.brush = false; else if (forced === 'diorama') { state.diorama = true; state.brush = false } else if (forced === 'brush') state.diorama = state.brush = true;   // (QA only since M067)
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ diorama: state.diorama, brush: state.brush })) } catch (_) { /* private mode */ } };
 
   let T, full = null, q1, q2, t1, t2, e1, e2, quad, scene, cam, M = {};
@@ -5177,14 +5177,14 @@ const DF_ASSETS = (() => {
     let px = .5, py = .5;
     try { const p = typeof player === 'function' ? player() : null; if (p) { const v = new T.Vector3(p.x, groundY(p.x, p.z) + .9, p.z).applyMatrix4(N.camera.matrixWorldInverse).applyMatrix4(N.camera.projectionMatrix); if (isFinite(v.x) && isFinite(v.y)) { px = Math.min(.95, Math.max(.05, v.x * .5 + .5)); py = Math.min(.9, Math.max(.1, v.y * .5 + .5)) } } } catch (_) { /* centre */ }
     state.partyY += (py - state.partyY) * .35;
-    const tilt = flags.flat ? 0 : (.3 + .7 * Math.min(1, Math.max(0, (.76 - camera.pitch) / (.76 - .5))));
+    const tilt = flags.flat || !TILT_SHIFT ? 0 : (.3 + .7 * Math.min(1, Math.max(0, (.76 - camera.pitch) / (.76 - .5))));
     state.tilt = tilt; state.night = night;
     if (state.diorama) {
       const B = M.bright.uniforms; B.tSrc.value = full.texture; B.dfTexel.value.set(1.5 / w, 1.5 / h);
       B.dfB.value.set(.80 - night * .22, night, 2.6, 1);
       pass(r, M.bright, q1); blur2(r, q1, q2, q1.width, q1.height, 1.4);
       M.down.uniforms.tSrc.value = q1.texture; M.down.uniforms.dfTexel.value.set(.5 / q1.width, .5 / q1.height); pass(r, M.down, e1); blur2(r, e1, e2, e1.width, e1.height, 2.2); blur2(r, e1, e2, e1.width, e1.height, 3.4);
-      M.down.uniforms.tSrc.value = full.texture; M.down.uniforms.dfTexel.value.set(1.5 / w, 1.5 / h); pass(r, M.down, t1); blur2(r, t1, t2, t1.width, t1.height, 1.2);
+      if (tilt > 0) { M.down.uniforms.tSrc.value = full.texture; M.down.uniforms.dfTexel.value.set(1.5 / w, 1.5 / h); pass(r, M.down, t1); blur2(r, t1, t2, t1.width, t1.height, 1.2) }
     }
     const C = M.compose.uniforms;
     C.tScene.value = full.texture; C.tGlow.value = q1.texture; C.tWide.value = e1.texture; C.tSoft.value = t1.texture;
@@ -5200,11 +5200,12 @@ const DF_ASSETS = (() => {
   function mount() {
     const row = document.getElementById('resetCam') && document.getElementById('resetCam').parentElement;
     if (!row || document.getElementById('dfLookMode')) return;
-    const a = document.createElement('button'), b = document.createElement('button'); a.id = 'dfLookMode'; b.id = 'dfBrushMode';   // (M066: not 'lookBtn' — that is M054's Look button, which hid this one)
-    const label = () => { a.textContent = 'Look: ' + (state.diorama ? 'diorama' : 'plain'); a.classList.toggle('active', state.diorama); b.textContent = 'Brush strokes: ' + (state.brush ? 'on' : 'off'); b.classList.toggle('active', state.brush) };
+    const a = document.createElement('button'), b = document.createElement('button');   // (M067: b, Brush strokes, no longer shown)
+    a.id = 'dfLookMode'; b.id = 'dfBrushMode';   // (M066: not 'lookBtn' — that is M054's Look button, which hid this one)
+    const label = () => { a.textContent = 'Look: ' + (state.diorama ? 'glow & colour' : 'plain'); a.classList.toggle('active', state.diorama); b.textContent = 'Brush strokes: ' + (state.brush ? 'on' : 'off'); b.classList.toggle('active', state.brush) };
     a.onclick = () => { state.diorama = !state.diorama; save(); label(); if (typeof toast === 'function') toast(a.textContent) };
     b.onclick = () => { state.brush = !state.brush; save(); label(); if (typeof toast === 'function') toast(b.textContent) };
-    row.appendChild(a); row.appendChild(b); label(); N.lookPost.label = label;
+    row.appendChild(a); if (BRUSH) row.appendChild(b); label(); N.lookPost.label = label;
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else setTimeout(mount, 0);
 
