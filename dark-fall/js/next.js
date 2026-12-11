@@ -46,7 +46,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N132',
+    version: 'N133',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -412,10 +412,11 @@ const DF_NEXT = (() => {
     // M019: old ground that the painted terrain covers completely (its own switch: the terrain decides,
     // from its sections, which M015 terrain triangles and flat ground art lie wholly under it).
     const covered = scene === 0 && N.terrain && N.terrain.active() ? N.terrain.covers : null;
+    const wet = !!(N.water && N.water.enabled && N.water.build(scene));                // M069: cut the water first: it marks the triangles it takes over
     for (const chunk of WORLD_SCENES[scene]) {
       chunk.nextRanges = null;
       for (const t of chunk.tris) {
-        if (t.gpuSkip) continue;
+        if (t.gpuSkip || t.dfWater && wet) continue;                // M069: a water surface the water method draws (76-water.js)
         if ((retired && retired(t)) || (covered && covered(t))) {
           // M019: a group still takes its place in the draw order where its FIRST triangle stands, retired or not.
           // (Groups of one material are drawn in the order they are first met. When the first triangle of a group
@@ -654,6 +655,12 @@ const DF_NEXT = (() => {
 //                texels of its LAMP band (a lantern's panes) are shown as painted. dfGlass: u where the lit band starts, u
 //                where it ends, the band's height in v (glTF uv), and a lift for the baked masonry below the band (1 = as painted;
 //                a wall under an eave stands in half light). Compiled only for parts whose sidecar has `glass`.
+//   DF_WATER     M069, water (src/next/76-water.js): every water surface, cut on the ground's grid, with the depth of the water,
+//                its current and its look at every corner. Under the surface: the bed seen through the depth (warm and clear at
+//                the edge, the body's own deep colour beyond), the sun's net of light on it, foam at the waterline and where
+//                the water breaks — all lit like the ground (bands, cast and cloud shadow, lamps). On the surface, after the
+//                grade: the sky by the angle it is seen at, ripples carried by the current or by the wind's gusts (M032's
+//                field), the sun's or the moon's glint, lamps, rings of rain. Blended, depth written, no extra pass.
 // and ONE weather hook for step 2.0: the uniform dfWet (see `wet` below). At 0 it changes nothing.
 // M019 adds the ground (src/next/84-terrain.js):
 //   DF_TERRAIN   the painted terrain: eight hand-painted layers from one texture array, mixed by the
@@ -859,6 +866,13 @@ attribute vec4 dfCrown;                      // per card: x boss number, y 1 = a
 attribute vec4 dfDecal;                      // x: opacity, y: 1 = a hollow that holds water first when it rains, z: how much rain wets it away (foam); z < 0: appears with rain (M032)
 varying vec4 vDecal;
 #endif
+#ifdef DF_WATER
+attribute vec4 dfWaterA;                     // M069: depth of the water here (m; < 0: the ground stands above it), its current x, z (m/s), how broken the surface is
+attribute vec3 dfWaterB;                     // how open to the wind; a river's own coordinates: metres along it, metres across it
+attribute vec4 dfWaterC;                     // the colour of its deep water, how clear it is
+attribute vec4 dfWaterD;                     // foam at its edge, how much sky it mirrors, opacity, 1 = a bowl of stone (a fountain, a trough)
+varying vec4 vWaterA, vWaterB, vWaterC; varying vec3 vWaterE;
+#endif
 uniform mat4 dfShadowMatrix;
 uniform vec3 dfSunDir, dfShadowBias;
 varying vec2 vUv; varying vec3 vPos, vNormal, vShadowPos; varying float vTint, vUnlit;
@@ -874,7 +888,12 @@ void main() {
 #else
   vec4 wp = m * vec4(position, 1.0);
 #endif
+#ifdef DF_WATER
+  vec3 n = vec3(0.0, 1.0, 0.0);
+  vWaterA = dfWaterA; vWaterB = vec4(dfWaterB.x, dfWaterD.xyz); vWaterC = dfWaterC; vWaterE = vec3(dfWaterB.yz, dfWaterD.w);
+#else
   vec3 n = normalize(mat3(m) * dfNormal.xyz);
+#endif
 #ifdef DF_ASSET
   vInst = dfTint; vVary = dfVary.zw;
 #endif
@@ -972,8 +991,12 @@ void main() {
 #ifdef DF_DECAL
   vDecal = dfDecal;
 #endif
+#ifdef DF_WATER
+  vTint = 1.0; vUnlit = 0.0;
+#else
   vTint = abs(dfNormal.w) * 2.0;
   vUnlit = step(dfNormal.w, -0.004);
+#endif
   // Normal-offset bias: look the shadow up a little off the surface, more at glancing angles.
   float facing = clamp(dot(n, dfSunDir), 0.0, 1.0);
   vec3 sp = wp.xyz + n * (dfShadowBias.x * (1.0 - 0.75 * facing)) + dfSunDir * dfShadowBias.y;
@@ -1110,6 +1133,23 @@ uniform vec4 dfFoliage;                      // x: share of the sun shadow leave
 #ifdef DF_GLASS
 uniform vec4 dfGlass;                        // M059: lit band from u = x to u = y, lamp band below u = x, both in the strip v < z; w = lift of the masonry
 #endif
+#ifdef DF_WATER
+varying vec4 vWaterA;                        // M069: depth of the water here (m), its current x, z (m/s), how broken the surface is
+varying vec4 vWaterB;                        // open to the wind, foam at its edge, how much sky it mirrors, opacity
+varying vec4 vWaterC;                        // the colour of its deep water, how clear it is
+varying vec3 vWaterE;                        // a river's own coordinates: metres along it, metres across it; 1 = a bowl of stone
+uniform sampler2D dfWaterTex;                // rg: the slope of a field of ripples, b: its height, a: cells (1 on the lines between them)
+uniform vec4 dfWaterEnv;                     // x: rain 0..1, y: time (s)
+uniform vec4 dfWaterSun;                     // the glint's colour and its strength (this weather's sun; the moon at night)
+uniform vec3 dfSkyTop, dfSkyLow;             // what flat water mirrors: the sky overhead, the sky low down
+uniform vec4 dfWaterRing;                    // rings spreading from a point: x, z, age (s), strength
+uniform vec4 dfWaterFeet[3];                 // the party wading: x, z, strength
+uniform vec4 dfWindA;
+float wHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float wGustHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }           // the plants' own (dfHash2 of the vertex stage): one gust field
+float wGustNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wGustHash(i), wGustHash(i + vec2(1.0, 0.0)), f.x), mix(wGustHash(i + vec2(0.0, 1.0)), wGustHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+#endif
 #if defined(DF_COVER) && defined(DF_SPRITE) && !defined(DF_A2C)
 #define DF_SPRITE_OPEN 1
 varying vec2 vOpen;
@@ -1145,7 +1185,9 @@ float sunShadow() {
   if (dfShadowFar.w > 0.0) inside *= 1.0 - smoothstep(dfShadowFar.z, dfShadowFar.w, length(vPos.xz - dfShadowFar.xy));   // M038: far away (low camera) the sun shadow fades out
   if (inside <= 0.0) return 1.0;
   vec2 t = dfShadowInfo.xy;
-#if DF_PCF >= 9
+#if defined(DF_WATER)
+  float s = texture(dfShadowMap, p);          // M069: one look-up on water (its ripples soften a shadow's edge anyway)
+#elif DF_PCF >= 9
   float s = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(dfShadowMap, vec3(p.xy + vec2(float(x), float(y)) * t * 1.15, p.z));
   s /= 9.0;
@@ -1187,6 +1229,87 @@ void main() {
   #else
   alpha = 1.0;
   #endif
+  vec3 painted = albedo;
+#elif defined(DF_WATER)
+  // M069 — water. What lies UNDER the surface is worked out here and lit like the ground below (sun bands, cast and
+  // cloud shadow, lamps, the grade); what the surface itself shows (sky, glint, rings) is laid over it after the grade.
+  float wD = vWaterA.x, wT = dfWaterEnv.y, wEn = clamp(vWaterA.w, 0.0, 1.0), wOpen = vWaterB.x;
+  float alpha = vWaterB.w * smoothstep(0.0, max(0.05, fwidth(wD) * 2.0), wD);   // the film thins to nothing where the ground comes up through it (never a hard line: two pixels at least)
+  if (alpha < 0.012) discard;
+  vec2 wP = vPos.xz;
+  vec3 wV = dfEye.w > 0.5 ? normalize(dfEye.xyz - vPos) : dfViewBack;
+  // the wind's gusts cross open water as they cross the meadow: M032's field, read here for every pixel
+  float wGust = 0.0;
+  if (wOpen > 0.02) {
+    vec2 dir = dfWindA.xy, side = vec2(-dir.y, dir.x); float tw = dfWindA.w, along = dot(wP, dir), across = dot(wP, side);
+    float g = 0.6 * wGustNoise(vec2((along - tw * 3.2) / 16.0, across / 22.0)) + 0.4 * wGustNoise(vec2((along - tw * 4.1) / 7.0 + 17.3, across / 9.0 + 17.3));
+    float swell = 0.5 + 0.5 * sin(tw * 0.23) * sin(tw * 0.087 + 1.3);
+    wGust = smoothstep(0.55 - 0.12 * swell, 0.86, g) * (0.6 + 0.4 * swell);
+  }
+  // ripples ride the current; on open water the wind carries them (faster in a gust). Two looks half a beat apart, each
+  // carried along and faded out before the current has pulled it out of shape (the beat is offset from place to place).
+  vec2 wVel = vWaterA.yz + dfWindA.xy * (wOpen * (0.12 + 0.42 * wGust));
+  float wSpeed = length(vWaterA.yz);
+  vec2 wBig = texture2D(dfNoise, wP * 0.023).rg; float wBeat = wBig.r;
+  float wPh = wT * 0.34 + wBeat * 1.9, wP0 = fract(wPh), wP1 = fract(wPh + 0.5), wK = 1.0 - abs(2.0 * wP0 - 1.0);
+  vec2 wQ0 = wP - wVel * ((wP0 - 0.5) * 2.94), wQ1 = wP - wVel * ((wP1 - 0.5) * 2.94) + vec2(3.7, 1.9);
+  vec4 wA = mix(texture2D(dfWaterTex, wQ1 * 0.143), texture2D(dfWaterTex, wQ0 * 0.143), wK);                      // long ripples (a 7 m tile)
+  vec4 wB = mix(texture2D(dfWaterTex, wQ1.yx * 0.41 + 0.31), texture2D(dfWaterTex, wQ0.yx * 0.41 + 0.31), wK);    // short quick ones
+  // a river's current lines: long streaks drawn out along the flow, in the river's own coordinates (along, across)
+  // (the cells drawn out twenty to one: threads of foam and light between long lozenges of smooth water)
+  // (read only where there is a current — still water saves the two look-ups; the slopes are taken outside the branch)
+  vec2 wLu = vec2(vWaterE.y * 0.16, vWaterE.x * 0.019), wLx = dFdx(wLu), wLy = dFdy(wLu);
+  float wLine = 0.0;
+  if (wSpeed > 0.03) wLine = mix(textureGrad(dfWaterTex, vec2(wLu.x + 0.37, wLu.y - wSpeed * (wP1 - 0.5) * 2.94 * 0.019 + 0.53), wLx, wLy).a,
+                                 textureGrad(dfWaterTex, vec2(wLu.x, wLu.y - wSpeed * (wP0 - 0.5) * 2.94 * 0.019), wLx, wLy).a, wK);
+  float wRun = smoothstep(0.10, 0.55, wSpeed);
+  float wA1 = 0.030 + 0.105 * wOpen * (0.22 + 0.78 * wGust) + 0.16 * wEn + 0.04 * wRun, wA2 = 0.018 + 0.120 * wOpen * wGust + 0.24 * wEn + 0.04 * wRun;
+  vec2 wS = (wA.rg - 0.5) * (2.0 * wA1) + (wB.rg - 0.5) * (2.0 * wA2);                                            // the surface's slope
+  float wLight = 0.0;                                              // rings catch a thin line of sky
+  if (dfWaterEnv.x > 0.01) {                                       // rain: rings where the drops fall, two sizes, each cell its own drop and beat
+    for (int i = 0; i < 2; i++) {
+      vec2 g = wP * (i == 0 ? 0.95 : 1.55) + float(i) * 17.3, id = floor(g), f = g - id - 0.5;
+      float h = wHash(id), h2 = wHash(id + 37.1), life = fract(wT * (0.80 + 0.30 * h2) + h * 9.0);
+      vec2 c = (vec2(h, h2) - 0.5) * 0.5; float d = length(f - c);
+      float ring = (1.0 - smoothstep(0.0, 0.07, abs(d - life * 0.44))) * (1.0 - life) * (1.0 - life) * step(fract(h * 31.7), dfWaterEnv.x * 0.80);
+      wS += (f - c) / max(d, 0.03) * (ring * 0.40); wLight += ring * 0.55;
+    }
+  }
+  if (dfWaterRing.w > 0.0) {                                       // rings spreading from a point (the Drowned Bell tolling under the water)
+    vec2 dq = wP - dfWaterRing.xy; float dl = length(dq), front = 0.4 + dfWaterRing.z * 1.25;
+    float env = dfWaterRing.w * (1.0 - smoothstep(front - 1.2, front, dl)) * (1.0 - smoothstep(4.0, 9.0, dfWaterRing.z)) * (1.0 - smoothstep(4.0, 11.0, dl));
+    float ph = (dl - dfWaterRing.z * 1.25) * 5.2;
+    wS += dq / max(dl, 0.05) * (cos(ph) * env * 0.16); wLight += max(sin(ph), 0.0) * env * 0.5;
+  }
+  for (int i = 0; i < 3; i++) if (dfWaterFeet[i].z > 0.0) {         // a hero wading
+    vec2 dq = wP - dfWaterFeet[i].xy; float dl = length(dq), env = dfWaterFeet[i].z * exp(-dl * 1.15) * smoothstep(0.12, 0.45, dl), ph = dl * 9.0 - wT * 6.0;
+    wS += dq / max(dl, 0.05) * (cos(ph) * env * 0.22); wLight += max(sin(ph), 0.0) * env * 0.35;
+  }
+  vec3 wN = normalize(vec3(-wS.x, 1.0, -wS.y));
+  // the bed, seen through the water (pushed along the line of sight and by the ripples): silt in broad patches, lighter
+  // gravel between, a stone here and there. Light goes out of water with depth, the red first: warm and clear at the
+  // edge, the body's own cool dark in the deep. At the very edge the ground is simply wet: a dark line.
+  float wDD = max(wD, 0.0), wClear = vWaterC.a;
+  vec2 wBp = wP - wV.xz * (wDD * 0.7 / max(wV.y, 0.3)) + wS * (wDD * 1.4 + 0.04);
+  vec4 wCell = texture2D(dfWaterTex, wBp * 0.085 + 0.17);
+  vec3 wBed = mix(vec3(0.150, 0.132, 0.096), mix(vec3(0.330, 0.300, 0.215), vec3(0.430, 0.390, 0.285), smoothstep(0.6, 0.9, wClear)), smoothstep(0.34, 0.72, wBeat * 0.55 + wCell.b * 0.55))
+            + vec3(0.10, 0.095, 0.075) * ((1.0 - smoothstep(0.08, 0.30, wCell.a)) * step(0.55, wBig.g + wCell.b * 0.3) * wClear);
+  wBed = mix(wBed, vWaterC.rgb * 1.55 + 0.04, vWaterE.z);           // a fountain's bowl, a trough: pale stone in the water's own colour
+  vec3 wFall = exp(-wDD * vec3(3.4, 2.0, 1.7) / (0.25 + 1.75 * wClear * wClear));
+  vec3 albedo = mix(vWaterC.rgb, wBed, wFall);
+  // the sun's net of light on the bed of clear shallows, swaying with the ripples
+#if DF_PCF >= 4
+  { vec2 nu = wBp * 0.21, nx = dFdx(nu), ny = dFdy(nu); float nk = wFall.g * wClear * dfWaterSun.a;   // (not on Performance; read only where it would show)
+    if (nk > 0.04) albedo += wBed * (smoothstep(0.62, 0.98, textureGrad(dfWaterTex, nu + wS * 0.9 + wT * vec2(0.008, 0.012), nx, ny).a) * nk * 0.42); }
+#endif
+  albedo = mix(vec3(0.085, 0.074, 0.055), albedo, smoothstep(0.0, 0.085, wD));
+  // foam: a broken line that breathes at the water's edge (more where waves reach it); lace carried by the current where
+  // the water breaks
+  float wLace = wA.a * 0.55 + wB.a * 0.45;
+  float wLap = 0.020 + 0.022 * sin(wT * 1.15 + wBeat * 12.0 + (wP.x + wP.y) * 0.31);
+  float wFoam = (1.0 - smoothstep(wLap, wLap + 0.075, wD)) * smoothstep(0.45, 0.80, wLace) * smoothstep(0.38, 0.62, wBig.g + 0.25 * wGust) * vWaterB.y;
+  wFoam = max(wFoam, wEn * smoothstep(0.62, 0.96, wLine * 0.80 + wLace * 0.30) * (0.40 + 0.60 * wEn));        // white water runs in threads along the flow
+  albedo = mix(albedo, vec3(0.70, 0.74, 0.72), wFoam * 0.80);
   vec3 painted = albedo;
 #else
   vec4 c = texture2D(map, vUv);
@@ -1254,6 +1377,9 @@ void main() {
 #endif
   // Weather hook (step 2.0 drives it; 0 = dry = no change at all): wet stone, wood and earth go darker.
   float wet = dfWet.x * (1.0 - dfKind.x);
+#ifdef DF_WATER
+  wet = 0.0;                                   // water is wet already: no darkening, no puddles on it
+#endif
   albedo *= 1.0 - min(0.85, wet * dfWet.y * dfWetK);
   // Ground: water stands in the painted hollows first (ruts, the low joints of the paving), then spreads.
   float pool = min(1.0, wet * 4.0) * smoothstep(1.02 - 0.72 * wet, 1.14 - 0.60 * wet, dfPool);
@@ -1300,6 +1426,34 @@ void main() {
 #endif
   light += dfShade * (wet * dfWet.z * smoothstep(0.55, 0.98, N.y)) * (1.0 + 3.2 * pool);     // wet flat ground mirrors the sky a little, standing water more
   vec3 col = grade(albedo * light);
+#ifdef DF_WATER
+  { // M069 — the surface. From above the eye looks INTO water; at a low angle it sees the sky lying on it. Ripples tip the
+    // surface, so they show as lighter (sky) and darker (deep) streaks, and a gust ruffles a whole patch pale.
+    float wLift = mix(1.5, 3.6, smoothstep(0.30, 0.66, wV.y));        // seen from above the ripples are drawn stronger than they are; low down they show by themselves
+    vec3 wNx = normalize(vec3(-wS.x * wLift, 1.0, -wS.y * wLift));
+    float nv = max(dot(wNx, wV), 0.0), fres = 0.09 + 0.91 * pow(1.0 - nv, 4.0);
+    vec3 rd = reflect(-wV, wN);
+    vec3 wSky = mix(dfSkyLow, dfSkyTop, pow(clamp(rd.y, 0.0, 1.0), 0.6));
+    float mirror = vWaterB.z * (1.0 - 0.9 * wFoam);
+    col = mix(col, wSky, min(fres, 0.94) * mirror);
+    // painted marks: the crests of the ripples and a river's current lines catch the sky, the troughs between show the deep
+    float mark = smoothstep(0.66, 0.90, wA.b * 0.55 + wB.b * 0.45) * min(1.0, (wA1 + wA2) * 2.6) + smoothstep(0.66, 0.94, wLine) * wRun * 0.50;
+    col += wSky * ((mark * 0.22 + wLight * 0.55) * mirror);
+    // the sun's glint (the moon's at night): crests tipped the right way flash; none in shade or under a cloud's shadow
+    // (an orthographic camera and a far sun see the same angle everywhere: the whole sheet would flash at once. So the
+    //  flecks sit on the ripples' crests — more of them in a gust — and the angle only says how bright they are.)
+    vec3 hv = normalize(dfSunDir + wV + vec3(0.0, 0.8, 0.0));
+    float sp = pow(max(dot(wNx, hv), 0.0), 16.0);
+    float fleck = smoothstep(0.80, 0.94, wB.b * 0.55 + wA.b * 0.50 + 0.10 * wLine * wRun) * min(1.0, (wA1 + wA2) * 3.2);
+    col += dfWaterSun.rgb * (fleck * sp * dfWaterSun.a * direct * wKey * mirror * 0.55);
+#if DF_LAMPS > 0
+    // a lamp, a torch, a flame near the water lies on it as a broken warm light
+    #undef DF_LAMP
+    #define DF_LAMP(P, C) { vec3 dl = P.xyz - vPos; float q = dot(dl, dl), a = 1.0 - q * P.w; if (a > 0.0) { float s = pow(max(dot(wNx, normalize(dl * inversesqrt(q + 0.02) + wV)), 0.0), 48.0); col += C * (a * a * s * mirror * 0.9); } }
+${lampCalls()}
+#endif
+  }
+#endif
   // M037: wet flat ground takes a sheen of the sky (the fog colour stands in for it), standing water most
   col = mix(col, dfFogColor.rgb, wet * smoothstep(0.60, 0.95, N.y) * (0.04 + 0.22 * pool) * (1.0 - dfKind.x));
   col = mix(col, painted, dfKind.x);
@@ -1458,6 +1612,17 @@ void main() {
     made.push(mat); return mat;
   }
 
+  // M069: water (src/next/76-water.js) — one material for every water surface. Its own uniforms are handed back to be set each frame.
+  function water(texture) {
+    const T = N.THREE, v4 = () => new T.Vector4();
+    const own = { dfWaterTex: { value: texture }, dfWaterEnv: { value: v4() }, dfWaterSun: { value: v4() }, dfSkyTop: { value: new T.Vector3() }, dfSkyLow: { value: new T.Vector3() },
+      dfWaterRing: { value: v4() }, dfWaterFeet: { value: [v4(), v4(), v4()] } };
+    const u = Object.assign({}, uniforms(), { map: { value: null }, dfCut: { value: 0 }, dfKind: { value: v4() } }, own);
+    const mat = new T.ShaderMaterial({ name: 'DFWater', uniforms: u, vertexShader: VERT, fragmentShader: frag(), defines: defines({ DF_WATER: 1 }),
+      side: T.DoubleSide, transparent: true, depthWrite: true, depthTest: true });
+    made.push(mat); return { material: mat, uniforms: own };
+  }
+
   let depthOpaque = null;
   function depthMaterial(extraDefines, u) {
     const T = N.THREE;
@@ -1478,7 +1643,7 @@ void main() {
     for (const t of texCache.values()) if (t.anisotropy !== N.quality.aniso) { t.anisotropy = N.quality.aniso; t.needsUpdate = true; }
   }
 
-  N.material = { MAX_LAMPS, classify, smoothAngle, uniforms, world, custom, terrain, decal, prepareGeometry, depth, depthCutout, depthCutoutFor, depthPosed, applyQuality, plain,
+  N.material = { MAX_LAMPS, classify, smoothAngle, uniforms, world, custom, terrain, decal, water, prepareGeometry, depth, depthCutout, depthCutoutFor, depthPosed, applyQuality, plain,
     forget(mat) { const i = made.indexOf(mat); if (i >= 0) made.splice(i, 1); },          // M029: a dropped terrain page's material
     get count() { return made.length; }, get textures() { return texCache.size; } };
 })();
@@ -3050,7 +3215,430 @@ void main() {
     U.dfSkyA.value.set(now.cover, now.sun, t * 0.0016 * wind.x / wl, t * 0.0016 * wind.z / wl);
   }
 
-  N.sky = { setup, update, state, PAINT, hide() { if (mesh) mesh.visible = false; } };
+  N.sky = { setup, update, state, PAINT, now, hide() { if (mesh) mesh.visible = false; } };     // M069: now = this weather's colours, eased (the water mirrors them)
+})();
+// Dark Fall 3D — water (M069, renderer N133): ONE method for every river, lake, pond, pool and moat.
+//
+// Until M068 water was flat paint: a sheet (or, for a river, a 3 m ribbon hanging over its carved bed) with a tiling
+// texture. Here every water surface is cut again on the GROUND'S OWN GRID and given, at every corner, what the shader needs:
+//
+//   depth      the water's level minus the ground under it. The ground is a 4 m grid of flat triangles (groundY), and the
+//              water's triangles are cut along the same lines, so the depth a pixel reads is the real one: the film thins
+//              out exactly where the ground comes up through it, and the foam sits on the visible waterline.
+//   current    along a river's line, faster where its level falls quickly and over the shallows of a ford, slower at the
+//              banks, dying as it runs into a lake or a pond. Still water has none: the wind moves it (the M032 gust field).
+//   broken     how broken the surface is (white water where a river drops, riffles on a ford).
+//   its look   what kind of water it is (LOOKS below): the colour of its deep water, how clear, how open to the wind, how
+//              much sky it mirrors, how much foam its edge carries.
+//
+// A SHEET is any flat triangle of a water material in the M015 world (lake, moat, ponds, pools, meres, fountain bowls,
+// troughs): the triangles that touch are one body; a body is cut by the ground's grid. A basin (a bowl of stone standing
+// on the ground) keeps its own triangles and an even depth. A COURSE is a river or stream: WATER_COURSES (world/16b) gives
+// its line and the level at every point; it is drawn from bank to bank — wherever the ground lies under that level within
+// the valley carved for it — not as the old ribbon. The M015 triangles stay in the world untouched (the M015 renderer and
+// the Canvas fall-back still draw them); the world pack leaves out the ones this file has taken (t.dfWater).
+//
+// Drawn with the world material's DF_WATER variant (30-world-material.js): one draw call for all water in view, blended
+// (the film thins to nothing at the waterline), depth written (a wading hero's legs are under it), no extra pass, no
+// reflection of the screen, no texture per water — one shared 256 px ripple / cell texture for all of it.
+//
+// Also here: depthAt(x, z) (how deep the water is at a place: ground cover that would stand deeper than its ankles is
+// left out, src/next/80-assets.js), shore() (the terrain painter's wet band follows a river's real banks, 86-terrain-
+// paint.js), ring(x, z) (rings that spread from a point: the Drowned Bell, game/18-happenings.js).
+// Switch: &water=0 draws the water of M068 (and its plants and banks) for comparison.
+(() => {
+  'use strict';
+  const N = DF_NEXT;
+  const WATER = /Water|Tarn|Mire(?!Bank)|Moat|Pond|Brook|Stream/;
+  const G = 4;                       // the ground's own grid (RIDGE_GRID): flat triangles, split along the line x + z = const
+  const FINE = 2;                    // a course's cells (they follow a level that falls along the river)
+  const CELL = 32;                   // culling cells (m)
+  const enabled = N.flag('water') !== '0' && N.flag('water') !== 'off';
+
+  // What a water is like. deep: the colour of its deep water (paint, before light); clear: how far the bed shows through
+  // (1 = a chalk stream, 0 = peat); open: how much of the wind reaches it; sky: how much sky it mirrors; foam: how much
+  // foam its edge carries; depth: a basin's own even depth (m); stone: its bed is a bowl of stone that takes the water's
+  // own colour (no silt, no gravel).
+  const LOOKS = {
+    river: { deep: [0.085, 0.150, 0.130], clear: 0.56, open: 0.30, sky: 1.00, foam: 0.40 },
+    brook: { deep: [0.100, 0.160, 0.135], clear: 0.86, open: 0.22, sky: 0.90, foam: 0.30 },
+    lake:  { deep: [0.066, 0.128, 0.140], clear: 0.55, open: 1.00, sky: 1.00, foam: 0.75 },
+    pond:  { deep: [0.080, 0.132, 0.112], clear: 0.50, open: 0.40, sky: 0.95, foam: 0.25 },
+    moat:  { deep: [0.078, 0.128, 0.112], clear: 0.30, open: 0.36, sky: 1.00, foam: 0.20 },
+    fen:   { deep: [0.046, 0.058, 0.038], clear: 0.16, open: 0.05, sky: 0.85, foam: 0.00 },
+    black: { deep: [0.012, 0.016, 0.020], clear: 0.10, open: 0.00, sky: 0.12, foam: 0.00 },
+    basin: { deep: [0.200, 0.330, 0.310], clear: 0.90, open: 0.15, sky: 1.00, foam: 0.00, depth: 0.14, stone: 1 },
+  };
+  const lookOf = (mat, roofId) => { const s = mat + '|' + (roofId || '');
+    return /delve/.test(s) ? 'black' : /drowned-bell|beaver|Mire|Tarn/.test(s) ? 'fen' : /Moat/.test(s) ? 'moat' : /Lake/.test(s) ? 'lake'
+      : /^furn|^gardenWater|DarkWater/.test(mat) ? 'basin' : /millstream/.test(s) ? 'brook' : /Brook|Stream/.test(s) ? 'river' : 'pond'; };
+
+  const prepared = [null, null], built = [null, null];
+  const stats = { bodies: 0, courses: 0, triangles: 0, cells: 0, ms: 0, drowned: 0, drawn: 0, ranges: 0 };
+  const rings = { x: 0, z: 0, at: -1e9, k: 0 };
+  let U = null, material = null;
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // what there is: bodies of flat water, and courses
+  // ------------------------------------------------------------------------------------------------------------------
+  const inTri = (x, z, a, b, c) => { const d1 = (x - b[0]) * (a[2] - b[2]) - (a[0] - b[0]) * (z - b[2]), d2 = (x - c[0]) * (b[2] - c[2]) - (b[0] - c[0]) * (z - c[2]), d3 = (x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2]);
+    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
+  function prepare(scene) {
+    if (prepared[scene]) return prepared[scene];
+    const sheets = [], key = p => Math.round(p[0] * 50) + ',' + Math.round(p[1] * 50) + ',' + Math.round(p[2] * 50);
+    const named = new Map(), isWater = m => { let w = named.get(m); if (w === undefined) named.set(m, w = WATER.test(m)); return w; };
+    for (const ch of WORLD_SCENES[scene]) for (const t of ch.tris) {
+      if (t.gpuSkip || !isWater(t.mat)) continue;
+      if (t.waterCourse !== undefined) { t.dfWater = 1; continue; }             // a river's M015 ribbon: its course is drawn instead
+      if (Math.abs(t.n[1]) < 0.9) continue;                                       // a fall, a jet: stays as painted
+      const v = t.v, a2 = Math.abs((v[1][0] - v[0][0]) * (v[2][2] - v[0][2]) - (v[2][0] - v[0][0]) * (v[1][2] - v[0][2])) / 2;
+      if (a2 < 0.03) continue;                                                    // the end of a jet's beam
+      sheets.push(t);
+    }
+    // bodies: sheets of one material and group that share a corner
+    const parent = new Map(), find = k => { let r = k; while (parent.get(r) !== r) r = parent.get(r); while (parent.get(k) !== r) { const n = parent.get(k); parent.set(k, r); k = n; } return r; };
+    for (const t of sheets) { const ks = t.v.map(p => t.mat + '|' + (t.roofId || '') + '|' + key(p)); for (const k of ks) if (!parent.has(k)) parent.set(k, k);
+      const r = find(ks[0]); parent.set(find(ks[1]), r); parent.set(find(ks[2]), r); t.dfBodyKey = ks[0]; }
+    const byRoot = new Map(), bodies = [];
+    for (const t of sheets) { const r = find(t.dfBodyKey); let B = byRoot.get(r);
+      if (!B) { B = { mat: t.mat, roofId: t.roofId || null, tris: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y0: Infinity, y1: -Infinity, area: 0 }; byRoot.set(r, B); bodies.push(B); }
+      B.tris.push(t); delete t.dfBodyKey; t.dfWater = 1;
+      for (const p of t.v) { B.x0 = Math.min(B.x0, p[0]); B.x1 = Math.max(B.x1, p[0]); B.z0 = Math.min(B.z0, p[2]); B.z1 = Math.max(B.z1, p[2]); B.y0 = Math.min(B.y0, p[1]); B.y1 = Math.max(B.y1, p[1]); }
+      B.area += Math.abs((t.v[1][0] - t.v[0][0]) * (t.v[2][2] - t.v[0][2]) - (t.v[2][0] - t.v[0][0]) * (t.v[1][2] - t.v[0][2])) / 2;
+    }
+    for (const B of bodies) {
+      B.flat = B.y1 - B.y0 < 0.012; B.level = (B.y0 + B.y1) / 2; B.kind = lookOf(B.mat, B.roofId); B.look = LOOKS[B.kind];
+      // a basin stands on the ground (a bowl, a trough, a well); a film lies on it, a hand deep (the old wood's mire and tarn)
+      let lo = Infinity, hi = -Infinity;
+      for (const t of B.tris) for (const p of t.v) { const d = p[1] - groundY(p[0], p[2]); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+      B.basin = B.kind === 'basin' || lo > 0.3;
+      B.film = !B.basin && lo > 0.0;
+      if (B.film) {                                  // its outline: the edges only one triangle has
+        const E = new Map(), k2 = p => Math.round(p[0] * 50) + ',' + Math.round(p[2] * 50);
+        for (const t of B.tris) for (let i = 0; i < 3; i++) { const a = t.v[i], b = t.v[(i + 1) % 3], ka = k2(a), kb = k2(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka; const e = E.get(k); if (e) e.n++; else E.set(k, { a, b, n: 1 }); }
+        B.edge = [...E.values()].filter(e => e.n === 1);
+      }
+      // which triangles lie over a place (8 m buckets)
+      B.hash = new Map();
+      for (const t of B.tris) { const xs = t.v.map(p => p[0]), zs = t.v.map(p => p[2]);
+        for (let i = Math.floor(Math.min(...xs) / 8); i <= Math.floor(Math.max(...xs) / 8); i++) for (let j = Math.floor(Math.min(...zs) / 8); j <= Math.floor(Math.max(...zs) / 8); j++) {
+          const cx = i * 8, cz = j * 8;                                   // only where the triangle really reaches (a lake's long slivers)
+          if (!triBox(t.v, cx, cz, cx + 8, cz + 8)) continue;
+          const k = i * 65536 + j; let l = B.hash.get(k); if (!l) B.hash.set(k, l = []); l.push(t); } }
+    }
+    bodies.sort((a, b) => a.level - b.level);          // lower water first: where two meet, the higher is drawn over it
+    const courses = [];
+    if (scene === 0 && typeof WATER_COURSES !== 'undefined') for (const C of WATER_COURSES) courses.push(course(C, bodies));
+    return prepared[scene] = { bodies, courses };
+  }
+  // does the triangle reach into the box? (its corners against the box, the box's corners against its edges)
+  function triBox(v, x0, z0, x1, z1) {
+    if (Math.max(v[0][0], v[1][0], v[2][0]) < x0 || Math.min(v[0][0], v[1][0], v[2][0]) > x1 || Math.max(v[0][2], v[1][2], v[2][2]) < z0 || Math.min(v[0][2], v[1][2], v[2][2]) > z1) return false;
+    const s = Math.sign((v[1][0] - v[0][0]) * (v[2][2] - v[0][2]) - (v[2][0] - v[0][0]) * (v[1][2] - v[0][2])) || 1;
+    for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3], ex = b[0] - a[0], ez = b[2] - a[2]; let out = true;
+      for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) if ((ex * (z - a[2]) - ez * (x - a[0])) * s >= -1e-9) { out = false; break; }
+      if (out) return false; }
+    return true;
+  }
+  const bodyTri = (B, x, z) => { if (x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return null; const l = B.hash.get(Math.floor(x / 8) * 65536 + Math.floor(z / 8)); if (!l) return null;
+    for (const t of l) if (inTri(x, z, t.v[0], t.v[1], t.v[2])) return t; return null; };
+  // the level of a triangle's own plane at (x, z)
+  const planeY = (t, x, z) => { const a = t.v[0], n = t.n; return Math.abs(n[1]) < 1e-6 ? a[1] : a[1] - (n[0] * (x - a[0]) + n[2] * (z - a[2])) / n[1]; };
+
+  // A course: its line with, at every point, the level, the fall of the level, the depth in mid-stream, the speed of the
+  // current and how broken the water is; and a way to find the nearest point of the line.
+  function course(C, bodies) {
+    const P = C.pts, n = P.length, lv = C.lv, s = new Float64Array(n);
+    for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    const mid = new Float32Array(n), fall = new Float32Array(n), still = new Float32Array(n), speed = new Float32Array(n), broken = new Float32Array(n), open = new Float32Array(n);
+    const look = LOOKS[lookOf(C.mat, C.roofId)];
+    let j0 = 0, j1 = 0;
+    for (let i = 0; i < n; i++) {
+      mid[i] = lv[i] - groundY(P[i][0], P[i][1]);
+      while (s[i] - s[j0] > 10 && j0 < i) j0++; while (j1 < n - 1 && s[j1] - s[i] < 10) j1++;
+      fall[i] = Math.max(0, (lv[j0] - lv[j1]) / Math.max(1, s[j1] - s[j0]));
+      // inside a body of still water whose surface is at or over the course's level: the current has run out
+      for (const B of bodies) if (!B.basin && !B.film && B.level > lv[i] - 0.25 && bodyTri(B, P[i][0], P[i][1])) { still[i] = 1; open[i] = B.look.open; break; }
+    }
+    // the current dies over the last metres before still water (and gathers over the first after it)
+    const reachS = 16; let last = -1e9, lastOpen = look.open;
+    const d = new Float32Array(n).fill(1e9), od = new Float32Array(n);
+    for (let i = 0; i < n; i++) { if (still[i]) { last = s[i]; lastOpen = open[i]; } d[i] = s[i] - last; od[i] = lastOpen; }
+    last = 1e9;
+    for (let i = n - 1; i >= 0; i--) { if (still[i]) { last = s[i]; lastOpen = open[i]; } if (last - s[i] < d[i]) { d[i] = last - s[i]; od[i] = lastOpen; } }
+    const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+    const usual = Float32Array.from(mid).sort()[n >> 1] || 0.3;           // the course's usual depth in mid-stream: a ford is where it is much less
+    for (let i = 0; i < n; i++) {
+      const k = 1 - sm(d[i] / reachS);                                   // 1 in still water .. 0 a stone's throw from it
+      const shallow = Math.min(1.6, Math.max(0.85, Math.sqrt(usual / Math.max(mid[i], 0.3 * usual))));     // the same water through less depth runs faster
+      speed[i] = Math.min(C.falls ? 3.2 : 2.2, (0.34 + 7.5 * Math.sqrt(fall[i])) * shallow) * (1 - 0.9 * k);
+      broken[i] = Math.min(1, sm((fall[i] - 0.014) / 0.085) + 0.5 * sm((usual - mid[i]) / (0.5 * usual) - 0.15) * (mid[i] > 0.02 ? 1 : 0)) * (1 - k);
+      open[i] = look.open + (od[i] - look.open) * k;
+    }
+    for (const a of [speed, broken]) { const c = a.slice(); for (let i = 0; i < n; i++) a[i] = (c[Math.max(0, i - 2)] + c[Math.max(0, i - 1)] * 2 + c[i] * 3 + c[Math.min(n - 1, i + 1)] * 2 + c[Math.min(n - 1, i + 2)]) / 9; }
+    // How far the water reaches to each side of the line (0 the left of its run, 1 the right): out to the bank — the first
+    // ground at its level. Where there is no bank within the carved valley (the land falls away on that side: the old
+    // ribbon simply hung there) the water keeps to the valley's flat floor and thins out; it does not flood the low land.
+    const reach = C.reach, bedW = C.bed || 1.5, bank = [new Float32Array(n), new Float32Array(n)], shut = [new Uint8Array(n), new Uint8Array(n)];
+    for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+      for (const k of [0, 1]) { const sg = k ? 1 : -1; let r = 0, found = false;
+        for (r = 0.5; r <= reach; r += 0.5) if (groundY(P[i][0] + nx * sg * r, P[i][1] + nz * sg * r) >= lv[i]) { found = true; break; }
+        bank[k][i] = found ? r : Math.min(reach, bedW + 1.0); shut[k][i] = found ? 1 : 0; } }
+    for (const k of [0, 1]) {                         // an open side keeps its neighbours' banks from jumping: the narrowest within a few points, then smoothed
+      const c = bank[k].slice(); for (let i = 0; i < n; i++) { let m = c[i]; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) if (!shut[k][j]) m = Math.min(m, c[j] + 1.2 * Math.abs(j - i)); bank[k][i] = m; }
+      const d2 = bank[k].slice(); for (let i = 0; i < n; i++) bank[k][i] = (d2[Math.max(0, i - 1)] + 2 * d2[i] + d2[Math.min(n - 1, i + 1)]) / 4; }
+    // which stretches of the line pass near a place (8 m buckets)
+    const hash = new Map();
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 1; i < n; i++) { const a = P[i - 1], b = P[i];
+      x0 = Math.min(x0, a[0], b[0]); x1 = Math.max(x1, a[0], b[0]); z0 = Math.min(z0, a[1], b[1]); z1 = Math.max(z1, a[1], b[1]);
+      for (let u = Math.floor((Math.min(a[0], b[0]) - reach) / 8); u <= Math.floor((Math.max(a[0], b[0]) + reach) / 8); u++) for (let v = Math.floor((Math.min(a[1], b[1]) - reach) / 8); v <= Math.floor((Math.max(a[1], b[1]) + reach) / 8); v++) {
+        const k = u * 65536 + v; let l = hash.get(k); if (!l) hash.set(k, l = []); l.push(i); } }
+    const T = { id: C.id, mat: C.mat, roofId: C.roofId || null, P, lv, n, s, mid, fall, speed, broken, open, reach, look, hash, bank, shut, x0: x0 - reach, x1: x1 + reach, z0: z0 - reach, z1: z1 + reach, falls: !!C.falls };
+    // the nearest point of the line: [distance, segment i (from point i - 1 to i), share t along it] or null beyond reach
+    T.near = (x, z) => { const l = hash.get(Math.floor(x / 8) * 65536 + Math.floor(z / 8)); if (!l) return null; let bd = reach * reach, bi = 0, bt = 0;
+      for (const i of l) { const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], ll = dx * dx + dz * dz, t = ll ? Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / ll)) : 0, ex = x - a[0] - dx * t, ez = z - a[1] - dz * t, dd = ex * ex + ez * ez;
+        if (dd < bd) { bd = dd; bi = i; bt = t; } }
+      return bi ? [Math.sqrt(bd), bi, bt] : null; };
+    // the water at a place: [depth, level, segment, share, side] — the level of the nearest point of the line, as far as the
+    // bank on that side (a little past a real bank: the ground itself ends the water there; an open side thins out)
+    T.at = (x, z) => { if (x < T.x0 || x > T.x1 || z < T.z0 || z > T.z1) return null; const q = T.near(x, z); if (!q) return null;
+      const i = q[1], t = q[2], a = P[i - 1], b = P[i], L = lv[i - 1] + (lv[i] - lv[i - 1]) * t;
+      const k = (x - a[0] - (b[0] - a[0]) * t) * -(b[1] - a[1]) + (z - a[1] - (b[1] - a[1]) * t) * (b[0] - a[0]) < 0 ? 0 : 1;
+      const lim = bank[k][i - 1] + (bank[k][i] - bank[k][i - 1]) * t, closed = shut[k][i - 1] && shut[k][i];
+      return [Math.min(L - groundY(x, z), closed ? (lim + 1.5 - q[0]) * 0.4 : (lim - q[0]) * 0.11), L, i, t, k]; };
+    return T;
+  }
+
+  // How deep is the water at (x, z)? 0 or less: dry. (Ground cover is not placed deeper than its ankles; a hero's rings.)
+  function depthAt(x, z, scene = 0) {
+    if (!enabled) return 0;
+    const W = prepare(scene); let best = -1e9;
+    for (const B of W.bodies) { if (B.basin) continue; const t = bodyTri(B, x, z); if (t) best = Math.max(best, (B.flat ? B.level : planeY(t, x, z)) - groundY(x, z)); }
+    for (const C of W.courses) { const q = C.at(x, z); if (q) best = Math.max(best, q[0]); }
+    return best;
+  }
+  // For the terrain painter: where water may lie, as polygons with a level. A body's own triangles; a course as wide
+  // quads along its line (the painter itself asks the ground where it is really under that level).
+  function shore(near) {
+    const out = [];
+    if (!enabled || typeof WATER_COURSES === 'undefined') return out;
+    for (const C of prepare(0).courses) { const P = C.P, B = C.bank, S = C.shut;
+      for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.01 || !near((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 12 + C.reach)) continue;
+        const nx = -dz / l, nz = dx / l, e = 0.25 / l;                           // a hair's overlap along the line: no gap between the quads at a bend
+        const w = k => j => B[k][j] + (S[k][j] ? 1.5 : -0.4), R = w(1), Lf = w(0);  // side 1 lies along +n, side 0 along -n
+        out.push({ poly: [[a[0] - dx * e + nx * R(i - 1), a[1] - dz * e + nz * R(i - 1)], [b[0] + dx * e + nx * R(i), b[1] + dz * e + nz * R(i)], [b[0] + dx * e - nx * Lf(i), b[1] + dz * e - nz * Lf(i)], [a[0] - dx * e - nx * Lf(i - 1), a[1] - dz * e - nz * Lf(i - 1)]], y: (C.lv[i - 1] + C.lv[i]) / 2 }); } }
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // cutting the water on the ground's grid
+  // ------------------------------------------------------------------------------------------------------------------
+  // Sutherland–Hodgman: the part of a convex polygon where a x + b z + c >= 0
+  function clip(poly, a, b, c) {
+    const out = []; let n = poly.length; if (!n) return out;
+    let p = poly[n - 1], dp = a * p[0] + b * p[1] + c;
+    for (let i = 0; i < n; i++) { const q = poly[i], dq = a * q[0] + b * q[1] + c;
+      if (dq >= 0) { if (dp < 0) { const t = dp / (dp - dq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } out.push(q); }
+      else if (dp >= 0) { const t = dp / (dp - dq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+      p = q; dp = dq; }
+    return out;
+  }
+  const areaOf = poly => { let a = 0; for (let i = 0, n = poly.length; i < n; i++) { const p = poly[i], q = poly[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+
+  function build(scene) {
+    if (!enabled) return null;
+    if (built[scene]) return built[scene];
+    const t0 = performance.now(), W = prepare(scene);
+    // triangles go into culling cells: one list of numbers per cell and group id (12 per corner: x, y, z, depth, current x, z,
+    // broken, open, look number, opacity, metres along the course, metres across it)
+    const buckets = new Map(), looks = [], lookIx = new Map();
+    const lookNo = L => { let i = lookIx.get(L); if (i === undefined) { i = looks.length; looks.push(L); lookIx.set(L, i); } return i; };
+    let order = 0;
+    const bucket = (x, z, roofId) => { const k = Math.floor(x / CELL) + '|' + Math.floor(z / CELL) + '|' + (roofId || ''); let b = buckets.get(k);
+      if (!b) { b = { roofId: roofId || null, data: [], order: order++, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }; buckets.set(k, b); } return b; };
+    const put = (roofId, A, B, C) => {                                  // three corners, each an array of 12
+      const b = bucket((A[0] + B[0] + C[0]) / 3, (A[2] + B[2] + C[2]) / 3, roofId), d = b.data;
+      for (const v of [A, B, C]) { for (let i = 0; i < 12; i++) d.push(v[i] || 0); for (let i = 0; i < 3; i++) { if (v[i] < b.min[i]) b.min[i] = v[i]; if (v[i] > b.max[i]) b.max[i] = v[i]; } }
+      stats.triangles++;
+    };
+    // cells of the ground's grid that a body of still water fills completely (a course does not draw there too)
+    const full = new Map();
+
+    // --- bodies ---
+    for (const B of W.bodies) {
+      const L = lookNo(B.look), open = B.look.open;
+      if (B.basin || B.film) {                                           // as they are
+        const dEdge = (x, z) => { let m = 1e9; for (const e of B.edge) { const dx = e.b[0] - e.a[0], dz = e.b[2] - e.a[2], ll = dx * dx + dz * dz, t = ll ? Math.min(1, Math.max(0, ((x - e.a[0]) * dx + (z - e.a[2]) * dz) / ll)) : 0; m = Math.min(m, Math.hypot(x - e.a[0] - dx * t, z - e.a[2] - dz * t)); } return m; };
+        for (const t of B.tris) { const c = t.v.map(p => [p[0], p[1], p[2], B.basin ? (B.look.depth || Math.min(0.5, p[1] - groundY(p[0], p[2]))) : Math.min(p[1] - groundY(p[0], p[2]), 0.012 + 0.3 * dEdge(p[0], p[2])), 0, 0, 0, open, L, 1]); put(B.roofId, c[0], c[1], c[2]); }
+        continue;
+      }
+      const corner = (x, z, t) => { const y = B.flat ? B.level : planeY(t, x, z); return [x, y, z, y - groundY(x, z), 0, 0, 0, open, L, 1]; };
+      const cells = new Map();
+      for (const t of B.tris) {
+        const P = t.v.map(p => [p[0], p[2]]);
+        const i0 = Math.floor(Math.min(P[0][0], P[1][0], P[2][0]) / G), i1 = Math.floor(Math.max(P[0][0], P[1][0], P[2][0]) / G), j0 = Math.floor(Math.min(P[0][1], P[1][1], P[2][1]) / G), j1 = Math.floor(Math.max(P[0][1], P[1][1], P[2][1]) / G);
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+          const X = i * G, Z = j * G; if (!triBox(t.v, X, Z, X + G, Z + G)) continue;
+          // the cell's two ground triangles: below and above the line (x - X) + (z - Z) = G
+          const lo = clip(clip(clip(P, 1, 0, -X), 0, 1, -Z), -1, -1, X + Z + G), hi = clip(clip(clip(P, -1, 0, X + G), 0, -1, Z + G), 1, 1, -(X + Z + G));
+          const a = areaOf(lo) + areaOf(hi); if (a < 1e-4) continue;
+          const k = i * 65536 + j; let c = cells.get(k); if (!c) cells.set(k, c = { i, j, area: 0, parts: [] });
+          c.area += a; if (lo.length > 2) c.parts.push([lo, t]); if (hi.length > 2) c.parts.push([hi, t]);
+        }
+      }
+      for (const c of cells.values()) {
+        const X = c.i * G, Z = c.j * G;
+        if (B.flat && c.area > G * G * 0.9995) {                          // all water: the two ground triangles whole
+          const t = c.parts[0][1], a = corner(X, Z + G, t), b = corner(X + G, Z + G, t), cc = corner(X + G, Z, t), d = corner(X, Z, t);
+          if (a[3] <= 0 && b[3] <= 0 && cc[3] <= 0 && d[3] <= 0) continue;     // all of it under the ground
+          put(B.roofId, a, cc, d); put(B.roofId, a, b, cc); full.set(c.i * 65536 + c.j, B.level);
+        } else for (const [poly, t] of c.parts) { const v = poly.map(p => corner(p[0], p[1], t)); if (v.every(q => q[3] <= 0)) continue; for (let i = 2; i < v.length; i++) put(B.roofId, v[0], v[i - 1], v[i]); }
+      }
+      stats.bodies++;
+    }
+
+    // --- courses ---
+    for (const C of W.courses) {
+      const L = lookNo(C.look), nodes = new Map(), P = C.P;
+      const node = (i, j) => { const k = i * 65536 + j; let v = nodes.get(k); if (v !== undefined) return v;
+        const x = i * FINE, z = j * FINE, q = C.near(x, z), w = q && C.at(x, z);
+        if (!w) v = null; else {
+          const s = q[1], t = q[2], y = w[1], depth = w[0];
+          // the current: along the line (the two stretches' directions blended at their joint), full in mid-stream, slow at the banks
+          const a = P[s - 1], b = P[s], c = P[Math.min(C.n - 1, s + 1)], p0 = P[Math.max(0, s - 2)];
+          let tx = (b[0] - a[0]) * (0.5 + 0.5 * (1 - Math.abs(2 * t - 1))) + (t > 0.5 ? (c[0] - b[0]) : (a[0] - p0[0])) * 0.5 * Math.abs(2 * t - 1);
+          let tz = (b[1] - a[1]) * (0.5 + 0.5 * (1 - Math.abs(2 * t - 1))) + (t > 0.5 ? (c[1] - b[1]) : (a[1] - p0[1])) * 0.5 * Math.abs(2 * t - 1);
+          const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+          const e = Math.min(1, Math.max(0, depth / 0.32)), prof = 0.28 + 0.72 * e * e * (3 - 2 * e);
+          const sp = (C.speed[s - 1] + (C.speed[s] - C.speed[s - 1]) * t) * prof, br = (C.broken[s - 1] + (C.broken[s] - C.broken[s - 1]) * t) * (0.45 + 0.55 * prof);
+          const side = w[4] ? 1 : -1;
+          v = [x, y, z, depth, tx * sp, tz * sp, br, C.open[s - 1] + (C.open[s] - C.open[s - 1]) * t, L, 1, C.s[s - 1] + (C.s[s] - C.s[s - 1]) * t, q[0] * side];
+        }
+        nodes.set(k, v); return v; };
+      const seen = new Set();
+      for (let s = 1; s < C.n; s++) { const a = P[s - 1], b = P[s], r = C.reach;
+        for (let i = Math.floor((Math.min(a[0], b[0]) - r) / FINE); i <= Math.floor((Math.max(a[0], b[0]) + r) / FINE); i++) for (let j = Math.floor((Math.min(a[1], b[1]) - r) / FINE); j <= Math.floor((Math.max(a[1], b[1]) + r) / FINE); j++) {
+          const k = i * 65536 + j; if (seen.has(k)) continue; seen.add(k);
+          const A = node(i, j + 1), B = node(i + 1, j + 1), Cc = node(i + 1, j), D = node(i, j);
+          if (!A || !B || !Cc || !D) continue;
+          if (A[3] <= 0.004 && B[3] <= 0.004 && Cc[3] <= 0.004 && D[3] <= 0.004) continue;
+          const f = full.get(Math.floor(i * FINE / G) * 65536 + Math.floor(j * FINE / G));
+          if (f !== undefined && f > Math.max(A[1], B[1], Cc[1], D[1]) - 0.25) continue;       // a lake or a pond lies here: its own water
+          if (A[3] > 0.004 || Cc[3] > 0.004 || D[3] > 0.004) put(C.roofId, A, Cc, D);
+          if (A[3] > 0.004 || B[3] > 0.004 || Cc[3] > 0.004) put(C.roofId, A, B, Cc);
+        } }
+      stats.courses++;
+      let open = 0, quick = 0; for (let i = 0; i < C.n; i++) { if (!C.shut[0][i] || !C.shut[1][i]) open++; if (C.broken[i] > 0.25) quick++; }
+      (stats.course || (stats.course = {}))[C.id] = { points: C.n, metres: Math.round(C.s[C.n - 1]), noBank: open, broken: quick, fastest: +Math.max(...C.speed).toFixed(2) };
+    }
+
+    // --- the buffers: one geometry, a range per culling cell ---
+    const list = [...buckets.values()].sort((a, b) => a.order - b.order);
+    let count = 0; for (const b of list) count += b.data.length / 12;
+    const f32 = new Float32Array(count * 10), u8 = new Uint8Array(count * 8), cells = [];
+    let o = 0;
+    for (const b of list) {
+      const first = o, d = b.data;
+      for (let i = 0; i < d.length; i += 12, o++) {
+        const L = looks[d[i + 8]], f = o * 10, g = o * 8;
+        f32[f] = d[i]; f32[f + 1] = d[i + 1]; f32[f + 2] = d[i + 2]; f32[f + 3] = d[i + 3]; f32[f + 4] = d[i + 4]; f32[f + 5] = d[i + 5]; f32[f + 6] = d[i + 6]; f32[f + 7] = d[i + 7];
+        f32[f + 8] = d[i + 10]; f32[f + 9] = d[i + 11];
+        u8[g] = Math.round(L.deep[0] * 255); u8[g + 1] = Math.round(L.deep[1] * 255); u8[g + 2] = Math.round(L.deep[2] * 255); u8[g + 3] = Math.round(L.clear * 255);
+        u8[g + 4] = Math.round(L.foam * 255); u8[g + 5] = Math.round(L.sky * 255); u8[g + 6] = Math.round(d[i + 9] * 255); u8[g + 7] = L.stone ? 255 : 0;
+      }
+      cells.push({ first, count: o - first, roofId: b.roofId, crypt: !!(b.roofId && b.roofId.startsWith('crypt-')),
+        center: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2], extent: [(b.max[0] - b.min[0]) / 2, (b.max[1] - b.min[1]) / 2 + 0.1, (b.max[2] - b.min[2]) / 2] });
+      b.data = null;
+    }
+    stats.cells += cells.length; stats.ms += Math.round(performance.now() - t0);
+    const out = built[scene] = { scene, cells, count, mesh: null };
+    if (!count) return out;
+    const T = N.THREE, fb = new T.InterleavedBuffer(f32, 10), ub = new T.InterleavedBuffer(u8, 8), geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.InterleavedBufferAttribute(fb, 3, 0));
+    geometry.setAttribute('dfWaterA', new T.InterleavedBufferAttribute(fb, 4, 3));        // depth, current x, current z, broken
+    geometry.setAttribute('dfWaterB', new T.InterleavedBufferAttribute(fb, 3, 7));        // open to the wind, metres along its course, metres across it
+    geometry.setAttribute('dfWaterC', new T.InterleavedBufferAttribute(ub, 4, 0, true));  // deep colour, clear
+    geometry.setAttribute('dfWaterD', new T.InterleavedBufferAttribute(ub, 4, 4, true));  // foam, sky, opacity, a bowl of stone
+    geometry.boundingSphere = new T.Sphere(new T.Vector3(), Infinity);
+    const drop = function () { this.array = null; }; fb.onUpload(drop); ub.onUpload(drop);
+    if (!material) { const m = N.material.water(texture()); material = m.material; U = m.uniforms; }
+    const mesh = out.mesh = N.world.rangeMesh(geometry, material, cells.length);
+    mesh.renderOrder = 70;                              // after the ground (0 / 50) and its decals (60), before cut-out art, shade and sprites
+    N.scene.add(mesh);
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // the one texture: r, g = the slope of a field of short-crested ripples (it tiles), b = its height,
+  // a = cells: 1 along the lines between them (foam's lace, the light's net on the bed), 0 in their middles (stones)
+  // ------------------------------------------------------------------------------------------------------------------
+  function texture() {
+    const T = N.THREE, S = 256, data = new Uint8Array(S * S * 4);
+    let seed = 20261210; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const waves = [];
+    for (let i = 0; i < 30; i++) {                    // two families of crests crossing at an angle, a few strays
+      const fam = i % 5 === 4 ? rnd() * 6.2832 : (i % 2 ? 0.35 : 1.75) + (rnd() - 0.5) * 0.9, f = 3 + Math.floor(rnd() * rnd() * 13);
+      const kx = Math.round(Math.cos(fam) * f), ky = Math.round(Math.sin(fam) * f); if (!kx && !ky) continue;
+      waves.push([kx, ky, rnd() * 6.2832, 1 / Math.pow(Math.hypot(kx, ky), 1.15)]);
+    }
+    const h = new Float32Array(S * S), sx = new Float32Array(S * S), sz = new Float32Array(S * S);
+    let hl = 1e9, hh = -1e9, sm = 0;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let a = 0, bx = 0, bz = 0;
+      for (const [kx, ky, ph, amp] of waves) { const p = 6.2832 * (kx * x + ky * y) / S + ph, c = Math.cos(p), s = Math.sin(p);
+        a += amp * (c + 0.35 * Math.cos(2 * p + 1.1)); bx -= amp * kx * (s + 0.7 * Math.sin(2 * p + 1.1)); bz -= amp * ky * (s + 0.7 * Math.sin(2 * p + 1.1)); }   // a sharper crest than a sine's
+      const k = y * S + x; h[k] = a; sx[k] = bx; sz[k] = bz; hl = Math.min(hl, a); hh = Math.max(hh, a); sm = Math.max(sm, Math.abs(bx), Math.abs(bz)); }
+    // cells: feature points on a 14 x 14 grid that wraps
+    const Q = 14, pts = []; for (let i = 0; i < Q * Q; i++) pts.push([rnd(), rnd()]);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = x / S * Q, v = y / S * Q, iu = Math.floor(u), iv = Math.floor(v); let f1 = 9, f2 = 9;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const p = pts[((iv + dj + Q) % Q) * Q + (iu + di + Q) % Q], d = Math.hypot(iu + di + p[0] - u, iv + dj + p[1] - v); if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d; }
+      const k = (y * S + x) * 4, i = y * S + x;
+      data[k] = Math.round(127.5 + 127.5 * sx[i] / sm); data[k + 1] = Math.round(127.5 + 127.5 * sz[i] / sm); data[k + 2] = Math.round(255 * (h[i] - hl) / (hh - hl));
+      data[k + 3] = Math.round(255 * (1 - Math.min(1, (f2 - f1) / 0.62)));
+    }
+    const t = new T.DataTexture(data, S, S, T.RGBAFormat);
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, N.quality.aniso); t.needsUpdate = true;
+    return t;
+  }
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // the frame
+  // ------------------------------------------------------------------------------------------------------------------
+  function update(scene, below, hidden, look) {
+    for (const s of [0, 1]) if (built[s] && built[s].mesh && s !== scene) built[s].mesh.visible = false;
+    const W = built[scene]; stats.drawn = 0; stats.ranges = 0;
+    if (!W || !W.mesh) return;
+    const mesh = W.mesh; mesh._multiDrawCount = 0;
+    if (N.debug.spritesOnly) { mesh.visible = false; return; }
+    for (const c of W.cells) {
+      if (below && !c.crypt || c.roofId && hidden.has(c.roofId) || !inViewBox(c, 1.5)) continue;
+      N.world.pushRange(mesh, c.first, c.count); stats.drawn += c.count / 3;
+    }
+    stats.ranges = mesh._multiDrawCount; mesh.visible = mesh._multiDrawCount > 0;
+    if (!mesh.visible) return;
+    // what flat water mirrors: the sky of this weather, overhead and low down (cloud and all), eased as the sky is;
+    // under a roof of rock or in the keep, the dark
+    const S = N.sky.now, cover = Math.min(1, S.cover * 0.85), mixTo = (a, b, k, o) => o.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+    const cloud = [S.shade[0] * 0.45 + S.lit[0] * 0.55, S.shade[1] * 0.45 + S.lit[1] * 0.55, S.shade[2] * 0.45 + S.lit[2] * 0.55];
+    mixTo(S.zenith, cloud, cover, U.dfSkyTop.value); mixTo(S.horizon, cloud, cover * 0.5, U.dfSkyLow.value);
+    const night = Math.min(1, Math.max(0, (SKY.visual && SKY.visual.night) || 0));
+    // the sun on the water: as strong as the weather's own sun (none in rain), the moon's at night; its colour
+    const sun = Math.max(0, Math.min(1, (S.sun - 0.02) / 0.25)) * (1 - 0.55 * night);
+    U.dfWaterSun.value.set(1.0 - 0.22 * night, 0.95 - 0.08 * night, 0.82 + 0.18 * night, sun);
+    U.dfWaterEnv.value.set(scene === 0 && !below ? Math.min(1, N.rain.state.rain) : 0, now, 0, 0);
+    const age = now - rings.at; U.dfWaterRing.value.set(rings.x, rings.z, age, age >= 0 && age < 9 ? rings.k : 0);
+    // the party wading: rings round a hero who stands in water (stronger while walking)
+    for (let i = 0; i < 3; i++) { const q = party[i], v = U.dfWaterFeet.value[i];
+      if (!q) { v.set(0, 0, 0, 0); continue; }
+      const d = Math.abs(q.x - (q.dfWx ?? 1e9)) < 0.3 && Math.abs(q.z - (q.dfWz ?? 1e9)) < 0.3 ? q.dfWd : (q.dfWx = q.x, q.dfWz = q.z, q.dfWd = depthAt(q.x, q.z, scene));
+      v.set(q.x, q.z, d > 0.04 ? (q.move ? 1 : 0.4) : 0, 0); }
+  }
+  function ring(x, z, k = 1) { rings.x = x; rings.z = z; rings.at = typeof now === 'number' ? now : 0; rings.k = k; }
+
+  N.water = { enabled, LOOKS, WATER, prepare, build, update, depthAt, shore, ring, stats,
+    active: () => enabled && N.active,
+    report: () => Object.assign({ enabled }, stats) };
 })();
 // Dark Fall 3D — next renderer, placed assets (N110, M018, Fable input 3).
 //
@@ -3408,7 +3996,10 @@ const DF_ASSETS = (() => {
   function makeCells(name) {
     const T = N.THREE, def = A.table[name], L = A.loaded[name], list = A.byAsset.get(name) || [];
     const groups = new Map();
+    // M069: ground cover does not stand in water deeper than its ankles (a river now lies from bank to bank: src/next/76-water.js)
+    const drowned = def.type === 'ground-cover' && N.water && N.water.enabled ? N.water.depthAt : null;
     for (const inst of list) {
+      if (drowned && drowned(inst.x, inst.z, sceneOf(inst.x)) > 0.10) { N.water.stats.drowned++; continue; }
       // M029: small, cheap things (ground cover, rocks, props) are batched in 64 m cells, and ground cover is one batch per
       // cell whatever the copy's size: a tuft's draw call costs far more than its triangles. Big things (trees, buildings)
       // keep 32 m cells, where finer culling saves real work.
@@ -4358,11 +4949,15 @@ const DF_ASSETS = (() => {
       if (!near(cx, cz, 12)) continue;
       if (t.ridgeGround && t.mat !== 'terrain') rock.push([[v[0][0], v[0][2]], [v[1][0], v[1][2]], [v[2][0], v[2][2]]]);        // the cut-away mountain keeps its own rock
       else if (WATER.test(t.mat) && t.n[1] > 0.9) {
+        if (t.waterCourse !== undefined && N.water && N.water.enabled) continue;     // M069: a river's M015 ribbon — its real banks come from its course, below
         // a basin (trough, fountain) stands on the ground: its water is above the ground at every corner. A pond's sheet runs INTO the ground.
         const basin = /^furn|^gardenWater/.test(t.mat) || v.every(p => p[1] - groundY(p[0], p[2]) > 0.3 && /^(furn|garden(?!Canopy))/.test(t.mat));
         if (!basin) water.push({ poly: [[v[0][0], v[0][2]], [v[1][0], v[1][2]], [v[2][0], v[2][2]]], y: v[0][1] });
       }
     }
+    // M069: a river or stream lies from bank to bank at its level (src/next/76-water.js): wide quads along its line, and the
+    // test further down (the ground under the level) finds the real waterline, so the wet band follows the real banks
+    if (N.water && N.water.enabled) for (const q of N.water.shore(near)) water.push(q);
     // roads: every stretch of a trail or street as a segment with its half width
     const roads = [];
     for (const [ti, t] of TRAILS.entries()) { let s = 0;
@@ -5005,6 +5600,7 @@ const DF_ASSETS = (() => {
     N.world.selectView(world, visibleChunks(), hidden, below, skipFineDetail());
     N.assets.update(scene, below, hidden);            // new art: which cells, which level of detail, which crowns fade (M025: and which roofs follow the game's cut-away)
     N.terrain.update(scene, below || debug.spritesOnly);   // M019: which pages of painted ground are in view
+    N.water.update(scene, below, hidden, look);       // M069: which water is in view; the sky it mirrors, rain, rings
     N.lights.update(scene, look, hidden);
     N.shadow.update(world, look, hidden, hiddenKeyOf(hidden), scene === 0 && !below && !camera.plan);
     N.sprites.updateContact(hidden, below, look);
@@ -5055,7 +5651,7 @@ const DF_ASSETS = (() => {
       shadow: { on: N.shadow.state.on, size: N.shadow.state.size, redraws: N.shadow.state.renders, calls: N.shadow.state.calls,
         vertices: N.shadow.state.vertices, chunks: N.shadow.state.chunks, texelMetres: +N.shadow.state.texel.toFixed(4), lastMs: +N.shadow.state.ms.toFixed(1) },
       lights: Object.assign({}, N.lights.stats), sprites: Object.assign({ atlases: N.sprites.atlases }, N.sprites.stats),
-      assets: N.assets.report(), terrain: N.terrain.report(), wet: N.weather.wet, rain: { amount: +N.rain.state.rain.toFixed(3), drops: N.rain.state.drops, splashes: N.rain.state.splashes },
+      assets: N.assets.report(), terrain: N.terrain.report(), water: N.water.report(), wet: N.weather.wet, rain: { amount: +N.rain.state.rain.toFixed(3), drops: N.rain.state.drops, splashes: N.rain.state.splashes },
     });
   };
 })();

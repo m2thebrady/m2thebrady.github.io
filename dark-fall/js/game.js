@@ -7323,6 +7323,12 @@ function dressLongRoad(){
 // forest floor (forestDensity, the ground shader's woods) follows the new edge. Only the forest's southern part is
 // reshaped (z > 150): its valley, road, glades and north slopes keep their M015 ground.
 // `var` (not const): easternSouthEdge() and the terrain call this before this file's own lines have run.
+// (M069, water) every river and stream as a line of points with the water's level at each: { id, pts: [[x, z], ...], lv: [...],
+// reach (how far from the line its valley is carved, m), bed (half the width of the valley's flat floor, m), mat, roofId (of its
+// M015-style ribbon, kept for the M015 renderer), falls }.
+// Filled where the water is made (the Millstream below, the rivers in 16c); read by the water method (src/next/76-water.js),
+// which draws each from bank to bank at its level, flowing along the line, and by the terrain painter for the banks.
+var WATER_COURSES = [];
 var EP_LAYOUT = {
  on: false, x0: 60, x1: 2199, westX: -144, z0: -140, z1: 1040, foot: 35, worldMaxZ: 930, landMaxZ: 1008, plainsZ1: 920, forestZ1: 770,
  // the walk edges (where the foothills reach 7.5 m), west to east; Catmull-Rom through these points
@@ -7823,8 +7829,10 @@ function epPlaces() {
    const a = s[i - 1], b = s[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < .01) continue;
    const t = a[0] < 300 ? smooth01((a[0] - 92) / 60) : 1, w = (1.1 + 1.3 * t) / 2, nx = -dz / l * w, nz = dx / l * w;
    const ya = groundY(a[0], a[1]) + .16, yb = groundY(b[0], b[1]) + .16;
-   quad(V(a[0] + nx, ya, a[1] + nz), V(b[0] + nx, yb, b[1] + nz), V(b[0] - nx, yb, b[1] - nz), V(a[0] - nx, ya, a[1] - nz), 'm047BrookWater', l / 3, 1, 1.0, true);
+   for (const t of quad(V(a[0] + nx, ya, a[1] + nz), V(b[0] + nx, yb, b[1] + nz), V(b[0] - nx, yb, b[1] - nz), V(a[0] - nx, ya, a[1] - nz), 'm047BrookWater', l / 3, 1, 1.0, true)) t.waterCourse = 'millstream';
   }
+  // (M069, water) the stream as a line with its level: the water method (src/next/76-water.js) draws it from this, bank to bank
+  WATER_COURSES.push({ id: 'millstream', pts: s, lv: s.map(p => groundY(p[0], p[1]) + .16), reach: 10, bed: 1.3, mat: 'm047BrookWater', roofId: 'm047-millstream' });
   const P = E.pond; let rim = Infinity;
   for (let k = 0; k < 24; k++) { const u = k * TAU / 24; rim = Math.min(rim, groundY(P.x + Math.cos(u) * P.r * 1.04, P.z + Math.sin(u) * P.r * 1.04)) }
   const wy = rim - .06;                                    // the water stands just below the lowest point of its bank
@@ -8098,8 +8106,10 @@ function epGeoWater() {
    const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < .01) continue;
    if (epLakeS(a[0], a[1]) < .9 && epLakeS(b[0], b[1]) < .9) continue;           // under the lake's own sheet
    const w = R.w / 2 * (k === 'wend' ? .7 + .3 * smooth01((a[0] - 255) / 120) : 1), nx = -dz / l * w, nz = dx / l * w, ya = R.B[i - 1], yb = R.B[i];
-   quad(V(a[0] + nx, ya, a[1] + nz), V(b[0] + nx, yb, b[1] + nz), V(b[0] - nx, yb, b[1] - nz), V(a[0] - nx, ya, a[1] - nz), 'm047BrookWater', l / 8, 1, 1.0, true);
+   for (const t of quad(V(a[0] + nx, ya, a[1] + nz), V(b[0] + nx, yb, b[1] + nz), V(b[0] - nx, yb, b[1] - nz), V(a[0] - nx, ya, a[1] - nz), 'm047BrookWater', l / 8, 1, 1.0, true)) t.waterCourse = k;
   }
+  // (M069, water) the river as a line with its level (16b WATER_COURSES): drawn bank to bank by the water method
+  WATER_COURSES.push({ id: k, pts: P, lv: R.B, reach: R.w * .7 + (R.falls ? 4 : 9) + 1, bed: R.w * .7, mat: 'm047BrookWater', roofId: 'm050-water', falls: !!R.falls });
  }
  const O = epLakeOutline(1, 120), L = G.lake, y = G.lakeLevel, U = p => [p[0] / 40, p[1] / 40];
  for (let i = 0; i < O.length; i++) { const a = O[i], b = O[(i + 1) % O.length]; tri(V(L.x, y, L.z), V(b[0], y, b[1]), V(a[0], y, a[1]), 'm050LakeWater', [U([L.x, L.z]), U(b), U(a)], 1.0, true) }
@@ -25375,8 +25385,10 @@ const DF_HAPPEN = (() => {
     once('bell:rain', 'Somewhere in the fen, a bell tolls under the water.');
     S.ringAt -= dt;
     if (S.ringAt <= 0 && typeof effects !== 'undefined') {
-     S.ringAt = 1.7; const B = EP_XP.bowls && EP_XP.bowls.find(b => b.id === 'fen'), x = B ? B.x + 1.4 : n.s.x, z = B ? B.z - .7 : n.s.z;
-     for (const r of [0, 1.6]) effects.push({ x: x + r * .3, y: (B ? B.level : groundY(x, z)) + .05, z: z - r * .2, ring: true, colour: '#cfe0dc', until: now + .55 + r * .1 });
+     S.ringAt = (typeof DF_NEXT !== 'undefined' && DF_NEXT.water && DF_NEXT.water.active()) ? 7.5 : 1.7; const B = EP_XP.bowls && EP_XP.bowls.find(b => b.id === 'fen'), x = B ? B.x + 1.4 : n.s.x, z = B ? B.z - .7 : n.s.z;
+     // (M069) the rings are on the water itself now (src/next/76-water.js); the overlay's only where the painted water is not drawn
+     if (typeof DF_NEXT !== 'undefined' && DF_NEXT.water && DF_NEXT.water.active()) DF_NEXT.water.ring(x, z, 1);
+     else for (const r of [0, 1.6]) effects.push({ x: x + r * .3, y: (B ? B.level : groundY(x, z)) + .05, z: z - r * .2, ring: true, colour: '#cfe0dc', until: now + .55 + r * .1 });
      S.stats.rings++;
     }
    }
