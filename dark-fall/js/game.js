@@ -25503,6 +25503,91 @@ const DF_HERO_LOOK=(()=>{
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
  return {step,label,mount,get index(){return current()}};
 })();
+// Dark Fall 3D — M070 (step 4.2): enemies drawn from LIT, eight-direction sheets.
+//
+// Until now every enemy was M015's two-direction art: a few states (idle, walk, attack, death), one baked light, mirrored
+// to face left or right. An enemy kit of Enemy Kit EK001, rendered again with the lit passes (cookbook 7f; the kit's own
+// scripts on Blender 5, `make_sheets_lit_enemy.py`), ships what a hero ships: per clip an albedo atlas and a normal +
+// emission atlas (tools/hero_atlas.py --kind enemy -> src/next/61-hero-lit-data.js), drawn by src/next/62-sprites-lit.js
+// with the enemies' own numbers (KINDS.enemy: a lower floor, nearly the whole of a cast shadow, the zone's cool rim).
+//
+// This file only says, for each enemy that has lit sheets, which clip, direction row and frame to draw — from the game's
+// own enemy state — and at what scale. Everything else (AI, combat, timings, collision, saves) is unchanged. The old art
+// stays the record's fall-back: it is what the M015 renderers draw, what is drawn while the lit sheets load, with
+// ...html?herolit=0 and with Menu -> Development -> Hero look -> "as before".
+//
+//   clips    dead -> death (its last frame held: the corpse); hurt -> hit (unless a blow is still to land: combat lands
+//            it even if the enemy is struck meanwhile, so the attack plays on through its hit frame); a swing -> the attack
+//            clip, timed so that its hit frame is on screen when the blow lands (0.28 s after the swing starts,
+//            04-combat.js); moving ->
+//            the run, played at the speed that matches the ground it covers; otherwise idle.
+//   rows     eight directions, from the enemy's facing as the camera sees it (dirIndex(), as the heroes).
+//   scale    the kit's pixel scale is the heroes' (98.46 px per metre); heroes are drawn at 0.0133 m per sheet pixel. Mark
+//            (Dec 10, from a size board): enemies at 0.8 of that — big and threatening, not a horse. Sizes: the kit's own
+//            small (1.15 / 1.4) and medium (1.0), mixed by the enemy's id (3 in 5 small). Red-eyed: not yet (Mark: "just roll
+//            out regular eyes for now"); the sheets carry the red finish's support, the game does not ship it.
+const ENEMY_IMPACT_S = 0.28;                     // combat: an enemy's blow lands this long after its swing starts (e.impactAt)
+const ENEMY_LIT = {
+  wolf: {                                          // Dire Wolf v9 (= v8 with the lit passes): EK001 / kits/enemies
+    key: 'wolf', scale: 0.0133 * 0.8, sizes: [1.15 / 1.4, 1.0], sizeOf: e => (Math.floor(e.id) % 5 < 3 ? 0 : 1),
+    attack: 'bite', hitFrame: 3,                  // the bite: frame 3 is the bite (the kit's README)
+    run: 'run', stride: 1.58,                     // metres one run cycle covers at the medium size (scaled with the size):
+                                                  // measured from the kit's gait — each paw slides back 0.64-0.71 m over the
+                                                  // 45 % of the cycle it is planted, so 1.51 m a cycle at the kit's scale, x 1.048
+                                                  // in game (0.8 x 0.0133 m/px against 1/98.46). At the wolf's 2.85 m/s the cycle
+                                                  // is 0.55 s: the kit's own 70 ms frames
+    height: 1.62,                                 // the medium wolf's height on screen, side view, feet to ear tips (metres): its contact shade
+  },
+};
+function enemyLitData(L) { return typeof DF_NEXT !== 'undefined' && DF_NEXT.heroLitData ? DF_NEXT.heroLitData[L.key] : null; }
+function enemyLitOn() { return typeof DF_NEXT !== 'undefined' && DF_NEXT.heroLit && DF_NEXT.heroLit.on; }
+const clipLength = m => m.ms.reduce((a, b) => a + b, 0);
+
+const enemySpriteM015 = enemySprite;
+enemySprite = function (e) {
+  const s = enemySpriteM015(e); if (!s) return s;
+  const L = ENEMY_LIT[e.def.art], D = L && enemyLitData(L);
+  if (!D || !D.heights || !D.heights.length) return s;
+  const C = D.heights[0].clips; if (!C.idle) return s;
+  if (e.litSize === undefined) e.litSize = L.sizes[L.sizeOf(e)];
+  const size = e.litSize, A = C[L.attack], hitLen = C.hit ? clipLength(C.hit) / 1000 : 0;
+  // moving: e.moving is the last game step's, and the loop ends a frame with a remainder step (a 33.3 ms frame is steps of
+  // 33 ms and 0.3 ms: too short to move 2 mm, so e.moving is false). On a phone at 30 fps that is most frames: the old
+  // art flickered walk / idle; here a wolf that has moved within the last 0.12 s runs
+  if (e.litPx !== undefined && Math.hypot(e.x - e.litPx, e.z - e.litPz) > 0.004) e.litMovedAt = now;
+  e.litPx = e.x; e.litPz = e.z;
+  const moving = e.moving || now - (e.litMovedAt ?? -1) < 0.12;
+  let clip = 'idle', t = now * 1000 + e.id * 37;
+  const swinging = A && e.swingAt > 0 && now < e.swingAt + clipLength(A) / 1000 && !(moving && now > e.swingUntil);
+  // a blow still to land (combat lands it even if the enemy is struck meanwhile): the attack plays on through its hit frame
+  const blowDue = swinging && now < e.swingAt + ENEMY_IMPACT_S + 0.08;
+  if (!alive(e)) { clip = 'death'; t = (now - e.deathAt) * 1000; }
+  else if (C.hit && now - e.hitAt < hitLen && e.hitAt > e.swingAt && !blowDue) { clip = 'hit'; t = (now - e.hitAt) * 1000; }
+  else if (swinging) {
+    // the hit frame starts when the blow lands: the clip runs at its own timings, shifted by the difference
+    const start = A.ms.slice(0, L.hitFrame).reduce((a, b) => a + b, 0);
+    clip = L.attack; t = Math.max(0, (now - e.swingAt) * 1000 - (ENEMY_IMPACT_S * 1000 - start));
+  } else if (moving && C[L.run]) {
+    const speed = e.def.speed / UNIT * (e.speedScale || 1), cyc = clipLength(C[L.run]);
+    clip = L.run; t = now * 1000 * (speed * cyc / 1000) / (L.stride * size) + e.id * 13;
+  }
+  const m = C[clip]; if (!m) return s;
+  return Object.assign(s, { litKey: L.key, clip, row: dirIndex(e.face), index: getFrame(m, t), litScale: L.scale * size, kind: 'enemy', entity: e });
+};
+
+// The contact shade under a lit enemy is the size of the figure drawn, not of the old art.
+const currentShadowsM015 = currentShadows;
+currentShadows = function () {
+  const list = currentShadowsM015();
+  if (!enemyLitOn()) return list;
+  const es = enemy.filter(e => alive(e) || now - e.deathAt < 9), off = list.length - es.length;
+  es.forEach((e, i) => {
+    const L = ENEMY_LIT[e.def.art], b = list[off + i];
+    if (!L || !b || e.litSize === undefined || !enemyLitData(L)) return;
+    const h = L.height * e.litSize; b.rx = h * 0.45; b.rz = h * 0.24;
+  });
+  return list;
+};
 // M039 (step 5.0): the save system — the game remembers where the party is and what it has done.
 //
 // WHAT IS SAVED (one record, JSON; everything the game really keeps — found in M039, see the handoff):
