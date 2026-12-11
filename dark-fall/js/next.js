@@ -46,7 +46,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N134',
+    version: 'N135',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -1139,7 +1139,7 @@ varying vec4 vWaterB;                        // open to the wind, foam at its ed
 varying vec4 vWaterC;                        // the colour of its deep water, how clear it is
 varying vec3 vWaterE;                        // a river's own coordinates: metres along it, metres across it; 1 = a bowl of stone
 uniform sampler2D dfWaterTex;                // rg: the slope of a field of ripples, b: its height, a: cells (1 on the lines between them)
-uniform vec4 dfWaterEnv;                     // x: rain 0..1, y: time (s)
+uniform vec4 dfWaterEnv;                     // x: rain 0..1, y: time (s), z: M074 the glow of a low strong sun (Amber dusk) 0..1
 uniform vec4 dfWaterSun;                     // the glint's colour and its strength (this weather's sun; the moon at night)
 uniform vec3 dfSkyTop, dfSkyLow;             // what flat water mirrors: the sky overhead, the sky low down
 uniform vec4 dfWaterRing;                    // rings spreading from a point: x, z, age (s), strength
@@ -1441,6 +1441,22 @@ void main() {
       wSky = mix(wSky, dfSkyLow * 1.35, 0.85 * dfNight.x);
       fres = mix(fres, max(fres, 0.62), dfNight.x);
     }
+    float wGraze = 0.0;
+    if (dfWaterEnv.z > 0.0) {
+      // M074 — a low, strong sun (Amber dusk; dfWaterEnv.z = 0 under every other sky: this block is not run). M071's
+      // dusk water was a dull slate from every camera (L* 9 beside land at 20). From above that is right — the eye
+      // looks into dark water and the sky overhead is grey — and an amber sheen there turns it brown: it reads as mud
+      // (tried twice). The glow belongs to the LOW camera: seen at a grazing angle water is a bright mirror of the
+      // glowing band over the horizon, brighter than the land. From above only the flecks say dusk (below).
+      // (An even mirror of the glow, without ripples, is a flat tan band: it reads as a sand road — tried. So the ripples
+      //  are drawn much stronger for this: facets tipped toward the eye take the glowing band, facets tipped away the
+      //  grey overhead and the dark body: streaks of copper and slate.)
+      wGraze = (1.0 - smoothstep(0.40, 0.62, wV.y)) * dfWaterEnv.z;
+      vec3 wNd = normalize(vec3(-wS.x * wLift * 2.5, 1.0, -wS.y * wLift * 2.5));
+      float nvd = max(dot(wNd, wV), 0.0); vec3 rdx = reflect(-wV, wNd);
+      wSky = mix(wSky, mix(dfSkyLow, dfSkyTop * 0.8, pow(clamp(rdx.y * 2.2 - 0.6, 0.0, 1.0), 0.8)), wGraze);
+      fres = mix(fres, max(fres, 0.85 * pow(1.0 - nvd, 1.3)), wGraze);
+    }
     float mirror = vWaterB.z * (1.0 - 0.9 * wFoam);
     col = mix(col, wSky, min(fres, 0.94) * mirror);
     // painted marks: the crests of the ripples and a river's current lines catch the sky, the troughs between show the deep
@@ -1454,6 +1470,8 @@ void main() {
     float fleck = smoothstep(0.80, 0.94, wB.b * 0.55 + wA.b * 0.50 + 0.10 * wLine * wRun) * min(1.0, (wA1 + wA2) * 3.2);
     col += dfWaterSun.rgb * (fleck * sp * dfWaterSun.a * direct * wKey * mirror * 0.55);
     // M071: the moon's flecks do not wait for the day's key light (a low moon gave none), and a cast shadow only dims them
+    // M074: at dusk the low sun's flecks do not wait for the key light either, and seen low the crests carry the glow
+    if (dfWaterEnv.z > 0.0) col += (dfSkyLow * (mark * 0.30 * wGraze) + dfWaterSun.rgb * (fleck * dfWaterSun.a * (max(sp, 0.30) * (0.40 + 0.60 * direct) * 1.5 - sp * direct * wKey) * 0.55 * dfWaterEnv.z)) * mirror;
     // (and a few show from every side, not only toward the moon; the ripples' crests are drawn a little stronger on the dark sheet)
     if (dfNight.x > 0.0) col += (dfWaterSun.rgb * (fleck * dfWaterSun.a * (max(sp, 0.35) * (0.40 + 0.60 * direct) * 2.2 - sp * direct * wKey) * 0.55) + wSky * (mark * 0.16)) * (dfNight.x * mirror);
 #if DF_LAMPS > 0
@@ -3667,12 +3685,18 @@ void main() {
     // under a roof of rock or in the keep, the dark
     const S = N.sky.now, cover = Math.min(1, S.cover * 0.85), mixTo = (a, b, k, o) => o.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
     const cloud = [S.shade[0] * 0.45 + S.lit[0] * 0.55, S.shade[1] * 0.45 + S.lit[1] * 0.55, S.shade[2] * 0.45 + S.lit[2] * 0.55];
-    mixTo(S.zenith, cloud, cover, U.dfSkyTop.value); mixTo(S.horizon, cloud, cover * 0.5, U.dfSkyLow.value);
     const night = Math.min(1, Math.max(0, (SKY.visual && SKY.visual.night) || 0));
+    // M074: a low, strong sun (Amber dusk: the sky table's `sun` above 0.32) lays its glow on the water — the low band
+    // the water mirrors takes the glow's colour, flat water takes more of it from above (dfWaterEnv.z, in the shader)
+    // and the flecks are the glow's. 0 under every other sky: their uniforms are what they were.
+    const glowK = Math.max(0, Math.min(1, (S.sun - 0.32) / 0.23)) * (1 - night);   // (0.32: clear's and night's 0.30 give exactly 0, also at the end of an eased change)
+    const low = glowK > 0 ? [S.horizon[0] + (S.glow[0] - S.horizon[0]) * 0.45 * glowK, S.horizon[1] + (S.glow[1] - S.horizon[1]) * 0.45 * glowK, S.horizon[2] + (S.glow[2] - S.horizon[2]) * 0.45 * glowK] : S.horizon;
+    mixTo(S.zenith, cloud, cover, U.dfSkyTop.value); mixTo(low, cloud, cover * 0.5, U.dfSkyLow.value);
     // the sun on the water: as strong as the weather's own sun (none in rain), the moon's at night; its colour
     const sun = Math.max(0, Math.min(1, (S.sun - 0.02) / 0.25)) * (1 - 0.55 * night);
     U.dfWaterSun.value.set(1.0 - 0.22 * night, 0.95 - 0.08 * night, 0.82 + 0.18 * night, sun);
-    U.dfWaterEnv.value.set(scene === 0 && !below ? Math.min(1, N.rain.state.rain) : 0, now, 0, 0);
+    if (glowK > 0) { const w = U.dfWaterSun.value, k = 0.7 * glowK; w.set(w.x + (S.glow[0] - w.x) * k, w.y + (S.glow[1] - w.y) * k, w.z + (S.glow[2] - w.z) * k, sun); }
+    U.dfWaterEnv.value.set(scene === 0 && !below ? Math.min(1, N.rain.state.rain) : 0, now, glowK, 0);
     const age = now - rings.at; U.dfWaterRing.value.set(rings.x, rings.z, age, age >= 0 && age < 9 ? rings.k : 0);
     // the party wading: rings round a hero who stands in water (stronger while walking)
     for (let i = 0; i < 3; i++) { const q = party[i], v = U.dfWaterFeet.value[i];
