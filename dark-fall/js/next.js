@@ -48,7 +48,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N143',
+    version: 'N144',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -1777,7 +1777,7 @@ void main() {
   function update(world, look, hidden, hiddenKey, wanted) {
     const U = N.material.uniforms(), T = N.THREE;
     const on = wanted && N.options.shadows && look.shadow > 0.01 && camera.zoom <= 40;
-    st.on = on;
+    st.on = on; st.calls = 0;   // Frame cost is zero on a cached map.
     if (!on) {
       U.dfShadowInfo.value.set(0, 0, 0, 0);
       // M039: a game that STARTS in the keep or the crypt (a loaded save) never drew the sun shadow map, so the world's
@@ -1842,7 +1842,10 @@ void main() {
     }
     U.dfShadowMap.value = st.target.depthTexture;
     U.dfShadowMatrix.value.copy(st.matrix);
-    U.dfShadowInfo.value.set(1 / size, 1 / size, Math.min(1, look.shadow), 1);
+    // Keep the depth bias and snapped grid fixed. Broaden only the existing PCF taps in diffuse light.
+    const diffuse = Math.max(0, Math.min(1, (SKY_PRESETS.highland.diffuse - SKY.visual.diffuse) / 0.26));
+    const step = (1.04 + 0.18 * diffuse) / size;
+    U.dfShadowInfo.value.set(step, step, Math.min(1, look.shadow), 1);
     U.dfShadowBias.value.set(st.texel * 1.9 + 0.012, st.texel * 0.35, 0);
   }
 
@@ -1944,7 +1947,16 @@ void main() {
         chosen.push(s);
       }
       chosen.sort((a, b) => a.d - b.d);
-      if (chosen.length > max) chosen.length = max;
+      if (chosen.length > max) {
+        // Feather distant lights as they trade the last slots. Leave lamps near the party at full weight.
+        const cutoff = chosen[max].d;
+        chosen.length = max;
+        for (const s of chosen) {
+          const edge = Math.min(1, (cutoff - s.d) / 1.25);
+          const far = Math.min(1, Math.max(0, (s.d - s.r) / 3));
+          s.w *= 1 - far * (1 - edge * edge * (3 - 2 * edge));
+        }
+      }
     }
     for (let i = 0; i < N.material.MAX_LAMPS; i++) {
       const P = U['dfLampP' + i].value, C = U['dfLampC' + i].value, s = chosen[i];
@@ -2085,7 +2097,12 @@ attribute float dfAlpha; varying vec2 vUv; varying float vAlpha;
 void main() { vUv = uv; vAlpha = dfAlpha; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
   const CONTACT_FRAG = `
 uniform sampler2D map; uniform vec3 dfContactColor; varying vec2 vUv; varying float vAlpha;
-void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha); }`;
+void main() {
+  float a = texture2D(map, vUv).a;
+  // Negative strength tags a moving body. Tighten the core, feather the outer skirt.
+  if (vAlpha < 0.0) a *= 0.80 + 0.47 * a * a;
+  gl_FragColor = vec4(dfContactColor, min(1.0, a * abs(vAlpha)));
+}`;
 
   function dynamicGeometry(attrs, vertices) {
     const T = N.THREE, g = new T.BufferGeometry();
@@ -2261,12 +2278,13 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
     // Props, trunks and walls now have real sun shadows, so their blobs are kept weak (look.contact).
     // Sprites cast no sun shadow: the blob is what stands a hero or an enemy on the ground (look.contactSprite).
     for (const s of currentShadows()) {
-      const strength = worldBlobs.has(s) ? look.contact : look.contactSprite * (N.heroLit ? N.heroLit.blobShare(s.x, s.z) : 1);   // M057: lighter under a hero with a real sun shadow
       if (n >= MAX_BLOBS) break;
       if (s.dfRetired) continue;                                     // M018: the old art it belonged to was replaced
       if (s.roofId && hidden.has(s.roofId)) continue;
       if (below && (s.y || 0) > -.12) continue;
       if (!onScreen(s.x, s.z, 180)) continue;
+      const fixed = worldBlobs.has(s);
+      const strength = fixed ? look.contact : look.contactSprite * (N.heroLit ? N.heroLit.blobShare(s.x, s.z) : 1);
       const alpha = Math.min(1, s.alpha * strength);
       if (alpha <= 0.01) continue;
       const y = (s.y || 0) + .033, follow = s.ground && s.z < -128;
@@ -2274,7 +2292,7 @@ void main() { gl_FragColor = vec4(dfContactColor, texture2D(map, vUv).a * vAlpha
       const xa = s.x - s.rx, xb = s.x + s.rx, za = s.z + s.rz, zb = s.z - s.rz;
       const quad = [[xa, H(xa, za), za, 0, 0], [xb, H(xb, za), za, 1, 0], [xb, H(xb, zb), zb, 1, 1], [xa, H(xa, zb), zb, 0, 1]];
       let vi = n * 6;
-      for (const i of [0, 1, 2, 0, 2, 3]) { const c = quad[i]; P[vi * 3] = c[0]; P[vi * 3 + 1] = c[1]; P[vi * 3 + 2] = c[2]; UV[vi * 2] = c[3]; UV[vi * 2 + 1] = c[4]; A[vi] = alpha; vi++; }
+      for (const i of [0, 1, 2, 0, 2, 3]) { const c = quad[i]; P[vi * 3] = c[0]; P[vi * 3 + 1] = c[1]; P[vi * 3 + 2] = c[2]; UV[vi * 2] = c[3]; UV[vi * 2 + 1] = c[4]; A[vi] = fixed ? alpha : -alpha; vi++; }
       n++;
     }
     contact.mesh.visible = n > 0;
@@ -2321,11 +2339,11 @@ DF_NEXT.heroLitData = {"caster":{"kit":"Caster v8","finishes":["crisp","soft"],"
 (() => {
   'use strict';
   const N = DF_NEXT, DATA = N.heroLitData || {};
-  const KEY = 'df-hero-look';
+  const KEY = 'df-hero-look', FILTER = N.flag('herofilter') !== '0';
   const SWITCH = 32, FADE = 1.25;                    // the height switch: degrees of view elevation, and half the cross-fade
   const MAX_SHADOWS = 16, SH_ROWS = 5;               // sun shadows of lit sprites; strips along a shadow (it follows the ground). M070: 16 (heroes first, then lit enemies)
 
-  // What a hero does with the world's light. All in display space, like the world material.
+  // Base values before outdoor weather adjustment (begin). All in display space, like the world material.
   const TUNE = {
     ref: [0.82, 0.78, 0.72],                          // the world light the albedo was painted for: Haven's mid band in Highland light
     refExposure: 0.80, exposureShare: 0.60,           // how much of a zone's exposure a hero follows (the castle is darker, the keep's grade lighter)
@@ -2353,7 +2371,7 @@ DF_NEXT.heroLitData = {"caster":{"kit":"Caster v8","finishes":["crisp","soft"],"
     fog: 0.25,                                        // share of the zone's haze and the far haze
     wetDark: 0.10, wetSheen: 0.16,                    // rain: a little darker, a cool sheen on what looks up
     glow: 0.85,                                       // a flame's own light on her
-    shadow: 0.92, shadowSoft: 1.0,                    // her sun shadow: share of a real cast shadow, softness
+    shadow: 0.92, shadowSoft: 1.10,                    // her sun shadow: share of a real cast shadow, softness
     blob: 0.62,                                       // the contact shade under a hero that has a sun shadow, in sunlight (1 in shade)
   };
 
@@ -2384,8 +2402,9 @@ DF_NEXT.heroLitData = {"caster":{"kit":"Caster v8","finishes":["crisp","soft"],"
   // fit 0 (M058, Mark): a hero keeps its sheet's own proportions at every tilt — the 22 degree sheet, drawn as the baked one always was.
   // (fit 1, M057: drawn at the height a real figure has at this tilt, from the nearest of two camera heights — she read short and
   // top-heavy at the default camera.) With one height in the data there is no cross-fade; the code for two stays (herofit=1 to compare).
-  const opt = { mode: 'lit', finish: null, heights: null, shadow: true, fit: 0 };
-  try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) { if (saved.mode) opt.mode = saved.mode; if (saved.finish) opt.finish = saved.finish; } } catch (e) { /* first run */ }
+  const opt = { mode: 'lit', tone: true, finish: null, heights: null, shadow: true, fit: 0 };
+  try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) { if (saved.tone === false) opt.tone = false; if (saved.mode) opt.mode = saved.mode; if (saved.finish) opt.finish = saved.finish; } } catch (e) { /* first run */ }
+  if (N.flag('herotone') !== null) opt.tone = N.flag('herotone') !== '0'; // ?herotone=0 compares the M088 light, with lit sheets and shadows intact.
   if (N.flag('herolit') !== null) opt.mode = N.flag('herolit') === '0' || N.flag('herolit') === 'off' ? 'baked' : 'lit';
   if (N.flag('herofinish')) opt.finish = N.flag('herofinish');
   if (N.flag('heroheights')) opt.heights = +N.flag('heroheights') || null;      // 22 or 40: one height only (QA)
@@ -2461,7 +2480,7 @@ uniform vec3 dfSunDir, dfKey, dfMid, dfShade, dfBounce;
 uniform vec4 dfRamp, dfCloud, dfLeaf, dfWet, dfFogColor, dfFogRange, dfEye, dfFar;
 uniform vec3 dfViewOrigin, dfViewBack, dfFarColor;
 uniform vec3 dfCardR, dfCardB;               // the camera's right; the horizontal direction toward the camera
-uniform vec4 dfSheet;                        // sin, cos of the camera height this sheet was rendered from; mip bias; 0
+uniform vec4 dfSheet;                        // sin, cos of the camera height this sheet was rendered from; mip bias; minification filter
 uniform vec4 dfHeroA;                        // level (gain x exposure x the key floor's lift), pixel floor, tint share, fog share
 uniform vec4 dfHeroB;                        // shade depth, wrap, rim, a flame's glow
 uniform vec4 dfHeroC;                        // wet darkening, wet sheen, share of a cast shadow, how evenly lamps light her
@@ -2490,10 +2509,34 @@ vec3 glints(vec3 n, vec3 toEye) {              // the brightest lamp's highlight
 ${lampCalls()}
   return sum;
 }
+// Four subpixel taps only when multiple paint texels fall into a screen pixel.
+// Average coverage and premultiplied colour within this frame, retaining some centre detail.
+vec4 paintTap(vec2 p, vec2 lo, vec2 hi) {
+  vec4 t = textureLod(map, clamp(p, lo, hi), 0.0);
+  return vec4(t.rgb * t.a, t.a);
+}
 void main() {
   vec4 c = texture2D(map, vUv, dfSheet.z);
+  float centre = c.a;
+  if (dfSheet.w > 0.5) {
+    vec2 sizePx = vec2(textureSize(map, 0));
+    vec2 dx = dFdx(vUv), dy = dFdy(vUv);
+    float span = max(length(dx * sizePx), length(dy * sizePx));
+    float k = 0.84 * smoothstep(1.5, 3.4, span);
+    if (k > 0.0) {
+      vec2 pad = 0.5 / sizePx, lo = min(vRect.xy, vRect.zw) + pad, hi = max(vRect.xy, vRect.zw) - pad;
+      float radius = min(0.25, 1.6 / span);
+      vec2 a = (dx + dy) * radius, b = (dx - dy) * radius;
+      vec4 sum = paintTap(vUv+a,lo,hi) + paintTap(vUv-a,lo,hi) + paintTap(vUv+b,lo,hi) + paintTap(vUv-b,lo,hi);
+      c = mix(vec4(c.rgb * c.a, c.a), 0.25 * sum, k);
+      c.rgb /= max(c.a, 0.0001);
+    }
+  }
   if (c.a < 0.09) discard;
-  vec4 ne4 = texture2D(dfNE, vUv); vec3 ne = ne4.rgb;
+  vec4 ne4 = texture2D(dfNE, vUv);
+  // A thin contour recovered from neighbours has no reliable normal or emission at its centre.
+  if (centre < 0.09) ne4 = vec4(0.5, 0.5, 0.0, 1.0);
+  vec3 ne = ne4.rgb;
   float gloss = (1.0 - ne4.a) * 1.6667;           // the sheet's alpha: 1 - 0.6 x gloss (a sheet without alpha has none)
   // the normal: stored in the space of the camera the sheet was rendered from (x right, y up, z toward it)
   vec2 nxy = ne.xy * 2.0 - 1.0; float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
@@ -2627,6 +2670,7 @@ void main() {
     }
     if (e.mat.defines.DF_LAMPS !== N.quality.lamps) { e.mat.defines.DF_LAMPS = N.quality.lamps; e.mat.needsUpdate = true; }
     e.mat.uniforms.dfSheet.value.z = mips ? TUNE.mipBias : 0;
+    e.mat.uniforms.dfSheet.value.w = FILTER && kind === 'hero' && opt.tone && !mips && N.qualityName !== 'performance' ? 1 : 0;
     return e.mat;
   }
   function shadowMaterial(e) {
@@ -2667,6 +2711,16 @@ void main() {
     const night = Math.min(1, look.night || 0), nosun = 1 - Math.min(1, look.shadow / 0.4), dark = Math.max(night, nosun);
     stats.dark = +dark.toFixed(3); stats.night = +night.toFixed(3); stats.shadow = +(look.shadow || 0).toFixed(3);   // M070: for QA (enemy_views)
     const mixd = (a, b) => a + (b - a) * dark, mix3 = (d, i, n) => { const a = d + (i - d) * nosun; return a + (n - a) * night; };
+    // The daylight safety lift can overpower grey skies and low sun. Ease only its target and
+    // the brightest reflections. The pixel floor, rim, local lamp colour and emission still read.
+    // Use the sky already blended this frame, never a preset name or a separate clock.
+    let weatherTone = 0, cloudCover = 0;
+    if (opt.tone && look.weights && !below && !camera.plan) {
+      const v = SKY.visual, day = SKY_PRESETS.highland;
+      cloudCover = Math.min(1, Math.max(0, (day.diffuse - v.diffuse) / 0.26));
+      const dim = Math.max(0, lum(day.tint) - lum(v.tint));
+      weatherTone = Math.min(1, 0.42 * cloudCover + 3.8 * dim + 0.06 * v.rain);
+    }
     let heroLevel = 1, heroLift = 1, heroKey = 1;
     const fw = N.flag('foelight') === '0' ? 0 : forestShare(look);
     for (const kind in KINDS) {
@@ -2680,13 +2734,16 @@ void main() {
       let level = K.gain * Math.pow(g.exposure / K.refExposure, K.exposureShare);
       const rel = b => lum(b.map((v, i) => v * level / K.ref[i])), keyRel = rel(look.key);
       const avg = 0.35 * keyRel + 0.40 * rel(look.mid) + 0.25 * rel(look.shade) * mixd(K.shade, K.shadeDark);
-      const lift = Math.max(1, mix3(K.avgFloor, K.avgFloorIn, K.avgFloorNight) / Math.max(avg, 0.05));
+      const tone = kind === 'hero' ? weatherTone : 0;
+      const target = mix3(K.avgFloor, K.avgFloorIn, K.avgFloorNight) * (1 - tone * (0.14 + 0.04 * night));
+      const lift = Math.max(1, target / Math.max(avg, 0.05));
       const base = level; level *= lift;
-      U.dfHeroA.value.set(level, K.floor, mix3(K.tint, K.tintIn, K.tintDark), K.fog);
+      U.dfHeroA.value.set(level, K.floor, mix3(K.tint, K.tintIn, K.tintDark) + 0.10 * tone, K.fog);
       U.dfHeroB.value.set(mixd(K.shade, K.shadeDark), K.wrap, mixd(K.rim, K.rimDark ?? K.rim), K.glow);
-      U.dfHeroC.value.set(K.wetDark, K.wetSheen, K.castShare, K.lampWrap);
-      U.dfHeroD.value.set(base * K.lamp, K.shoulder[0], K.shoulder[1], K.rimShade || 0);
-      U.dfHeroE.value.set(K.specEdge[0], K.specEdge[1], K.spec * (1 - nosun) * (1 - 0.35 * night), K.specLamp);   // no sun (the keep): only lamps glint
+      // In dim skies, keep the lamp on the side that faces it instead of washing the whole coat in orange.
+      U.dfHeroC.value.set(K.wetDark, K.wetSheen * (1 - 0.32 * tone), K.castShare, K.lampWrap + 0.23 * tone);
+      U.dfHeroD.value.set(base * K.lamp * (1 - 0.08 * tone), K.shoulder[0] - 0.17 * tone, K.shoulder[1] + 0.75 * tone, K.rimShade || 0);
+      U.dfHeroE.value.set(K.specEdge[0], K.specEdge[1], K.spec * (1 - nosun) * (1 - 0.35 * night) * (1 - tone * (0.16 + 0.40 * cloudCover)), K.specLamp * (1 - 0.20 * tone));
       U.dfHeroRef.value.fromArray(K.ref);
       // rim: heroes — the key light's own colour (warm by day, cool under the moon); enemies — the zone's cool rim
       U.dfHeroF.value.set(K.rimFrom, K.rimTo, (K.eyeShine || 0) * eyeK, K.eyeFrom || 0.30);
@@ -2824,11 +2881,12 @@ void main() {
   // Menu -> Development -> Hero look, and QA: choose how the heroes that have lit sheets are drawn.
   function set(o) {
     if (o.mode && !opt.failed) opt.mode = o.mode === 'baked' ? 'baked' : 'lit';
+    if (o.tone !== undefined) opt.tone = !!o.tone;
     if (o.finish !== undefined) opt.finish = o.finish;
     if (o.heights !== undefined) opt.heights = o.heights || null;
     if (o.shadow !== undefined) opt.shadow = !!o.shadow;
     if (o.fit !== undefined) opt.fit = o.fit;
-    if (o.save !== false) { try { localStorage.setItem(KEY, JSON.stringify({ mode: opt.mode, finish: opt.finish })); } catch (e) { /* private mode */ } }
+    if (o.save !== false) { try { localStorage.setItem(KEY, JSON.stringify({ mode: opt.mode, finish: opt.finish, tone: opt.tone })); } catch (e) { /* private mode */ } }
     if (opt.mode === 'lit') for (const role in DATA) ensure(role);
     return state();
   }
@@ -2842,7 +2900,7 @@ void main() {
     const fins = {}; for (const role in DATA) fins[role] = finishOf(DATA[role]);
     const ready = {};
     for (const role in roles) { const R = roles[role], F = R.fin[finishOf(R.data)]; ready[role] = !!F && R.ok && F.every((h, hi) => Object.keys(h).every(c => h[c].ok && R.ne[hi][c].ok)); }
-    return { mode: opt.mode, failed: opt.failed || null, finish: opt.finish, finishes: fins, roles: Object.keys(DATA), heights: opt.heights, shadow: opt.shadow, fit: opt.fit, ready, stats: Object.assign({}, stats),
+    return { mode: opt.mode, tone: opt.tone, failed: opt.failed || null, finish: opt.finish, finishes: fins, roles: Object.keys(DATA), heights: opt.heights, shadow: opt.shadow, fit: opt.fit, ready, stats: Object.assign({}, stats),
       level: frame ? +frame.level.toFixed(3) : null, lift: frame ? +frame.lift.toFixed(3) : null };
   }
 
@@ -5911,7 +5969,7 @@ const DF_ASSETS = (() => {
       look: perf.look ? perf.look.name : null, weights: perf.look && perf.look.weights ? perf.look.weights.map(v => +v.toFixed(3)) : null,
       // M015-style counts (ranges and vertices drawn) are in DarkFall3D047.performance.render, unchanged in meaning.
       calls: perf.viewCalls, triangles: perf.viewTriangles, shadowCalls: N.shadow.state.on ? N.shadow.state.calls : 0,
-      cpuMs: +perf.cpuMs.toFixed(2), fireflies: { ...N.fireflies.state }, spells: { ...N.spells.state }, sunbeams: { ...N.sunbeams.state }, daynight: typeof DF_DAYNIGHT !== 'undefined' && DF_DAYNIGHT ? { on: DF_DAYNIGHT.on, hour: +DF_DAYNIGHT.hour.toFixed(2), sky: DF_DAYNIGHT.nowId() } : null, mood: N.lookPost.state.mood, post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
+      cpuMs: +perf.cpuMs.toFixed(2), fireflies: { ...N.fireflies.state }, spells: { ...N.spells.state }, sunbeams: { ...N.sunbeams.state }, daynight: typeof DF_DAYNIGHT !== 'undefined' && DF_DAYNIGHT ? { on: DF_DAYNIGHT.on, hour: +DF_DAYNIGHT.hour.toFixed(2), sky: DF_DAYNIGHT.nowId() } : null, mood: N.lookPost.state.mood, post: { diorama: N.lookPost.state.diorama, brush: N.lookPost.state.brush, on: N.lookPost.state.on, passes: N.lookPost.state.passes, ms: +N.lookPost.state.ms.toFixed(2) }, objects: N.scene.children.length,
       programs: r.info.programs ? r.info.programs.length : 0, textures: r.info.memory.textures, geometries: r.info.memory.geometries,
       world: worlds.map(w => ({ scene: w.scene, vertices: w.count, megabytes: +(w.bytes / 1048576).toFixed(1), ranges: w.rangeCount,
         materials: w.mats.size, materialsLive: w.live.length, smoothedVertices: w.smoothed, packMs: w.packMs })),
@@ -5933,12 +5991,12 @@ const DF_ASSETS = (() => {
 //     the glow and colour but not the blur" — off: TILT_SHIFT = false keeps its code for a later try.)
 //   BRUSH (default off; an experiment): soft brush texture on the world — a small Kuwahara filter (flat areas break
 //     into strokes, edges stay) and a faint canvas grain; the party kept crisp.
-// One picture is drawn into a target, then 8 small passes (quarter and eighth size) and one full-size composite.
+// One picture is drawn into a target, then 3 small passes by day or 8 at night (quarter and eighth size) and one full-size composite.
 // Remembered on this device (key df-look-v1), not part of a save. Address switches for QA: look=plain|diorama|brush.
 (() => {
   'use strict';
   const N = DF_NEXT, KEY = 'df-look-v1', TILT_SHIFT = false, BRUSH = false;   // M067: both off (Mark: no blur, no brush strokes)
-  const state = { diorama: true, brush: false, on: false, ms: 0, w: 0, h: 0, partyY: .5, tilt: 0, night: 0 };
+  const state = { diorama: true, brush: false, on: false, passes: 0, ms: 0, w: 0, h: 0, partyY: .5, tilt: 0, night: 0 };
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof s.diorama === 'boolean') state.diorama = s.diorama; if (BRUSH && typeof s.brush === 'boolean') state.brush = s.brush } catch (_) { /* defaults */ }
   const forced = N.flag('look'); if (forced === 'plain') state.diorama = state.brush = false; else if (forced === 'diorama') { state.diorama = true; state.brush = false } else if (forced === 'brush') state.diorama = state.brush = true;   // (QA only since M067)
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ diorama: state.diorama, brush: state.brush })) } catch (_) { /* private mode */ } };
@@ -5964,7 +6022,7 @@ const DF_ASSETS = (() => {
     uniform vec4 dfA;      // diorama on, brush on, night, tilt-shift strength
     uniform vec4 dfP;      // party: screen x, y (0..1), keep radius (uv of height), time
     uniform vec4 dfG;      // glow gain, wide (warm pool) gain, vignette, contrast
-    uniform vec4 dfMlo, dfMhi, dfMlift;   // M075: the zone's colour mood — shadow tint, light tint (w: saturation), a lift of the darks toward its air (w: strength)
+    uniform vec4 dfMlo, dfMhi, dfMlift;   // M075: the zone's colour mood — shadow tint (w: cloud cover), light tint (w: saturation), a lift of the darks toward its air (w: strength)
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 kuwahara(vec2 uv){          // 4 quadrants × 4 taps: the quadrant that varies least gives its mean
@@ -5985,12 +6043,13 @@ const DF_ASSETS = (() => {
         c *= 1. + (g * .03 + weave * .012) * keep; }
       if (dfA.x > .5){
         // tilt-shift: a sharp band through the party, out of focus above and below
-        float band = smoothstep(.16, .44, abs(vUv.y - dfP.y)) * dfA.w;
-        vec3 soft = texture2D(tSoft, vUv).rgb;
-        c = mix(c, soft, band * smoothstep(.0, .12, dParty));
+        if (dfA.w > 0.) {
+          float band = smoothstep(.16, .44, abs(vUv.y - dfP.y)) * dfA.w;
+          c = mix(c, texture2D(tSoft, vUv).rgb, band * smoothstep(.0, .12, dParty));
+        }
         // glow: the bright parts, and at night the wide warm pools of the lights
         float lb = dot(c, vec3(.299,.587,.114));
-        vec3 wide = texture2D(tWide, vUv).rgb;
+        vec3 wide = dfG.y > 0. ? texture2D(tWide, vUv).rgb : vec3(0.);
         vec3 glow = (texture2D(tGlow, vUv).rgb * dfG.x + wide * dfG.y) * (1. - .75 * smoothstep(.45, .85, lb));   // (M068) less where it is already bright
         c = 1. - (1. - c) * (1. - min(glow, vec3(1.)));
         c += wide * dfG.y * .1 * (1. - smoothstep(.15, .6, lb)) * dfA.z;                                       // (M068) warm light reaching the dark around a lamp
@@ -5998,8 +6057,11 @@ const DF_ASSETS = (() => {
         c = clamp((c - .5) * dfG.w + .5, 0., 1.);
         float l = dot(c, vec3(.299,.587,.114));
         vec3 warm = mix(vec3(1.06, 1.0, .91), vec3(1.14, 1.0, .82), dfA.z), cool = mix(vec3(.93, 1.0, 1.07), vec3(.84, .98, 1.16), dfA.z);
-        c *= mix(vec3(1.), warm, smoothstep(.45, .95, l)) * mix(vec3(1.), cool, smoothstep(.5, .05, l));
-        float L = dot(c, vec3(.299,.587,.114)); c = mix(vec3(L), c, 1.1);
+        // Let grey daylight cool the highlights on stone without draining lanterns or fire.
+        float overcast = dfMlo.w * (1. - smoothstep(.08, .32, c.r - c.b));
+        warm = mix(warm, vec3(1., 1., 1.015), overcast);
+        c *= mix(vec3(1.), warm, smoothstep(.45, .95, l)) * mix(vec3(1.), cool, (1. - smoothstep(.05, .5, l)));
+        float L = dot(c, vec3(.299,.587,.114)); c = mix(vec3(L), c, 1.1 - .07 * overcast);
         // M075: the zone's mood — its own shadows and lights, its own amount of colour, its air in the darks
         float lm = dot(c, vec3(.299,.587,.114));
         c *= mix(vec3(1.), mix(dfMlo.rgb, dfMhi.rgb, smoothstep(.12, .78, lm)), dfMlift.w);
@@ -6047,21 +6109,22 @@ const DF_ASSETS = (() => {
     M.down = mat(DOWN, { tSrc: { value: null }, dfTexel: { value: new T.Vector2() } });
     M.blur = mat(BLUR, { tSrc: { value: null }, dfDir: { value: new T.Vector2() } });
     M.compose = mat(COMPOSE, { tScene: { value: null }, tGlow: { value: null }, tWide: { value: null }, tSoft: { value: null }, dfTexel: { value: new T.Vector2() }, dfRes: { value: new T.Vector2() },
-      dfA: { value: new T.Vector4() }, dfP: { value: new T.Vector4() }, dfG: { value: new T.Vector4() }, dfMlo: { value: new T.Vector4(1, 1, 1, 1) }, dfMhi: { value: new T.Vector4(1, 1, 1, 1) }, dfMlift: { value: new T.Vector4() } });
+      dfA: { value: new T.Vector4() }, dfP: { value: new T.Vector4() }, dfG: { value: new T.Vector4() }, dfMlo: { value: new T.Vector4(1, 1, 1, 0) }, dfMhi: { value: new T.Vector4(1, 1, 1, 1) }, dfMlift: { value: new T.Vector4() } });
   }
   function size(w, h) {
     if (full && state.w === w && state.h === h && full.samples === (N.msaa ? 4 : 0)) return;
     for (const t of [full, q1, q2, t1, t2, e1, e2]) if (t) t.dispose();
     full = target(w, h, { depthBuffer: true, samples: N.msaa ? 4 : 0 });
     const qw = Math.ceil(w / 4), qh = Math.ceil(h / 4), ew = Math.ceil(w / 8), eh = Math.ceil(h / 8);
-    q1 = target(qw, qh); q2 = target(qw, qh); t1 = target(qw, qh); t2 = target(qw, qh); e1 = target(ew, eh); e2 = target(ew, eh);
+    q1 = target(qw, qh); q2 = target(qw, qh); t1 = TILT_SHIFT ? target(qw, qh) : null; t2 = TILT_SHIFT ? target(qw, qh) : null; e1 = target(ew, eh); e2 = target(ew, eh);
     state.w = w; state.h = h;
   }
-  function pass(r, m, out) { quad.material = m; r.setRenderTarget(out); r.render(scene, cam) }
+  function pass(r, m, out) { state.passes++; quad.material = m; r.setRenderTarget(out); r.render(scene, cam) }
   function blur2(r, a, b, w, h, spread) { M.blur.uniforms.tSrc.value = a.texture; M.blur.uniforms.dfDir.value.set(spread / w, 0); pass(r, M.blur, b); M.blur.uniforms.tSrc.value = b.texture; M.blur.uniforms.dfDir.value.set(0, spread / h); pass(r, M.blur, a) }
 
   // the renderer asks: draw the world into our target this frame? (null = straight to the screen, as before)
   function begin(r, w, h) {
+    state.passes = 0;
     state.on = !!(N.active && (state.diorama || state.brush) && T);
     if (!state.on) return null;
     try { size(w, h) } catch (e) { console.warn('look: ' + e.message); state.on = false; return null }
@@ -6076,22 +6139,28 @@ const DF_ASSETS = (() => {
     state.partyY += (py - state.partyY) * .35;
     const tilt = flags.flat || !TILT_SHIFT ? 0 : (.3 + .7 * Math.min(1, Math.max(0, (.76 - camera.pitch) / (.76 - .5))));
     state.tilt = tilt; state.night = night;
+    // The day/night blend approaches zero asymptotically. Below this point the wide pass contributes < 1 code value.
+    const wide = night > .001;
     if (state.diorama) {
       const B = M.bright.uniforms; B.tSrc.value = full.texture; B.dfTexel.value.set(1.5 / w, 1.5 / h);
       B.dfB.value.set(.80 - night * .22, night, 2.6, 1);
       pass(r, M.bright, q1); blur2(r, q1, q2, q1.width, q1.height, 1.4);
-      M.down.uniforms.tSrc.value = q1.texture; M.down.uniforms.dfTexel.value.set(.5 / q1.width, .5 / q1.height); pass(r, M.down, e1); blur2(r, e1, e2, e1.width, e1.height, 2.2); blur2(r, e1, e2, e1.width, e1.height, 3.4);
+      if (wide) {
+        M.down.uniforms.tSrc.value = q1.texture; M.down.uniforms.dfTexel.value.set(.5 / q1.width, .5 / q1.height);
+        pass(r, M.down, e1); blur2(r, e1, e2, e1.width, e1.height, 2.2); blur2(r, e1, e2, e1.width, e1.height, 3.4);
+      }
       if (tilt > 0) { M.down.uniforms.tSrc.value = full.texture; M.down.uniforms.dfTexel.value.set(1.5 / w, 1.5 / h); pass(r, M.down, t1); blur2(r, t1, t2, t1.width, t1.height, 1.2) }
     }
     const C = M.compose.uniforms;
-    C.tScene.value = full.texture; C.tGlow.value = q1.texture; C.tWide.value = e1.texture; C.tSoft.value = t1.texture;
+    C.tScene.value = full.texture; C.tGlow.value = q1.texture; C.tWide.value = wide ? e1.texture : q1.texture; C.tSoft.value = tilt > 0 ? t1.texture : q1.texture;
     C.dfTexel.value.set(1 / w, 1 / h); C.dfRes.value.set(w, h);
     C.dfA.value.set(state.diorama ? 1 : 0, state.brush ? 1 : 0, night, tilt);
     C.dfP.value.set(px, state.partyY, .075, now);
-    C.dfG.value.set(.55 + night * .1, night * 1.9, flags.indoor ? .2 : .32, 1.06 + night * .06);
+    C.dfG.value.set(.55 + night * .1, wide ? night * 1.68 : 0, flags.indoor ? .2 : .32, 1.06 + night * .03);
     const mood = flags.flat ? null : moodOf(look), mk = mood ? (flags.indoor ? .3 : 1) * (1 - .6 * night) : 0;
-    if (mood) { C.dfMlo.value.set(mood.lo[0], mood.lo[1], mood.lo[2], 1); C.dfMhi.value.set(mood.hi[0], mood.hi[1], mood.hi[2], mood.sat); C.dfMlift.value.set(mood.lift[0], mood.lift[1], mood.lift[2], mk) }
-    else C.dfMlift.value.set(0, 0, 0, 0);
+    const cloud = mood ? Math.min(1, Math.max(0, (SKY_PRESETS.highland.diffuse - SKY.visual.diffuse) / .26)) * (1 - night) : 0;
+    if (mood) { C.dfMlo.value.set(mood.lo[0], mood.lo[1], mood.lo[2], cloud); C.dfMhi.value.set(mood.hi[0], mood.hi[1], mood.hi[2], mood.sat); C.dfMlift.value.set(mood.lift[0], mood.lift[1], mood.lift[2], mk) }
+    else { C.dfMlo.value.set(1, 1, 1, 0); C.dfMlift.value.set(0, 0, 0, 0) }
     pass(r, M.compose, null);
     state.ms = state.ms * .9 + (performance.now() - t0) * .1;
   }

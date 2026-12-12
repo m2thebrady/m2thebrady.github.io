@@ -25998,21 +25998,21 @@ const DF_HAPPEN = (() => {
 { const base = hiddenCoverSet; hiddenCoverSet = function () { return DF_HAPPEN.hide(base()) } }
 { const base = drawOverlay; drawOverlay = function () { base(); DF_HAPPEN.draw() } }
 // M057 (step 4.1, the character upgrade): Menu → Development → Hero look.
-// The heroes whose kit ships lit sheets (the Caster, v8; since M058 the Fighter, v9, in the crisp finish) can be drawn three ways, so that they can be compared in the
-// game itself, on the phone: lit by the world with today's crisp finish, lit with the soft finish (a thinner, softer,
-// dark-brown outline and a painterly render), or as before (the baked sheets, unlit). The button steps through them;
+// Compare weather-adjusted and M088 light on the exact same crisp art, then the optional
+// soft finish and the baked sheets. The button steps through them in order and
 // the choice is remembered on this device (key df-hero-look) and is not part of a save. It changes nothing in the game.
 const DF_HERO_LOOK=(()=>{
  let btn=null;
  const L=()=>typeof DF_NEXT!=='undefined'&&DF_NEXT.heroLit&&DF_NEXT.heroLit.has?DF_NEXT.heroLit:null;
- const NAMES={crisp:'lit · crisp',soft:'lit · soft',paint:'lit · painterly',crispsoft:'lit · soft outline'};
- function current(){const l=L();if(!l)return -1;const s=l.state(),list=l.looks();
+ const NAMES={crisp:'weather · crisp',soft:'lit · soft',paint:'lit · painterly',crispsoft:'lit · soft outline'};
+ const choices=l=>l.looks().flatMap(o=>o.finish==='crisp'?[{...o,tone:true},{...o,tone:false}]:[{...o,tone:true}]);
+ function current(){const l=L();if(!l)return -1;const s=l.state(),list=choices(l);
   const fin=s.finish&&list.some(o=>o.finish===s.finish)?s.finish:Object.values(s.finishes)[0];
-  return list.findIndex(o=>o.mode===s.mode&&(o.mode==='baked'||o.finish===fin))}
- function label(){const l=L();if(!btn||!l)return;const list=l.looks(),o=list[Math.max(0,current())];
+  return list.findIndex(o=>o.mode===s.mode&&(o.mode==='baked'||(o.finish===fin&&(fin!=='crisp'||o.tone===s.tone))))}
+ function label(){const l=L();if(!btn||!l)return;const list=choices(l),o=list[Math.max(0,current())];
   const only=o.all===false&&o.roles?' ('+o.roles.map(r=>r[0].toUpperCase()+r.slice(1)).join(', ')+' only)':'';   // M058: a finish not every lit hero ships
-  btn.textContent='Hero look: '+(o.mode==='baked'?'as before':(NAMES[o.finish]||o.finish)+only);btn.classList.toggle('active',o.mode!=='baked');}
- function step(){const l=L();if(!l)return;const list=l.looks(),o=list[(current()+1)%list.length];l.set({mode:o.mode,finish:o.finish});label();
+  btn.textContent='Hero look: '+(o.mode==='baked'?'as before':!o.tone?'M088 · crisp':(NAMES[o.finish]||o.finish)+only);btn.classList.toggle('active',o.mode!=='baked');}
+ function step(){const l=L();if(!l)return;const list=choices(l),o=list[(current()+1)%list.length];l.set({mode:o.mode,finish:o.finish,tone:o.tone});label();
   if(typeof toast==='function')toast(btn.textContent)}
  function mount(){
   const grid=document.querySelector('#quickMenu .menu-heading + .menu-grid #zoneMenu')?.parentElement;
@@ -27202,7 +27202,7 @@ const DF_BENCH=(()=>{
    try{origRender()}finally{gpuEnd(q,bucket);t1=performance.now()}
    gpuPoll();
    if(bucket&&prevT0){const n=N();bucket.dt.push(t0-prevT0);bucket.cpu.push(tickMs+(t1-t0));bucket.render.push(t1-t0);bucket.tick.push(tickMs);
-    if(n){bucket.calls.push(n.perf.viewCalls);bucket.tris.push(n.perf.viewTriangles);bucket.shadow.push(n.shadow&&n.shadow.state.on?n.shadow.state.calls:0)}
+    if(n){bucket.calls.push(n.perf.viewCalls);bucket.tris.push(n.perf.viewTriangles);bucket.shadow.push(n.shadow&&n.shadow.state.on?n.shadow.state.calls:0);bucket.post.push(n.lookPost?n.lookPost.state.passes:0)}
     if(document.hidden)bucket.hidden=true}
    prevT0=t0;tickMs=0;
    const w=waiters;waiters=[];for(const f of w)f();
@@ -27282,14 +27282,14 @@ const DF_BENCH=(()=>{
   await phase('hold',.5);
   return !n.terrain.stats.busy;
  }
- function newBucket(){return {dt:[],cpu:[],render:[],tick:[],calls:[],tris:[],shadow:[],gpu:[],hidden:false}}
+ function newBucket(){return {dt:[],cpu:[],render:[],tick:[],calls:[],tris:[],shadow:[],post:[],gpu:[],hidden:false}}
  function sum(b){
   const dt=b.dt.slice().sort((a,c)=>a-c),n=dt.length;if(!n)return {frames:0};
   const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,total=b.dt.reduce((s,v)=>s+v,0);
   const k=Math.max(1,Math.round(n*.01)),worst=dt.slice(n-k),gpu=b.gpu.slice().sort((a,c)=>a-c);
   return {frames:n,fps:r1(n*1000/total),low1:r1(1000/mean(worst)),slowest:r0(dt[n-1]),median:r1(dt[Math.floor(n/2)]),mean:r1(total/n),
    cpu:r1(mean(b.cpu)),render:r1(mean(b.render)),tick:r1(mean(b.tick)),gpu:gpu.length?r1(gpu[Math.floor(gpu.length/2)]):null,gpuFrames:gpu.length,
-   calls:r0(mean(b.calls)),tris:r0(mean(b.tris)),shadow:r0(mean(b.shadow)),hidden:b.hidden||undefined};
+   calls:r0(mean(b.calls)),tris:r0(mean(b.tris)),shadow:r1(mean(b.shadow)),postPasses:r1(mean(b.post)),hidden:b.hidden||undefined};
  }
  function resolution(){const c=document.getElementById('world');return {w:c.width,h:c.height,scale:r1(100*(typeof worldDPR!=='undefined'?worldDPR:1))/100,auto:r1(100*PERFORMANCE_MEMORY.scale)/100}}
  async function measureView(v,pitch,secs,settle){
@@ -27427,9 +27427,10 @@ const DF_BENCH=(()=>{
   L.push('Screen '+d.screen.w+'×'+d.screen.h+' CSS px @ '+d.screen.dpr+' (device '+d.screen.screenW+'×'+d.screen.screenH+') · quality '+d.quality+' · look '+(d.look||'?')+' · heroes '+(d.heroLook||'?')+(d.app?' · in the app':''));
   L.push('Start: first frame '+(st.firstFrame??'—')+' s · world '+(st.world??'—')+' s · art ready '+(st.art??'—')+' s · GPU timer '+(d.gpuTimer?'yes':'not provided')+(d.cores?' · '+d.cores+' cores':'')+(d.memoryGB?' · '+d.memoryGB+' GB':''));
   L.push('');
-  L.push(pad('view',19)+lp('tilt',4)+lp('fps',6)+lp('1%low',6)+lp('worst',6)+lp('med',6)+lp('cpu',6)+lp('gpu',6)+lp('calls',6)+lp('shadw',6)+lp('tris',7)+'  drawn at');
-  for(const r of R.rows)L.push(pad(r.name,19)+lp(r.tilt+'°',4)+lp(r.fps,6)+lp(r.low1,6)+lp(r.slowest,6)+lp(r.median,6)+lp(r.cpu,6)+lp(r.gpu,6)+lp(r.calls,6)+lp(r.shadow,6)+lp(r.tris!=null?Math.round(r.tris/1000)+'k':null,7)+'  '+(r.res?r.res.w+'×'+r.res.h+' (×'+r.res.scale+')':'')+(r.hidden?' · app hidden':'')+(r.painting?' · still painting':''));
+  L.push(pad('view',19)+lp('tilt',4)+lp('fps',6)+lp('1%low',6)+lp('worst',6)+lp('med',6)+lp('cpu',6)+lp('gpu',6)+lp('calls',6)+lp('shadw',6)+lp('post',5)+lp('tris',7)+'  drawn at');
+  for(const r of R.rows)L.push(pad(r.name,19)+lp(r.tilt+'°',4)+lp(r.fps,6)+lp(r.low1,6)+lp(r.slowest,6)+lp(r.median,6)+lp(r.cpu,6)+lp(r.gpu,6)+lp(r.calls,6)+lp(r.shadow,6)+lp(r.postPasses,5)+lp(r.tris!=null?Math.round(r.tris/1000)+'k':null,7)+'  '+(r.res?r.res.w+'×'+r.res.h+' (×'+r.res.scale+')':'')+(r.hidden?' · app hidden':'')+(r.painting?' · still painting':''));
   L.push('fps = average; 1%low = the slowest 1% of frames as fps; worst/med = the slowest and the median frame (ms); cpu = the game\'s own JS per frame (ms); gpu = the GPU\'s time per frame (ms, median).');
+  L.push('shadw = shadow draws per frame (cached frames count as zero). post = glow and colour passes per frame.');
   for(const F of R.features){
    const a=F.base;if(!a)continue;
    L.push('');L.push('What each feature costs · '+F.name+' '+F.tilt+'° (drawn at '+F.res.w+'×'+F.res.h+'): all on '+a.fps+' fps, '+a.mean+' ms a frame'+(a.gpu!=null?', gpu '+a.gpu+' ms':'')+(a.drift!=null?' (all on at the start and the end differ by '+a.drift+' ms)':'')+(F.painting?' · the ground was still being painted':''));
