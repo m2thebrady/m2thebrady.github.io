@@ -24828,7 +24828,7 @@ function openModal(html){setMenu(false);modalOpen=true;paused=true;$('panel').in
 function closeModal(){modalOpen=false;paused=false;$('modal').classList.remove('show')}
 function testPanel(){openModal('<h2>Encounter laboratory</h2><p>Royal Haven is peaceful. Combat tests run in the southern outskirts field, reached by a continuous walking route from the town. The original enemy roster and core rules are retained from 3D001; simplified combat is still experimental.</p><button data-mode="haven">End test / peaceful</button><button data-mode="forest">Forest wildlife</button><button data-mode="plains">Plains patrols</button><button data-mode="castle">Boneguard → Lich</button><button data-mode="court">Hollow Castellan</button><label>Individual encounter</label><select id="bossSel">'+Object.keys(REG).map(k=>'<option value="'+k+'">'+names[k]+' · '+REG[k].hp+' HP</option>').join('')+'</select><button id="spawnTest">Start test</button><p><b>Alpha:</b> starting the isolated Ashen Alpha test sets the wolf count to 35. It still tries to enter off-screen, like the forest rule. Zoom in if no valid entrance is available. <b>Castle:</b> 15 garrison skeletons, then Lich only after Boneguard falls.</p><button id="rules">Preserved rules</button><button id="close">Resume</button>');for(let b of $('panel').querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);$('spawnTest').onclick=()=>setMode('boss',$('bossSel').value);$('close').onclick=closeModal;$('rules').onclick=rulesPanel}
 function rulesPanel(){openModal('<h2>Preserved enemy baseline</h2><p>Forest registry and encounter object are copied directly from the master. Additional named encounters are retained in the test roster. Exact legacy snippets are embedded as archival data for future migration.</p><ul><li>Nearby limit 8; roadblock active limit 8, reserve 4. Wolf roll 66.86442%; wolves acquire aggro off-road unless provoked. Raven unlock at 25% of width; woods chance ×1.30.</li><li>Alpha: 35 wolf kills, original 3046.875 HP. 6 seconds mad, 6 seconds normal; 3× charge, random party target, 1s stun, summon every 2s off-camera (cap 10).</li><li>Boneguard 1380 HP with 15 skeleton garrison; Lich 1125 HP after Boneguard, 7.6s teleport farther away and 4s skeleton summons; Ice Lance and Mana Bolt.</li><li>Mirebound 1200 HP, stagger-resistant; Hollow Bear 600; Hollow Demon 950; Castellan 1700, enrages at half health.</li></ul><p>V001 uses simplified pursuit, collision, melee timing, skills, damage tuning and compact mapped spawn rules. The complete original four zones and source implementations remain untouched. The spider den is preserved as a zone inspiration, not an invented enemy definition.</p><button id="back">Back</button>');$('back').onclick=testPanel}
-function helpPanel(){openModal('<h2>3D047 · Zone Branches</h2><p><b>3D047 zone foundations:</b> The forest ends at the moat; the castle includes the grounds and stronghold. Menu → Zones opens peaceful previews and the three-storey castle interior. Each floor has a 335 × 200-unit footprint and real stairways. The original courtyard boss is retained provisionally.</p><p><b>Terrain rendering corrected:</b> the expanded world now uses the same material-mask bounds and coordinate remapping in WebGL as in Canvas and the atlas. Woodland ground has patchy canopy shade and natural leaf-litter color, with stronger fog inland. Blackroot Hollow and new root, rock and fern details appear off the road.</p><p><b>Comparable travel:</b> Eastfield to the Wildwood gate spans 213 units eastward; the Wildwood to the stronghold spans 231. Both zones remain large. In Places, Road journeys follows the full physical road and its bends instead of cutting across walkable ground. Two small weathered landmarks mark progress through the woodland.</p><p><b>Eastfield Crossroads → Wildwood:</b> the eastward span is now 213 world units (formerly 85), about 2.5 times as long. The new country contains gentle meadow swells and sparse natural scenery. The northeast mountain shoulder now hugs the outside of Royal Haven while leaving the East Gate approach open.</p><p><b>Exploration speed: 150% by default.</b> All three heroes move 50% faster (manual movement, following and routes). Press T or choose Menu → Interface → Exploration speed to return to normal.</p><p>New rooted trees, mossy rocks, brush, and fallen timber make the eastern meadow transition into the Wildwood more naturally. The expanded Long Road world and all prior landmarks are preserved.</p><p>The common eastbound road after the Forest Road junction has a greatly expanded approach before Shattered Wildwood. The party can run across an open meadow with low natural swells and a small wayside marker. The forest and stronghold translate east without changing their shapes or size.</p><p>Four new explorable places are scattered across the Wildwood: Ashen Oak, Old Temple, Stillwater Tarn and Sentinel Stones. After the story gate opens, use Places or cycle Map → Plains → Wildwood. Forest shade and haze increase gradually inland; the main campaign is preserved at the new coordinates.</p><p>Royal Plains has a broad new meadow east of Royal Haven, and Shattered Wildwood extends across a longer woodland valley. All previous landmarks, character scale and architecture are retained. The Plains stretch 80 world units farther east; the forest is 96 units longer.</p><p>Eastfield Downs includes weathered grain fields, a ruined farmhouse and watchtower, a fallen supply convoy, and the Crownstone circle. These are permanent landmarks you can explore before and after the invasion.</p><p>Menu → Journal begins the three-region Act I prototype. Travel to the king, accept the charge, follow objectives through Plains, Wildwood and stronghold. Defeat the sorcerer to unlock free exploration and optional missions.</p><p>Royal Plains now stretches 64 world units farther east before Wildwood. Explore the open hills and four new destinations. The Map has a new Plains focus button, a shaded relief atlas, and clearer route and landmark symbols.</p><p>Royal Plains rises naturally into the surrounding mountains. The wooded valley stretches farther east to the future castle, with mountain shoulders at the Wildwood gate. Distant map view uses a cached relief atlas with contour lines.</p><p>Menu (O) contains Places, Map, Weather, camera settings, Interface, performance and combat test tools. Explore with the compact HUD; the combat bar unfolds automatically in encounters. Esc closes menus. All previous keyboard controls remain active.</p><p>The Iron Hearth Tavern and Royal Stores now have distinctive roofed architecture, painted signs, a stone hearth, dining tables, a bar, kitchen, stocked storage racks, casks and freight crates. Five additional room destinations are available in Places.</p><p>East Haven homes now have distinct architecture, roof cutaways, leaded shutters, flower boxes, yards, gardens and lane details. Visit Garden Terrace, Cottage Walk or Orchard Verge from Public Places.</p><p>Six south-quarter artisan shops have distinct roofs, hand-painted craft signs and fully furnished walk-in working rooms: Herbalist, Enchanter, Fletcher, Tailor, Apothecary and Bakery. The existing shop entrances and routes remain unchanged. Travel stepping is now slower without reducing movement speed. Choose a cadence under Menu → Interface.</p><p>Royal Square now has a Crown Fountain and stone mosaic. West Commons, East Courtyard and the market have paved walks, benches, shade trees, forged lanterns, a stone well and freight carts. New destinations are listed under Public Places.</p><p>The Caster Guild, Hall of Truth and Temple of Light now have full roofed exteriors, specialized walk-in rooms and unique crest artwork. Five side-room routes are in Places.</p><p>Explore newly furnished eastern residences, royal bedchamber, guard barracks and staff quarters. New carved wooden beds, woven quilts, chests, rugs, books and hearths are real 3D assets; the castle circulation is unchanged.</p><p>New architectural materials: weathered limestone, ashlar, rubble stone, roof shingles, forged metal, textured lime plaster and timber. Six Sky modes (B) remain available. The world layout is unchanged.</p><p>Royal Haven is one continuous world. The Royal Chapel beside the northern court opens into an underground crypt through continuous stone stairs. The wider crown staircase landing, household and four castle levels are retained. Travel through either northern postern, past the ridge overlook, and up the winding High Pass to the mountain shelter and Frostgate. Continue north to Greywatch, an independent mountain settlement with five walk-in buildings. Follow the west lane to Slate Vein Mine and enter its first gallery. The northern ground retains painterly materials and baked contact shadows. Greywatch now has individual roofing, dormers, timber framing, leadlight windows, heraldic shop signs and handcrafted village furnishings. The dormers are exterior decoration, not yet new upper floors. Wander into the timber court, herbal terrace and wayside rest. New spruce, Scots pine, birch and yew groves, drystone walls, hanging lanterns and garden props are grounded on the existing open-world terrain. Northern trailcraft adds graded turf, worn tracks, chipped paving, meadow pockets and gravel; all small details are collision-free and culled when zoomed out. Press Sky (B) to choose clear daylight, soft overcast, veiled morning, light drizzle, amber dusk or the default highland light.</p><ul><li>WASD / arrows or joystick: walk. Q/E or drag: rotate. Scroll or +/−: zoom.</li><li>Places (G): choose Royal Castle · west/east watchtower. The party climbs all floors automatically.</li><li>For manual climbing, approach the stair label and steer along the curve. Turn the camera as needed.</li><li>Tap a destination on your current floor. Walk down the stairs to return to the town.</li><li>Plan (M): north-up ground floor map. The castle cuts away to reveal the floor you occupy.</li><li>The mountain shoulder now wraps around northeast Royal Haven. The new East Gate opens into Royal Plains; the foothill road curves southeast into its main forest road. The South Gate still leads to Three Roads, where west is open and south and east branch are closed. The forest and castle remain scenery placeholders; the Royal Plains approach is now walkable. No zoning, teleport, or loading doorway.</li></ul><button id="close">Return to town</button>');$('close').onclick=closeModal}
+function helpPanel(){openModal('<h2>3D047 · Zone Branches</h2><p><b>3D047 zone foundations:</b> The forest ends at the moat; the castle includes the grounds and stronghold. Menu → Zones opens peaceful previews and the three-storey castle interior. Each floor has a 335 × 200-unit footprint and real stairways. The original courtyard boss is retained provisionally.</p><p><b>Terrain rendering corrected:</b> the expanded world now uses the same material-mask bounds and coordinate remapping in WebGL as in Canvas and the atlas. Woodland ground has patchy canopy shade and natural leaf-litter color, with stronger fog inland. Blackroot Hollow and new root, rock and fern details appear off the road.</p><p><b>Comparable travel:</b> Eastfield to the Wildwood gate spans 213 units eastward; the Wildwood to the stronghold spans 231. Both zones remain large. In Places, Road journeys follows the full physical road and its bends instead of cutting across walkable ground. Two small weathered landmarks mark progress through the woodland.</p><p><b>Eastfield Crossroads → Wildwood:</b> the eastward span is now 213 world units (formerly 85), about 2.5 times as long. The new country contains gentle meadow swells and sparse natural scenery. The northeast mountain shoulder now hugs the outside of Royal Haven while leaving the East Gate approach open.</p><p><b>Exploration speed: 150% by default.</b> All three heroes move 50% faster (manual movement, following and routes). Press T or choose Menu → Interface → Exploration speed to return to normal.</p><p>New rooted trees, mossy rocks, brush, and fallen timber make the eastern meadow transition into the Wildwood more naturally. The expanded Long Road world and all prior landmarks are preserved.</p><p>The common eastbound road after the Forest Road junction has a greatly expanded approach before Shattered Wildwood. The party can run across an open meadow with low natural swells and a small wayside marker. The forest and stronghold translate east without changing their shapes or size.</p><p>Four new explorable places are scattered across the Wildwood: Ashen Oak, Old Temple, Stillwater Tarn and Sentinel Stones. After the story gate opens, use Places or cycle Map → Plains → Wildwood. Forest shade and haze increase gradually inland; the main campaign is preserved at the new coordinates.</p><p>Royal Plains has a broad new meadow east of Royal Haven, and Shattered Wildwood extends across a longer woodland valley. All previous landmarks, character scale and architecture are retained. The Plains stretch 80 world units farther east; the forest is 96 units longer.</p><p>Eastfield Downs includes weathered grain fields, a ruined farmhouse and watchtower, a fallen supply convoy, and the Crownstone circle. These are permanent landmarks you can explore before and after the invasion.</p><p>Menu → Journal begins the three-region Act I prototype. Travel to the king, accept the charge, follow objectives through Plains, Wildwood and stronghold. Defeat the sorcerer to unlock free exploration and optional missions.</p><p>Royal Plains now stretches 64 world units farther east before Wildwood. Explore the open hills and four new destinations. The Map has a new Plains focus button, a shaded relief atlas, and clearer route and landmark symbols.</p><p>Royal Plains rises naturally into the surrounding mountains. The wooded valley stretches farther east to the future castle, with mountain shoulders at the Wildwood gate. Distant map view uses a cached relief atlas with contour lines.</p><p>Menu (O) contains Places, Map, Weather, camera settings, Interface, performance and combat test tools. Explore with the compact HUD; the combat bar unfolds automatically in encounters. Esc closes menus. All previous keyboard controls remain active.</p><p>The Iron Hearth Tavern and Royal Stores now have distinctive roofed architecture, painted signs, a stone hearth, dining tables, a bar, kitchen, stocked storage racks, casks and freight crates. Five additional room destinations are available in Places.</p><p>East Haven homes now have distinct architecture, roof cutaways, leaded shutters, flower boxes, yards, gardens and lane details. Visit Garden Terrace, Cottage Walk or Orchard Verge from Public Places.</p><p>Six south-quarter artisan shops have distinct roofs, hand-painted craft signs and fully furnished walk-in working rooms: Herbalist, Enchanter, Fletcher, Tailor, Apothecary and Bakery. The existing shop entrances and routes remain unchanged. Travel stepping is now slower without reducing movement speed. Choose a cadence under Menu → Interface.</p><p>Royal Square now has a Crown Fountain and stone mosaic. West Commons, East Courtyard and the market have paved walks, benches, shade trees, forged lanterns, a stone well and freight carts. New destinations are listed under Public Places.</p><p>The Caster Guild, Hall of Truth and Temple of Light now have full roofed exteriors, specialized walk-in rooms and unique crest artwork. Five side-room routes are in Places.</p><p>Explore newly furnished eastern residences, royal bedchamber, guard barracks and staff quarters. New carved wooden beds, woven quilts, chests, rugs, books and hearths are real 3D assets; the castle circulation is unchanged.</p><p>New architectural materials: weathered limestone, ashlar, rubble stone, roof shingles, forged metal, textured lime plaster and timber. Six Sky modes (B) remain available. The world layout is unchanged.</p><p>Royal Haven is one continuous world. The Royal Chapel beside the northern court opens into an underground crypt through continuous stone stairs. The wider crown staircase landing, household and four castle levels are retained. Travel through either northern postern, past the ridge overlook, and up the winding High Pass to the mountain shelter and Frostgate. Continue north to Greywatch, an independent mountain settlement with five walk-in buildings. Follow the west lane to Slate Vein Mine and enter its first gallery. The northern ground retains painterly materials and baked contact shadows. Greywatch now has individual roofing, dormers, timber framing, leadlight windows, heraldic shop signs and handcrafted village furnishings. The dormers are exterior decoration, not yet new upper floors. Wander into the timber court, herbal terrace and wayside rest. New spruce, Scots pine, birch and yew groves, drystone walls, hanging lanterns and garden props are grounded on the existing open-world terrain. Northern trailcraft adds graded turf, worn tracks, chipped paving, meadow pockets and gravel; all small details are collision-free and culled when zoomed out. Press Sky (B) to choose clear daylight, soft overcast, veiled morning, light drizzle, amber dusk or the default highland light.</p><ul><li>WASD / arrows or joystick: walk. Q/E or drag: rotate. Scroll or +/−: zoom.</li><li>Combat (M087): P or right click attack (hold to keep attacking) · I ability 1 · O ability 2 · K target enemy · L target ally · Shift guard. Esc: Menu · Enter: Look.</li><li>Places (G): choose Royal Castle · west/east watchtower. The party climbs all floors automatically.</li><li>For manual climbing, approach the stair label and steer along the curve. Turn the camera as needed.</li><li>Tap a destination on your current floor. Walk down the stairs to return to the town.</li><li>Plan (M): north-up ground floor map. The castle cuts away to reveal the floor you occupy.</li><li>The mountain shoulder now wraps around northeast Royal Haven. The new East Gate opens into Royal Plains; the foothill road curves southeast into its main forest road. The South Gate still leads to Three Roads, where west is open and south and east branch are closed. The forest and castle remain scenery placeholders; the Royal Plains approach is now walkable. No zoning, teleport, or loading doorway.</li></ul><button id="close">Return to town</button>');$('close').onclick=closeModal}
 function skyPanel(){
  let cards=Object.entries(SKY_PRESETS).map(([id,p])=>'<button data-sky="'+id+'" class="'+(SKY.id===id?'current':'')+'"><span class="sky-swatch" style="background:linear-gradient(90deg,'+skyRGBA(p.tint,1)+','+skyRGBA(p.fog,1)+')"></span><b>'+p.label+(SKY.id===id?' · active':'')+'</b><small>'+p.description+'</small></button>').join('');
  openModal('<h2>Highland sky</h2><p>Choose the mood of the continuous world. Lighting transitions gently; weather is visual and does not alter enemy rules or movement.</p><div class="sky-chip">Current · '+SKY_PRESETS[SKY.id].label+'</div><div class="sky-grid">'+cards+'</div><p>Rain and drifting mist stay outside buildings. Plan view remains clear.</p><button id="close">Return to world</button>');
@@ -24842,7 +24842,9 @@ function focusNext(){let p=player(),es=enemy.filter(alive).filter(e=>onScreen(e.
 $('rotL').onclick=()=>{if(!camera.plan)camera.targetYaw-=Math.PI/4};$('rotR').onclick=()=>{if(!camera.plan)camera.targetYaw+=Math.PI/4};$('zoomOut').onclick=()=>zoom(1.5);$('zoomIn').onclick=()=>zoom(-1.5);$('resetCam').onclick=()=>{if(camera.plan){mapFocus('world')}else{camera.targetYaw=.38;camera.targetPitch=.76;camera.targetZoom=W<H?12.0:13.4;DF_TOUCH.panReset()}};$('plan').onclick=()=>{setMenu(false);togglePlan();refreshHudUI()};$('mapExit').onclick=()=>{if(camera.plan)togglePlan();refreshHudUI()};$('mapScope').onclick=()=>mapFocus(mapScope==='world'?'plains':mapScope==='plains'?'wildwood':'world');$('mapPlaces').onclick=directoryPanel;$('mapZoomOut').onclick=()=>zoom(1.5);$('mapZoomIn').onclick=()=>zoom(-1.5);$('menuToggle').onclick=()=>{setMenu(!HUD_UI.menu)};$('interface').onclick=interfacePanel;$('combatToggle').onclick=()=>{HUD_UI.peek=!HUD_UI.peek;refreshHudUI()};$('places').onclick=directoryPanel;$('journal').onclick=campaignPanel;$('cancelRoute').onclick=()=>{CAMPAIGN.guided=false;cancelRoute('Route cancelled')};$('help').onclick=helpPanel;$('sky').onclick=skyPanel;$('mode').onclick=testPanel;$('potion').onclick=heal;// M072: the pad's other buttons (ability 1 and 2, the two targets) are bound in 21-combat-pad.js
 $('attack').onpointerdown=e=>{e.preventDefault();attackHeld=true;attack();try{$('attack').setPointerCapture(e.pointerId)}catch(_){}};
 for(let e of ['pointerup','pointercancel','lostpointercapture'])$('attack').addEventListener(e,()=>attackHeld=false);
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(modalOpen){if(k==='escape')closeModal();return}if(k==='escape'&&HUD_UI.menu){setMenu(false);return}if(k==='o'&&!e.repeat){setMenu(!HUD_UI.menu);return}if([' ','tab','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='t'){let next=HUD_PREFS.speed==='fast'?'normal':'fast';setHudPref('speed',next);toast('Exploration speed · '+(next==='fast'?'150%':'100%'));return}if(k==='1'||k==='2'||k==='3')choose(+k-1);if(k==='f')useSkill();if(k==='r')dodge();if(k==='h')heal();if(k==='tab')focusNext();if(k==='+'||k==='=')zoom(-1);if(k==='-')zoom(1);if(k==='escape')cancelRoute('Route cancelled');if(k==='m'){setMenu(false);togglePlan();refreshHudUI()};if(k==='g')directoryPanel();if(k==='b')skyPanel();if(k==='shift')player().guardAt=now});
+// M087 (Mark, Dec 11): O is Ability 2 now, so the Menu opens with Esc (Esc still closes a panel, the Menu, or a route
+// first); the pad's new keys P / I / O / K / L are in 21-combat-pad.js, Look moved to Enter (17-lore.js)
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(modalOpen){if(k==='escape')closeModal();return}if(k==='escape'&&HUD_UI.menu){setMenu(false);return}if([' ','tab','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='t'){let next=HUD_PREFS.speed==='fast'?'normal':'fast';setHudPref('speed',next);toast('Exploration speed · '+(next==='fast'?'150%':'100%'));return}if(k==='1'||k==='2'||k==='3')choose(+k-1);if(k==='f')useSkill();if(k==='r')dodge();if(k==='h')heal();if(k==='tab')focusNext();if(k==='+'||k==='=')zoom(-1);if(k==='-')zoom(1);if(k==='escape'){if(route.length||destination)cancelRoute('Route cancelled');else setMenu(true)}if(k==='m'){setMenu(false);togglePlan();refreshHudUI()};if(k==='g')directoryPanel();if(k==='b')skyPanel();if(k==='shift')player().guardAt=now});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();attackHeld=false;joy.x=joy.y=0});
 let joyId=null;function jupdate(e){let b=$('joystick').getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,r=b.width*.34,n=Math.hypot(x,y);joy.x=x/Math.max(r,n);joy.y=y/Math.max(r,n);$('stick').style.transform='translate('+joy.x*r+'px,'+joy.y*r+'px)'}
 $('joystick').onpointerdown=e=>{e.preventDefault();joyId=e.pointerId;$('joystick').setPointerCapture(joyId);jupdate(e)};$('joystick').onpointermove=e=>{if(e.pointerId===joyId)jupdate(e)};for(let ev of ['pointerup','pointercancel','lostpointercapture'])$('joystick').addEventListener(ev,e=>{if(e.pointerId===joyId){joyId=null;joy.x=joy.y=0;$('stick').style.transform=''}});
@@ -24935,7 +24937,11 @@ const DF_SCREEN=(()=>{
   if(!supported())btn.classList.add('hide');
   btn.onclick=()=>{toggle();if(typeof setMenu==='function')setMenu(false)};
  }
- for(let ev of ['fullscreenchange','webkitfullscreenchange'])doc.addEventListener(ev,()=>{label();setTimeout(()=>window.dispatchEvent(new Event('resize')),60)});
+ // M087: Esc opens the Menu now (O became Ability 2). In full screen Chrome keeps Esc for leaving it, so while the game
+ // is full screen it asks for the Esc key (Keyboard Lock, where the browser has it): a press opens the Menu, and holding
+ // Esc still leaves full screen (Chrome says so on screen). Nothing changes where the browser has no Keyboard Lock.
+ function lockEsc(on){try{const kb=navigator.keyboard;if(!kb||!kb.lock)return;if(on)kb.lock(['Escape']).catch(()=>{});else kb.unlock()}catch(_){}}
+ for(let ev of ['fullscreenchange','webkitfullscreenchange'])doc.addEventListener(ev,()=>{label();lockEsc(active());setTimeout(()=>window.dispatchEvent(new Event('resize')),60)});
  label();
  return {active,supported,toggle,enter,exit};
 })();
@@ -25015,7 +25021,8 @@ const DF_PERF=(()=>{
 //                         slides the view across the map, away from the party, up to a sensible distance; the view
 //                         eases back to the party as soon as the party moves (and with Reset view).
 // On a PC: dragging with the mouse turns and tilts, the right (or middle) button drag slides the view, the wheel zooms
-// (as before), Page Up / Page Down tilt. In the map (plan view) one finger pans the map as in M015, two fingers zoom.
+// (as before), Page Up / Page Down tilt; a right click (no drag) attacks and a right button held still keeps attacking
+// (M087). In the map (plan view) one finger pans the map as in M015, two fingers zoom.
 // Turn, tilt, zoom and slide are eased like the M015 turn and zoom.
 //
 // The tilt the player chose (DF_VIEW.tilt) is also the slider in Menu → Camera, and it is remembered in this browser
@@ -25077,7 +25084,8 @@ const DF_TOUCH=(()=>{
   if(typeof DF_VISTA!=='undefined')DF_VISTA.end('touch');      // (M051) a touch ends a viewpoint's camera
   try{$('stage').setPointerCapture(e.pointerId)}catch(_){}
   const q={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY};pts.set(e.pointerId,q);
-  if(pts.size===1){after=false;two=null;one={id:e.pointerId,moved:false,button:e.button,slide:e.pointerType==='mouse'&&(e.button===1||e.button===2)}}
+  if(pts.size===1){after=false;two=null;one={id:e.pointerId,moved:false,button:e.button,slide:e.pointerType==='mouse'&&(e.button===1||e.button===2)}
+   if(e.pointerType==='mouse'&&e.button===2&&!camera.plan)rightDown(one,e.clientX,e.clientY)}
   else if(pts.size===2&&!after){one=null;const [a,b]=[...pts.values()];for(const r of [a,b]){r.sx=r.x;r.sy=r.y}
    two={mode:null,d0:Math.hypot(a.x-b.x,a.y-b.y),z0:camera.targetZoom}}
  }
@@ -25085,6 +25093,7 @@ const DF_TOUCH=(()=>{
   const q=pts.get(e.pointerId);if(!q)return;
   q.lx=q.x;q.ly=q.y;q.x=e.clientX;q.y=e.clientY;
   if(one&&e.pointerId===one.id){
+   if(one.holding)return;                       // M087: a right button held still is attacking; it no longer slides
    const dx=q.x-q.lx,dy=q.y-q.ly;if(Math.hypot(q.x-q.sx,q.y-q.sy)>7)one.moved=true;if(!one.moved)return;
    if(camera.plan){stagePlanDrag(dx,dy);return}
    if(one.slide){slideBy(q.lx,q.ly,q.x,q.y);return}
@@ -25115,6 +25124,19 @@ const DF_TOUCH=(()=>{
   else{const cx1=(a.x+b.x)/2,cy1=(a.y+b.y)/2,cx0=cx1-(q.x-q.lx)/2,cy0=cy1-(q.y-q.ly)/2;
    if(camera.plan)stagePlanDrag(cx1-cx0,cy1-cy0);else slideBy(cx0,cy0,cx1,cy1)}
  }
+ // --- M087: the right mouse button attacks (Mark, Dec 11: "also right click with basic attack") -------------------
+ // A right click (pressed and let go without dragging) is a basic attack, as P or the pad's Attack: on an enemy under the
+ // pointer it takes that one as the target first (as a left click on one does, 08's stageTap); anywhere else it attacks
+ // as the Attack button does (the Caster at your target or the closest on screen, M085). Held still for RIGHT_HOLD s it
+ // keeps attacking until let go, as the Attack button held does. A right drag that starts before then still slides the
+ // view (M038). On the map (plan view) the right button is as before.
+ const RIGHT_HOLD=.22;
+ function enemyAt(x,y){let best=null,bd=35;
+  for(const t of enemy){if(!alive(t))continue;const p=project([t.x,0,t.z]),h=t.def.height*H/(2*camera.halfHeight)*(p[3]||1),d=Math.hypot(x-p[0],y-p[1]+h*.48);if(d<bd){bd=d;best=t}}   // [x,y,z]: V is DF_VIEW in here
+  return best}
+ function rightAttack(x,y,hold){const t=enemyAt(x,y);if(t){focus=t;if(typeof combatPadRefresh==='function')combatPadRefresh(player(),true)}padAttackPress(hold,t)}
+ function rightDown(o,x,y){o.right=true;o.holdT=setTimeout(()=>{if(one===o&&!o.moved){o.holding=true;rightAttack(x,y,true)}},RIGHT_HOLD*1000)}
+ function rightClick(x,y){rightAttack(x,y,false)}
  // the ground under the fingers moves with them (exact for the camera's own level)
  function slideBy(x0,y0,x1,y1){
   const u=x=>(x-W/2)/(W/2),v=y=>(H/2-y)/(H/2),zf=-(40+3*camera.zoom);
@@ -25124,11 +25146,13 @@ const DF_TOUCH=(()=>{
  function zoomTo(z){camera.targetZoom=camera.plan?clamp(z,12,planFit()*1.32):clamp(z,5.8,32)}
  function up(e){
   const q=pts.get(e.pointerId);if(!q)return;pts.delete(e.pointerId);
-  if(one&&e.pointerId===one.id){const tap=!one.moved;one=null;if(tap)stageTap(e);if(saveAt)save()}
+  if(one&&e.pointerId===one.id){const o=one,tap=!o.moved;one=null;
+   if(o.right){clearTimeout(o.holdT);if(o.holding)padAttackRelease();else if(tap)rightClick(e.clientX,e.clientY)}
+   else if(tap)stageTap(e);if(saveAt)save()}
   if(two&&pts.size<2){two=null;after=pts.size>0}
   if(!pts.size){after=false;one=null;two=null}
  }
- function cancel(e){pts.delete(e.pointerId);if(one&&e.pointerId===one.id)one=null;if(pts.size<2)two=null;if(!pts.size)after=false}
+ function cancel(e){pts.delete(e.pointerId);if(one&&e.pointerId===one.id){if(one.right){clearTimeout(one.holdT);if(one.holding)padAttackRelease()}one=null}if(pts.size<2)two=null;if(!pts.size)after=false}
  // --- Menu → Camera: the tilt slider -------------------------------------------------------------------------
  const s=$('tilt');
  if(s){s.oninput=()=>{const d=+s.value;setTilt(d>=44?V.TOP:d*Math.PI/180,true)};s.onchange=()=>save()}
@@ -25400,11 +25424,16 @@ const DF_LORE = (() => {
   state: () => ({ read: [...S.read.keys()], cur: S.cur && S.cur.id, things: list().length, stories: EP_LORE.stories.map(s => [s.id, storyCount(s), s.steps.length]), opened: S.stats.opened }) };
 })();
 
-// wiring (no M015 file edited): the Journal button opens the chronicle and then adds "The south"; L looks; the sign
-// words are drawn after the game's own overlay
+// wiring (no M015 file edited): the Journal button opens the chronicle and then adds "The south"; Enter looks (M087:
+// it was L, which is Target ally since M087 — Mark, Dec 11); the sign words are drawn after the game's own overlay
 if (typeof document !== 'undefined') {
  const jb = document.getElementById('journal'); if (jb) jb.onclick = () => { campaignPanel(); DF_LORE.journal() };
- window.addEventListener('keydown', e => { if (e.key && e.key.toLowerCase() === 'l' && !e.repeat && !(typeof modalOpen !== 'undefined' && modalOpen)) DF_LORE.look() });
+ window.addEventListener('keydown', e => {
+  if (!e.key || e.key.toLowerCase() !== 'enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((typeof modalOpen !== 'undefined' && modalOpen) || !DF_LORE.current()) return;
+  e.preventDefault();                                  // a focused button must not take the same Enter as a click
+  DF_LORE.look();
+ });
 }
 { const base = drawOverlay; drawOverlay = function () { base(); DF_LORE.draw() } }
 // M055 — what happens only at certain times, and what only one hero can do (data: world/16g EP_HAPPEN).
@@ -25728,8 +25757,9 @@ currentShadows = function () {
 // The buttons sit on an arc round the attack button with clear gaps (18–33 px at phone size) and a dead zone behind
 // them (.pad-guard), so a near miss does nothing rather than walk the party. The pad shows and hides as M015's combat
 // grid did (07-hud-panels.js: in a fight, Menu → Interface "always", or the Combat button). Test potion (H) moved to
-// Menu → Development; Guard is still Shift on a keyboard. Keys: Space attack, F ability 1, R ability 2, Tab target enemy,
-// C target ally. Targets are not saved (as M015's focus was not).
+// Menu → Development; Guard is still Shift on a keyboard. Keys (M087, Mark, Dec 11): P attack (held: keeps attacking),
+// I ability 1, O ability 2, K target enemy, L target ally — and a right click attacks (13-camera-touch.js); the older
+// keys still work (Space, F, R, Tab, C). Targets are not saved (as M015's focus was not).
 const COMBAT_PAD = { ally: null, key: '', cd: -1, buffer: null };
 const PAD_BUFFER = .45;     // M076: a press up to this long before the hero is ready is kept, not lost
 const PAD_SKILL_LABEL = { 'Defend': 'Defend', 'Flameburst': 'Flame<br>burst', 'Lesser Heal': 'Lesser<br>Heal' };
@@ -25765,7 +25795,7 @@ function combatPadRefresh(a = player(), force = false) {
   COMBAT_PAD.key = key;
   if (was !== String(a.i)) {
     $('ability1').innerHTML = '<span class="num">1</span><span class="label">' + (PAD_SKILL_LABEL[name] || name) +
-      '</span><span class="key">F</span>';
+      '</span><span class="key">I</span>';
     COMBAT_PAD.cd = -1;
   }
   $('ability1').setAttribute('aria-label', 'Ability 1: ' + name + (a.role === 'fighter' ? (on ? ' (on)' : ' (off)') : ''));
@@ -25828,7 +25858,7 @@ function padPress(id, fn) {
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => b.classList.remove('pressed'));
   b.addEventListener('click', e => { if (e.detail === 0) fn() });     // a keyboard press on the focused button
 }
-padPress('ability1', () => {
+function padAbility1() {
   const a = player();
   if (alive(a) && (a.skillAt > now || a.stun > now)) {           // cooling: keep the press if it is nearly ready
     const ready = Math.max(a.skillAt, a.stun || 0);
@@ -25837,10 +25867,28 @@ padPress('ability1', () => {
     return;
   }
   useSkill(); combatPadRefresh(player(), true);
-});
+}
+function padTargetEnemy() { focusNext(); combatPadRefresh(player(), true) }
+padPress('ability1', padAbility1);
 padPress('ability2', () => dodge());
-padPress('targetEnemy', () => { focusNext(); combatPadRefresh(player(), true) });
+padPress('targetEnemy', padTargetEnemy);
 padPress('targetAlly', targetAllyNext);
+
+// M087: the basic attack by key (P) or right click, as a press of the Attack button: at once if the hero can, kept for
+// PAD_BUFFER s if not (the cool-down), and while held it keeps attacking (05's tick reads attackHeld). A right click on
+// an enemy passes it as the target (as a left click on one does, 08's stageTap).
+function padAttackPress(hold = false, target = null) {
+  const a = player(), b = $('attack');
+  if (b) b.classList.add('pressed');
+  if (hold) attackHeld = true;
+  if (target) attack(a, target); else attack();
+  if (alive(a) && !(a.action && a.action.at === now)) COMBAT_PAD.buffer = { kind: 'attack', who: a, until: now + PAD_BUFFER };
+  if (!hold && b) setTimeout(() => b.classList.remove('pressed'), 140);
+}
+function padAttackRelease() {
+  attackHeld = false;
+  const b = $('attack'); if (b) b.classList.remove('pressed');
+}
 {
   const b = $('attack');
   // 08's handler (registered first) swings at once when it can; a tap that could not (the last swing's cool-down, a
@@ -25863,10 +25911,28 @@ function padBufferTick() {
   else if (B.kind === 'skill' && now >= a.skillAt) { COMBAT_PAD.buffer = null; useSkill(a); combatPadRefresh(a, true) }
 }
 { const base = tick; tick = function (dt) { base(dt); padBufferTick() } }
+// M087 (Mark, Dec 11): "k key toggles enemy target. p key is basic attack. make I ability 1 and o ability 2. l will be
+// the target ally toggle." The button lights while its key is down. C (target ally) stays, as do 08's Space, F, R and Tab.
+const PAD_KEYS = { p: 'attack', i: 'ability1', o: 'ability2', k: 'targetEnemy', l: 'targetAlly', c: 'targetAlly' };
 window.addEventListener('keydown', e => {
-  if (modalOpen || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key.toLowerCase() === 'c') targetAllyNext();
+  const id = PAD_KEYS[(e.key || '').toLowerCase()];
+  if (!id || modalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if (e.repeat) return;                       // P held down: attackHeld keeps the attacks coming
+  const b = $(id); if (b) b.classList.add('pressed');
+  if (id === 'attack') padAttackPress(true);
+  else if (id === 'ability1') padAbility1();
+  else if (id === 'ability2') dodge();
+  else if (id === 'targetEnemy') padTargetEnemy();
+  else targetAllyNext();
 });
+window.addEventListener('keyup', e => {
+  const id = PAD_KEYS[(e.key || '').toLowerCase()];
+  if (!id) return;
+  if (id === 'attack') padAttackRelease();
+  else { const b = $(id); if (b) b.classList.remove('pressed') }
+});
+window.addEventListener('blur', () => { for (const id of ['attack', 'ability1', 'ability2', 'targetEnemy', 'targetAlly']) { const b = $(id); if (b) b.classList.remove('pressed') } });
 // Dark Fall 3D — M072: roaming encounters in the open world, by the old game's spawn rules.
 //
 // Mark (Dec 11 2026): "my old game before I turned the environment into 3d has some spawn and combat rules id like to
