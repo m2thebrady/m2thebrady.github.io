@@ -19837,6 +19837,407 @@ registerRuntimeZone('forest',function forestM018EntryAssets(c){
  });
 });
 // @DFZONE-END forest:extension
+// M088 — the Shattered Wildwood as a forest (Fable; Mark, Dec 11: "let's do the forest first"; "I want to work on the
+// wildwood water"; "I have a hard time seeing enemies from a lot of camera angles because of the trees and enemy shading").
+// The whole zone, ~1050 x ~560 m, brought to the East Gate standard — as woodland, which the plains method (M060,
+// cookbook 6g) does not make. The same tools (terrain sections, retire, place, scatter), but the rules are a forest's:
+//
+//   the ground      painted terrain over the whole zone; what lies on it is said by what stands above it (the trees'
+//                   sidecar `floor`: leaf litter, needles, beech mast, bare earth under yew — 86-terrain-paint.js)
+//   old art         every card tree goes (its crown's group, its trunk's bark, collision and blob); the M015 floor cards,
+//                   ferns, brambles, mushrooms and sedges go; rock, ruins and the places' own stand-ins stay
+//   the trees       every card tree grown anew as a tree of its kind, where it stood (a trunk nearer than 3 m to a way
+//                   steps back; a yew nearer than 9 m moves into the wood). WHICH model is the readability rule R2
+//                   (WR001): within ~10 m of a way, a glade or a place the high-crowned models (canopy's lower edge
+//                   at 4.5 m or more: oak B, spruce A, the beeches); the low, dense ones (oak A, spruce B, the yews)
+//                   in the wood's heart. Then the wood is closed: more trees where the land is deep wood and far from
+//                   every way — young ones mostly, a giant now and then, dead standing trees — and none in the glades
+//   under them      holly and hazel in the heart, saplings at the light's edge, bracken where light reaches the floor
+//                   (tall only away from the ways), brambles at the wood's edges, sward and tufts in the glades,
+//                   windthrown trunks, logs and stumps, stones with moss
+//   water           reeds, rushes and flag iris in the shallows, lily pads on still water, nettles and sward on banks
+//
+// The measures every rule reads are on ONE 2 m grid: walkable, metres to the nearest way, water depth and metres to water,
+// slope, the places, and (after the trees) how much canopy stands over a cell — kept as DF_ASSETS.m088 for the sunbeams
+// (src/next/95-sunbeams.js), which fall where that canopy opens.
+// Nothing here runs with the M015 renderer (DF_ASSETS.zone returns false).
+registerRuntimeZone('forest', function forestM088Wildwood(c) {
+ if (typeof DF_ASSETS === 'undefined' || typeof EP_LAYOUT === 'undefined' || !EP_LAYOUT.on || typeof EP_GEO === 'undefined' || !EP_GEO.ready || typeof EP_XP === 'undefined') return;
+ DF_ASSETS.zone(c, a => {
+  if (!a.has('spruce_wildwood_a') || !a.has('oak_wildwood_b')) return;
+  const t0 = performance.now(), TM = {}, B = c.bounds, X0 = B.x0, X1 = B.x1, N = DF_NEXT, flag = k => N.flag && N.flag(k);
+  if (flag('m088') === '0') return;                                             // ?m088=0: the Wildwood of M085 (for comparison)
+  const sm = (a0, b0, v) => { const u = Math.min(1, Math.max(0, (v - a0) / (b0 - a0))); return u * u * (3 - 2 * u); };
+  const hash = (i, j, s) => { let h = Math.imul(i + 3571, 374761393) ^ Math.imul(j + 7919, 668265263) ^ Math.imul(s + 911, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vn = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+   return (hash(i, j, s) * (1 - su) + hash(i + 1, j, s) * su) * (1 - sv) + (hash(i, j + 1, s) * (1 - su) + hash(i + 1, j + 1, s) * su) * sv; };
+  const fbm = (x, z, s) => .55 * vn(x, z, s) + .3 * vn(x * 2.1 + 5.3, z * 2.1 - 1.7, s + 1) + .15 * vn(x * 4.3 - 2.9, z * 4.3 + 8.1, s + 2);
+  const NZ = 84;                                                                // the valley's north limit (the zone's own bounds run on north over the caves' rooms since M063)
+  const OUT = 40;                                                               // metres a tree may stand on land no zone owns (the hills' lower slopes)
+  const southEdge = x => c.southEdge(Math.min(X1, Math.max(X0, x)));
+
+  // --- 1. what the land is, on a 2 m grid ----------------------------------------------------------------------------
+  const GS = 2, gx0 = X0 - 6, gz0 = 56, gx1 = X1 + 6; let gz1 = 0; for (let x = X0; x <= X1; x += 8) gz1 = Math.max(gz1, southEdge(x)); gz1 += OUT + 6;
+  const gw = Math.ceil((gx1 - gx0) / GS), gh = Math.ceil((gz1 - gz0) / GS), NC = gw * gh;
+  const qi = (x, z) => { const i = Math.floor((x - gx0) / GS), j = Math.floor((z - gz0) / GS); return i < 0 || j < 0 || i >= gw || j >= gh ? -1 : j * gw + i; };
+  const at = (A, x, z) => { const q = qi(x, z); return q < 0 ? A.fill0 : A[q]; };
+  const bil = (A, x, z) => { const fx = (x - gx0) / GS - .5, fz = (z - gz0) / GS - .5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+   if (i < 0 || j < 0 || i >= gw - 1 || j >= gh - 1) return A.fill0; const k = j * gw + i; return (A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + gw] * (1 - u) + A[k + gw + 1] * u) * v; };
+  // walkable (the gate counted open), the slope, the zone's own land
+  const walk = new Uint8Array(NC), own = new Uint8Array(NC), slope = new Float32Array(NC); walk.fill0 = 0; own.fill0 = 0; slope.fill0 = 1;
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+   const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS, q = j * gw + i;
+   walk[q] = terrainWalkableIgnoringGate(x, z) ? 1 : 0; slope[q] = ridgeGrade(x, z);
+   own[q] = x > X0 + .5 && x < X1 - .5 && z > NZ + .5 && z < southEdge(x) - .5 ? 1 : 0;
+  }
+  // metres from the nearest way's edge (30 = far), and that way's width
+  const road = new Float32Array(NC).fill(30), roadW = new Float32Array(NC); road.fill0 = 30; roadW.fill0 = 0;
+  for (const t of TRAILS) {
+   const P = t.points, half = (t.width || 2) / 2; if (!P) continue;
+   for (let k = 1; k < P.length; k++) {
+    const ax = P[k - 1][0], az = P[k - 1][1], bx = P[k][0], bz = P[k][1];
+    if (Math.max(ax, bx) < gx0 - 32 || Math.min(ax, bx) > gx1 + 32 || Math.max(az, bz) < gz0 - 32 || Math.min(az, bz) > gz1 + 32) continue;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - half - 30 - gx0) / GS)), i1 = Math.min(gw - 1, Math.ceil((Math.max(ax, bx) + half + 30 - gx0) / GS));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - half - 30 - gz0) / GS)), j1 = Math.min(gh - 1, Math.ceil((Math.max(az, bz) + half + 30 - gz0) / GS));
+    const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+     const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS, u = l ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+     const d = Math.hypot(x - ax - dx * u, z - az - dz * u) - half, q = j * gw + i;
+     if (d < road[q]) { road[q] = d; roadW[q] = t.width || 2; }
+    }
+   }
+  }
+  const roadAt = (x, z) => bil(road, x, z);
+  // water: how deep (m; 0 = dry), its level, and metres to the nearest water for dry land. Flat sheets of a water material
+  // (the lake, the pools, the mire, the old tarns) and the courses of the rivers (WATER_COURSES: line and level).
+  const wet = new Float32Array(NC), level = new Float32Array(NC).fill(-99), still = new Uint8Array(NC); wet.fill0 = 0; level.fill0 = -99; still.fill0 = 0;
+  const WATER = /Water|Tarn|Mire(?!Bank)|Moat|Pond|Brook|Stream/;
+  for (const t of geometry) {
+   if (t.waterCourse !== undefined || t.n[1] < .9 || !WATER.test(t.mat)) continue;
+   const v = t.v, x0 = Math.min(v[0][0], v[1][0], v[2][0]), x1 = Math.max(v[0][0], v[1][0], v[2][0]), z0 = Math.min(v[0][2], v[1][2], v[2][2]), z1 = Math.max(v[0][2], v[1][2], v[2][2]);
+   if (x1 < gx0 || x0 > gx1 || z1 < gz0 || z0 > gz1 || /^furn|^gardenWater/.test(t.mat)) continue;
+   const i0 = Math.max(0, Math.floor((x0 - gx0) / GS)), i1 = Math.min(gw - 1, Math.floor((x1 - gx0) / GS)), j0 = Math.max(0, Math.floor((z0 - gz0) / GS)), j1 = Math.min(gh - 1, Math.floor((z1 - gz0) / GS));
+   const [A0, A1, A2] = v, den = (A1[2] - A2[2]) * (A0[0] - A2[0]) + (A2[0] - A1[0]) * (A0[2] - A2[2]); if (Math.abs(den) < 1e-9) continue;
+   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS;
+    const w0 = ((A1[2] - A2[2]) * (x - A2[0]) + (A2[0] - A1[0]) * (z - A2[2])) / den, w1 = ((A2[2] - A0[2]) * (x - A2[0]) + (A0[0] - A2[0]) * (z - A2[2])) / den, w2 = 1 - w0 - w1;
+    if (w0 < -.02 || w1 < -.02 || w2 < -.02) continue;
+    const y = w0 * A0[1] + w1 * A1[1] + w2 * A2[1], d = y - groundY(x, z), q = j * gw + i;
+    if (d > wet[q]) { wet[q] = d; level[q] = y; still[q] = 1; }
+   }
+  }
+  if (typeof WATER_COURSES !== 'undefined') for (const C of WATER_COURSES) {
+   const P = C.pts, reach = (C.reach || 8) + 1;
+   for (let k = 1; k < P.length; k++) {
+    const ax = P[k - 1][0], az = P[k - 1][1], bx = P[k][0], bz = P[k][1];
+    if (Math.max(ax, bx) < gx0 - reach || Math.min(ax, bx) > gx1 + reach || Math.max(az, bz) < gz0 - reach || Math.min(az, bz) > gz1 + reach) continue;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach - gx0) / GS)), i1 = Math.min(gw - 1, Math.ceil((Math.max(ax, bx) + reach - gx0) / GS));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - reach - gz0) / GS)), j1 = Math.min(gh - 1, Math.ceil((Math.max(az, bz) + reach - gz0) / GS));
+    const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+     const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS, u = l ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l)) : 0;
+     if (Math.hypot(x - ax - dx * u, z - az - dz * u) > reach) continue;
+     const y = C.lv[k - 1] + (C.lv[k] - C.lv[k - 1]) * u, d = y - groundY(x, z), q = j * gw + i;
+     if (d > wet[q]) { wet[q] = d; level[q] = y; still[q] = 0; }
+    }
+   }
+  }
+  // metres to water (two-pass chamfer on the grid), 24 = far
+  const wd = new Float32Array(NC); wd.fill0 = 24;
+  { const R2 = Math.SQRT2 * GS;
+   for (let q = 0; q < NC; q++) wd[q] = wet[q] > .03 ? 0 : 24;
+   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const k = j * gw + i; let v = wd[k]; if (!v) continue;
+    if (i > 0) v = Math.min(v, wd[k - 1] + GS); if (j > 0) { v = Math.min(v, wd[k - gw] + GS); if (i > 0) v = Math.min(v, wd[k - gw - 1] + R2); if (i < gw - 1) v = Math.min(v, wd[k - gw + 1] + R2); } wd[k] = v; }
+   for (let j = gh - 1; j >= 0; j--) for (let i = gw - 1; i >= 0; i--) { const k = j * gw + i; let v = wd[k]; if (!v) continue;
+    if (i < gw - 1) v = Math.min(v, wd[k + 1] + GS); if (j < gh - 1) { v = Math.min(v, wd[k + gw] + GS); if (i < gw - 1) v = Math.min(v, wd[k + gw + 1] + R2); if (i > 0) v = Math.min(v, wd[k + gw - 1] + R2); } wd[k] = v; } }
+  // the places (EP_XP slots, the knoll's top): nothing of the wood's own grows on them; and the M018 / M036 entry stand
+  const ENTRY = [1152.5, 124, 1171.5, 146];
+  const block = new Uint8Array(NC); block.fill0 = 1;
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+   const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS;
+   block[j * gw + i] = epXpBlocks(x, z, 1.5) || (x > ENTRY[0] - 1 && x < ENTRY[2] + 1 && z > ENTRY[1] - 1 && z < ENTRY[3] + 1) ? 1 : 0;
+  }
+  const deepK = x => { const w = N.look.weightsAt(x); return w[3] + .5 * w[4]; };       // 0 at the entry .. 1 in the deep wood
+  TM.grid = Math.round(performance.now() - t0);
+
+  // --- 2. the ground: strips from the north walk edge to the south one, ~4 m up the hills (M060's lesson) --------------
+  const GROUND = /^gardenCanopyForest(MossFloor|Duff|ScreeFloor|Shade|WetEdge|DampRoad|BlendRoad|Road|RuinEdge|Track)\d|^gardenCanopyNorthDuff|^gardenLitter$|^royalForestWetBank49$/;
+  // (spans of x over which the south edge is nearly level: a rect's corners must all lie within reach of the edge)
+  const spans = (w0, tol) => { const out = [];
+   const cut = (xa, xb) => { let lo = Infinity, hi = -Infinity; for (let k = 0; k <= 8; k++) { const e = southEdge(xa + (xb - xa) * k / 8); lo = Math.min(lo, e); hi = Math.max(hi, e); }
+    if (hi - lo > tol && xb - xa > 9) { const m = (xa + xb) / 2; cut(xa, m); cut(m, xb); } else out.push([xa, xb, lo]); };
+   for (let x = X0; x < X1 - 1; x += w0) cut(x, Math.min(X1, x + w0)); return out; };
+  const strips = [];
+  const colRange = (x0, x1) => { let zn = Infinity, zs = -Infinity;
+   for (let x = x0 + 1; x < x1; x += 2) { const i = Math.floor((x - gx0) / GS); for (let j = Math.floor((NZ - gz0) / GS); j < gh; j++) if (walk[j * gw + i] && own[j * gw + i]) { const z = gz0 + (j + .5) * GS; if (z < zn) zn = z; if (z > zs) zs = z; } }
+   return [zn, zs]; };
+  for (const [xa, xb, lo] of spans(32, 8)) {
+   const [zn, zs] = colRange(xa, xb); if (!(zs > zn)) continue;
+   const r = [xa, Math.max(NZ - 22, zn - 5), xb, Math.min(zs + 6, lo + 20)]; if (r[3] - r[1] > 4.5) strips.push(r);
+  }
+  for (const r of strips) a.terrain({ note: 'the Wildwood, painted (M088)', rect: r, feather: 10, outline: 24, replaces: GROUND });
+  TM.ground = Math.round(performance.now() - t0);
+
+  // --- 3. old art -------------------------------------------------------------------------------------------------------
+  // the M015 undergrowth and every tree's bark over the whole zone (the crowns go tree by tree, below); rock, ruins, the
+  // places' stand-ins, deadwood with its own collision, and everything with a group of its own stay
+  const DECOR = /^gardenCanopyForest(Fern|Bramble|Mushroom|Shelf|MossFloor|Duff|Shade|ScreeFloor)\d|^gardenCanopyNorth(Sedge|Rush|Fern|Bracken|Duff)$|^gardenLitter$/;
+  const BARK = /^(northBark|gardenForest(Old)?Bark\d*|gardenBark)$/;
+  const zTop = NZ - 22;
+  for (const [xa, xb, lo] of spans(96, 10)) {
+   a.retire({ note: 'the M015 undergrowth of the Wildwood (M088)', rect: [xa, zTop, xb, lo + OUT - 2], outline: OUT, mats: DECOR });
+   a.retire({ note: 'the card trees\' trunks, limbs and roots (M088)', rect: [xa, zTop, xb, lo + OUT - 2], outline: OUT, mats: BARK }); }
+  // the card trees: their crown's group, their trunk's collision and blob
+  const KIND = { Oak: 'oak', Cypress: 'spruce', Scots: 'spruce', Yew: 'yew', Copper: 'beech', Stump: 'stump', Snag: 'snag' };
+  const old = [], stay = { west: 0, east: 0, far: 0, entry: 0 };
+  for (const g of ROYAL_GREENERY) {
+   if (g.x < X0 - 2 || g.x > X1 + 2 || !KIND[g.kind]) continue;
+   if (g.x < X0 + 1.3) { stay.west++; continue; } if (g.x > X1 - 1.3) { stay.east++; continue; }
+   if (g.x > ENTRY[0] && g.x < ENTRY[2] && g.z > ENTRY[1] && g.z < ENTRY[3]) { stay.entry++; continue; }   // (retired by M018; its three oaks stand there)
+   if (g.z < NZ - OUT + 2 || g.z > southEdge(g.x) + OUT - 2) { stay.far++; continue; }
+   const m = Math.max(.8, .37 * g.size + .06);
+   a.retire({ note: 'a card tree, grown anew (M088)', rect: [g.x - 1.2, g.z - 1.2, g.x + 1.2, g.z + 1.2], groups: [g.tag], outline: OUT, border: 2, collision: { max: m }, blobs: true });
+   old.push({ x: g.x, z: g.z, kind: KIND[g.kind], size: g.size, tag: g.tag });
+  }
+  TM.old = Math.round(performance.now() - t0);
+
+  // --- 4. the trees --------------------------------------------------------------------------------------------------------
+  // a model's real crown: radius and lower edge (sidecar `canopy`; the M026 oak has none)
+  const CAN = n => (DF_ASSETS.table[n] && DF_ASSETS.table[n].canopy) || { r: 5.2, base: 3.2 };
+  const trunks = new Map(), tkey = (x, z) => Math.floor(x / 8) * 4096 + Math.floor(z / 8);
+  const near = (x, z, r) => { const i = Math.floor(x / 8), j = Math.floor(z / 8); let best = Infinity;
+   for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const l = trunks.get((i + u) * 4096 + j + v); if (l) for (const t of l) { const d = Math.hypot(t.x - x, t.z - z) - (r ? t.r : 0); if (d < best) best = d; } }
+   return best; };
+  const planted = [], made = {}, moved = { back: 0, yew: 0, yewSwap: 0, edge: 0 };
+  const canPlace = (x, z, need) => { const q = qi(x, z); if (q < 0) return false;
+   if (x < X0 + 3.6 || x > X1 - 3.6) return false;
+   if (z < NZ - OUT + 4 || z > southEdge(x) + OUT - 4) return false;
+   if (wet[q] > .05 || wd[q] < (need || 1.6)) return false; return true; };
+  function plant(name, x, z, scale, seed, o) {
+   const cn = CAN(name), inZone = z > NZ + 3.2 && z < southEdge(x) - 3.2;
+   // (a tree on the hills' lower slopes, on land no zone owns: its ground is asked of the game directly)
+   const q = a.place(name, Object.assign({ x, z, scale, seed, vary: { scale: [.95, 1.05] } }, inZone ? null : { outline: OUT, y: groundY(x, z) }, o));
+   let l = trunks.get(tkey(x, z)); if (!l) trunks.set(tkey(x, z), l = []);
+   const rec = { x, z, r: cn.r * q.scale, base: cn.base * q.scale, name, big: q.scale > .55 }; l.push(rec); planted.push(rec);
+   made[name] = (made[name] || 0) + 1; return q;
+  }
+  // the old tree's place, corrected: a trunk nearer than 3 m to a way's edge steps back from it (the fight floor: R2)
+  const stepBack = (t, want, reach) => { let x = t.x, z = t.z, d = roadAt(x, z);
+   for (let k = 0; k < 14 && d < want; k++) { const gx = roadAt(x + 1, z) - roadAt(x - 1, z), gz = roadAt(x, z + 1) - roadAt(x, z - 1), l = Math.hypot(gx, gz) || 1; x += gx / l * .6; z += gz / l * .6; d = roadAt(x, z);
+    if (Math.hypot(x - t.x, z - t.z) > reach) break; }
+   return [x, z, d]; };
+  const pick = (h, list) => list[Math.floor(h * list.length) % list.length];
+  let seedT = 86000;
+  for (const t of old) {
+   const h1 = hash(Math.round(t.x * 4), Math.round(t.z * 4), 86007), h2 = hash(Math.round(t.x * 4), Math.round(t.z * 4), 86008);
+   let x = t.x, z = t.z, q = qi(x, z); if (q < 0) continue;
+   const walkable = walk[q], inPlace = block[q];
+   let rd = roadAt(x, z), kind = t.kind;
+   if (walkable && !inPlace) {
+    if (kind === 'yew' && rd < 9) {                                            // R2: low dense crowns stand away from the ways
+     const [nx, nz, nd] = stepBack(t, 10.5, 12);
+     if (nd >= 9 && canPlace(nx, nz) && walk[qi(nx, nz)] && !block[qi(nx, nz)] && near(nx, nz) > 5) { x = nx; z = nz; rd = nd; moved.yew++; }
+     else { kind = 'oak'; moved.yewSwap++; }
+    }
+    if (rd < 3.0 && kind !== 'stump') { const [nx, nz, nd] = stepBack({ x, z }, 3.2, 3.2); if (canPlace(nx, nz) && walk[qi(nx, nz)]) { x = nx; z = nz; rd = nd; moved.back++; } }
+   }
+   if (x < X0 + 3.6) { x = X0 + 3.6; moved.edge++; } if (x > X1 - 3.6) { x = X1 - 3.6; moved.edge++; }
+   if (wet[qi(x, z)] > .25) continue;                                           // (a card tree that stood in the water is not grown again)
+   const open = !walkable || rd < 10 || inPlace;                               // by a way, a glade or a place: see under the crown
+   const dk = deepK(x), sz = t.size;
+   let name, s;
+   if (kind === 'oak') {
+    if (sz >= 1.72 || (h1 < .05 + .05 * dk && sz > 1.15)) { name = 'oak_wildwood_c'; s = Math.min(1.22, .86 + .2 * (sz - 1.2)); }
+    else if (open || h2 < .55 + .2 * dk) { name = 'oak_wildwood_b'; s = .86 + .26 * (sz - 1.1); }
+    else { name = 'oak_wildwood_a'; s = .92 + .22 * (sz - 1.1); }
+   } else if (kind === 'spruce') {
+    if (open || h2 < .4) { name = 'spruce_wildwood_a'; s = .84 + .24 * (sz - 1.1); }
+    else { name = 'spruce_wildwood_b'; s = .90 + .24 * (sz - 1.1); }
+   } else if (kind === 'yew') { name = pick(h1, ['yew_wildwood_a', 'yew_wildwood_b']); s = .86 + .22 * (sz - 1.1); }
+   else if (kind === 'beech') { name = pick(h1, ['beech_wildwood_a', 'beech_wildwood_b']); s = .88 + .22 * (sz - 1.2); }
+   else if (kind === 'snag') { name = pick(h1, ['snag_wildwood_a', 'snag_wildwood_b']); s = .9 + .2 * (sz - 1.4); }
+   else { if (own[qi(x, z)]) { a.place('stump_plains_a', { x, z, scale: Math.min(1.5, .9 + .3 * sz), seed: seedT++, collide: false }); made.stump_plains_a = (made.stump_plains_a || 0) + 1; } continue; }
+   s = Math.min(1.24, Math.max(.70, s));
+   if (/^foliage-xp-grove/.test(t.tag)) { name = pick(h1, ['yew_wildwood_b', 'yew_wildwood_a']); s = 1.12 + .1 * h2; }   // Lantern Grove's old yews
+   if (t.tag === 'foliage-ep-elder-oak' && a.has('oak_hollowking_a')) {          // the Hollow King: its own model, set exactly (the game's dark hollow, where the
+    a.retire({ note: 'the Hollow King\'s M015 roots (M088: the Elder Oak grown)', groups: ['m051-hollow-king'], spare: { mats: /^smithCoal$/ } });   // bear sleeps, stays in its south side)
+    plant('oak_hollowking_a', t.x, t.z, 1, seedT++, { exact: true, rot: 0, vary: undefined }); continue;
+   }
+   if (near(x, z) < 2.2) continue;                                             // (two card trees on one spot: one tree)
+   plant(name, x, z, s, seedT++);
+  }
+  const grownOld = planted.length;
+  TM.trees = Math.round(performance.now() - t0);
+
+  // glades: where the old wood stood open (no tree within 11 m) and the M049 land's own clearings; nothing new grows there
+  const far = new Float32Array(NC); far.fill0 = 0;
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS; far[j * gw + i] = Math.min(16, near(x, z)); }
+  const glade = (x, z) => at(far, x, z) > 11 || Math.sin(x * .031 + z * .05) > .86;
+  // the wood closes: a jittered lattice; a point takes a tree when the land is wood, no trunk is nearer than the spacing the
+  // place asks for (wide by the ways, close in the heart of the deep wood) and it is no glade, place, way, bank or steep slope
+  const oldGrid = new Map(); for (const t of old) { const k = tkey(t.x, t.z); let l = oldGrid.get(k); if (!l) oldGrid.set(k, l = []); l.push(t); }
+  const kindBy = (x, z) => { const i = Math.floor(x / 8), j = Math.floor(z / 8); let best = null, bd = 30;
+   for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) { const l = oldGrid.get((i + u) * 4096 + j + v); if (l) for (const t of l) { const d = Math.hypot(t.x - x, t.z - z); if (d < bd && t.kind !== 'stump' && t.kind !== 'snag') { bd = d; best = t.kind; } } }
+   return best; };
+  let added = 0, snags = 0, young = 0;
+  const LS = 6.4;
+  for (let gx = X0 + 5; gx < X1 - 5; gx += LS) for (let gz = NZ + 4; gz < gz1 - OUT; gz += LS) {
+   const h1 = hash(Math.round(gx * 3), Math.round(gz * 3), 86101), h2 = hash(Math.round(gx * 3), Math.round(gz * 3), 86102), h3 = hash(Math.round(gx * 3), Math.round(gz * 3), 86103), h4 = hash(Math.round(gx * 3), Math.round(gz * 3), 86104);
+   const x = gx + (h1 - .5) * LS * .9, z = gz + (h2 - .5) * LS * .9, q = qi(x, z);
+   if (q < 0 || !walk[q] || !own[q] || block[q] || slope[q] > .40 || !canPlace(x, z, 2.5) || z > southEdge(x) - 4 || z < NZ + 4) continue;
+   const rd = road[q]; if (rd < 9) continue;                                     // (the ways' fight floors stay as open as the old wood left them: R2)
+   if (glade(x, z)) continue;
+   const dk = deepK(x), heart = sm(8, 22, rd), wood = forestDensity(x, z); if (wood < .3) continue;
+   const thin = 1 - .55 * sm(40, 8, (southEdge(x) - 30) - z);                   // within ~40 m of the south walk edge: fewer
+   const space = (7.7 - 2.3 * dk * heart) / Math.max(.5, thin) + 4.4 * (fbm(x / 60, z / 60, 86110) - .5);
+   if (near(x, z) < space) continue;
+   if (h3 > .93) continue;
+   let kind = h4 < .78 ? kindBy(x, z) : null;
+   if (!kind) kind = h4 < .86 ? 'oak' : h4 < .95 ? 'spruce' : h4 < .985 ? 'yew' : 'beech';
+   if (kind === 'yew' && rd < 12) kind = 'oak';
+   const hs = hash(Math.round(x * 5), Math.round(z * 5), 86105), hk = hash(Math.round(x * 5), Math.round(z * 5), 86106);
+   if (hk < .035) { plant(pick(hs, ['snag_wildwood_a', 'snag_wildwood_b']), x, z, .8 + .4 * hs, seedT++); snags++; added++; continue; }   // a dead standing tree
+   let name, s;
+   const cls = hs < .46 ? 0 : hs < .86 ? 1 : 2;                                  // young, half-grown, full
+   s = cls === 0 ? .46 + .2 * hk : cls === 1 ? .70 + .2 * hk : .92 + .2 * hk; if (cls === 0) young++;
+   const open = rd < 10;
+   if (kind === 'oak') name = cls === 2 && hk < .25 * dk ? 'oak_wildwood_c' : (open || cls < 2 || hk < .6) ? 'oak_wildwood_b' : 'oak_wildwood_a';
+   else if (kind === 'spruce') name = open ? 'spruce_wildwood_a' : (hk < .5 ? 'spruce_wildwood_a' : 'spruce_wildwood_b');
+   else if (kind === 'yew') { name = pick(hk, ['yew_wildwood_a', 'yew_wildwood_b']); s = Math.max(s, .6); }
+   else name = pick(hk, ['beech_wildwood_a', 'beech_wildwood_b']);
+   if (name === 'oak_wildwood_c') s = Math.min(1.1, s);
+   plant(name, x, z, s, seedT++); added++;
+  }
+  TM.close = Math.round(performance.now() - t0);
+
+  // the canopy over every cell (0..1) and its lower edge there (m): what the growth below and the sunbeams read
+  const can = new Float32Array(NC), canBase = new Float32Array(NC).fill(30); can.fill0 = 0; canBase.fill0 = 30;
+  for (const t of planted) { if (/^snag/.test(t.name)) continue; const r = t.r, i0 = Math.max(0, Math.floor((t.x - r - gx0) / GS)), i1 = Math.min(gw - 1, Math.floor((t.x + r - gx0) / GS)), j0 = Math.max(0, Math.floor((t.z - r - gz0) / GS)), j1 = Math.min(gh - 1, Math.floor((t.z + r - gz0) / GS));
+   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(gx0 + (i + .5) * GS - t.x, gz0 + (j + .5) * GS - t.z) / r; if (d < 1) { const k = j * gw + i; can[k] = Math.min(1, can[k] + (d < .7 ? 1 : (1 - d) / .3)); if (t.base < canBase[k]) canBase[k] = t.base; } } }
+  TM.canopy = Math.round(performance.now() - t0);
+
+  // --- 5. under the trees ---------------------------------------------------------------------------------------------------
+  // understorey: holly and hazel in the heart (never within 10 m of a way: R2), saplings at the light's edge
+  let bushes = 0, saplings = 0;
+  for (let gx = X0 + 6; gx < X1 - 6; gx += 9) for (let gz = NZ + 5; gz < gz1 - OUT; gz += 9) {
+   const h1 = hash(Math.round(gx), Math.round(gz), 86201), h2 = hash(Math.round(gx), Math.round(gz), 86202), h3 = hash(Math.round(gx), Math.round(gz), 86203);
+   const x = gx + (h1 - .5) * 8, z = gz + (h2 - .5) * 8, q = qi(x, z);
+   if (q < 0 || !walk[q] || !own[q] || block[q] || slope[q] > .36 || !canPlace(x, z, 1.5) || z > southEdge(x) - 4) continue;
+   const rd = road[q], cv = can[q], dk = deepK(x);
+   if (near(x, z) < 2.6) continue;
+   if (rd > 10.5 && cv > .5 && !glade(x, z)) {                                   // the heart: evergreen holly in the shade, hazel where it is lighter
+    if (h3 < .10 + .10 * dk) { plant('holly_wildwood_a', x, z, .75 + .5 * h1, seedT++, { collide: false }); bushes++; }
+    else if (h3 > .93) { plant('hazel_wildwood_a', x, z, .7 + .4 * h2, seedT++, { collide: false }); bushes++; }
+   } else if (rd > 5.5 && cv < .35 && at(far, x, z) < 13 && h3 < .16) {            // a light gap or a glade's edge: a sapling, a hazel
+    const kb = kindBy(x, z);
+    if (h1 < .3) { plant('hazel_wildwood_a', x, z, .6 + .35 * h2, seedT++, { collide: false }); bushes++; }
+    else { plant(kb === 'spruce' ? 'spruce_wildwood_b' : kb === 'beech' ? 'beech_wildwood_b' : 'oak_wildwood_b', x, z, .26 + .16 * h2, seedT++, { collide: false }); saplings++; }
+   }
+  }
+  // deadwood: windthrown trunks in the heart (they block the way round them, never a way), logs and stumps anywhere quiet
+  let fallen = 0, logs = 0;
+  for (let gx = X0 + 14; gx < X1 - 14; gx += 34) for (let gz = NZ + 10; gz < gz1 - OUT; gz += 34) {
+   const h1 = hash(Math.round(gx), Math.round(gz), 86301), h2 = hash(Math.round(gx), Math.round(gz), 86302), h3 = hash(Math.round(gx), Math.round(gz), 86303);
+   for (let k = 0; k < 3; k++) {
+    const x = gx + (hash(k, Math.round(gx), 86304) - .5) * 30, z = gz + (hash(k, Math.round(gz), 86305) - .5) * 30, q = qi(x, z);
+    if (q < 0 || !walk[q] || !own[q] || block[q] || slope[q] > .22 || wd[q] < 4 || z > southEdge(x) - 8 || z < NZ + 8 || x < X0 + 9 || x > X1 - 9) continue;
+    if (k === 0 && road[q] > 9 && can[q] > .3 && near(x, z) > 3.4 && h3 < .62) {
+     const rot = h1 * Math.PI; let ok = true;                                    // its whole length on walkable, dry, own land and off the ways
+     for (const u of [-4.6, -2.3, 2.3, 4.6]) { const px = x + Math.cos(rot) * u, pz = z - Math.sin(rot) * u, pq = qi(px, pz); if (pq < 0 || !walk[pq] || !own[pq] || block[pq] || road[pq] < 5 || wet[pq] > 0 || near(px, pz) < 1.4) ok = false; }
+     if (ok) { a.place('fallen_wildwood_a', { x, z, rot, seed: seedT++, vary: { scale: [.85, 1.12] } }); fallen++; made.fallen_wildwood_a = (made.fallen_wildwood_a || 0) + 1;
+      let l = trunks.get(tkey(x, z)); if (!l) trunks.set(tkey(x, z), l = []); l.push({ x, z, r: 2.5 }); continue; }
+    }
+    if (road[q] > 3.5 && near(x, z) > 1.6 && hash(k, Math.round(gx + gz), 86306) < .17) {
+     const nm = h2 < .55 ? 'log_plains_a' : 'stump_plains_a';
+     a.place(nm, { x, z, seed: seedT++, scale: nm === 'log_plains_a' ? 1.1 + .7 * h1 : .9 + .5 * h3, collide: false }); logs++; made[nm] = (made[nm] || 0) + 1;
+    }
+   }
+  }
+  TM.under = Math.round(performance.now() - t0);
+
+  // the floor's growth, by 48 m tiles (M060's way): each layer's want per m² on the grid, one clump field for the zone
+  const lightAt = q => 1 - can[q];
+  const L = {
+   // bracken: where light reaches the floor under or beside the canopy; never in the open glade's middle or on a way
+   fern: (q, x, z) => walk[q] * (1 - block[q]) * sm(.6, 2.2, road[q]) * .36 * sm(.1, .5, can[q]) * (1 - .5 * sm(.85, 1, can[q])) * sm(.54, .66, fbm(x / 16, z / 16, 86401)) * (1 - .7 * sm(.3, .5, slope[q])),
+   // tall bracken and bramble thickets: only in the wood's heart (R2: knee-high along the ways)
+   tall: (q, x, z) => walk[q] * (1 - block[q]) * sm(10, 16, road[q]) * .10 * sm(.5, .68, fbm(x / 18, z / 18, 86402)) * sm(.2, .6, can[q]),
+   bramble: (q, x, z) => walk[q] * (1 - block[q]) * sm(9, 14, road[q]) * .016 * sm(.56, .7, fbm(x / 22, z / 22, 86403)) * (1 - .5 * can[q]),
+   // sward and tufts: in the glades and light gaps, and thin along the ways
+   // (the M031 / M060 lesson: thin growth spread evenly reads as dots — sward only in the glades' own patches, tufts in clumps)
+   sward: (q, x, z) => walk[q] * (1 - block[q]) * sm(.2, 1.2, road[q]) * .30 * sm(.2, .02, can[q]) * sm(8, 12, far[q]) * sm(.48, .60, fbm(x / 11, z / 11, 86404)),
+   tuft: (q, x, z) => walk[q] * (1 - block[q]) * sm(.2, 1.0, road[q]) * (.09 * sm(.2, .02, can[q]) * sm(8, 12, far[q]) * sm(.54, .66, fbm(x / 8, z / 8, 86405)) + .10 * sm(3.2, .8, road[q]) * sm(.62, .74, fbm(x / 6, z / 6, 86408))),
+   nettle: (q, x, z) => walk[q] * (1 - block[q]) * sm(7, 1.5, wd[q]) * sm(.4, 1.4, wd[q]) * .05 * sm(.4, .6, fbm(x / 8, z / 8, 86406)),
+   stone: (q, x, z) => walk[q] * (1 - block[q]) * sm(.5, 1.5, road[q]) * (.0035 + .01 * sm(.2, .4, slope[q])) * sm(.5, .64, fbm(x / 16, z / 16, 86407)),
+  };
+  const LAYERS = [
+   ['fern', 'fern_a', .95, [.72, 1.12], .55, {}],
+   ['tall', 'fern_a', 1.1, [1.25, 1.7], .6, {}],
+   ['bramble', 'bramble_a', .9, [1.0, 1.45], .9, { sharp: true }],
+   ['sward', 'grass_plains_d', .85, [.75, 1.15], .35, {}],
+   ['tuft', 'tuft_wild_a', .8, [.7, 1.25], .5, {}],
+   ['nettle', 'nettle_a', .6, [.75, 1.2], .7, {}],
+   ['stone', 'rock_plains_c', 1.5, [.07, .2], .5, { collide: false, contact: false, wear: .9 }],
+  ];
+  const KEYS = LAYERS.map(l => l[0]), WANT = {};
+  for (const k of KEYS) { WANT[k] = new Float32Array(NC); WANT[k].fill0 = 0; }
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+   const q = j * gw + i; if (!walk[q] || !own[q] || wet[q] > .04) continue;
+   const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS; if (x < X0 + 2 || x > X1 - 2 || z < NZ + 2 || z > southEdge(x) - 2) continue;
+   for (const k of KEYS) WANT[k][q] = L[k](q, x, z);
+  }
+  const ROAD = { fern: .5, tall: 9, bramble: 8, sward: -.2, tuft: -.1, nettle: .4, stone: .2 }, NOISE = 86500, T = 48, budget = { tiles: 0 }, grown = {};
+  const kGrowth = +(flag('m088growth') || 1);
+  for (let tx = X0; tx < X1 - 1; tx += T) for (let tz = Math.floor(NZ / T) * T; tz < gz1 - OUT; tz += T) {
+   const x0 = tx, x1 = Math.min(X1, tx + T), z0 = Math.max(NZ, tz), z1 = Math.min(B.z1, tz + T);
+   if (x1 - x0 < 4 || z1 - z0 < 4) continue;
+   const i0 = Math.max(0, Math.floor((x0 - gx0) / GS)), i1 = Math.min(gw, Math.ceil((x1 - gx0) / GS)), j0 = Math.max(0, Math.floor((z0 - gz0) / GS)), j1 = Math.min(gh, Math.ceil((z1 - gz0) / GS));
+   const seed = 86600 + Math.round(tx) * 7 + Math.round(tz) * 13, layers = [];
+   for (const [k, name, spacing, scale, clump, extra] of LAYERS) {
+    const A = WANT[k]; let sum = 0, pk = 0;
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const v = A[j * gw + i]; sum += v; if (v > pk) pk = v; }
+    const count = Math.round(sum * GS * GS * kGrowth); if (count < 1 || pk <= 0) continue;
+    layers.push({ name, count, spacing, scale, small: true, clump, road: ROAD[k], ...extra, mask: (x, z) => at(A, x, z) / pk });
+    grown[k] = (grown[k] || 0) + count;
+   }
+   if (layers.length) { budget.tiles++; a.scatter({ area: { rect: [x0, z0, x1, z1] }, seed, noise: NOISE, road: .2, clearance: roadAt, layers }); }
+  }
+  TM.growth = Math.round(performance.now() - t0);
+
+  // --- 6. the water's edge ---------------------------------------------------------------------------------------------
+  // reeds and rushes in the shallows and on the wet margin (in stands, with open bank between), flag iris and sedge on the
+  // bank, lilies on still water near a shore, stones at the edge. A way that crosses water keeps its ford, bridge and
+  // stepping stones clear. (Wet banks are the painter's: its dark band and mud follow the real waterline — cookbook 6h.)
+  const land = new Float32Array(NC); land.fill0 = 0;                           // for water: metres to the nearest dry ground
+  { const R2 = Math.SQRT2 * GS;
+   for (let q = 0; q < NC; q++) land[q] = wet[q] > .03 ? 30 : 0;
+   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const k = j * gw + i; let v = land[k]; if (!v) continue;
+    if (i > 0) v = Math.min(v, land[k - 1] + GS); if (j > 0) { v = Math.min(v, land[k - gw] + GS); if (i > 0) v = Math.min(v, land[k - gw - 1] + R2); if (i < gw - 1) v = Math.min(v, land[k - gw + 1] + R2); } land[k] = v; }
+   for (let j = gh - 1; j >= 0; j--) for (let i = gw - 1; i >= 0; i--) { const k = j * gw + i; let v = land[k]; if (!v) continue;
+    if (i < gw - 1) v = Math.min(v, land[k + 1] + GS); if (j < gh - 1) { v = Math.min(v, land[k + gw] + GS); if (i < gw - 1) v = Math.min(v, land[k + gw + 1] + R2); if (i > 0) v = Math.min(v, land[k + gw - 1] + R2); } land[k] = v; } }
+  let reeds = 0, irises = 0, lilies = 0, bankStones = 0;
+  const WS = 1.5;
+  for (let gx = X0 + 3; gx < X1 - 3; gx += WS) for (let gz = NZ + 3; gz < gz1 - OUT - 2; gz += WS) {
+   const q0 = qi(gx, gz); if (q0 < 0 || (wd[q0] > 3.5 && wet[q0] <= .03) || land[q0] > 9) continue;       // only the water's margin
+   const h1 = hash(Math.round(gx * 8), Math.round(gz * 8), 86701), h2 = hash(Math.round(gx * 8), Math.round(gz * 8), 86702), h3 = hash(Math.round(gx * 8), Math.round(gz * 8), 86703);
+   const x = gx + (h1 - .5) * WS, z = gz + (h2 - .5) * WS, q = qi(x, z);
+   if (q < 0 || !own[q] || block[q] || road[q] < 2.6 || z > southEdge(x) - 2.5 || z < NZ + 2.5 || x < X0 + 2.5 || x > X1 - 2.5) continue;
+   const depth = Math.max(0, level[q] > -90 ? level[q] - groundY(x, z) : 0), dry = depth <= .02, dist = dry ? bil(wd, x, z) : 0;
+   const stand = sm(.50, .62, fbm(x / 10, z / 10, 86710)), stand2 = sm(.52, .64, fbm(x / 7 + 40, z / 7, 86711));
+   if (((!dry && depth < .5) || (dry && dist < 1.3)) && h3 < .85 * stand) { a.place('reed_wild_a', { x, z, scale: .8 + .45 * h1, seed: seedT++ }); reeds++; continue; }
+   if (((!dry && depth < .16) || (dry && dist < 2.3)) && h3 < .5 * stand2) { a.place('iris_wild_a', { x, z, scale: .8 + .4 * h2, seed: seedT++ }); irises++; continue; }
+   if (!dry && still[q] && depth > .3 && depth < 1.6 && land[q] < 8 && h3 < .22 * sm(.56, .68, fbm(x / 13, z / 13 + 9, 86712))) { a.place('lily_wild_a', { x, z, y: level[q] + .004, scale: .9 + .6 * h1, seed: seedT++ }); lilies++; continue; }
+   if (dry && dist < 1.8 && walk[q] && h3 > .965) { a.place('rock_plains_c', { x, z, scale: .08 + .14 * h1, seed: seedT++, collide: false, contact: false, wear: .95 }); bankStones++; }
+  }
+  made.reed_wild_a = reeds; made.iris_wild_a = irises; made.lily_wild_a = lilies;
+  TM.water = Math.round(performance.now() - t0);
+
+  // what the rest of the game reads: the canopy map (sunbeams), the numbers (handoff, ?m088log=1)
+  const stats = { strips: strips.length, cards: old.length, stay, grownOld, added, young, snags, bushes, saplings, fallen, logs, reeds, irises, lilies, bankStones, moved, made, grown, tiles: budget.tiles, ms: Math.round(performance.now() - t0), tm: TM };
+  DF_ASSETS.m088 = Object.assign({ grid: { GS, gx0, gz0, gw, gh }, can, canBase, road, wet, wd, walk, level, still, block, trees: planted }, stats);
+  if (typeof console !== 'undefined' && flag('m088log')) console.log('M088 forest', JSON.stringify(stats));
+ });
+});
 // @DFZONE-BEGIN castle:extension
 function extendZone_castle(){
  // Cumulative Castle r005 — The Obsidian Crown.
