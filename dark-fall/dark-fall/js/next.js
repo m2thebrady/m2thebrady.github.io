@@ -48,7 +48,7 @@ const DF_NEXT = (() => {
   const onOff = (name, fallback) => { const v = flag(name); return v === null ? fallback : v !== '0' && v !== 'off'; };
 
   const N = {
-    version: 'N147',
+    version: 'N148',
     // false only when the address says renderer=legacy. Read by src/game/98-next-renderer-hook.js.
     wanted: flag('renderer') !== 'legacy',
     active: false, error: null, frames: 0,
@@ -353,6 +353,19 @@ const DF_NEXT = (() => {
       }
     }
     if (ctx.indoor) { out.fog.amount *= 0.15; out.cloud[0] = 0; out.pools *= 1.35; }
+    if (ctx.indoor && camera.x > -115 && camera.x < 145 && camera.z > -68 && camera.z < 90) {
+      const hero=player(), room=hero&&!hero.level&&!hero.stair&&insideBuilding(hero.x,hero.z);
+      if (room?.architecture?.rhInside) {
+        const light=1-nt;
+        // Daylight reaches the floor after bouncing off plaster and timber.
+        // Preserve the existing storm, dawn and night curves and local pools.
+        out.key[0]*=1-.146*light;out.key[1]*=1-.101*light;out.key[2]*=1-.033*light;
+        out.shadow*=1-.09*light;out.pools*=1+.22*light;
+        out.grade.saturation*=.932;out.grade.contrast*=.952;
+        out.shade[0]*=1+.054*light;out.shade[1]*=1+.032*light;
+        out.contact*=1.108;
+      }
+    }
     out.rain = v.rain; out.glow = v.glow; out.night = nt * (ctx.indoor ? 0.5 : 1);
   }
 
@@ -360,6 +373,16 @@ const DF_NEXT = (() => {
   function resolve(scene, below, ctx) {
     if (camera.plan) { const p = blank(); accumulate(p, PLAN_LOOK, 1); p.name = 'plan'; p.weights = null; p.sunDir = norm(p.sun); p.rain = 0; p.glow = 0; return p; }
     const out = blank();
+    if (ctx?.blackbarrow) {
+      // Keep the Plains scene and its actors. Light the tunnels from within,
+      // with a little directional fill so the rock faces stay legible.
+      accumulate(out, ZONE_LOOK.keep, .62);
+      accumulate(out, ZONE_LOOK.plains, .38);
+      out.name = 'plains'; out.weights = weightsAt(camera.x); out.sunDir = norm(out.sun);
+      out.rain = 0; out.glow = ctx.glow; out.cloud[0] = 0; out.poolSun = 0;
+      out.pools = 1.65; out.fog.amount = .06; out.grade.exposure = 1.11;
+      return out;
+    }
     let w = null;
     if (scene === 1 || below) accumulate(out, ZONE_LOOK.keep, 1);
     else { w = weightsAt(camera.x); for (let i = 0; i < ORDER.length; i++) accumulate(out, ZONE_LOOK[ORDER[i]], w[i]); }
@@ -400,6 +423,47 @@ const DF_NEXT = (() => {
   const worlds = [null, null];
   let stamp = 0;
 
+  // C04: one box per static draw range, using exactly the float positions
+  // that the GPU will receive. A whole 16 m chunk can be visible while the
+  // wall, street or roof inside it is wholly outside the picture.
+  function rangeBox(f32, first, end, boxes, offset) {
+    let x0=Infinity, y0=Infinity, z0=Infinity, x1=-Infinity, y1=-Infinity, z1=-Infinity;
+    for (let k=5*first; k<5*end; k+=5) {
+      const x=f32[k], y=f32[k+1], z=f32[k+2];
+      x0=Math.min(x0,x); x1=Math.max(x1,x);
+      y0=Math.min(y0,y); y1=Math.max(y1,y);
+      z0=Math.min(z0,z); z1=Math.max(z1,z);
+    }
+    boxes[offset]=x0; boxes[offset+1]=y0; boxes[offset+2]=z0;
+    boxes[offset+3]=x1; boxes[offset+4]=y1; boxes[offset+5]=z1;
+  }
+
+  // Screen side planes in world space, including the off-centre perspective
+  // view. Preselect the extreme corner for each plane once per frame.
+  const sides = new Float64Array(4*7);
+  function setSide(i, axis, sign, half) {
+    const B=camera.back, q=half*DF_VIEW.g;
+    const x=axis[0]*sign+q*B[0], y=axis[1]*sign+q*B[1], z=axis[2]*sign+q*B[2];
+    sides[i]=x; sides[i+1]=y; sides[i+2]=z;
+    sides[i+3]=x*camera.x+y*camera.y+z*camera.z+half+1.501*Math.sqrt(1+q*q);
+    sides[i+4]=x<0?3:0; sides[i+5]=y<0?4:1; sides[i+6]=z<0?5:2;
+  }
+  function viewSides() {
+    const shift=DF_VIEW.g>0 ? DF_VIEW.shift : 0;
+    setSide(0, camera.right,1,camera.halfWidth);
+    setSide(7, camera.right,-1,camera.halfWidth);
+    setSide(14,camera.up,1,camera.halfHeight*(1+shift));
+    setSide(21,camera.up,-1,camera.halfHeight*(1-shift));
+  }
+  function outside(boxes, offset) {
+    for (let i=0;i<28;i+=7) {
+      if (sides[i]   * boxes[offset+sides[i+4]] +
+          sides[i+1] * boxes[offset+sides[i+5]] +
+          sides[i+2] * boxes[offset+sides[i+6]] > sides[i+3]) return true;
+    }
+    return false;
+  }
+
   // --- packing ---------------------------------------------------------------------------
   function pack(scene) {
     const t0 = performance.now();
@@ -409,6 +473,10 @@ const DF_NEXT = (() => {
       let group = groups.get(key);
       if (!group) {
         group = { mat, roofId, groundDetail: detail, cutawayFor, land: mat === 'terrain', rock: ROCK.test(mat), chunks: new Map() };
+        // TC02 leaves use the shader opening around each actor, even when the old
+        // tree would have been hidden as one piece. Keep its ID for all other modes.
+        group.fieldLeaves = mat.startsWith('gardenCanopyDuskField');
+        group.opens = group.fieldLeaves && N.flag('crownopen') !== '0';
         groups.set(key, group);
       }
       return group;
@@ -426,11 +494,17 @@ const DF_NEXT = (() => {
     // M019: old ground that the painted terrain covers completely (its own switch: the terrain decides,
     // from its sections, which M015 terrain triangles and flat ground art lie wholly under it).
     const covered = scene === 0 && N.terrain && N.terrain.active() ? N.terrain.covers : null;
+    // TC02 replaces only the legacy crowns still drawn after zone assets have taken their places.
+    const trees = scene === 0 && N.roadsideTrees ? N.roadsideTrees(entry) : null;
     const wet = !!(N.water && N.water.enabled && N.water.build(scene));                // M069: cut the water first: it marks the triangles it takes over
     for (const chunk of WORLD_SCENES[scene]) {
       chunk.nextRanges = null;
       for (const t of chunk.tris) {
-        if (t.gpuSkip || t.dfWater && wet) continue;                // M069: a water surface the water method draws (76-water.js)
+        if (t.gpuSkip) {
+          if (trees && t.plainsR14Retired && t.fallbackV) trees.remember(t);
+          continue;
+        }
+        if (t.dfWater && wet) continue;                // M069: a water surface the water method draws (76-water.js)
         if ((retired && retired(t)) || (covered && covered(t))) {
           // M019: a group still takes its place in the draw order where its FIRST triangle stands, retired or not.
           // (Groups of one material are drawn in the order they are first met. When the first triangle of a group
@@ -439,10 +513,20 @@ const DF_NEXT = (() => {
           touch(t.mat, t.roofId, !!t.groundDetail, null); if (t.ridgeCutV) touch('passScree', null, false, t.roofId);
           continue;
         }
-        entry(chunk, t.mat, t.roofId, !!t.groundDetail, null).push(t); count += 3;
+        if (t.dfChar) continue;
+        if (t.dfBurn) { N.fire.take(scene,t); continue; }
+        if (trees && t.roofId && trees.collect(chunk, t)) continue;
+        const face = trees && t.wildwoodR006 === 'fringeTree' && t.mat === 'gardenForestBark48' ? trees.wood(t) : t;
+        let cell = chunk;
+        if (face !== t) {
+          const p = mul(face.v.reduce(add), 1/3);
+          cell = WORLD_CHUNKS.get(Math.floor(p[0]/CHUNK_SIZE) + ',' + Math.floor(p[2]/CHUNK_SIZE)) || chunk;
+        }
+        entry(cell, t.mat, t.roofId, !!t.groundDetail, null).push(face); count += 3;
         if (t.ridgeCutV) { entry(chunk, 'passScree', null, false, t.roofId).push(t); count += 3; }   // cut face shown while a ridge is cut away
       }
     }
+    if (trees) count += trees.finish();
     const f32 = new Float32Array(count * 5), i8 = new Int8Array(count * 4);
     let o = 0;                                                   // vertex index
     const put = (v, n, uv, tint, unlit) => {
@@ -456,6 +540,7 @@ const DF_NEXT = (() => {
     };
     const ordered = [...groups.values()].filter(g => g.chunks.size).sort((a, b) => a.mat.localeCompare(b.mat));      // (groups with nothing left to draw are dropped; the others keep their order)
     const mats = new Map();
+    const boxes = new Float32Array(6 * ordered.reduce((sum,g)=>sum+g.chunks.size,0));
     let rangeCount = 0;
     for (const [order, group] of ordered.entries()) {
       group.order = order; group.ranges = []; group.stamp = 0; group.n = 0;
@@ -465,9 +550,12 @@ const DF_NEXT = (() => {
         const first = o;
         for (const t of list) for (let i = 0; i < 3; i++) {
           if (group.cutawayFor) put(t.ridgeCutV[i], t.ridgeCutN, t.ridgeCutUV[i], 0.87, false);
-          else put(t.v[i], t.n, t.uv[i], t.tint, t.unlit);
+          else put(t.v[i], t.n, t.uv[i], t.rhSoft ? t.tint*(1-((t.rhSoft >>> (i*8))&255)/255) : t.tint, t.unlit);
         }
-        const range = { chunk, first, count: o - first, group };
+        // Wind displaces Duskwood cards. Keep their original whole-chunk test.
+        const offset = group.mat.startsWith('gardenCanopyDusk') ? -1 : 6*(rangeCount+group.ranges.length);
+        if (offset >= 0) rangeBox(f32, first, o, boxes, offset);
+        const range = { chunk, first, count: o - first, group, offset };
         group.ranges.push(range); (chunk.nextRanges ??= []).push(range);
       }
       delete group.chunks;
@@ -482,7 +570,7 @@ const DF_NEXT = (() => {
       const deg = N.material.smoothAngle(m.name);
       if (deg > 0 && m.count >= 3) { smoothNormals(f32, i8, m.first, m.count, Math.cos(deg * Math.PI / 180)); smoothed += m.count; }
     }
-    return { scene, groups: ordered, mats, count, rangeCount, f32, i8, smoothed, packMs: Math.round(performance.now() - t0) };
+    return { scene, groups: ordered, mats, count, rangeCount, boxes, f32, i8, smoothed, packMs: Math.round(performance.now() - t0) };
   }
 
   // Risk (1) of the plan: every normal in the M015 world is a face normal, so toon bands show
@@ -565,7 +653,7 @@ const DF_NEXT = (() => {
     const view = new T.Group(), casters = new T.Group();
     view.matrixAutoUpdate = casters.matrixAutoUpdate = false; view.visible = casters.visible = false;
     N.scene.add(view); N.casterScene.add(casters);
-    const w = { scene, geometry, view, casters, groups: data.groups, mats: data.mats, count: data.count, rangeCount: data.rangeCount,
+    const w = { scene, geometry, view, casters, boxes: data.boxes, groups: data.groups, mats: data.mats, count: data.count, rangeCount: data.rangeCount,
       smoothed: data.smoothed, packMs: data.packMs, bytes: data.count * 24, live: [], liveCasters: [], active: [], casterOpaque: null };
     w.casterOpaque = rangeMesh(geometry, N.material.depth(), data.rangeCount);
     casters.add(w.casterOpaque); w.liveCasters.push(w.casterOpaque);
@@ -594,12 +682,14 @@ const DF_NEXT = (() => {
 
   // The main view. Same rules as M015 drawPackedWorld(); fills PERF_STATS the same way.
   function selectView(w, chunks, hidden, below, skipDetail) {
+    viewSides();
     const active = gather(w, chunks, DF_VIEW.g > 0 ? 24 * DF_VIEW.dist / camera.zoom : 0);
     let draws = 0, vertices = 0;
     for (const mesh of w.live) mesh._multiDrawCount = 0;
     for (const g of active) {
-      if (g.groundDetail && skipDetail || below && !g.crypt || g.roofId && hidden.has(g.roofId) || g.cutawayFor && !hidden.has(g.cutawayFor)) continue;
+      if (g.groundDetail && skipDetail || below && !g.crypt || g.roofId && !g.opens && hidden.has(g.roofId) || g.cutawayFor && !hidden.has(g.cutawayFor)) continue;
       const m = g.m;
+      if (g.groundDetail && g.fieldLeaves && N.qualityName === 'performance') continue;
       if (!m.mesh) {
         m.material = N.material.world(m);
         m.mesh = rangeMesh(w.geometry, m.material, m.ranges);
@@ -610,6 +700,7 @@ const DF_NEXT = (() => {
       let first = -1, count = 0;
       for (let i = 0; i < g.n; i++) {
         const r = list[i];
+        if (r.offset >= 0 && outside(w.boxes, r.offset)) continue;
         if (count && first + count === r.first) count += r.count;
         else { if (count) { pushRange(mesh, first, count); draws++; vertices += count; } first = r.first; count = r.count; }
       }
@@ -627,7 +718,7 @@ const DF_NEXT = (() => {
     for (const mesh of w.liveCasters) mesh._multiDrawCount = 0;
     let vertices = 0;
     for (const g of active) {
-      if (g.groundDetail || g.land || g.cutawayFor || g.roofId && hidden.has(g.roofId)) continue;
+      if (g.groundDetail || g.land || g.cutawayFor || g.roofId && !g.opens && hidden.has(g.roofId)) continue;
       const m = g.m, info = m.info || (m.info = N.material.classify(m.name));
       if (!info.casts) continue;
       let mesh = w.casterOpaque;
@@ -644,6 +735,211 @@ const DF_NEXT = (() => {
 
   N.world = { build, get: scene => worlds[scene], selectView, selectCasters, rangeMesh, pushRange, ROCK };
 })();
+// TC02 · Silverreed and the old roadside trees. Called once while packing the outdoor scene.
+// Only take tagged leaves which survived asset retirement. Trunks, ground art, placement,
+// canopy IDs and gameplay stay in their original zone. The legacy renderer keeps its own art.
+DF_NEXT.roadsideTrees = function roadsideTrees(entry) {
+  'use strict';
+  const prefix = 'gardenCanopyDusk';
+  if (!worldTexture[prefix + 'Oak0'] || typeof ROYAL_GREENERY === 'undefined') return null;
+
+  const live = new Map(), byTag = new Map();
+  const report = DF_NEXT.roadsideReport = { trees: 0, families: {}, removedFaces: 0, leafFaces: 0, woodFaces: 0, restoredWood: 0 };
+  for (const q of ROYAL_GREENERY) if (q.tag && q.H > 0 && q.size > 0) byTag.set(q.tag, q);
+
+  function family(id, mat) {
+    if (mat === 'ridgePlainsR14Crown_Oak') return 'plains';
+    if (/^gardenCanopyNorth(?:Oak|Copper|Pine|SpruceBough|Birch|RidgeCrown|ScotsCrown|Yew)$/.test(mat)
+        || mat === 'zzPlainsR12Bfoliage_gardenCanopyNorthYew') return 'north';
+    if (/^gardenCanopy(?:Oak|Copper)[012]$/.test(mat) && id.startsWith('outline-tree-')) return 'meadow';
+    if (/^gardenCanopyForest(?:Oak|Yew)47$/.test(mat)) {
+      if (id.startsWith('stronghold-fringe-tree-')) return 'keep';
+      if (/^foliage-xp-(holloway|kettle)-/.test(id)) return 'hedge';
+    }
+    return null;
+  }
+
+  // R14 saved the original spray planes before replacing them with solid hulls.
+  // Retain their branch tips as guides only. Trees already replaced by zone models
+  // never enter live, so those guides cannot spawn a second crown.
+  const guides = new Map();
+  function remember(face) {
+    let list = guides.get(face.roofId);
+    if (!list) guides.set(face.roofId, list = []);
+    list.push(mul(face.fallbackV.reduce(add), .25));
+  }
+
+  // The M011 courtyard expansion stretched *some* vertices of the eight trees
+  // at its border. Undo the 1.42 expansion about z=135 only where a displaced
+  // vertex returns to its own tree. Keep the original shared data untouched.
+  const fringe = [...byTag.values()].filter(q=>q.tag.startsWith('stronghold-fringe-tree-'));
+  function fromCourt(v,q) {
+    const z = 135+(v[2]-135)/1.42;
+    return Math.abs(v[2]-q.z)>3.65 && Math.abs(z-q.z)<3.4 ? [v[0],v[1],z] : v;
+  }
+  function wood(face) {
+    const q = fringe.find(o=>Math.abs(face.v[0][0]-o.x)<3.25 && Math.abs(face.v[0][2]-o.z)<15);
+    if (!q) return face;
+    const v = face.v.map(p=>fromCourt(p,q));
+    if (v.every((p,j)=>p===face.v[j])) return face;
+    report.restoredWood++;
+    return {...face,v,n:norm(cross(sub(v[1],v[0]),sub(v[2],v[0])))};
+  }
+
+  function collect(chunk, face) {
+    const id = face.roofId, q = byTag.get(id);
+    if (!q) return false;
+    const group = family(id, face.mat);
+    if (!group) return false;
+    let rec = live.get(id);
+    if (!rec) live.set(id, rec = {q, group, chunk, centres: []});
+    // At a cell boundary prefer the cell containing the trunk over a stray leaf tip.
+    if (chunk.ix === Math.floor(q.x/CHUNK_SIZE) && chunk.iz === Math.floor(q.z/CHUNK_SIZE)) rec.chunk = chunk;
+    // Surviving card centres give the forked and leaning trees their actual branch tips.
+    if (face.fallbackV) {
+      const vertices = group === 'keep' ? face.fallbackV.map(v=>fromCourt(v,q)) : face.fallbackV;
+      rec.centres.push(mul(vertices.reduce(add), .25));
+    }
+    report.removedFaces++;
+    return true;
+  }
+
+  const leafUV = [[0,0],[1,0],[1,1],[0,1]], TA = Math.PI * 2;
+  function grow({q, group, chunk, centres}) {
+    const {x,z,H,tag,kind} = q, y = q.baseY ?? groundY(x,z), s = q.size;
+    const r = localRandom(Math.round(x*16921+z*3011+1234321)), phase = r()*TA;
+    const pine = /^(?:Cypress|RidgePine|Scots)$/.test(kind), column = kind === 'Cypress';
+    const dark = kind === 'Yew', birch = kind === 'Birch', copper = kind === 'Copper';
+    const art = copper ? 'Copper' : pine || dark ? 'Cypress' : 'Oak';
+    const tint = (pine ? .79 : birch ? 1.12 : dark ? .79 : .97) * (.96 + r()*.1);
+    function batch(fine) {
+      const source = prefix + art + (fine ? 1 : 0), mat = source.replace('Dusk','DuskField');
+      worldTexture[mat] = worldTexture[source];
+      return entry(chunk,mat,tag,fine,null);
+    }
+    const dense = batch(false), tips = batch(true);
+    let bark;
+    const offset = (p,a,d,h) => [p[0]+Math.cos(a)*d,p[1]+h,p[2]+Math.sin(a)*d];
+    function spray(p,a,tilt,len,width,fine,light,angle) {
+      const c = Math.cos(a), d = Math.sin(a), h = Math.sin(tilt), travel = Math.cos(tilt);
+      const along = [c*travel,h,d*travel], lateral = [-d,0,c], roll = angle ?? (r()-.5)*2.42;
+      const side = add(mul(lateral,Math.cos(roll)),mul(cross(along,lateral),Math.sin(roll)));
+      const u = mul(side, width*(r()<.5 ? -.5 : .5)), v = mul(along,len);
+      const top = add(p,mul(v,.924)), bottom = add(p,mul(v,-.076));
+      const A = sub(top,u), B = add(top,u), C = add(bottom,u), D = sub(bottom,u);
+      const n = norm([.61*c+(p[0]-x)/s*.27,.35+.78*h,.61*d+(p[2]-z)/s*.27]);
+      const out = fine ? tips : dense, t = tint*light;
+      out.push({v:[A,B,C],uv:[leafUV[0],leafUV[1],leafUV[2]],n,tint:t,unlit:true},
+               {v:[A,C,D],uv:[leafUV[0],leafUV[2],leafUV[3]],n,tint:t,unlit:true});
+      report.leafFaces+=2;
+    }
+    // Vary both the pitch and the roll. Tips face out and down, so there is no
+    // single angle at which the whole branch turns edge-on. Core sprays alone cast.
+    function tuft(p,a,len,weight,light) {
+      const twist = r()*TA;
+      for(let j=0;j<weight;j++){
+        const b = j===0 ? a : twist+2.4*j+r()*.48;
+        const tilt = pine ? -.17+r()*.69 :
+          j===0 ? .18+r()*.28 : j===1 ? 1.27+r()*.22 : -.41+r()*1.47;
+        const l = len*(.81+.38*r());
+        spray(p,b,tilt,l,l*1.08,false,light*(.95+r()*.13+.10*Math.sin(tilt)));
+      }
+      for(let j=0;j<(weight>5 ? 3 : 2);j++){
+        const tilt = pine ? -.43+.87*r() :
+          (j===0 ? (birch ? -1.30 : -.70)+r()*.32 : -.09+r()*1.33);
+        spray(p,a+1.57*(j-.5)+.36*r(),tilt,len*(.90+r()*.40),len*.78,true,light*(1.02+r()*.16));
+      }
+    }
+    // Only the new, small forks need wood. Keep the standing tree and its roots.
+    function fork(A,B,radius) {
+      const axis=norm(sub(B,A));
+      const U=norm(cross(axis,Math.abs(axis[2])>.95 ? [1,0,0] : [0,0,1])), T=cross(axis,U);
+      bark ??= entry(chunk,'royalHavenDuskBark',tag,false,null);
+      // A shaded taper only a few pixels wide. Its thin end vanishes into the leaves.
+      const ring = Array.from({length:3},(_,j)=>add(mul(U,radius*Math.cos(phase+j*TA/3)),mul(T,radius*Math.sin(phase+j*TA/3))));
+      for(let j=0;j<3;j++) {
+        const u=ring[j],v=ring[(j+1)%3];
+        bark.push({v:[add(A,u),add(A,v),B],uv:[[0,0],[.16,0],[.08,1]],n:norm(add(u,v)),tint:.88+.08*(j%2)});
+      }
+      report.woodFaces+=3;
+    }
+    const centre = h => [x,y+h*H,z];
+    const small = group==='hedge' || group==='meadow';
+    const sizes = {plains:1.28, north:birch ? 1.23 : 1.25, keep:1.11, hedge:1.21, meadow:1.13};
+    const scale = group==='keep' ? H/5.3 : s;
+    const length = sizes[group]*scale;
+    // Branches of the old mountain trees bend towards a common leader.
+    const crown = centres.filter(p=>p[1]>y+H*.81 && Math.hypot(p[0]-x,p[2]-z)<s*.87);
+    const target = crown.length ? mul(crown.reduce(add),1/crown.length) : centre(.88);
+    const dx=target[0]-x,dz=target[2]-z;
+    const stem = f => [x+dx*f/.88,y+f*H,z+dz*f/.88];
+    if(column){
+      // Uneven whorls around a central leader. Lower boughs droop, upper tips turn upright.
+      for(let j=0;j<35;j++){
+        const f=j/35, a=phase+j*2.40+r()*.51;
+        const base=stem(.245+.695*f), length=s*(2.12-1.53*f)*(.80+r()*.33);
+        const slope=-.24+.42*f+r()*.14, shade=.89+.23*f;
+        const bud=offset(base,a,.57*length,.59*length*slope);
+        if(f<.70)fork(base,bud,s*(.048-.036*f));
+        spray(base,a,slope+.04,.98*length,.59*length,false,shade,.84);
+        spray(base,a+.04,slope+.27,.83*length,.80*length,false,shade+.06,-.36);
+        for(let side of [-1,1]){
+          spray(bud,a+side*(.32+r()*.30),slope-.16,.67*length,.49*length,false,shade+.04,side*(.35+r()*.92));
+          spray(bud,a+side*.75,slope-.44+r()*.27,.60*length,.41*length,true,shade+.09);
+        }
+      }
+      for(let j=0;j<8;j++)spray(stem(.88),phase+j*2.4,1.06+r()*.50,1.15*s,.72*s,false,1.10);
+      return;
+    }
+    // Each angle at a branch tip was painted on two or three crossing planes.
+    // Merge these tips once, ignoring individual corners carried away by a terrain seam.
+    const buds=[];
+    for(const p of centres){
+      const d=Math.hypot(p[0]-x,p[2]-z);
+      if(d<.42*scale || d>2.4*scale || p[1]<y+H*.4) continue;
+      if(!buds.some(b=>Math.hypot(b[0]-p[0],b[2]-p[2])<.30*scale))buds.push(p);
+    }
+    buds.sort((a,b)=>Math.atan2(a[2]-z,a[0]-x)-Math.atan2(b[2]-z,b[0]-x));
+    const total = Math.max(buds.length,group==='plains' ? 8 : small ? 5 : 6);
+    for(let i=0;i<total;i++){
+      let a=phase+i*2.40+r()*.52;
+      let b=buds[i];
+      if(!b) {
+        b=offset(stem(.58+r()*.24),a,(small ? .73 : 1.17)*scale*(.82+r()*.53),.06*scale);
+        const lead=stem(.47+r()*.10);
+        fork(lead,b,.060*scale);
+      } else {
+        a=Math.atan2(b[2]-z,b[0]-x);
+        b=offset(b,a,0,-(group==='hedge' ? .50 : .24)*scale);
+      }
+      const k = length*(.84+r()*.27), f=(b[1]-y)/H, bright=.76+.26*f;
+      tuft(b,a,k,small ? 5 : 7,bright);
+      for(let j=0;j<(small ? 1 : 2);j++){
+        const dir=a+(j===0 ? 1 : -1)*(.63+r()*1.22);
+        const tip=offset(b,dir,k*(.39+r()*.23),k*(.15+r()*.39));
+        if(!small) fork(b,tip,.035*scale);
+        tuft(tip,dir,k*(.66+r()*.23),4,bright+.04);
+      }
+    }
+    const high=small ? 4 : pine ? 5 : 7;
+    for(let i=0;i<high;i++){
+      const a=phase+i*2.40+r()*.43;
+      const p=offset(stem(pine ? .79+r()*.10 : .78+r()*.155),a,length*(.13+r()*.55),0);
+      tuft(p,a,length*(.79+r()*.30),5,1.01);
+    }
+  }
+
+  function finish() {
+    for (const record of live.values()) {
+      const group = record.group;
+      report.trees++; report.families[group] = (report.families[group] || 0) + 1;
+      if (group === 'plains') record.centres = guides.get(record.q.tag) || [];
+      grow(record);
+    }
+    return (report.woodFaces+report.leafFaces)*3;
+  }
+  return {remember,collect,wood,finish};
+};
 // Dark Fall 3D — next renderer, the world material (N100, M017).
 //
 // DFWorldMaterial: ONE shader for everything that is environment.
@@ -657,8 +953,10 @@ const DF_NEXT = (() => {
 // M018 adds the variants new art uses (src/next/80-assets.js), all off for the M015 world:
 //   DF_ASSET     per-instance tint, wear (moss / dirt growing over the painted albedo) and fade
 //   DF_COVER     crowns and roofs: an opening round each party member they would hide (dithered rim)
+//   DF_DUSKWOOD Royal Haven foliage with cutout edges, branch lighting and wind at the tips
 //   DF_WIND      sway and flutter in the vertex stage, a different phase for every instance
 //   DF_SPRITE    leaf sprites: quads that turn toward the camera (and toward the sun in the shadow map)
+//   DF_SWARD    slope, silhouette and fine gaps at the feet of meadow and woodland grasses
 //   DF_ALPHA_MIP keeps leaf coverage when the texture is minified (Auto has no anti-aliasing)
 //   DF_A2C       alpha-to-coverage edges (High, when the context is anti-aliased)
 //   DF_CROWN     M033, trees built by art/_lib/dfcrown.py: every copy is posed differently (wood and leaves together),
@@ -699,7 +997,7 @@ const DF_NEXT = (() => {
   const WINDOW = /^(smithGlass|royalGlass|hamletGlass|hamletAmberGlass|furnHomeLattice|furnHomeWarm|furnArcaneGlass|furnTruthGlass|furnSunGlass)\d*$/;
   // Organic shapes whose facets are smoothed at load (degrees between neighbouring faces).
   const ORGANIC = /Bark|Rock|Scree|ridgeMoss|Sandstone|Shale|Strata|Lith|Boulder|Root|Fracture|^terrain$/;
-  const smoothAngle = name => ORGANIC.test(name) ? 62 : 0;
+  const smoothAngle = name => ORGANIC.test(name) ? 62 : name === "artisan_havenCrewel" ? 52 : name === "artisan_havenElixir" ? 56 : name === "artisan_havenSlip" ? 55 : name === "artisan_havenBrocade14" ? 54 : name === "artisan_havenFlax" ? 46 : name === "artisan_havenLoom" ? 47 : name === "artisan_havenTabby" ? 51 : name === "artisan_havenStill" ? 53 : name === "artisanHavenEarthenware" ? 48 : 0;
 
   let scratch = null;
   // Does the texture have transparent texels? (Read once per material, at reduced size.)
@@ -715,13 +1013,14 @@ const DF_NEXT = (() => {
     for (let i = 3; i < d.length; i += 4) if (d[i] < 250) n++;
     return n > sw * sh * 0.0015;
   }
+  const duskwood = name => name.startsWith('gardenCanopyDusk');
   const infoCache = new Map();
   function classify(name) {
     let info = infoCache.get(name);
     if (!info) {
       const emissive = EMISSIVE.test(name), land = name === 'terrain';
       info = { emissive, land, rock: N.world.ROCK.test(name), cutout: !land && hasAlpha(worldTexture[name]),
-        cut: name.startsWith('gardenCanopy') ? 0.025 : 0.08,              // M015's two alpha thresholds
+        cut: duskwood(name) ? 0.45 : name.startsWith('gardenCanopy') ? 0.025 : 0.08,
         casts: !emissive && !land && !NO_CAST.test(name), window: !emissive && WINDOW.test(name) };
       infoCache.set(name, info);
     }
@@ -740,6 +1039,9 @@ const DF_NEXT = (() => {
     t.needsUpdate = true; return t;
   }
   function worldTex(name) {
+    if (name === "rhHavenClock") name = "rhHavenEngraving";
+    // TC02 and the town use the same sprays. Share each GPU texture while keeping separate cutaway policy.
+    if (name.startsWith('gardenCanopyDuskField')) name = name.replace('DuskField', 'Dusk');
     let t = texCache.get(name);
     if (!t) {
       let src = worldTexture[name];
@@ -748,9 +1050,54 @@ const DF_NEXT = (() => {
         if (!white) { white = document.createElement('canvas'); white.width = white.height = 2; const g = white.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 2, 2); }
         src = white;
       }
-      t = plain(src, true); texCache.set(name, t);
+      t = plain(src, true);
+      if (duskwood(name)) t.premultiplyAlpha = true; // colour averages over leaves only, including every mip
+      texCache.set(name, t);
     }
     return t;
+  }
+
+  // Tileable relief in the spare B channel of the cloud field. A carries
+  // broken patches of lichen. R and G still belong to weather and water.
+  function barkField(data, size) {
+    let state = 87531;
+    const rnd = () => (state = (Math.imul(state,1664525)+1013904223) >>> 0) / 4294967296;
+    const tile = new Float32Array(size*size);
+    for (let i=0; i<tile.length; i++) tile[i] = rnd()-.5;
+    const mix = (a,b,t) => a+(b-a)*t;
+    const ease = t => t*t*(3-2*t);
+    const byte = t => Math.round(255*Math.min(1,Math.max(0,t)));
+    function noise(x,y,w,h) {
+      const i = Math.floor(x), j = Math.floor(y);
+      const a = i & (w-1), b = (i+1) & (w-1);
+      const c = (j & (h-1))*size, d = ((j+1) & (h-1))*size;
+      const u = ease(x-i), v = ease(y-j);
+      return mix(mix(tile[c+a],tile[c+b],u),mix(tile[d+a],tile[d+b],u),v);
+    }
+    // Long, uneven plates. Bend the grain before cutting the fissures so
+    // neighbours part and rejoin, with a raised lip along the older splits.
+    const cells = new Float32Array(16*4*3);
+    for (let i=0; i<cells.length; i++) cells[i]=rnd();
+    for (let j=0; j<size; j++) for (let i=0; i<size; i++) {
+      const u=i/size, v=j/size, k=j*size+i;
+      const bend = noise(u*4,v*4,4,4)*1.55 + noise(u*16,v*8,16,8)*.43 + noise(u*64,v*32,64,32)*.19;
+      const x = u*16+bend, y = v*4+noise(u*8,v*4,8,4)*.46 + noise(u*32,v*16,32,16)*.14;
+      let d1=10, d2=10, tone=0;
+      const ix=Math.floor(x), iy=Math.floor(y);
+      for (let b=iy-1;b<=iy+1;b++) for (let a=ix-1;a<=ix+1;a++) {
+        const n=((a & 15)+(b & 3)*16)*3;
+        const dx=a+.1+.8*cells[n]-x, dy=b+.1+.8*cells[n+1]-y;
+        const d=dx*dx+dy*dy;
+        if (d<d1) { d2=d1; d1=d; tone=cells[n+2]-.5; }
+        else if (d<d2) d2=d;
+      }
+      const edge=Math.sqrt(d2)-Math.sqrt(d1);
+      const grain=noise(x*4,v*8,64,8);
+      const split=Math.max(0,1-edge/(.22+.17*grain));
+      const flake=noise(u*16+7,v*16,16,16)*.47 + noise(u*32,v*32,32,32)*.28 + noise(u*64,v*64,64,64)*.19;
+      data[4*k+2] = byte(.59 + .25*tone + .30*grain + .14*tile[k] - .60*split + .13*Math.max(0,1-6*Math.abs(edge-.22)));
+      data[4*k+3] = byte(.5 + noise(u*8+3,v*8+4,8,8)*.55 + flake + .14*tile[k]);
+    }
   }
 
   // Smooth tiling noise for cloud shadow: a sum of whole-number waves, so it repeats without a seam.
@@ -765,6 +1112,7 @@ const DF_NEXT = (() => {
       v[y * size + x] = n; lo = Math.min(lo, n); hi = Math.max(hi, n);
     }
     for (let i = 0; i < size * size; i++) { const b = Math.round(255 * (v[i] - lo) / (hi - lo)); data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = b; data[i * 4 + 3] = 255; }
+    if (N.flag('bark') !== '0') barkField(data, size);
     const t = new T.DataTexture(data, size, size, T.RGBAFormat);
     t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
     return t;
@@ -780,7 +1128,7 @@ const DF_NEXT = (() => {
       dfShadowMatrix: { value: new T.Matrix4() }, dfShadowBias: v3(), dfShadowInfo: v4(), dfShadowMap: { value: null },
       dfCloud: v4(), dfNoise: { value: noiseTexture() }, dfLeaf: v4(),
       dfFogColor: v4(), dfFogRange: v4(), dfViewOrigin: v3(), dfViewBack: v3(),
-      dfGradeA: v4(), dfGradeLow: v3(), dfGradeHigh: v3(), dfFloor: v3(),
+      dfGradeA: v4(), dfGradeLow: v3(), dfGradeHigh: v3(), dfFloor: v3(), dfFireMask: { value: 0 }, dfBank13: v4(),
       dfWet: v4(),                                  // x: wetness 0..1 (0 = dry), y: darkening when soaked, z: sky sheen on flat ground
       dfBounce: v3(),                               // M025: warm light thrown back from sunlit ground onto faces in shade (0 = none)
       dfWindA: v4(), dfMossDir: v3(),               // wind: direction x, z; strength (m); time (s). Moss side: up and away from the sun
@@ -793,7 +1141,7 @@ const DF_NEXT = (() => {
       dfShadowFar: { value: new T.Vector4(0, 0, 1, 0) },                            // sun shadows fade out far away: centre x, z, start, end (m); end 0 = no fade
       dfNight: v4(),                                // M041: x = night 0..1 (0 by day: the picture is the day one exactly)
     };
-    for (let i = 0; i < MAX_LAMPS; i++) { U['dfLampP' + i] = v4(); U['dfLampC' + i] = v3(); }
+    for (let i = 0; i < MAX_LAMPS; i++) { U['dfLampP' + i] = v4(); U['dfLampC' + i] = v3(); U['dfHearth' + i] = v4(); }
     return U;
   }
   function landUniforms() {
@@ -839,12 +1187,34 @@ vec3 dfLean(vec3 wp, vec3 base, vec2 sc, vec2 dir) {
 }`;
   const VERT = `
 attribute vec4 dfNormal;
+#ifdef DF_TREE
+  #ifdef DF_STEM_LOD
+attribute float dfStemLod;
+  #endif
+attribute vec3 dfTreeStep;  // x fractional detail, y distant sapling, z distant fine stem
+  #ifdef DF_LEAF_SPAN
+attribute vec2 dfLeafSpan;  // size of this spray at the middle and far levels, relative to near
+  #endif
+#endif
+#ifdef DF_LIMBS
+attribute vec2 dfJoint;
+varying vec3 vJoint;
+#endif
+#ifdef DF_BARK
+varying vec4 vBark;
+#endif
+#ifdef DF_DUSKWOOD
+uniform vec4 dfWindA;
+#endif
 #ifdef DF_ASSET
 attribute vec4 dfTint;                       // per instance: tint r, g, b; wear 0..1
 attribute vec4 dfVary;                       // per instance: wind phase 0..1, wind strength, fade 0..1 (1 = solid), seed
 varying vec4 vInst; varying vec2 vVary;
+  #ifdef DF_STEM_LOD
+varying float vStemBlend;
+  #endif
 #endif
-#if defined(DF_COVER) && defined(DF_SPRITE) && !defined(DF_A2C)
+#if defined(DF_COVER) && defined(DF_SPRITE) && (defined(DF_TREE) || !defined(DF_A2C))
 #define DF_SPRITE_OPEN 1
 uniform vec4 dfHero0, dfHero1, dfHero2, dfOpen, dfCover;
 uniform vec4 dfFoe0, dfFoe1, dfFoe2, dfFoe3, dfFoe4, dfFoe5, dfFoe6, dfFoe7;   // M079: enemies in the fight
@@ -855,12 +1225,17 @@ varying vec2 vOpen;                          // M032: x = how far this leaf spri
 #ifdef DF_WIND
 attribute vec4 dfWind;                       // per vertex (COLOR_0): x occlusion, y sway weight, z flutter weight, w phase
 uniform vec4 dfWindA;
-uniform vec4 dfWindK;                        // M032, per material: x = how it moves (0 cloth / flame: as before M032, 1 tree, 2 grass and low plants)
+uniform vec4 dfWindK;                        // M032, per material: x = how it moves (0 cloth / flame: as before M032, 1 tree, 2 grass and low plants), yzw = delay, bend, flutter
 float dfHash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float dfVNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(dfHash2(i), dfHash2(i + vec2(1.0, 0.0)), f.x), mix(dfHash2(i + vec2(0.0, 1.0)), dfHash2(i + vec2(1.0, 1.0)), f.x), f.y); }
 #endif
 #ifdef DF_SPRITE
+#ifdef DF_SWARD
+uniform float dfBladeRow;                    // -1 keeps the embedded model texture
+varying vec2 vBladeUv;
+attribute vec4 dfSlope;                       // world x,z grade and ridge falloff at this clump
+#endif
 attribute vec2 dfCorner;                     // this corner's offset from the sprite centre, metres
 #endif
 #ifdef DF_CROWN
@@ -875,6 +1250,9 @@ uniform vec4 dfWindA;
 uniform vec3 dfViewBack;
 uniform vec4 dfEye;
     #endif
+#ifdef DF_CANOPY
+uniform vec4 dfCanopy;                      // interior shade, edge light, warmth, tuft variation
+#endif
 attribute vec4 dfCrown;                      // per card: x boss number, y 1 = an outer boss (a copy may leave it out), z warm..cool, w shadow look-up distance / 2 m
   #endif
 #endif
@@ -892,9 +1270,16 @@ varying vec4 vWaterA, vWaterB, vWaterC; varying vec3 vWaterE;
 uniform mat4 dfShadowMatrix;
 uniform vec3 dfSunDir, dfShadowBias;
 varying vec2 vUv; varying vec3 vPos, vNormal, vShadowPos; varying float vTint, vUnlit;
+#if defined(DF_WHISKERS) || defined(DF_PLANET) || defined(DF_FIRESIDE)
+uniform vec4 dfWindA;
+#endif
+#ifdef DF_PLANET
+uniform vec3 dfPivot;
+#endif
 void main() {
   #ifdef USE_INSTANCING
-  mat4 m = modelMatrix * instanceMatrix;
+  // C04: makeCells stores world transforms on identity nodes, including their shadow twins.
+  mat4 m = instanceMatrix;
   #else
   mat4 m = modelMatrix;
   #endif
@@ -911,13 +1296,63 @@ void main() {
   vec3 n = normalize(mat3(m) * dfNormal.xyz);
 #endif
 #ifdef DF_ASSET
+  #ifdef DF_BARK
+  #ifdef DF_LIMBS
+  vJoint = vec3(dfJoint,abs(dfNormal.y));
+  #endif
+  vec2 facingXZ = dfNormal.xz * dfNormal.xz;
+  vBark = vec4(position, facingXZ.x / max(.001, facingXZ.x + facingXZ.y));
+  #endif
   vInst = dfTint; vVary = dfVary.zw;
+  #ifdef DF_STEM_LOD
+  float progress = smoothstep(0.32, 0.68, fract(dfTreeStep.x));
+  vStemBlend = dfStemLod > floor(dfTreeStep.x) + 0.5 ? 1.0 - progress : -progress;
+  #endif
+  #if defined(DF_TREE) && !defined(DF_SPRITE)
+    #ifdef DF_FINE_STEM
+  vVary.x = min(vVary.x, dfTreeStep.z);
+    #else
+  vVary.x = min(vVary.x, dfTreeStep.y);
+    #endif
+  #endif
 #endif
 #ifdef DF_SPRITE
   vec2 corner = dfCorner * length(m[0].xyz);
+  #ifdef DF_TREE
+  // Anchor light and actor clearance to the resting spray as the tips sway.
+  vec3 restCenter = wp.xyz;
+  corner *= dfTreeStep.y;
+    #ifdef DF_LEAF_SPAN
+  float shift = 0.16 * dfVary.w;
+  float mid = smoothstep(shift, 0.84 + shift, dfTreeStep.x);
+  float farMix = smoothstep(1.0 + shift, 1.84 + shift, dfTreeStep.x);
+  corner *= mix(mix(1.0, dfLeafSpan.x, mid), dfLeafSpan.y, farMix);
+    #endif
+  #endif
+#ifdef DF_SWARD
+  // Centre the fan on its own stem before wind displaces the tips.
+  // A clump follows the slope. Individual blades still grow upright.
+  vec2 stem = wp.xz-m[3].xz;
+#endif
 #endif
 #if defined(DF_CROWN) && defined(DF_SPRITE)
   vInst.rgb *= 1.0 + (dfCrown.z - 0.5) * dfCrownB.y * vec3(2.0, 0.3, -2.6);      // sprays differ a little, warm to cool
+  #ifdef DF_CANOPY
+  // The sky bake and normals belong to the spray. Colour varies on
+  // three scales: tree, twig group and the lit edge of the spray.
+  float sky = smoothstep(.63,1.0,2.0*dfNormal.w);
+  float high = clamp(.5+.5*n.y,0.0,1.0);
+  float sun = max(0.0,dot(n,dfSunDir));
+  float twig = fract(dfCrown.x*91.73 + dfVary.w*7.21)-.5;
+  float edge = dfCorner.y*inversesqrt(.035+dot(dfCorner,dfCorner));
+  float openSky = .46*sky + .34*high + .20*sun;
+  float hollow = 1.0-smoothstep(.29,.68,openSky);
+  float glint = smoothstep(.52,.93,openSky)*(.43+.57*sun);
+  float value = 1.0 - dfCanopy.x*hollow + dfCanopy.y*glint
+                  + dfCanopy.w*(twig + .87*edge);
+  float warm = dfCanopy.z*(glint-.51*hollow+.69*twig+.50*(dfVary.w-.5));
+  vInst.rgb *= value*vec3(1.0+warm,1.0+.16*warm,1.0-.87*warm);
+  #endif
   if (dfCrown.y > 0.5 && fract(dfCrown.x * 61.7 + dfVary.w * 37.3) < dfCrownA.y) corner = vec2(0.0);   // this copy leaves this outer boss out
   if (dfCrownB.z > 0.0) {                    // M035: the stem shows. A leaf card between the camera and the lower stem shrinks away,
     if (dfEye.w > 0.5) {                     // M038: the perspective camera of the low tilt: the line of sight runs to the eye
@@ -951,23 +1386,80 @@ void main() {
     // (Before M032 every copy had its own random phase and the wind never dropped: the whole picture shimmered.)
     vec3 base = m[3].xyz; vec2 dir = dfWindA.xy, side = vec2(-dir.y, dir.x);
     float tw = dfWindA.w, ph = dfVary.x * 6.2832, along = dot(base.xz, dir), across = dot(base.xz, side);
-    float g = 0.6 * dfVNoise(vec2((along - tw * 3.2) / 16.0, across / 22.0)) + 0.4 * dfVNoise(vec2((along - tw * 4.1) / 7.0 + 17.3, across / 9.0 + 17.3));
+    // Sample the same two travelling gusts as the water. A heavy crown
+    // reacts later than the grass. Across a limb the delay varies
+    // continuously, so nearby wood and foliage bend together.
+    float delay = dfWindK.y;
+    #ifdef DF_CROWN
+      vec2 arm = wp.xz - base.xz;
+      delay *= .56 + .44 * dfWind.y + clamp(.09 * dot(arm, dir), -.42, .42);
+    #endif
+    float timeAtPlant = tw - delay;
+    float g = 0.6 * dfVNoise(vec2((along - timeAtPlant * 3.2) / 16.0, across / 22.0)) + 0.4 * dfVNoise(vec2((along - timeAtPlant * 4.1) / 7.0 + 17.3, across / 9.0 + 17.3));
     float swell = 0.5 + 0.5 * sin(tw * 0.23) * sin(tw * 0.087 + 1.3);
     float gust = smoothstep(0.55 - 0.12 * swell, 0.86, g) * (0.6 + 0.4 * swell);
     float breeze = 0.08 + 0.06 * swell, sw = breeze + (1.0 - breeze) * gust;
     float amp = dfWindA.z * dfVary.y;
-    float grass = step(1.5, dfWindK.x);
-    // sway: a lean downwind as strong as the gust here, a small spring that runs downwind with it (shared by
-    // neighbours; each copy only a little off), a little sideways
-    float spring = sin(tw * mix(0.8, 1.9, grass) - along * mix(0.20, 0.45, grass) + ph * 0.35);
-    vec2 lean = dir * sw * (mix(0.62, 0.92, grass) + mix(0.10, 0.16, grass) * spring) + side * (0.08 * sw * sin(tw * 0.7 - along * 0.3 + ph * 0.5));
-    wp.xz += lean * (dfWind.y * amp);
-    float fl = dfWind.z * amp * (0.12 + 0.88 * gust) * mix(0.55, 0.60, grass);
-    float f1 = sin(tw * mix(3.6, 3.1, grass) + dfWind.w * 6.2832 + ph * 0.6 + wp.x * 0.7), f2 = sin(tw * mix(5.2, 4.4, grass) + dfWind.w * 17.0 + ph * 0.3 + wp.z * 1.1);
-    wp.xyz += vec3(f1 * 0.30, f2 * 0.18, f1 * f2 * 0.30) * fl;
-  #ifdef DF_SPRITE
-    float rock = fl * f2 * 0.30; corner = mat2(cos(rock), sin(rock), -sin(rock), cos(rock)) * corner;
-  #endif
+    if (dfWindK.y > 0.0) {
+      float weight = dfWind.y;
+      float pressure = sw * (1.45 - .45 * sw);
+      float load = amp * weight * dfWindK.z;
+      float wave = timeAtPlant - along * .265;
+      vec2 bend;
+    #ifdef DF_CROWN
+      // The stem carries a long swell. Outer forks flex behind it.
+      // Derive the local phase from the limb, never the mesh index.
+      float lateral = dot(arm, side);
+      float slow = sin(wave * 1.58 + .33 * ph - .58 * weight);
+      float fork = sin(wave * 2.57 - .64 * lateral + ph * .71 - weight);
+      float reach = min(1.0, dot(arm,arm) * .17);
+      bend = dir * (.96 + .29 * slow + .15 * reach * fork)
+           + side * (.17 * fork + .10 * slow);
+      bend *= pressure * load;
+      wp.xz += bend;
+      wp.y -= dot(bend,arm) * .036;
+      #ifdef DF_SPRITE
+        // The exporter re-rolls dfWind.w at each LOD. Twig number and
+        // card centre survive thinning, so the leaf keeps its timing.
+        float twig = 6.2832 * fract(dfCrown.x * 83.7 + dfVary.w);
+        float phase = twig + dot(position, vec3(2.8, 1.9, -2.3));
+        float f = sin(6.8 * wave + phase);
+        float toss = sin(9.3 * wave - .72 * phase + ph);
+        float fl = amp * dfWindK.w * dfWind.z * (.045 + .955 * gust);
+        wp.xz += (side * (.185 * f) + dir * (.105 * toss)) * fl;
+        wp.y += fl * (.19 * toss + .09 * fork);
+        float rock = fl * (.52 * f + .20 * toss);
+        corner = mat2(cos(rock), sin(rock), -sin(rock), cos(rock)) * corner;
+      #endif
+    #else
+      // Each blade is an anchored card. Both top corners travel together.
+      // Match its bend to the card's world scale, including mown paths.
+      float scale = min(1.3, length(m[0].xyz));
+      float ripple = sin(wave * 3.12 + .18 * ph + .16 * across);
+      float spring = sin(wave * 4.73 + .45 * ph - .31 * across);
+      float blade = dot(position.xz, vec2(9.3, 6.7)) + ph;
+      float flick = sin(wave * 7.6 + blade) * dfWind.z * dfWindK.w;
+      bend = dir * (.95 + .25 * ripple + .12 * spring)
+           + side * (.17 * spring + .17 * flick);
+      bend *= pressure * load * scale;
+      wp.xz += bend;
+      // Bow down with the deflection. The foot has zero weight.
+      wp.y -= .55 * dot(bend,bend) / max(.08, scale);
+    #endif
+    } else {
+      float grass = step(1.5, dfWindK.x);
+      // sway: a lean downwind as strong as the gust here, a small spring that runs downwind with it (shared by
+      // neighbours; each copy only a little off), a little sideways
+      float spring = sin(tw * mix(0.8, 1.9, grass) - along * mix(0.20, 0.45, grass) + ph * 0.35);
+      vec2 lean = dir * sw * (mix(0.62, 0.92, grass) + mix(0.10, 0.16, grass) * spring) + side * (0.08 * sw * sin(tw * 0.7 - along * 0.3 + ph * 0.5));
+      wp.xz += lean * (dfWind.y * amp);
+      float fl = dfWind.z * amp * (0.12 + 0.88 * gust) * mix(0.55, 0.60, grass);
+      float f1 = sin(tw * mix(3.6, 3.1, grass) + dfWind.w * 6.2832 + ph * 0.6 + wp.x * 0.7), f2 = sin(tw * mix(5.2, 4.4, grass) + dfWind.w * 17.0 + ph * 0.3 + wp.z * 1.1);
+      wp.xyz += vec3(f1 * 0.30, f2 * 0.18, f1 * f2 * 0.30) * fl;
+    #ifdef DF_SPRITE
+      float rock = fl * f2 * 0.30; corner = mat2(cos(rock), sin(rock), -sin(rock), cos(rock)) * corner;
+    #endif
+    }
   } else { // Cloth and flames (and everything before M032): a slow gust front crosses the land; every instance has
     // its own phase. Sway bends the whole plant by height, flutter moves leaves.
     vec3 base = m[3].xyz; float ph = dfVary.x * 6.2832, tw = dfWindA.w;
@@ -984,29 +1476,119 @@ void main() {
   }
 #endif
 #ifdef DF_SPRITE_OPEN
-  { // M032: the opening round a hidden hero is decided per leaf sprite, at its centre, against a threshold of its own:
-    // on Auto (no anti-aliasing) whole leaf sprays drop out at the opening's rim — a ragged, leafy edge — instead of
-    // a per-pixel dither, which read as a dotted halo round the party.
+  { // Each spray has a stable place on the rim of the opening.
     float open = dfOpen.x;
+    #ifdef DF_TREE
+    vec3 openAt = restCenter;
+    #else
+    vec3 openAt = wp.xyz;
+    #endif
     float reach = 0.45 * length(corner);       // M033: a large card reaches further than its centre says (fill cards are up to 2.6 m)
     // M079 (WR001 R1): w scales the opening (heroes 1; an enemy in the fight eases in and out), K is its radius's share
-    #define DF_OPENING_V(H, K) if (H.w > 0.01) { vec3 d = wp.xyz - H.xyz; float al = dot(d, dfViewBack); if (al > -0.35) open = max(open, H.w * (1.0 - smoothstep(dfCover.x * K - dfCover.y, dfCover.x * K, length(d - dfViewBack * al) - reach))); }
-    #define DF_OPENING_P(H, K) if (H.w > 0.01) { vec3 vb = normalize(dfEye.xyz - H.xyz), d = wp.xyz - H.xyz; float al = dot(d, vb); if (al > -0.35) open = max(open, H.w * (1.0 - smoothstep(dfCover.x * K - dfCover.y, dfCover.x * K, length(d - vb * al) - reach))); }
+    #define DF_OPENING_V(H, K) if (H.w > 0.01) { vec3 d = openAt - H.xyz; float al = dot(d, dfViewBack); if (al > -0.65) open = max(open, H.w * smoothstep(-0.65, -0.05, al) * (1.0 - smoothstep(dfCover.x * K - dfCover.y, dfCover.x * K, length(d - dfViewBack * al) - reach))); }
+    #define DF_OPENING_P(H, K) if (H.w > 0.01) { vec3 vb = normalize(dfEye.xyz - H.xyz), d = openAt - H.xyz; float al = dot(d, vb); if (al > -0.65) open = max(open, H.w * smoothstep(-0.65, -0.05, al) * (1.0 - smoothstep(dfCover.x * K - dfCover.y, dfCover.x * K, length(d - vb * al) - reach))); }
     if (dfEye.w > 0.5) { DF_OPENING_P(dfHero0, 1.0) DF_OPENING_P(dfHero1, 1.0) DF_OPENING_P(dfHero2, 1.0)     // M038: toward the eye of the perspective camera
       DF_OPENING_P(dfFoe0, 0.85) DF_OPENING_P(dfFoe1, 0.85) DF_OPENING_P(dfFoe2, 0.85) DF_OPENING_P(dfFoe3, 0.85) DF_OPENING_P(dfFoe4, 0.85) DF_OPENING_P(dfFoe5, 0.85) DF_OPENING_P(dfFoe6, 0.85) DF_OPENING_P(dfFoe7, 0.85) }
     else { DF_OPENING_V(dfHero0, 1.0) DF_OPENING_V(dfHero1, 1.0) DF_OPENING_V(dfHero2, 1.0)
       DF_OPENING_V(dfFoe0, 0.85) DF_OPENING_V(dfFoe1, 0.85) DF_OPENING_V(dfFoe2, 0.85) DF_OPENING_V(dfFoe3, 0.85) DF_OPENING_V(dfFoe4, 0.85) DF_OPENING_V(dfFoe5, 0.85) DF_OPENING_V(dfFoe6, 0.85) DF_OPENING_V(dfFoe7, 0.85) }
-    vOpen = vec2(open, fract(sin(dot(position.xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 0.96 + 0.02);
+    float threshold = fract(sin(dot(position.xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    #ifdef DF_TREE
+    // Ease each spray through the edge of the opening. The leaf texture
+    // stays opaque and its own outline frames the actors, even without MSAA.
+    if (dfVary.z >= 0.0) {
+      float end = 0.79 + 0.21 * threshold;
+      float k = smoothstep(0.04 + 0.18 * threshold, end, open * (1.0 - dfVary.z));
+      corner *= 1.0 - k;
+      vVary.x = 1.0;
+    }
+    #endif
+    vOpen = vec2(open, threshold * 0.96 + 0.02);
   }
 #endif
 #if defined(DF_CROWN) && defined(DF_SPRITE)
-  vec3 wc = wp.xyz;                          // the card's centre
+  #ifdef DF_TREE
+  vec3 wc = restCenter;                      // the cached shadow is also at rest
+  #else
+  vec3 wc = wp.xyz;
+  #endif
 #endif
-#ifdef DF_SPRITE
-  // Leaf sprites face whoever is looking: the game camera in the view, the sun in the shadow map.
-  wp.xyz += vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * corner.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * corner.y;
+  vUv = uv;
+#ifdef DF_SWARD
+  // The centre is shared by all corners and survives mesh changes.
+  // Open some fans sideways, pull others up into taller seed heads.
+  float key = dot(position.xz,vec2(8.27,13.46)) + dfVary.w*11.73;
+  vec3 shape = fract(vec3(key)*vec3(1.0,2.71,5.13))-.5;
+  float tip = step(.01,dfWind.y);
+  float rise = corner.y*tip;
+  float spread = 1.03 + .32*shape.x - .17*shape.y;
+  float height = .98 + .46*shape.y - .11*shape.x;
+  // Keep a broad, oblique foot. Turning in depth breaks the straight
+  // cut across the whole base when seen from above. Follow the grade
+  // under that foot, excluding horizontal motion from wind.
+  vec2 right = vec2(viewMatrix[0][0],viewMatrix[2][0]);
+  vec2 across = right + vec2(-right.y,right.x)*shape.z*1.55;
+  vec2 foot = across * (corner.x*spread);
+  wp.xz += foot;
+  vec2 root = stem+foot;
+  wp.y += dot(root,dfSlope.xy)-dot(abs(root),dfSlope.zw) - (1.0-tip)*.031*length(m[0].xyz);
+  vec3 sky = vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+  wp.xyz += sky*(rise*height);
+  wp.xz += right*(rise*.59*shape.z);
+  // Flip inside this quarter only. The wild tuft has a fern on one tile.
+  if (shape.x>0.0) vUv.x = floor(uv.x*2.0)+.5-uv.x;
+  // Remap each inset quarter to a whole column before interpolation.
+  // Keep vUv in model space for the root gaps and distance coverage.
+  vec2 tile = floor(vUv*2.0);
+  vBladeUv = dfBladeRow < 0.0 ? vUv :
+    (vec2(tile.x+tile.y*2.0,dfBladeRow)+fract(vUv*2.0))*vec2(.25,.20);
+  float warmth = .12*shape.x + .09*shape.z;
+  vInst.rgb *= vec3(1.0+warmth,1.0,1.0-warmth) * (1.0+.14*shape.y);
+  vInst.a = shape.y;   // wear is unused on cutouts
+#elif defined(DF_SPRITE)
+  vec3 offset = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * corner.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * corner.y;
+  #if defined(DF_TREE) && defined(DF_CROWN)
+  // Adjacent sprays used to be parallel planes. Tiny movements in depth
+  // could swap which one was in front across their whole area. Give them
+  // a slight slope from the growth normal and keep gusts in the view plane.
+  wp.xyz -= dfViewBack * (dot(wp.xyz - restCenter, dfViewBack) + 0.095 * dot(n, offset));
+  #endif
+  wp.xyz += offset;
 #endif
-  vUv = uv; vPos = wp.xyz; vNormal = n;
+#ifdef DF_DUSKWOOD
+  // Fixed stems, a little lift at the ends of the sprays. The cached shadow stays at rest.
+  float t = dfWindA.w, phase = dot(wp.xz, dfWindA.xy);
+  float bend = (1.0 - uv.y) * dfWindA.z;
+  float gust = 0.55 + 0.45 * sin(phase * 0.55 - t * 1.23);
+  wp.xz += dfWindA.xy * bend * gust * (0.16 + 0.12 * sin(phase * 2.1 - t * 2.57));
+  wp.y += bend * gust * 0.108 * sin(phase * 4.6 + wp.y * 2.4 - t * 3.42);
+#endif
+#ifdef DF_PLANET
+  // Both the moving ring and the celestial sphere turn about the same spindle.
+  vec3 pole=vec3(-.25708055,.96638998,0.);
+  float phase=dfWindA.w*.205-.921;
+  float co=cos(phase),si=sin(phase);
+  vec3 ray=wp.xyz-dfPivot;
+  wp.xyz=dfPivot+ray*co+cross(pole,ray)*si+pole*(dot(pole,ray)*(1.-co));
+  n=n*co+cross(pole,n)*si+pole*(dot(pole,n)*(1.-co));
+#endif
+#ifdef DF_FIRESIDE
+  // The little cutaway uses the ember sheet when the campaign fire renderer is absent.
+  // Disturb the top cells only. Lower cells are refractory lining and coal, and stay put.
+  if (uv.y < .499) {
+    float rise=clamp((.473-uv.y)*2.242,0.,1.);
+    float t=dfWindA.w, phi=dot(wp.xz,vec2(8.1,5.6))+wp.y*1.3;
+    float squirm=sin(5.3*t+phi)+.51*sin(8.61*t+phi*1.735);
+    wp.xz+=rise*rise*vec2(.072*squirm,.053*sin(t*4.41+phi));
+    wp.y+=rise*(.073*sin(4.135*t+phi*.72)+.034*sin(t*11.13+phi*.84)-.038);
+  }
+#endif
+#ifdef DF_WHISKERS
+  // The chest fills and settles just below the shoulder. Fixed paws and muzzle.
+  float rib = smoothstep(.09,.285,uv.x)*(1.-smoothstep(.56,.81,uv.x))*smoothstep(.018,.16,uv.y)*(1.-smoothstep(.22,.38,uv.y));
+  float cycle = dfWindA.w*1.89 + .117*sin(dfWindA.w*.71);
+  wp.y += rib * (.00565+.0052*sin(cycle)-.00118*sin(2.*cycle+.27));
+#endif
+  vPos = wp.xyz; vNormal = n;
 #ifdef DF_DECAL
   vDecal = dfDecal;
 #endif
@@ -1080,7 +1662,7 @@ uniform sampler2D dfPageA, dfPageB, dfPageT;
 uniform vec4 dfPage;                         // world x, z of the page maps' first texel edge; 1 / their size in metres
 uniform vec4 dfLayerA[8];                    // 1 / tile size (m), 1 / size of the second look, built (1) or grown (0), mean brightness
 uniform vec4 dfLayerB[8];                    // tint r, g, b; how much wet darkens this layer
-uniform vec4 dfTerrain;                      // x: blend depth (how much height decides a join), y: softness of the join
+uniform vec4 dfTerrain;                      // x: blend depth (how much height decides a join), y: softness of the join, zw: field limits in world metres
 vec3 terrainColor(vec2 p, out float alpha) {
   vec2 pu = (p - dfPage.xy) * dfPage.z;
   vec4 A = texture2D(dfPageA, pu), B = texture2D(dfPageB, pu), M = texture2D(dfPageT, pu);
@@ -1092,10 +1674,20 @@ vec3 terrainColor(vec2 p, out float alpha) {
   const mat2 TURN = mat2(0.788, 0.616, -0.616, 0.788);                      // the second look is turned 38 degrees
   vec2 q = TURN * p, qx = TURN * dx, qy = TURN * dy;
   float slow = texture2D(dfNoise, p * 0.0137 + 0.21).r - 0.5;              // where a layer shows its second look
+  // C04: all derivatives and implicit gradients above are taken before discard.
+#ifdef DF_TERRAIN_BLEND
+  if (alpha < 0.004) discard;
+#endif
+  // An RGBA8 height in [0,1] adds at most dfTerrain.x to the score.
+  // A layer below this bound cannot reach the blend band even at full
+  // height with the strongest layer at zero height. Keep rounding slack.
+  vec4 peak = max(A, vec4(B.rgb, w[0]));
+  float strongest = max(max(peak.x, peak.y), max(peak.z, peak.w));
+  float cutoff = max(0.012, strongest - dfTerrain.x - dfTerrain.y - 0.002);
   vec3 col[8]; float sc[8]; float best = -1.0;
   for (int i = 0; i < 8; i++) {
     sc[i] = -1.0; col[i] = vec3(0.0);
-    if (w[i] > 0.012) {
+    if (w[i] > cutoff) {
       vec4 s = dfLayerA[i]; float fi = float(i);
       vec4 a = textureGrad(dfLayers, vec3(p * s.x, fi), dx * s.x, dy * s.x);
       vec4 b = textureGrad(dfLayers, vec3(q * s.y + vec2(0.37, 0.61), fi), qx * s.y, qy * s.y);
@@ -1115,12 +1707,30 @@ vec3 terrainColor(vec2 p, out float alpha) {
     sum += col[i] * k; total += k; wk += dfLayerB[i].a * k;
   }
   total = max(total, 0.0001);
+  // Underfoot. Use the winning heights at path edges, not the raw page
+  // weights. The relief modulates paint only, never the coverage or rain.
+  float field = min(p.x - dfTerrain.z, dfTerrain.w - p.x);
+  // Fade over projected pixel widths of 1.6–8 cm, including low views.
+  float pixel2 = max(dot(dx,dx),dot(dy,dy));
+  if (field > 3.0 && pixel2 < .0064) {
+    vec4 cover = max(vec4(sc[0],sc[2],sc[5],sc[1]) - best + dfTerrain.y, 0.0) / total;
+    // A small, slow bend in the existing cloud field breaks up repetition.
+    // Anchor to the world across pages and give oblique views full mip gradients.
+    const mat2 grain = mat2(.396,.187,-.187,.396);
+    vec2 uv = grain*p + vec2(.62,-.43)*slow;
+    vec4 relief = textureGrad(map,uv,grain*dx,grain*dy) - (128.0/255.0);
+    vec4 mark = relief * cover;
+    vec3 brush = mark.x*vec3(1.55,1.49,1.01) + mark.y*vec3(1.42,1.33,1.20)
+               + mark.z*vec3(2.12,1.48,.86) + mark.w*vec3(1.45,1.36,.91);
+    float nearField = 1.0 - smoothstep(.000256,.0064,pixel2);
+    sum *= 1.0 + brush * (nearField*smoothstep(3.0,9.0,field));
+  }
   dfPool = M.a; dfWetK = wk / total;
   return sum / total * (M.rgb * 2.0);
 }`;
 
-  const lampUniforms = () => { let s = ''; for (let i = 0; i < MAX_LAMPS; i++) s += `uniform vec4 dfLampP${i}; uniform vec3 dfLampC${i};\n`; return s; };
-  const lampCalls = () => { let s = ''; for (let i = 0; i < MAX_LAMPS; i++) s += `#if DF_LAMPS > ${i}\n  DF_LAMP(dfLampP${i}, dfLampC${i})\n#endif\n`; return s; };
+  const lampUniforms = () => { let s = ''; for (let i = 0; i < MAX_LAMPS; i++) s += `uniform vec4 dfLampP${i}; uniform vec3 dfLampC${i}; uniform vec4 dfHearth${i};\n`; return s; };
+  const lampCalls = (slots = false) => { let s = ''; for (let i = 0; i < MAX_LAMPS; i++) s += `#if DF_LAMPS > ${i}\n  DF_LAMP(dfLampP${i}, dfLampC${i}${slots ? ', ' + (1 << i) + ', dfHearth' + i : ''})\n#endif\n`; return s; };
 
   const frag = () => `
 uniform sampler2D map;
@@ -1128,7 +1738,7 @@ uniform float dfCut;
 uniform vec4 dfKind;                         // x: 1 = light source / baked light overlay, shown as painted
 uniform vec3 dfSunDir, dfKey, dfMid, dfShade, dfBounce;
 uniform vec4 dfRamp;                         // N.L where mid starts, where key starts, softness, key share of facing-less faces
-uniform vec4 dfShadowInfo;                   // shadow texel (u, v), strength, on/off
+uniform vec4 dfShadowInfo;                   // shadow texel (u, v), strength, active fraction of target (0 = off)
 uniform highp sampler2DShadow dfShadowMap;
 uniform vec4 dfCloud;                        // strength, 1/size, drift x, drift z
 uniform sampler2D dfNoise;
@@ -1145,8 +1755,15 @@ ${lampUniforms()}
 varying vec2 vUv; varying vec3 vPos, vNormal, vShadowPos; varying float vTint, vUnlit;
 #ifdef DF_ASSET
 varying vec4 vInst; varying vec2 vVary;
+  #ifdef DF_STEM_LOD
+varying float vStemBlend;
+  #endif
 uniform vec4 dfWear;                         // growth colour (moss, lichen, dirt) and its strength
 uniform vec3 dfMossDir;
+#ifdef DF_SWARD
+uniform float dfBladeRow;
+varying vec2 vBladeUv;
+#endif
 uniform vec4 dfFoliage;                      // x: share of the sun shadow leaves take, y: light wrap, z: alpha gain per mip level, w: texture size
 #endif
 #ifdef DF_GLASS
@@ -1169,7 +1786,7 @@ float wGustHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5
 float wGustNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(wGustHash(i), wGustHash(i + vec2(1.0, 0.0)), f.x), mix(wGustHash(i + vec2(0.0, 1.0)), wGustHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 #endif
-#if defined(DF_COVER) && defined(DF_SPRITE) && !defined(DF_A2C)
+#if defined(DF_COVER) && defined(DF_SPRITE) && (defined(DF_TREE) || !defined(DF_A2C))
 #define DF_SPRITE_OPEN 1
 varying vec2 vOpen;
 #endif
@@ -1208,6 +1825,7 @@ float sunShadow() {
   float inside = clamp(min(edge.x, edge.y) * 48.0, 0.0, 1.0) * step(p.z, 1.0);
   if (dfShadowFar.w > 0.0) inside *= 1.0 - smoothstep(dfShadowFar.z, dfShadowFar.w, length(vPos.xz - dfShadowFar.xy));   // M038: far away (low camera) the sun shadow fades out
   if (inside <= 0.0) return 1.0;
+  p.xy *= dfShadowInfo.w;    // C03: logical map to the live viewport after edge fade
   vec2 t = dfShadowInfo.xy;
 #if defined(DF_WATER)
   float s = texture(dfShadowMap, p);          // M069: one look-up on water (its ripples soften a shadow's edge anyway)
@@ -1224,12 +1842,155 @@ float sunShadow() {
   return mix(1.0, s, inside);
 }
 
-vec3 pools(vec3 N) {
+// F03. Only lit opaque surfaces in a fire's radius catch the moving reflection.
+// Borrow the existing albedo to leave dark mortar and pits in shadow.
+uniform int dfFireMask;
+uniform vec4 dfBank13;
+// Local occlusion of the existing light, in world space. Each fixture has
+// a fixed origin and a radius. A negative size denotes a wall sconce.
+float fireContact(vec3 point, vec3 normal, vec3 lamp, vec4 rim, vec3 paint, float damp) {
+  if (rim.w == 0.) return 1.;
+  vec3 rel = (point-rim.xyz) / abs(rim.w);
+  float grain = clamp(dot(paint,vec3(.71,1.31,.49)),.0,1.);
+  if (rim.w < 0.) {
+    float nearWall = max(.0,1.-abs(normal.y)) * (1.-smoothstep(.42,2.5,length(rel.xz)));
+    vec3 pulse = (lamp-rim.xyz) / abs(rim.w);
+    vec3 sway = vec3(pulse.x,pulse.y-.535,pulse.z);
+    float warmth = max(.0,1.-.23*abs(rel.y-.7));
+    return 1. + nearWall*warmth*(.045+.11*grain + clamp(dot(rel,sway)*.68,-.14,.14));
+  }
+  if (rel.y > .22) return 1.;
+  float t = clamp((lamp.y-rim.y)/max(lamp.y-point.y,.001),.0,1.);
+  float r = length(mix(lamp.xz,point.xz,t) - rim.xz)/rim.w;
+  float under = smoothstep(.02,.46,-rel.y);
+  float shade = (1.-smoothstep(.58,1.4,r))*under;
+  float edge = (1.-smoothstep(.02,.52,abs(r-1.31))) * (.5+.5*under);
+  return 1. - .46*shade + edge*(.056+.119*grain+.062*damp);
+}
+
+float fireLight(vec3 N, vec3 L, float nl, float a, float f, vec3 paint, float damp, vec3 burner, vec4 cradle) {
+#if defined(DF_SPRITE) || defined(DF_WATER) || defined(DF_CUTOUT)
+  return f;
+#else
+  float relief = clamp(dot(paint, vec3(.57, 1.12, .31)) - .17, .0, 1.);
+  float up = max(N.y, 0.);
+  float metal = dfKind.z;
+  float facing = smoothstep(-.19, .25, nl);
+  // A softer shoulder along the floor and a tighter, less washed-out near wall.
+  float gain = .82 + .22 * relief + .23 * up * (1. - a*a) + .06 * metal;
+  float sheen = .0;
+#if DF_LAMPS > 4
+  vec3 V = dfEye.w > .5 ? normalize(dfEye.xyz - vPos) : dfViewBack;
+  float r = max(.0, dot(reflect(-V,N), L));
+  float band = r*r; band *= band;
+  sheen = band * (.10 + .17 * damp + band * (.29 * metal + .16 * damp));
+#else
+  sheen = (.08 * damp + .12 * metal) * max(.0, nl);
+#endif
+  float response = f * gain + sheen * (.42 + .58 * relief);
+  return mix(f, response*fireContact(vPos,N,burner,cradle,paint,damp), (1. - vUnlit) * facing);
+#endif
+}
+vec3 pools(vec3 N, vec3 paint, float damp) {
   vec3 sum = vec3(0.0);
-  #define DF_LAMP(P, C) { vec3 dl = P.xyz - vPos; float q = dot(dl, dl); float a = 1.0 - q * P.w; if (a > 0.0) { float f = mix(clamp(dot(N, dl) * inversesqrt(q + 0.02) * 0.62 + 0.46, 0.0, 1.0), 0.8, vUnlit); sum += C * (a * a * f); } }
-${lampCalls()}
+  #define DF_LAMP(P, C, I, H) { vec3 dl = P.xyz - vPos; float q = dot(dl, dl); float a = 1.0 - q * P.w; if (a > 0.0) { float invD = inversesqrt(q + 0.02); float nl = dot(N, dl) * invD; float f = mix(clamp(nl * 0.62 + 0.46, 0.0, 1.0), 0.8, vUnlit); if ((dfFireMask & I) != 0) f = fireLight(N, dl * invD, nl, a, f, paint, damp, P.xyz, H); sum += C * (a * a * f); } }
+${lampCalls(true)}
   return sum;
 }
+
+#ifdef DF_BARK
+// Local metres before posing. A seed moves the tile, so copies of a GLB
+// have their own markings. The two projections meet around the trunk
+// independently of the painted atlas seams and of camera and wind.
+varying vec4 vBark;
+uniform vec4 dfBark;                         // grain frequencies, relief, transverse grain
+#ifdef DF_LIMBS
+uniform vec4 dfLimb;
+uniform float dfForkHeight;
+varying vec3 vJoint;
+#endif
+void weatherBark(inout vec4 c, inout vec3 n) {
+  vec3 p = vBark.xyz;
+  // Continue the grain down the sloping faces of the root flare.
+  p.y -= .56 * length(p.xz) * (1.0-smoothstep(.0,1.1,p.y));
+  vec2 seed = vVary.y * vec2(8.31, 3.73);
+  vec2 a = vec2(p.x + .19*p.z, p.y);
+  vec2 b = vec2(p.z - .19*p.x, p.y);
+#ifdef DF_LIMBS
+  // Turn the two grain projections as the trunk flares into a branch.
+  // Oblique cuts across the upper faces avoid stretching at horizontal forks.
+  float radius = length(p.xz);
+  float fork = smoothstep(dfForkHeight,dfForkHeight+.64,vBark.y);
+  float flare = fork*max(0.0,radius-.60*dfLimb.w);
+  a += vec2(-.33,1.29)*flare;
+  b += vec2(.32,-1.05)*flare;
+#endif
+  a = mix(a, a.yx, dfBark.w) * dfBark.xy + seed;
+  b = mix(b, b.yx, dfBark.w) * (dfBark.xy * vec2(.91,1.13)) - seed.yx;
+  float side = smoothstep(.18,.82,vBark.w);
+  vec3 field = mix(texture2D(dfNoise,a).bar,texture2D(dfNoise,b).bar,side);
+  float height = field.x, fleck = field.y, stain = field.z;
+#if DF_PCF > 1
+  // A second, smaller pattern crosses the large plates. The mip chain
+  // averages the fine cracks to neutral as the tree recedes.
+  vec2 fine = mix(texture2D(dfNoise, a*vec2(3.11,4.23)+.31).ba,
+                  texture2D(dfNoise, b*vec2(2.83,4.57)-.27).ba,side);
+  height += (fine.x-.49)*.62;
+  fleck += (fine.y-.49)*.50;
+#endif
+#if defined(DF_LIMBS) && DF_PCF > 1
+  // On horizontal limbs the two vertical projections can collapse to
+  // lines. Cross them with a top projection, using the same mip chain.
+  float up = smoothstep(.18,.90,vJoint.z)*fork;
+  vec2 top = mat2(.82,-.57,.57,.82)*p.xz*vec2(1.13,2.87)+seed.yx;
+  vec3 flake = texture2D(dfNoise,top).bar;
+  height = mix(height,flake.x,up);
+  fleck = mix(fleck,flake.y,up);
+  stain = mix(stain,flake.z,up);
+#endif
+  float base = 1.0-smoothstep(-.18,1.17,vBark.y + .68*(fleck-.50));
+  float strength = dfBark.z * (1.0-.79*smoothstep(2.3,5.7,p.y));
+#ifdef DF_LIMBS
+  // Long strips of the trunk texture stretch across the narrow faces
+  // of the branches. Let the continuous bark field carry the detail here.
+  float limb = fork * mix(.81,1.0,smoothstep(dfLimb.w*.32,dfLimb.w,radius));
+  c = mix(c,vec4(dfLimb.rgb * (1.0+.42*(stain-.48)),.18+.33*(fleck-.49)),.98*limb);
+  height = mix(height,.65*height+.35*fleck,limb);
+  strength = mix(strength,.91,limb);
+  c.rgb *= 1.0 + limb*.49*(fleck-.49);
+#if DF_PCF > 1
+  c.rgb *= 1.0 + limb*.25*(flake.y-.48);
+#endif
+#endif
+  // The pale, peeling birch has interrupted horizontal lenticels.
+  float grain = mix(height-.49, .031-.61*(1.0-smoothstep(.15,.39,height))*smoothstep(.30,.58,fleck),dfBark.w);
+  c.rgb *= 1.0 + strength*grain*1.12 + (fleck-.49)*.21;
+#if DF_PCF > 1
+  // Surface gradient in world space. Limit the slope at grazing angles
+  // to soften changes in the stepped sun bands along the silhouette.
+  vec3 dx = dFdx(vPos), dy = dFdy(vPos);
+  vec3 r = cross(dy,n), s = cross(n,dx);
+  float det = dot(dx,r);
+  vec3 grad = (dFdx(grain)*r+dFdy(grain)*s)*sign(det)*(.009*strength);
+  n = normalize(n-grad/max(abs(det)+3.0*length(grad),1e-8));
+#endif
+  float shade = .45+.55*smoothstep(-.35,.72,dot(n,dfMossDir));
+  float crust = smoothstep(.64,.80, .67*fleck+.33*stain+.15*(vInst.a-.4)) * shade;
+  // Sun-bleached patches. Keep the pale birch close to its painted value.
+  float wash = smoothstep(.40,.77,stain) * (.16+.16*vInst.a) * (1.0-dfBark.w);
+  c.rgb = mix(c.rgb,vec3(.48,.45,.38),wash);
+  c.rgb = mix(c.rgb,vec3(.55,.59,.42),.62*crust);
+#ifdef DF_LIMBS
+  // The rough, pale core shows through at the shattered end of a whorl.
+  float split = smoothstep(.56,.84,vJoint.y+.36*(fleck-.5)+.24*grain);
+  c.rgb = mix(c.rgb,vec3(.68,.544,.39) * (1.0+.86*grain+.27*(stain-.5)),split);
+  c.rgb *= 1.0-.29*vJoint.x*(1.1-.28*fleck);
+  c.a *= 1.0-split;
+#endif
+  c.rgb *= 1.0-base*vec3(.20,.15,.16);
+  c.a = clamp(c.a + base*(.19+.44*(fleck-.49)+.19*(stain-.48)) - strength*grain*.14,0.0,1.0);
+}
+#endif
 
 vec3 grade(vec3 c) {
   c *= dfGradeA.x;
@@ -1248,9 +2009,7 @@ void main() {
 #elif defined(DF_TERRAIN)
   float alpha = 1.0;
   vec3 albedo = terrainColor(vPos.xz, alpha);
-  #ifdef DF_TERRAIN_BLEND
-  if (alpha < 0.004) discard;                // outside the section, inside a house: the old ground shows
-  #else
+  #ifndef DF_TERRAIN_BLEND
   alpha = 1.0;
   #endif
   vec3 painted = albedo;
@@ -1336,17 +2095,56 @@ void main() {
   albedo = mix(albedo, vec3(0.70, 0.74, 0.72), wFoam * 0.80);
   vec3 painted = albedo;
 #else
+  #ifdef DF_SWARD
+  vec4 c = texture2D(map, vBladeUv);
+  #else
   vec4 c = texture2D(map, vUv);
+  #endif
+  #ifdef DF_BARK
+  weatherBark(c, N);
+  #endif
   #ifdef DF_ROCK
   { vec3 w = pow(abs(N), vec3(4.0)); w /= max(0.001, w.x + w.y + w.z);
     c = texture2D(map, vPos.zy / 4.8) * w.x + texture2D(map, vPos.xz / 4.8) * w.y + texture2D(map, vPos.xy / 4.8) * w.z; }
   #endif
   #ifdef DF_CUTOUT
   float cover = c.a;
+    #ifdef DF_DUSKWOOD
+  // The glancing edge of a twig must not turn into a long opaque stripe.
+  vec2 dx = dFdx(vUv), dy = dFdy(vUv);
+  float facing = abs(dx.x * dy.y - dx.y * dy.x) / max(0.0000001, dot(dx,dx) + dot(dy,dy));
+  cover *= smoothstep(0.115, 0.34, facing);
+  c.rgb /= max(c.a, 0.32);
+    #endif
     #ifdef DF_ALPHA_MIP
   { // Minified leaves lose coverage level by level; give it back (keeps crowns full on Auto, no anti-aliasing there).
     vec2 tx = vUv * dfFoliage.w, ddx = dFdx(tx), ddy = dFdy(tx);
-    cover *= 1.0 + max(0.0, 0.5 * log2(max(dot(ddx, ddx), dot(ddy, ddy)))) * dfFoliage.z; }
+    float footprint = max(dot(ddx, ddx), dot(ddy, ddy));
+    cover *= 1.0 + max(0.0, 0.5 * log2(footprint)) * dfFoliage.z;
+    #ifdef DF_SWARD
+    // Open little gaps between stems in the dense bottom of each of
+    // the four atlas tiles. Fade the cuts out before they get subpixel.
+    vec2 tuft = fract(2.0*vUv);
+    // At coarse mips the foot of the preceding row can bleed through
+    // the clear sky above a seed head. Mask half a screen pixel there.
+    if (dfBladeRow > 0.0) cover *= step(min(.16,.004*sqrt(footprint)),tuft.y);
+    float closeUp = 1.0-smoothstep(2.0,7.0,footprint);
+    if (tuft.y>.61 && closeUp>0.0) {
+      float h = 1.0-tuft.y;
+      // Splay out from the centre. Vary the spacing and lean of
+      // neighbouring stems without moving the pattern as they bend.
+      float u = (tuft.x-.5)/(1.0+(2.1+vInst.a)*h) + vInst.a*(1.0+.17*h);
+      float fold = abs(fract(u*8.31+.28*h)-.5);
+      float reed = u + (.042+.09*h)*fold;
+      vec2 vein = abs(fract(reed*vec2(22.3,49.7) + vec2(1.1,-.65)*h)-.5);
+      float cut = -.098 + dot(vein,vec2(.38,.47)) + fold*.15;
+      float gap = 1.0-smoothstep(cut-.05,cut+.05,h);
+      cover *= 1.0-.92*closeUp*gap;
+      float base = closeUp*smoothstep(.61,.97,tuft.y);
+      c.rgb *= 1.0+base*(.32-.58*vein.x-.34*vein.y-.24*fold);
+    }
+    #endif
+  }
     #endif
     #ifdef DF_A2C
   cover = clamp((cover - dfCut) / max(fwidth(cover), 0.0001) + 0.5, 0.0, 1.0);   // one-pixel soft edge for alpha-to-coverage
@@ -1363,6 +2161,13 @@ void main() {
   }
   #endif
   vec3 painted = c.rgb * vTint; vec3 albedo = painted; float alpha = c.a;
+  #ifdef DF_DUSKWOOD
+    #ifdef DF_A2C
+  alpha = cover;
+    #else
+  alpha = 1.0;
+    #endif
+  #endif
   #ifdef DF_DECAL
   alpha = c.a * vDecal.x * (vDecal.z < 0.0 ? smoothstep(0.04, 0.55, dfWet.x) * -vDecal.z : 1.0 - dfWet.x * vDecal.z);   // M032: z < 0 = shows only as it gets wet (a dry road's puddle hollows)
   if (alpha < 0.012) discard;
@@ -1375,6 +2180,13 @@ void main() {
     #endif
   // A crown or roof that would hide a party member opens round them. vVary.x is this copy's own
   // amount (eased over a quarter second, so nothing pops); the opening itself has a dithered rim.
+  #ifdef DF_STEM_LOD
+  if (vStemBlend != 0.0) {
+    // One fixed screen pattern shared by the outgoing and incoming wood.
+    float sampleAt = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (vStemBlend > 0.0 ? sampleAt < vStemBlend : sampleAt >= 1.0 + vStemBlend) discard;
+  }
+  #endif
   float solid = vVary.x;
   #ifdef DF_SPRITE_OPEN
   if (solid > -0.5 && solid < 0.998) { if (mix(1.0, solid, vOpen.x) <= vOpen.y) discard; solid = 1.0; }   // M032: whole sprites (see the vertex stage)
@@ -1435,6 +2247,11 @@ void main() {
   float lying = smoothstep(0.80, 0.95, abs(N.y));
   float groundKey = smoothstep(dfRamp.y - s, dfRamp.y + s, dfSunDir.y);
   wMid = mix(wMid, 1.0, vUnlit); wKey = mix(wKey, mix(dfRamp.w, groundKey, lying), vUnlit);
+#ifdef DF_DUSKWOOD
+  // Broad wrap over the crown. Its masses shade each other but a leaf still transmits light.
+  wMid = smoothstep(-0.86, 0.10, ndl);
+  wKey = smoothstep(0.02, 0.90, ndl);
+#endif
   float direct = 1.0;
   // Leaf cards shadow each other all over; they take only part of it, or every crown goes dark.
   float standing = vUnlit * (1.0 - lying);
@@ -1456,7 +2273,7 @@ void main() {
   // field face, a wall in its own shade) take it in full, ground looking at the sky not at all.
   light += dfBounce * ((1.0 - wMid * direct) * (1.0 - smoothstep(0.35, 0.90, N.y)));
 #if DF_LAMPS > 0
-  light += pools(N) * (1.0 - dfLeaf.y * wKey * direct);               // a lamp shows in shade, hardly in full sun
+  light += pools(N, albedo, min(1., wet * .55 + pool)) * (1.0 - dfLeaf.y * wKey * direct);               // a lamp shows in shade, hardly in full sun
 #endif
   light += dfShade * (wet * dfWet.z * smoothstep(0.55, 0.98, N.y)) * (1.0 + 3.2 * pool);     // wet flat ground mirrors the sky a little, standing water more
   vec3 col = grade(albedo * light);
@@ -1527,6 +2344,25 @@ ${lampCalls()}
   // M037: wet flat ground takes a sheen of the sky (the fog colour stands in for it), standing water most
   col = mix(col, dfFogColor.rgb, wet * smoothstep(0.60, 0.95, N.y) * (0.04 + 0.22 * pool) * (1.0 - dfKind.x));
   col = mix(col, painted, dfKind.x);
+#if defined(DF_FIRESIDE) || defined(DF_COALS_13) || defined(DF_FREESTONE_13)
+  if (dfBank13.w > 0.) {
+    vec3 span=dfBank13.xyz-vPos;
+    float fall=1./(1.+dot(span,span)*3.84);
+    float rise=dfBank13.w-1.;
+    #ifdef DF_FIRESIDE
+      if(vUv.y>.51) col=painted*(vec3(.84,.79,.745)+fall*(.36+1.26*rise));
+    #endif
+    #ifdef DF_COALS_13
+      float hot=smoothstep(.10,.55,painted.r-painted.g);
+      col=mix(col,painted*(.955+rise*.736),hot);
+      col+=vec3(.166,.064,.017)*fall*dfBank13.w*(.41+.59*smoothstep(.04,.27,painted.r));
+    #endif
+    #ifdef DF_FREESTONE_13
+      float catchLight=.48+.52*max(0.,dot(N,normalize(span)));
+      col+=vec3(.324,.12,.041)*fall*catchLight*(.372+1.66*painted.r)*(1.+rise*1.64);
+    #endif
+  }
+#endif
   // zone fog: deeper into the picture and farther from the party = hazier (M015's shape, zone colour)
   vec3 q = vPos - dfViewOrigin; float depth = max(0.0, -dot(q, dfViewBack)), rad = length(q.xz);
   float haze = dfFogColor.a * (0.75 * smoothstep(dfFogRange.x, dfFogRange.y, depth * 1.18) + 0.25 * smoothstep(dfFogRange.z, dfFogRange.w, rad));
@@ -1568,7 +2404,8 @@ attribute vec4 dfCrown;
 #endif
 void main() {
   #ifdef USE_INSTANCING
-  mat4 m = modelMatrix * instanceMatrix;
+  // C04: makeCells stores world transforms on identity nodes, including their shadow twins.
+  mat4 m = instanceMatrix;
   #else
   mat4 m = modelMatrix;
   #endif
@@ -1602,18 +2439,34 @@ void main() {
   const defines = extra => Object.assign({ DF_PCF: N.quality.pcf, DF_LAMPS: N.quality.lamps }, extra);
 
   // M079 (WR001 R1): the leaf materials of the old card trees' crowns (not their floor cards, shrubs or flowers)
-  const WORLD_CROWNS = /^(gardenCanopy(Oak|Cypress|Forest(Oak|Yew|Spruce|Copper)|North(Oak|Pine|SpruceBough|Yew))|ridgePlainsR14Crown_Oak)/;
+  const WORLD_CROWNS = /^(gardenCanopy(DuskField|Oak|Cypress|Forest(Oak|Yew|Spruce|Copper)|North(Oak|Pine|SpruceBough|Yew))|ridgePlainsR14Crown_Oak)/;
   // The material for one of the world's M015 materials (m is a material record from 20-world-pack.js).
   function world(m) {
     const T = N.THREE, info = m.info || (m.info = classify(m.name));
-    const extra = {}; if (info.land) extra.DF_LAND = 1; if (info.rock) extra.DF_ROCK = 1; if (info.cutout) extra.DF_CUTOUT = 1;
+    const extra = {};
+    if (m.name === 'rhHavenClock') extra.DF_PLANET = 1;
+    if (m.name === 'rhCoalEmber09') extra.DF_FIRESIDE = 1;
+    if (m.name === 'rhCinders13') extra.DF_COALS_13 = 1;
+    if (m.name === 'artisan_havenFreestone') extra.DF_FREESTONE_13 = 1;
+    if (m.name === 'artisan_havenTabby') extra.DF_WHISKERS = 1;
+    if (info.land) extra.DF_LAND = 1; if (info.rock) extra.DF_ROCK = 1; if (info.cutout) extra.DF_CUTOUT = 1;
     // M079 (WR001 R1): an old card tree's crown (M015 and its packs) opens round the heroes and the enemies in the fight
     const crownW = info.cutout && N.flag('crownopen') !== '0' && WORLD_CROWNS.test(m.name);
     if (crownW) extra.DF_COVER_WORLD = 1;
-    const u = Object.assign({}, uniforms(), info.land ? landUniforms() : null, crownW ? { dfCover: { value: new T.Vector4(3.0, 1.3, 0, 0) } } : null, {
-      map: { value: worldTex(m.name) }, dfCut: { value: info.cut }, dfKind: { value: new T.Vector4(info.emissive ? 1 : 0, info.window ? 1 : 0, 0, 0) } });
+    const grove = info.cutout && duskwood(m.name);
+    if (grove) {
+      extra.DF_DUSKWOOD = 1;
+      if (N.msaa) extra.DF_A2C = 1;
+    }
+    const u = Object.assign({}, uniforms(), info.land ? landUniforms() : null, crownW ? { dfCover: { value: grove ? new T.Vector4(1.80, 0.82, 0, 0) : new T.Vector4(3.0, 1.3, 0, 0) } } : null, {
+      map: { value: worldTex(m.name) }, dfCut: { value: info.cut }, dfKind: { value: new T.Vector4(info.emissive ? 1 : 0, info.window ? 1 : 0, /Iron|Bronze|Steel|Copper|Gold|Brass|Metal/i.test(m.name) ? 1 : 0, 0) } });
+    if (extra.DF_PLANET) {
+      const c = RH_INTERIORS.orrery;
+      u.dfPivot = { value:new T.Vector3(c.x,c.y,c.z) };
+    }
     const mat = new T.ShaderMaterial({ name: 'DFWorld:' + m.name, uniforms: u, vertexShader: VERT, fragmentShader: frag(), defines: defines(extra),
-      side: T.DoubleSide, transparent: info.cutout, depthWrite: true, depthTest: true });
+      side: T.DoubleSide, transparent: info.cutout && !grove, depthWrite: true, depthTest: true });
+    if (grove && N.msaa) mat.alphaToCoverage = true;
     mat.dfInfo = info; made.push(mat);
     return mat;
   }
@@ -1623,6 +2476,7 @@ void main() {
   //         { asset: true }            per-instance tint / wear / fade (needs the instanced attributes dfTint, dfVary)
   //         { wear: [r, g, b, k] }     growth colour and strength (opaque asset parts)
   //         { wind: true }             sway + flutter from the dfWind vertex attribute
+  //         { sward: true }            grass cards with four atlas tiles and a per-instance dfSlope attribute
   //         { windKind: 1 | 2 }        M032: tree | grass and low plants move in the one gust field (0 = cloth, flame: as before)
   //         { sprite: true }           camera-facing leaf sprites (needs dfCorner)
   //         { foliage: { shadow, wrap, mip } }   leaf lighting and the mip-corrected alpha test
@@ -1634,6 +2488,13 @@ void main() {
     const T = N.THREE, extra = {}; if (opts.rock) extra.DF_ROCK = 1; if (opts.cutout) extra.DF_CUTOUT = 1;
     if (opts.asset) extra.DF_ASSET = 1; if (opts.wind) extra.DF_WIND = 1; if (opts.sprite) extra.DF_SPRITE = 1;
     if (opts.asset && opts.cover) extra.DF_COVER = 1;
+    if (opts.tree) {
+      extra.DF_TREE = 1;
+      if (!opts.sprite && !opts.cover) extra.DF_STEM_LOD = 1;
+    }
+    if (opts.spans) extra.DF_LEAF_SPAN = 1;
+    if (opts.farStem) extra.DF_FINE_STEM = 1;
+    if (opts.sward && opts.asset && opts.sprite && opts.wind && opts.cutout) extra.DF_SWARD = 1;
     if (opts.asset && opts.crown) extra.DF_CROWN = 1;
     if (opts.asset && opts.glass) extra.DF_GLASS = 1;                   // M059: the part's albedo has a strip with lit glass and lamp panes
     const a2c = !!(opts.cutout && opts.asset && N.msaa);                // alpha-to-coverage: High only, when the context is anti-aliased
@@ -1644,6 +2505,21 @@ void main() {
       dfFoliage: { value: new T.Vector4(f.shadow ?? 0.6, f.wrap ?? 0.5, f.mip ?? 0.22, size) },
       dfCover: { value: new T.Vector4(opts.cover ? opts.cover.radius ?? 2.8 : 0, opts.cover ? opts.cover.rim ?? 1.0 : 1, 0, 0) },
       dfWindK: { value: new T.Vector4(opts.windKind || 0, 0, 0, 0) } });
+    if (extra.DF_SWARD) u.dfBladeRow = { value:-1 };
+    if (opts.breeze) u.dfWindK.value.set(opts.windKind, ...opts.breeze);
+    if (opts.asset && opts.sprite && opts.crown && opts.canopy) {
+      extra.DF_CANOPY = 1;
+      u.dfCanopy = { value: new T.Vector4().fromArray(opts.canopy) };
+    }
+    if (opts.asset && opts.bark && !opts.cutout) {
+      extra.DF_BARK = 1;
+      u.dfBark = { value: new T.Vector4().fromArray(opts.bark) };
+      if (opts.limbs) {
+        extra.DF_LIMBS = 1;
+        u.dfLimb = { value: new T.Vector4().fromArray(opts.limbs) };
+        u.dfForkHeight = { value: opts.forkHeight };
+      }
+    }
     if (opts.asset && opts.glass) u.dfGlass = { value: new T.Vector4(opts.glass[0], opts.glass[1], opts.glass[2], opts.glass[3] || 1) };
     if (opts.asset && opts.crown) { u.dfCrownA = { value: crownA(opts.crown) }; u.dfCrownB = { value: new T.Vector4(opts.crown.push ?? 0.14, opts.crown.hue ?? 0, opts.crown.stem ?? 0, opts.crown.stemW ?? 0.9) }; }
     const mat = new T.ShaderMaterial({ name: 'DFWorld:custom', uniforms: u, vertexShader: VERT, fragmentShader: frag(), defines: defines(extra),
@@ -1670,7 +2546,7 @@ void main() {
   // shared texture array with its two tables. blend = the page has a feathered edge or holes.
   function terrain(page, shared, blend) {
     const T = N.THREE, extra = { DF_TERRAIN: 1 }; if (blend) extra.DF_TERRAIN_BLEND = 1;
-    const u = Object.assign({}, uniforms(), { map: { value: null }, dfCut: { value: 0 }, dfKind: { value: new T.Vector4(0, 0, 0, 0) },
+    const u = Object.assign({}, uniforms(), { map: shared.detail, dfCut: { value: 0 }, dfKind: { value: new T.Vector4(0, 0, 0, 0) },
       dfLayers: shared.layers, dfLayerA: shared.layerA, dfLayerB: shared.layerB, dfTerrain: shared.blend,
       dfPageA: { value: page.texA }, dfPageB: { value: page.texB }, dfPageT: { value: page.texT },
       dfPage: { value: new T.Vector4(page.mapX, page.mapZ, 1 / page.mapSize, 0) } });
@@ -1706,7 +2582,7 @@ void main() {
   }
   const depth = () => depthOpaque || (depthOpaque = depthMaterial({}, { map: { value: null }, dfCut: { value: 0 } }));
   // Leaves cast through the holes of their texture; a higher threshold than the view keeps soft fringes from casting.
-  const depthCutout = m => depthMaterial({ DF_CUTOUT: 1 }, { map: { value: worldTex(m.name) }, dfCut: { value: 0.33 } });
+  const depthCutout = m => depthMaterial({ DF_CUTOUT: 1 }, { map: { value: worldTex(m.name) }, dfCut: { value: duskwood(m.name) ? 0.72 : 0.33 } });
   // M033: `crown` = the part of a posed tree (see POSE): its shadow takes the copy's own shape, and leaves out the bosses the copy leaves out.
   const depthCutoutFor = (texture, sprite, crown) => depthMaterial(Object.assign(sprite ? { DF_CUTOUT: 1, DF_SPRITE: 1 } : { DF_CUTOUT: 1 }, crown ? { DF_CROWN: 1 } : null),
     Object.assign({ map: { value: texture }, dfCut: { value: 0.5 } }, crown ? { dfCrownA: { value: crownA(crown) }, dfWindA: uniforms().dfWindA } : null));
@@ -1740,6 +2616,40 @@ void main() {
   const st = { target: null, size: 0, camera: null, key: '', on: false, renders: 0, calls: 0, vertices: 0, chunks: 0, texel: 0, extent: [0, 0], ms: 0, matrix: null };
   const HEIGHT_BELOW = 5, HEIGHT_ABOVE = 26, MARGIN = 2.6, DEPTH = 150;
   const SHADOW_FAR = 52;                            // M038: perspective camera: sun shadows reach this far beyond the centre (m at zoom 13.4)
+
+  // C03: reserve the orbit margin just once, never resize a live map on touch.
+  // Keep the original viewport when there is no useful extra coverage.
+  function shadowCapacity() {
+    const base = N.quality.shadowSize, padded = base + (base >= 2048 ? base / 8 : base / 4);
+    return padded <= (N.renderer.capabilities?.maxTextureSize ?? 4096) ? padded : base;
+  }
+  const offsets = new Float64Array(8 * 3);
+  function fitHalf(span) { return Math.ceil((span * .5 + MARGIN) / 4) * 4; }
+  function guard(half, pixels) { return half / 24 + 4 * half / pixels + .5; }
+  // Rotate only the eight offsets, never the live camera. Project a short arc
+  // into sun space and stop before its union would cost any texel density.
+  function orbitFit(C, r, u, dir, x0, x1, y0, y1, ex, ey, base, size) {
+    const originX = dot(C, r), originY = dot(C, u), scale = size / base;
+    let steps = 0;
+    for (let i = 1; i <= 36; i++) {
+      const a = dir * i * Math.PI / 90, c = Math.cos(a), s = Math.sin(a);
+      let l = Infinity, b = Infinity, h = -Infinity, t = -Infinity;
+      for (let j = 0; j < offsets.length; j += 3) {
+        const x = offsets[j] * c + offsets[j+2] * s, z = offsets[j+2] * c - offsets[j] * s;
+        const X = originX + x * r[0] + z * r[2], Y = originY + x * u[0] + offsets[j+1] * u[1] + z * u[2];
+        l = Math.min(l, X); h = Math.max(h, X); b = Math.min(b, Y); t = Math.max(t, Y);
+      }
+      const nx = Math.min(ex, fitHalf(h-l)), ny = Math.min(ey, fitHalf(t-b));
+      l = Math.min(l, x0); h = Math.max(h, x1); b = Math.min(b, y0); t = Math.max(t, y1);
+      // Include PCF, the edge fade, a rounding allowance and the half-texel snap.
+      if ((h-l)*.5 + guard(nx*scale, size) + nx/base > nx*scale ||
+          (t-b)*.5 + guard(ny*scale, size) + ny/base > ny*scale) break;
+      x0 = l; x1 = h; y0 = b; y1 = t; ex = nx; ey = ny; steps++;
+    }
+    if (!steps) return null;
+    const tx = 2*ex/base, ty = 2*ey/base;
+    return { ex: ex*scale, ey: ey*scale, cx: Math.round((x0+x1)*.5/tx)*tx, cy: Math.round((y0+y1)*.5/ty)*ty };
+  }
 
   function ensureTarget(size) {
     const T = N.THREE;
@@ -1783,11 +2693,15 @@ void main() {
       // M039: a game that STARTS in the keep or the crypt (a loaded save) never drew the sun shadow map, so the world's
       // shadow sampler had no depth texture at all and every world draw failed in WebGL ("mismatch between texture format
       // and sampler type"): the keep came up without its walls and floors. Bind a cleared map once; it is not read (info = 0).
-      if (!U.dfShadowMap.value) { ensureTarget(N.quality.shadowSize); const R = N.renderer; R.setRenderTarget(st.target); R.clear(true, true, false); R.setRenderTarget(null); U.dfShadowMap.value = st.target.depthTexture; }
+      if (!U.dfShadowMap.value) { ensureTarget(shadowCapacity()); const R = N.renderer; R.setRenderTarget(st.target); R.clear(true, true, false); R.setRenderTarget(null); U.dfShadowMap.value = st.target.depthTexture; }
       return;
     }
-    const size = N.quality.shadowSize;
+    const base = N.quality.shadowSize, size = shadowCapacity();
     ensureTarget(size);
+    const delta = Math.sin(camera.yaw - (st.prevYaw ?? camera.yaw));
+    st.prevYaw = camera.yaw;
+    const rotating = Math.abs(delta) > 1e-6;
+    let corner = 0;
     if (!st.camera) { st.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.5, DEPTH * 2); st.camera.matrixAutoUpdate = false; st.matrix = new T.Matrix4(); }
 
     // Light basis: L toward the sun, r and u span the map.
@@ -1801,6 +2715,7 @@ void main() {
       const zs = Math.max(1, camera.zoom / 13.4), far = -SHADOW_FAR * zs;
       for (const a of [-1, 1]) for (const b of [-1, 1]) for (const h of [camera.y - HEIGHT_BELOW, camera.y + HEIGHT_ABOVE]) {
         const p = viewRayAt(a, b, h, far), lx = p[0] * r[0] + p[1] * r[1] + p[2] * r[2], ly = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
+        offsets[corner++] = p[0]-C[0]; offsets[corner++] = p[1]-C[1]; offsets[corner++] = p[2]-C[2];
         x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly);
       }
       const E = DF_VIEW.eye, reach = (DF_VIEW.dist + SHADOW_FAR * zs) * Math.cos(camera.pitch);
@@ -1811,19 +2726,36 @@ void main() {
       const t = (h - C[1] - b * Up[1]) / Math.max(0.2, B[1]);
       const p = [C[0] + a * R[0] + b * Up[0] + t * B[0], h, C[2] + a * R[2] + b * Up[2] + t * B[2]];
       const lx = dot(p, r), ly = dot(p, u);
+      offsets[corner++] = p[0]-C[0]; offsets[corner++] = p[1]-C[1]; offsets[corner++] = p[2]-C[2];
       x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly);
     }
     }
-    // Box size in 4 m steps (so small zoom changes keep the texel size), centre in ~3 m whole-texel steps.
-    const ex = Math.ceil(((x1 - x0) / 2 + MARGIN) / 4) * 4, ey = Math.ceil(((y1 - y0) / 2 + MARGIN) / 4) * 4;
-    const tx = 2 * ex / size, ty = 2 * ey / size;
+    const fitX = fitHalf(x1-x0), fitY = fitHalf(y1-y0);
+    const cz = Math.round(dot(C, L) / 8) * 8;
+    const lightKey = [world.scene, size, cz, L.map(v => v.toFixed(4)).join(','), hiddenKey].join('|');
+    const box = st.footprint;
+    // Validate every frame, including reversals, moving players and changes of
+    // pitch or zoom. A prediction can only save a draw, never defer a needed one.
+    const covered = st.key && box && box.lightKey === lightKey &&
+      (rotating || DF_TOUCH.turning || box.pixels > base) &&
+      box.tx <= 2*fitX/base && box.ty <= 2*fitY/base &&
+      x0 >= box.left && x1 <= box.right && y0 >= box.bottom && y1 <= box.top;
+    // During changing light or cutaways the map is unlikely to be reusable.
+    const arc = !covered && rotating && size > base && st.key && box?.lightKey === lightKey &&
+      orbitFit(C, r, u, Math.sign(delta), x0, x1, y0, y1, fitX, fitY, base, size);
+    const pixels = arc ? size : base, ex = arc ? arc.ex : fitX, ey = arc ? arc.ey : fitY;
+    const tx = 2 * ex / pixels, ty = 2 * ey / pixels;
     const sx = tx * Math.max(1, Math.round(3 / tx)), sy = ty * Math.max(1, Math.round(3 / ty));
-    const cx = Math.round((x0 + x1) / 2 / sx) * sx, cy = Math.round((y0 + y1) / 2 / sy) * sy, cz = Math.round(dot(C, L) / 8) * 8;
-    const key = [world.scene, size, ex, ey, Math.round(cx / sx), Math.round(cy / sy), cz, L.map(v => v.toFixed(4)).join(','), hiddenKey].join('|');
-
-    if (key !== st.key) {
+    const cx = arc ? arc.cx : Math.round((x0 + x1) / 2 / sx) * sx;
+    const cy = arc ? arc.cy : Math.round((y0 + y1) / 2 / sy) * sy;
+    const key = [lightKey, pixels, ex, ey, cx, cy].join('|');
+    if (!covered && key !== st.key) {
       const t0 = performance.now();
       st.key = key;
+      const gx = guard(ex,pixels), gy = guard(ey,pixels);
+      st.footprint = { lightKey, ex, ey, tx, ty, pixels, left: cx - ex + gx, right: cx + ex - gx,
+        bottom: cy - ey + gy, top: cy + ey - gy };
+      st.target.viewport.set(0, 0, pixels, pixels);
       const cam = st.camera, px = r[0] * cx + u[0] * cy + L[0] * (cz + DEPTH), py = r[1] * cx + u[1] * cy + L[1] * (cz + DEPTH), pz = r[2] * cx + u[2] * cy + L[2] * (cz + DEPTH);
       cam.left = -ex; cam.right = ex; cam.top = ey; cam.bottom = -ey; cam.near = 0.5; cam.far = DEPTH * 2; cam.updateProjectionMatrix();
       cam.matrix.set(r[0], u[0], L[0], px, r[1], u[1], L[1], py, r[2], u[2], L[2], pz, 0, 0, 0, 1);
@@ -1836,6 +2768,10 @@ void main() {
       renderer.setRenderTarget(st.target);
       renderer.clear(true, true, false);
       renderer.render(N.casterScene, cam);
+      // C04: the shadow pass keeps the depth texture, never the colour attachment.
+      const context = renderer.getContext?.();
+      if (context?.invalidateFramebuffer && renderer.getRenderTarget?.() === st.target)
+        context.invalidateFramebuffer(context.DRAW_FRAMEBUFFER, [context.COLOR_ATTACHMENT0]);
       st.calls = renderer.info.render.calls; st.vertices = sel.vertices; st.chunks = chunks.length;
       renderer.setRenderTarget(null);
       st.renders++; st.texel = Math.max(tx, ty); st.extent = [ex, ey]; st.ms = performance.now() - t0;
@@ -1845,7 +2781,7 @@ void main() {
     // Keep the depth bias and snapped grid fixed. Broaden only the existing PCF taps in diffuse light.
     const diffuse = Math.max(0, Math.min(1, (SKY_PRESETS.highland.diffuse - SKY.visual.diffuse) / 0.26));
     const step = (1.04 + 0.18 * diffuse) / size;
-    U.dfShadowInfo.value.set(step, step, Math.min(1, look.shadow), 1);
+    U.dfShadowInfo.value.set(step, step, Math.min(1, look.shadow), st.footprint.pixels / size);
     U.dfShadowBias.value.set(st.texel * 1.9 + 0.012, st.texel * 0.35, 0);
   }
 
@@ -1864,11 +2800,960 @@ void main() {
     if (mesh.isInstancedMesh) twin.instanceMatrix = mesh.instanceMatrix;
     twin.matrixAutoUpdate = false; twin.matrix = mesh.matrixWorld; twin.matrixWorld = mesh.matrixWorld; twin.matrixWorldAutoUpdate = false;
     twin.frustumCulled = false;
-    N.casterScene.add(twin); st.key = '';
+    (opts?.parent || N.casterScene).add(twin); st.key = '';
     return twin;
   };
 })();
 // Dark Fall 3D — next renderer, local warm light (N100, M017).
+// F07 | Environmental fire. The original meshes remain available to the fallback renderers
+// and to the world's light discovery. Only the painted renderer replaces their visible faces.
+(() => {
+  'use strict';
+  const N=DF_NEXT, enabled=N.flag('fire')!=='0';
+  const sites=[[],[]], visible=[], CAP=128, STRIDE=16, MAX=CAP*14;
+  let mesh,buffer,uniforms;
+  const stats={active:0,sparks:0,draws:0,registered:0};
+  function mark(start,p,w,h,kind=0,bed=0){
+    if(!enabled || start>=geometry.length)return;
+    const ref=geometry[start].v[0];
+    const data={dx:p[0]-ref[0],dy:p[1]-ref[1],dz:p[2]-ref[2],ref,w,h,kind,bed};
+    for(let j=start;j<geometry.length;j++) geometry[j].dfBurn=data;
+  }
+  function add(scene,p,w,h,kind,bed,roofId){
+    const [x,y,z]=p;
+    const seed=(Math.sin(x*3.313+y*7.487+z*19.619)*12954.31%1+1)%1;
+    const q={x,y,z,w,h,kind,bed,roofId,seed,phase:seed*6.2831853,
+      crypt:!!(roofId&&roofId.startsWith('crypt-')),center:[x,y+.61*h,z],extent:[w+h*.36,h*1.4,w+h*.36],
+      depth:0,px:0,weight:1,rate:Math.min(1.48,1.03/Math.sqrt(h))*(.91+seed*.19)};
+    q.pyre=bed===1.35&&w===2.55;
+    sites[scene].push(q);stats.registered++;return q;
+  }
+  function take(scene,t){
+    const d=t.dfBurn;
+    if(!d.site){
+      const room=t.archInterior&&t.archOwner&&BUILDINGS.find(b=>b.id===t.archOwner&&b.architecture?.rhInside);
+      const cover=room?room.architecture.rhInside:t.roofId;
+      const site=d.site=add(scene,[d.ref[0]+d.dx,d.ref[1]+d.dy,d.ref[2]+d.dz],d.w,d.h,d.kind,d.bed,cover);
+      if(room){
+        site.haven=room.id;
+        // Shorter, slower than the fires exposed to the weather.
+        site.rate*=.832+.093*site.seed;
+      }
+    }
+  }
+  function torch(q){
+    if(!q.dfFire){
+      q.dfFire=add(N.assets.sceneOf(q.x),N.assets.toWorld(q,[.504,.495,0]),.202*q.sx,.53*q.sy,1,0,q.follow);
+      fitTorch(q.dfFire,q);
+    }
+    return q.dfFire;
+  }
+  // One combustion cycle follows a patch of fuel from its glow through release.
+  // Units are local burner widths. All views and lights use the same absolute clock.
+  function fuel(q,t){
+    if(q.cycleT===t)return q.cycle;
+    const b=q.cycle||(q.cycle={});q.cycleT=t;
+    const f=t*q.rate,epoch=f*(.719+.173*q.seed)+q.seed*15.71+.052*Math.sin(1.87*f+q.phase);
+    const i=Math.floor(epoch),age=epoch-i;
+    if(i!==b.i){
+      b.i=i;
+      const angle=q.phase+i*2.39996323+.54*Math.sin(3.386*i+q.phase);
+      const r=Math.min(.31, .61*q.bed/q.w)*(.77+.22*Math.sin(4.91*i+q.phase));
+      b.x=r*Math.cos(angle);b.z=r*Math.sin(angle);
+      b.strength=.85+.15*Math.sin(5.81*i+q.phase*2.14);
+    }
+    b.age=age;
+    const a=Math.max(0,1-Math.abs((age-.385)/.31));
+    b.lift=b.strength*a*a*(3-2*a);
+    return b;
+  }
+  function intensity(q,t){
+    const f=t*q.rate,a=q.phase;
+    const gust=Math.max(0,Math.cos(f*2.48+a)+.44*Math.cos(f*4.15-a*1.4)-.58);
+    const flutter=q.kind===1?.047*Math.sin(f*9.87+2*a+.91*Math.sin(f*4.13+a))+.034*Math.cos(f*5.41-.73*a):0;
+    return .979+flutter+(q.kind===0&&q.bed?.143*(fuel(q,t).lift-.26):0)+.068*Math.sin(f*6.71+a)+.045*Math.sin(f*12.64+a*2.73)+.032*Math.sin(f*18.6+a*4.2)+.049*Math.sin(f*3.04+a)+.172*gust*gust;
+  }
+  function drift(q,t){
+    const a=q.phase,f=t*q.rate,amount=q.kind===1?.342:.137;
+    const b=q.bed&&q.kind===0?fuel(q,t):null;
+    return [(b?b.x*b.lift*.89:0)+amount*(.68*Math.sin(f*2.76+a)+.35*Math.cos(f*6.36+a*2.14)),
+      (b?b.z*b.lift*.89:0)+amount*(.64*Math.cos(f*3.31-a)+.27*Math.sin(f*5.4+a*3.46))];
+  }
+  // Shared with the gallery. Only lamp uniforms move, the actual fire stays in its cradle.
+  function illuminate(s,site,t,k,P,C){
+    const f=intensity(site,t),[dx,dz]=drift(site,t),w=site.w;
+    const bowl=site.kind===0&&site.bed>0;
+    // Keep the existing lamp budget. Transfer more of the same pulse to the
+    // near floor and masonry. Retain the cooler penumbra beyond the vessel.
+    const r=s.r*(1+(site.kind===1?.324:.25)*(f-1.))*(bowl?1.045:1);
+    const level=site.y+site.h*((site.kind===1?.535:.457)+.32*(f-1.));
+    const slide=site.kind===1?.887:bowl?.695:.6;
+    P.set(s.x+dx*w*slide,level,s.z+dz*w*slide,1/(r*r));
+    const g=k*(1+(f-1)*.36)*(bowl?1.095+.272*(f-1):1);
+    C.set(s.color[0]*g,s.color[1]*g*(1+.41*(f-1)),s.color[2]*g*(1+.59*(f-1)));
+  }
+  // Seamless 3D turbulence. Four independent channels, one small texture, built only once.
+  function makeNoise(T) {
+    const n=64,len=n*n*n*4,data=new Uint8Array(len),grid=new Uint8Array(len);
+    let r=0x2cf5ec81;
+    for(let i=0;i<len;i++) {r^=r<<13;r^=r>>>17;r^=r<<5;grid[i]=r>>>24;}
+    for(let k=0;k<4;k++){
+      const m=8<<k,mask=m-1,amp=[.55,.267,.127,.056][k],stride=m*4,plane=stride*m;
+      const f=new Float32Array(n),lo=new Int32Array(n),hi=new Int32Array(n);
+      for(let i=0;i<n;i++){let v=i*m/n;lo[i]=v|0;hi[i]=(lo[i]+1)&mask;v-=lo[i];f[i]=v*v*(3-2*v)}
+      let out=0;
+      for(let z=0;z<n;z++)for(let y=0;y<n;y++){
+        const a=lo[z]*plane+lo[y]*stride,b=lo[z]*plane+hi[y]*stride,c=hi[z]*plane+lo[y]*stride,d=hi[z]*plane+hi[y]*stride;
+        const A=amp*(1-f[z])*(1-f[y]),B=amp*(1-f[z])*f[y],C=amp*f[z]*(1-f[y]),D=amp*f[z]*f[y];
+        for(let x=0;x<n;x++){
+          let u=lo[x]*4,v=hi[x]*4;
+          for(let j=0;j<4;j++,u++,v++,out++){
+            const l=grid[a+u]*A+grid[b+u]*B+grid[c+u]*C+grid[d+u]*D;
+            const h=grid[a+v]*A+grid[b+v]*B+grid[c+v]*C+grid[d+v]*D;
+            data[out]+=l+(h-l)*f[x]+.5;
+          }
+        }
+      }
+    }
+    const tex=new T.Data3DTexture(data,n,n,n);
+    tex.wrapS=tex.wrapT=tex.wrapR=T.RepeatWrapping;
+    tex.format=T.RGBAFormat;tex.generateMipmaps=true;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;return tex;
+  }
+  const VERT=`
+    attribute vec4 originW,shape,flow,source;
+    varying vec4 hearth;
+    uniform vec3 back;
+    uniform float lens;
+    varying vec3 pt,ray;
+    varying vec4 info,anim,sway;
+    void main(){
+      vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+      vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+      float w=originW.w,h=shape.x,kind=shape.z;
+      info=shape;anim=flow;hearth=source;
+      float a=shape.y*6.2831853,f=flow.x;
+      float amount=(kind>.5&&kind<1.5)?.342:.137;
+      sway=vec4(amount*(.68*sin(f*2.76+a)+.35*cos(f*6.36+a*2.14)),
+                amount*(.64*cos(f*3.31-a)+.27*sin(f*5.4+a*3.46)),
+                .23*cos(f*4.17+a*3.)+.093*sin(f*7.38+a),
+                .185*sin(f*4.41+a)+.112*cos(f*5.67-a));
+      if(kind>.5&&kind<1.5){
+        // Irregular cross-drafts. A sharp movement low in the plume
+        // arrives at the tip with a delay. The wick stays fixed.
+        float wind=clamp(flow.z*3.1,0.,1.);
+        float gust=smoothstep(-.27,1.2,sin(3.74*f+a)+.54*cos(6.07*f+2.1*a));
+        vec2 crosswind=vec2(cos(a+.76*f),sin(a+.76*f));
+        sway.xy+=crosswind*(.112+.126*wind)*gust;
+        hearth.z=sin(4.15*f+a+.74*sin(2.54*f+2.2*a));
+        sway.xy+=vec2(.128,-.083)*hearth.z;
+        sway.zw+=crosswind*(.31+.23*wind)*sin(9.7*f+sin(4.5*f+a)+a);
+        hearth.w=gust;
+      }
+      vec3 o;
+      if(kind>4.5){
+        o=right*position.x*w+up*position.y*h;pt=vec3(position.xy,0.);ray=back;
+      }else if(kind>3.5){
+        o=vec3(position.x*w,0.,position.y*w);
+        pt=vec3(position.xy,0.);ray=back;
+      }else if(kind>2.5){
+        o=right*position.x*w+up*position.y*h;pt=vec3(position.xy,0.);ray=back;
+      }else{
+        o=right*position.x*(.89*w+.135*h)+up*position.y*(.91*h+.73*w*abs(back.y))+vec3(0.,.585*h,0.);
+        // Test depth at the near face of the plume so the hot bed never slices it in half.
+        o+=normalize(cross(right,up))*w*(kind<.5?.434:.19);
+        vec3 sc=vec3(1./w,1./h,1./w);
+        pt=o*sc;ray=(back-lens*(originW.xyz-cameraPosition+o))*sc;
+      }
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(originW.xyz+o,1.);
+    }`;
+  const FRAG=`
+    varying vec4 hearth;
+    uniform highp sampler3D field;
+    uniform float quality;
+    uniform vec2 breeze;
+    varying vec3 pt,ray;
+    varying vec4 info,anim,sway;
+    // Limit the spatial frequency of the three noise bands to the footprint
+    // of a screen pixel. No time-varying dithering or previous-frame buffer.
+    float lod;
+    vec4 eddy(vec3 p){return (textureLod(field,p,lod)-.5)*3.65;}
+    vec4 finer(vec3 p,float band){return (textureLod(field,p,max(0.,lod+band))-.5)*3.65;}
+    float spot(vec2 point,vec2 center,float falloff){
+      vec2 u=point-center;return max(0.,1.-dot(u,u)*falloff);
+    }
+    float sq(float v){return v*v;}
+    void main(){
+      float seed=info.y, kind=info.z, pix=info.w;
+      float t=anim.x,pulse=anim.y;
+      float clarity=smoothstep(38.,208.,pix);
+      lod=clamp(log2(140./max(3.,pix)),0.,2.25);
+      if(kind>4.5){
+        // Low-opacity curls lifted out of the cooler part of the fire.
+        vec2 u=pt.xy;
+        float rise=anim.y;
+        float life=smoothstep(.0,.22,rise)*(1.-smoothstep(.42,1.,rise));
+        vec3 a=vec3(u*vec2(.21,.166)+vec2(seed*4.2,-t*.144),seed*9.91+t*.073);
+        vec4 n=eddy(a);
+        vec4 m=eddy(a*2.37+.116*n.zxy);
+        float x=u.x+.149*n.x+.19*sin(u.y*2.19+seed*32.+t*1.6);
+        float width=.25+.15*rise+.093*u.y;
+        float body=exp(-sq(x/width));
+        float curl=1.-smoothstep(.018,.4,abs(.93*n.y+.46*m.z+u.x*.41));
+        float rho=clamp(.41+.35*n.w+.24*m.y+.92*curl,.04,1.49);
+        float fall=1.-smoothstep(.075,.983,dot(u,u));
+        float opacity=life*(.32+.68*body)*fall*rho*anim.w;
+        vec3 tint=mix(vec3(.49,.37,.283),vec3(.339,.362,.386),smoothstep(.0,.52,rise));
+        gl_FragColor=vec4(tint*opacity,opacity);return;
+      }
+      if(kind>3.5){
+        float rr=dot(pt.xy,pt.xy);
+        if(rr>1.)discard;
+        vec3 c=vec3(pt.xy*.65,seed);
+        vec4 n=finer(c,(1.-clarity)*.6),m=finer(3.95*c+.043*n.xyz,(1.-clarity)*1.4);
+        float glow=spot(pt.xy+.063*n.xz,hearth.xy,5.7)*hearth.w;
+        glow*=smoothstep(.0,.135,hearth.z)*(1.-smoothstep(.225,.68,hearth.z));
+        float edge=1.-smoothstep(.68,1.,rr);
+        // Expose red-hot gaps between dark, uneven embers. Individual coals heat
+        // and cool slowly while the reflected light from the flame changes quickly.
+        vec2 v=pt.xy*6.15+(.46*n.xz+(.079+.163*clarity)*m.xy)+seed;
+        vec2 tile=floor(v);vec2 f=fract(v);float d1=9.,d2=9.;vec2 id=vec2(0.);
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+          vec2 u=vec2(float(i),float(j));
+          vec2 key=tile+u+seed;
+          vec3 r=fract(key.xyx*vec3(.1031,.1030,.0973));
+          r+=dot(r,r.yzx+33.33);
+          vec2 at=.12+.76*fract((r.xx+r.yz)*r.zy);
+          vec2 dd=u+at-f;
+          float a=dot(dd,dd);
+          if(a<d1){d2=d1;d1=a;id=key;}else d2=min(d2,a);
+        }
+        float phase=dot(id,vec2(2.581,9.314));
+        float pulse1=sin(t*(1.45+.59*cos(phase))+phase);
+        float pool=.5+.28*pulse1+.27*sin(phase*4.27)+.19*n.w+.20*m.y;
+        float heat=clamp(pool+.119-.33*rr+.84*glow,.0,1.);
+        float aa=1.-clarity;
+        float seam=1.-smoothstep(-.15*aa,.243+.152*aa,sqrt(d2)-sqrt(d1));
+        float ash=smoothstep(.0,1.07,.57*n.z+.57*m.z+.13*sin(phase))*(1.-seam)*.22;
+        float fissure=1.-smoothstep(.006-.16*aa,.107+.16*aa,abs(n.x+.32*m.z+.22*m.x));
+        float core=clamp(.105+.26*n.y+.49*heat+(.112+.208*clarity)*m.w,.0,1.);
+        float fire=(.459*seam+.294*fissure+.58*core*core+.58*glow)*(.33+.752*heat);
+        vec3 col=vec3(.077,.035,.023)+ash*vec3(1.4,1.16,.89);
+        float dust=smoothstep(.55,.982,rr+.235*n.w+.20*m.y)*smoothstep(-.19,.47,m.z+n.x);
+        col+=vec3(1.-exp2(-3.*fire),.42*fire*fire,.107*fire*fire*fire)*(.63+.37*pulse);
+        col=mix(col,vec3(.256,.221,.186)*(.87+.296*m.x+.225*n.w),dust*.914);
+        col=mix(col,vec3(.31+heat*.24+glow*.44,.057+heat*.044+glow*.27,.023+.05*glow),.72*(1.-smoothstep(18.,104.,pix)));
+        gl_FragColor=vec4(col*edge*anim.w,.987*edge*anim.w);return;
+      }
+      if(kind>2.5){
+        float r=dot(pt.xy,pt.xy);
+        float light=(exp(-9.*r)+.114*exp(-2.6*r))*anim.w;
+        gl_FragColor=vec4(vec3(1.28,.26+anim.y*.5,.062+.21*anim.y)*light,0.);return;
+      }
+      // Follow a view ray through moving sheets of fuel, in units of burner width and height.
+      vec3 d=normalize(ray);
+      vec3 inv=sign(d)/max(abs(d),vec3(.00001));
+      inv+=vec3(equal(d,vec3(0.)))*1e6;
+      vec3 a=(vec3(-.83,-.036,-.83)-pt)*inv,b=(vec3(.83,1.465,.83)-pt)*inv;
+      vec3 lo=min(a,b),hi=max(a,b);
+      float start=max(max(lo.x,lo.y),lo.z),end=min(min(hi.x,hi.y),hi.z);
+      if(end<=start)discard;
+      bool torch=kind>.5&&kind<1.5;
+      float detail=smoothstep(8.,75.,pix);
+      float ds=1.5/floor(mix(6.,17.+quality*15.,detail)+.5);
+      // Centre the samples on the volume. Moving the near plane would cause a ripple at the grate.
+      float low=dot(vec3(0.,.47,0.)-pt,d)-.75;
+      start=low+floor((start-low)/ds)*ds;
+      vec3 p=pt+d*(start+.5*ds),stepP=d*ds;
+      float energy=0.,veil=0.,mist=0.,soft=0.;
+      vec3 off=vec3(seed*7.21+t*.038,seed*3.33-t*.415,seed*4.5-t*.017);
+      float grain=mix(.108,.027,detail)+.049*(1.-clarity);
+      float octave=(1.-smoothstep(43.,162.,pix))*1.19;
+      float lace=clarity*clarity*(.28+.72*quality);
+      vec2 pit=hearth.xy;
+      float age=hearth.z;
+      float phase=seed*6.2831853;
+      vec2 shoulder=anim.z*breeze+vec2(sway.x,sway.y);
+      vec2 flick=vec2(sway.z,sway.w);
+      for(int j=0;j<38;j++,p+=stepP){
+        if(start+float(j)*ds>end)break;
+        if(p.y<-.034)continue;
+        float y=max(0.,p.y);
+        vec2 xz=p.xz-shoulder*y*y-flick*(y*(1.07-y));
+        float rad=length(xz);
+        if(rad>.69)continue;
+        float root=smoothstep(-.034,torch?.038:.072,p.y)*(1.-smoothstep(.385+.13*y,.508+.155*y,rad));
+        vec3 q=vec3(xz.x,y,xz.y);
+        vec4 n=eddy(q*vec3(.452,.283,.452)+off);
+        vec3 fine=q*vec3(1.02,.51,1.02)+off*1.94+vec3(.051*n.y,.022*n.w,.051*n.x);
+        vec4 m=finer(fine,octave);
+        vec2 warp=(n.xz*.184+m.xy*.069)*(.35+y*1.12);
+        vec2 centre=xz+warp;
+        float r=length(centre);
+        float fuel;
+        float flow=.111*n.w+.086*m.z+.18*(pulse-1.)*y;
+        float taper=1.-1.03*y;
+        if(torch){
+          // A wide, steady root feeds two narrow ribbons. A travelling notch
+          // tears at alternate edges. Fewer high-frequency terms at distance.
+          float band=smoothstep(.058,.55,y),top=smoothstep(.29,.872,y);
+          vec2 twist=normalize(vec2(.94+.42*sway.z,.37+seed+.67*sway.w));
+          vec2 perp=vec2(-twist.y,twist.x);
+          float pull=dot(centre,twist)+(.038+.042*band)*n.x+.045*m.y;
+          float across=dot(centre,perp)+.044*n.z;
+          float lift=hearth.w;
+          float roll=.093*n.x+.072*m.z;
+          float pinch=band*(.047+.077*lift+.073*n.w);
+          float u=pull+band*roll;
+          float spine=.257+.112*smoothstep(.012,.261,y)-.373*y;
+          float lip=spine-length(vec2(u*.916,across*1.04));
+          float hollow=1.-smoothstep(.022,.123+.041*lift,abs(u+.048*m.w+.039*n.y));
+          float tongue=max(.0,.177-.221*y+.055*m.y);
+          float shoulder=tongue-length(vec2(u-(.189+.051*n.x)*hearth.z,across+.086*n.w));
+          float braid=max(lip-pinch*hollow,min(shoulder,.71-y+n.z*.094));
+          float fray=(.22*n.w-.173*m.x+.114*m.z+.071*n.y);
+          float breakUp=smoothstep(-.14,.71,m.y+.42*n.x-.32*n.w);
+          fuel=braid+flow*(.46+.31*y)+fray*(.113+(.49+.21*detail)*top);
+          fuel-=(.037+.067*detail)*breakUp*band;
+          fuel+=.033*(1.-top)+.039*band*(1.-top)*n.z;
+          fuel-=.072*smoothstep(.83,1.21,y);
+        }else{
+          // Long-lived pockets above the coals feed faster sheets. Advection bends these
+          // strands inwards as they rise, opening dark gaps all the way down to the fuel.
+          vec2 lift=(xz+.54*warp)*(.907+.51*y);
+          vec4 flamelet=eddy(vec3(lift+seed,seed+.10*t-.143*y));
+          float strength=clamp(flamelet.x*.345+flamelet.y*.061,-.30,.159);
+          float cut=smoothstep(.155,.665,abs(flamelet.z+.30*n.y+.24*m.x));
+          float thin=smoothstep(.0,.17,y)*(1.-smoothstep(.48,.99,y));
+          // A delayed, inward-curled tongue above an ember. Its tip continues
+          // to climb even as the patch beneath it starts cooling.
+          float rise=age-y*.255;
+          float life=smoothstep(.10,.268,rise)*(1.-smoothstep(.33,.662,rise));
+          float flareSpot=spot(lift,pit,21.)*hearth.w*life;
+          float hollow=spot(lift,pit,12.)*hearth.w*smoothstep(.55,.78,rise)*(1.-smoothstep(.80,.995,rise));
+          fuel=.384*taper-r+flow+strength*(1.-.45*y)-.018;
+          fuel-=(.086+.181*thin)*cut;
+          fuel+=.231*flareSpot-.116*hollow;
+          fuel+=.115*max(0.,n.y+.34*m.w)*smoothstep(.14,.78,y);
+          fuel+=.055*max(0.,flamelet.y+.42*m.x)*thin;
+        }
+        float base=exp2(-10.*dot(xz,xz)-4.6*sq(y-.22)-2.*y)*ds*root;
+        veil+=base;
+        if(y>.50&&detail>.01){
+          float curl=smoothstep(.08,.79,n.w+.35*m.y+.14*m.z);
+          mist+=curl*max(0.,1.-r*2.06)*smoothstep(.5,.98,y)*(1.-smoothstep(1.05,1.44,y))*ds;
+        }
+        if(fuel<-.135)continue;
+        if(lace>.018)fuel+=.054*lace*finer(fine*2.14+.047*m.xyz,octave*1.93).r;
+        // Thin reaction edges are hottest. Low-density gaps transmit the fixture behind.
+        float burn=smoothstep(-grain,.024+grain,fuel);
+        float rim=1.-smoothstep(.006,.117,abs(fuel));
+        float react=burn*(.43+rim*1.25+clamp(.235*m.w+.33*n.y,-.37,.51));
+        react*=1.-smoothstep(.49,.985,y)*.12;
+        float heat=react*root*(1.-smoothstep(.775,1.245,y))*ds;
+        energy+=heat*(1.26-.54*y);
+        soft+=heat*y;
+      }
+      float g=energy*(torch?2.823:2.91)*(.49+.51*pulse);
+      float fineEdge=smoothstep(.016,.268,g);
+      g*=mix(1.,.51+.49*fineEdge,detail);
+      float h=soft/max(.0003,energy);
+      // A pale honey core, gold midtones and deep copper in the thinner, cooler folds.
+      float temp=g*(1.085-.41*min(h,1.))*(torch?1.-.119*smoothstep(.33,.88,h):1.);
+      float red=1.-exp2(-6.9*g);
+      float green=1.-exp2(-1.46*temp*temp-.87*temp);
+      float blue=1.-exp2(-.235*temp*temp*temp-.101*temp);
+      vec3 flame=vec3(red,green,blue);
+      float alpha=(1.-exp2(-2.31*g))*(.757+.196*smoothstep(.15,1.14,g));
+      float smoke=clamp(mist*.76,0.,.21)*detail*(1.-alpha);
+      float haze=veil*(torch?.307:.216)*pulse;
+      vec3 col=flame+vec3(1.,.237,.034)*haze+smoke*vec3(.385,.335,.285);
+      float baseLift=kind<.5&&pix>10.?(.66+.34*smoothstep(.018,.142,h)):1.;
+      gl_FragColor=vec4(col*anim.w*baseLift,(alpha+smoke)*anim.w*baseLift);
+    }`;
+  // Close-up detail over the stock iron bracket. Local +Z is out from the wall.
+  let ironBatch;
+  function fitTorch(site,q){
+    const angle=q?q.rot+Math.PI/2:0;
+    site.mount={x:q?q.x:0,y:q?q.y:0,z:q?q.z:0,sx:q?q.sx:1,sy:q?q.sy:1,sz:q?q.sz:1,c:Math.cos(angle),s:Math.sin(angle)};
+  }
+  function hideTorches(){
+    if(ironBatch)ironBatch.visible=false;
+    stats.fixtureDraws=0;
+  }
+  function buildIron(){
+    const T=N.THREE,g=new T.InstancedBufferGeometry(),pos=[],tags=[];
+    function quad(a,b,c,d,m){
+      for(const v of [a,b,c,a,c,d]){pos.push(...v);tags.push(m)}
+    }
+    // A hand-forged splayed cup with a rolled lip, darker binding bands and a twisted wick.
+    function turn(path,segments,cx,cy,cz,axis=0,rough=.016){
+      const pt=(h,r,i,j)=>{
+        const a=6.28318530718*(i+.5)/segments;
+        r*=1.+rough*(Math.sin(3*a+.3*j)+.47*Math.cos(a*7.));
+        const u=r*Math.cos(a),v=r*Math.sin(a);
+        return axis===1?[cx+u,cy+v,cz+h]:axis===2?[cx+h,cy+u,cz+v]:[cx+u,cy+h,cz+v];
+      };
+      for(let j=1;j<path.length;j++){
+        const [y,r]=path[j-1],[h,q,m]=path[j];
+        for(let i=0;i<segments;i++)quad(pt(y,r,i,j-1),pt(h,q,i,j),pt(h,q,i+1,j),pt(y,r,i+1,j-1),m);
+      }
+    }
+    turn([[.348,.033],[.361,.057,0],[.369,.082,1],[.383,.099,0],[.391,.102,1],[.410,.102,0],[.414,.099,1],
+          [.462,.109,0],[.466,.114,1],[.489,.115,0],[.494,.111,1],[.494,.098,1],[.487,.090,0]],14,0,0,.505);
+    turn([[.482,.090],[.508,.096,3],[.521,.087,3],[.537,.068,3],[.545,.035,3],[.548,0,3]],13,0,0,.505,0,.049);
+    for(let i=0;i<8;i++){
+      const th=6.28318530718*i/8, a=Math.cos(th),b=Math.sin(th);
+      quad([.106*a,.40,.505+.106*b],[.113*a,.48,.505+.113*b],[.113*a-.013*b,.48,.505+.113*b+.013*a],[.106*a-.012*b,.40,.505+.106*b+.012*a],2);
+    }
+    // Forged bands and pins over the socket, the shank, and wall plate.
+    const pin=[[0,.015],[.007,.016,0],[.013,.010,1],[.014,0,2]];
+    for(let side of [-1,1]){
+      for(const yy of [-.17,.18])turn(pin,7,.057*side,yy,.063,1);
+      turn(pin,7,side*.094,.223,.44,2);
+    }
+    turn([[.178,.044],[.18,.092,0],[.186,.103,1],[.198,.103,0],[.206,.101,1],[.245,.103,0],[.249,.105,1],[.257,.104,0],[.262,.095,1],[.263,.033,0]],10,0,0,.442);
+    turn([[.317,.032],[.321,.046,1],[.356,.047,0],[.365,.041,1]],10,0,0,.473);
+    turn([[-.044,.027],[-.036,.039,1],[-.022,.039,0],[-.017,.032,1]],10,0,0,.382);
+    const plate=[[-.096,-.211],[-.051,-.24],[.051,-.24],[.096,-.211],[.096,.211],[.051,.24],[-.051,.24],[-.096,.211]];
+    for(let i=0;i<8;i++){
+      const v=(j,s,z)=>[plate[j%8][0]*s,plate[j%8][1]*s,z];
+      quad(v(i,1,.048),v(i+1,1,.048),v(i+1,.96,.064),v(i,.96,.064),1);
+      quad(v(i,.96,.064),v(i+1,.96,.064),v(i+1,.89,.065),v(i,.89,.065),2);
+      quad(v(i,.89,.065),v(i+1,.89,.065),v(i+1,0,.060),v(i,0,.060),0);
+    }
+    // Irregular carbon on masonry behind the flame.
+    quad([-.5,.386,.032],[.5,.386,.032],[.5,2.011,.032],[-.5,2.011,.032],4);
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('role',new T.Float32BufferAttribute(tags,1));
+    const data=new T.InstancedInterleavedBuffer(new Float32Array(12*CAP),12).setUsage(T.DynamicDrawUsage);
+    for(const [i,key] of ['base','size','cycle'].entries())g.setAttribute(key,new T.InterleavedBufferAttribute(data,4,i*4));
+    const material=new T.ShaderMaterial({
+      uniforms:{field:uniforms.field,back:uniforms.back,lens:uniforms.lens},side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:true,depthTest:true,toneMapped:false,
+      vertexShader:`
+      uniform vec3 back;
+      uniform float lens;
+      attribute vec4 base,size,cycle;
+      attribute float role;
+      varying vec3 p,eye;
+      varying vec4 prop;
+      varying float part;
+      void main(){
+        vec3 s=position*size.xyz;
+        vec3 point=base.xyz+vec3(base.w*s.x+size.w*s.z,s.y,base.w*s.z-size.w*s.x);
+        vec3 e=back+lens*(cameraPosition-point);
+        eye=vec3(base.w*e.x-size.w*e.z,e.y,base.w*e.z+size.w*e.x);
+        p=position;part=role;prop=cycle;
+        gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+      }`,
+      fragmentShader:`
+      uniform highp sampler3D field;
+      varying vec3 p,eye;
+      varying vec4 prop;
+      varying float part;
+      vec4 grit(vec3 q){return (textureLod(field,q,0.)-.5)*3.8;}
+      void main(){
+        float fl=prop.x,seed=prop.y,fade=prop.z;
+        vec3 incident=normalize(eye);
+        if(part>3.5){
+          vec4 cloud=grit(p*vec3(1.,.36,1.)+seed);
+          // Fixed mineral stain with an open centre and dry, feathered streaks.
+          vec4 dust=grit(p*vec3(4.4,1.54,.8)+seed+.047*cloud.xyz);
+          float y=(p.y-.386)/1.625;
+          float x=p.x-.035*cloud.y-.012*dust.w-.049*y*sin(seed*6.28+4.*y);
+          float spread=.083+.205*y;
+          float u=x/spread;
+          float stain=exp(-u*u)*smoothstep(.018,.30,y)*(1.-smoothstep(.36,1.,y+.044*cloud.z));
+          float streak=exp(-2.68*abs(u+.61-.22*cloud.x))*smoothstep(.083,.53,y)*(1.-smoothstep(.61,.971,y));
+          stain=(stain+.36*streak)*smoothstep(.16,.56,incident.z)*(1.-smoothstep(.31,.485,abs(p.x)));
+          float a=stain*clamp(.456+.105*cloud.x+.108*dust.y+.063*dust.z,.073,.69)*fade;
+          if(a<.006) discard;
+          gl_FragColor=vec4(.036,.03,.026,a);return;
+        }
+        vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
+        vec4 mottled=grit(p*4.55+seed);
+        vec4 pits=grit(p*15.31+.14*mottled.xyz+seed);
+        if(part>2.5){
+          float strand=abs(sin(113.*p.y+15.*(p.x+p.z)+.83*mottled.x));
+          float heat=smoothstep(.484,.547,p.y+.024*mottled.y+.012*pits.z);
+          float seam=1.-smoothstep(.05,.36,abs(mottled.z+.26*pits.y+.43*strand));
+          float ember=clamp((.30+.97*seam+.22*pits.x+.19*strand)*heat*fl,0.,1.3);
+          vec3 ash=vec3(.125,.075,.054)*(.56+.48*strand+.18*pits.w);
+          gl_FragColor=vec4(ash+vec3(1.23*ember,.34*ember*ember,.05*ember*ember*ember),fade);return;
+        }
+        vec3 n=normalize(nor+.10*mottled.xyw+.046*pits.xzy);
+        vec3 toFire=vec3(.054*prop.w,.666+.094*(fl-1.),.518)-p;
+        float proximity=1./(1.+12.*dot(toFire,toFire));
+        vec3 l=normalize(toFire);
+        float lambert=max(0.,dot(l,n));
+        float edge=part<.5?.06:(part<1.5?.66:.29);
+        float rust=smoothstep(.20,.98,mottled.g+.33*pits.y-.17*edge);
+        float steel=clamp(.88+.20*mottled.z+.14*pits.x+.62*edge,.39,1.66);
+        vec3 surface=mix(vec3(.152,.156,.167),vec3(.246,.128,.067),rust)*steel;
+        surface*=.68+.42*max(dot(n,vec3(-.6,.75,.23)),0.);
+        vec3 light=vec3(1.,.432,.147)*fl*proximity;
+        float highlight=pow(max(0.,dot(n,normalize(l+incident))),13.+12.*edge);
+        surface+=light*(.113+(.28+.34*edge)*lambert+.78*highlight)*steel;
+        surface+=vec3(.19,.17,.15)*pow(1.-abs(dot(nor,incident)),3.);
+        gl_FragColor=vec4(surface,fade);
+      }`
+    });
+    const obj=new T.Mesh(g,material);
+    obj.name='DF | Forged wall sconces';obj.renderOrder=5650;obj.matrixAutoUpdate=false;obj.frustumCulled=false;
+    N.scene.add(obj);
+    return obj;
+  }
+  function dressTorches(list,t,quality){
+    let k=0,buffer;
+    for(const q of list){
+      const b=q.mount,limit=quality>0?10:17;
+      if(!b||q.px<=limit||k>=CAP)continue;
+      if(!ironBatch)ironBatch=buildIron();
+      if(!buffer)buffer=ironBatch.geometry.attributes.base.data;
+      const r=buffer.array,i=12*k++;
+      r[i]=b.x;r[i+1]=b.y;r[i+2]=b.z;r[i+3]=b.c;
+      r[i+4]=b.sz;r[i+5]=b.sy;r[i+6]=b.sx;r[i+7]=b.s;
+      r[i+8]=intensity(q,t);r[i+9]=q.seed;r[i+10]=Math.min(1,(q.px-limit)/7)*q.weight;r[i+11]=.61*Math.sin(t*q.rate*3.1+q.phase)+.39*Math.sin(t*q.rate*8.13+q.phase*1.37);
+    }
+    if(!k)return;
+    buffer.clearUpdateRanges();buffer.addUpdateRange(0,k*12);buffer.needsUpdate=true;
+    ironBatch.geometry.instanceCount=k;ironBatch.visible=true;stats.fixtureDraws=1;
+  }
+
+  let sharedField;
+  function field(){return sharedField||(sharedField=makeNoise(N.THREE))}
+  function init(){
+    const T=N.THREE,g=new T.InstancedBufferGeometry();
+    g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));
+    g.setIndex([0,1,2,0,2,3]);
+    buffer=new T.InstancedInterleavedBuffer(new Float32Array(MAX*STRIDE),STRIDE).setUsage(T.DynamicDrawUsage);
+    for(const [j,k] of ['originW','shape','flow','source'].entries())g.setAttribute(k,new T.InterleavedBufferAttribute(buffer,4,j*4));
+    uniforms={back:{value:new T.Vector3()},lens:{value:0},quality:{value:1},breeze:{value:new T.Vector2(1,0)},field:{value:field()}};
+    const m=new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,
+      side:T.DoubleSide,forceSinglePass:true,depthWrite:false,depthTest:true,toneMapped:false,
+      blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor});
+    mesh=new T.Mesh(g,m);mesh.name='DF | Open fire';mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;
+    mesh.renderOrder=5900;mesh.visible=false;N.scene.add(mesh);
+  }
+  let n=0,patch=null;
+  function put(x,y,z,w,h,seed,mode,pix,t,k,wind,weight,localX=0,localZ=0){
+    const f=buffer.array;let i=(n++)*STRIDE;
+    f[i++]=x;f[i++]=y;f[i++]=z;f[i++]=w;f[i++]=h;f[i++]=seed;f[i++]=mode;f[i++]=pix;
+    f[i++]=t;f[i++]=k;f[i++]=wind;f[i++]=weight;
+    if(patch){
+      f[i++]=localX;f[i++]=localZ;f[i++]=patch.age;f[i]=patch.strength;
+    }else f[i]=f[i+1]=f[i+2]=f[i+3]=0;
+  }
+  function hide(){hideTorches();hideBowls();if(woodBatch)woodBatch.visible=false;stats.logs=stats.woodDraws=0;if(mesh)mesh.visible=false;stats.active=stats.sparks=stats.draws=stats.flakes=0}
+  // Individually split billets over the ember bed. The end hoops have different
+  // profiles from the bark and are bitten away where the coals have broken in.
+  let woodBatch;
+  function buildTimbers(){
+    const T=N.THREE,g=new T.InstancedBufferGeometry(),pos=[],bark=[];
+    const logs=[
+     // center x,z, axial half-span, radius, yaw, mid-height, slope
+     [-.128, .702,.876,.172, .173,.133,-.039],
+     [ .162,-.676,.919,.166,-.257,.121, .055],
+     [-.742,-.086,.744,.144,1.893,.218, .091],
+     [ .714,-.085,.744,.135,1.382,.194,-.024],
+     [-.043, .121,1.112,.156, .686,.295, .126],
+     [ .056,-.081,1.119,.142,2.438,.393, .143]
+    ];
+    function face(a,b,c){for(const v of [a,b,c]){pos.push(...v[0]);bark.push(...v[1])}}
+    // Ridges extend into individual chips at each end.
+    for(const [id,L] of logs.entries()){
+      const [x,z,w,r,a,y,slope]=L,cs=Math.cos(a),sn=Math.sin(a);
+      const hash=(i,k)=>Math.sin(25.633*i+id*11.15+k*2.76)*Math.cos(k*3.61+2.8*i);
+      function point(u,j,k,scale=1,cap=0){
+        const idx=j%11,d=idx*6.283185/11,edge=Math.pow(Math.abs(u),4);
+        const angle=d+.105*hash(idx,3)+.051*u+.08*Math.sin(id+1.2*u);
+        const radius=r*scale*(.99+.14*hash(idx,1)+.063*hash(idx,k)+.042*u-.16*edge);
+        const b=radius*Math.sin(angle),h=radius*Math.cos(angle);
+        const end=scale*(.087*hash(idx,2)+.045*hash(idx,k))*edge;
+        const v=u*w+end+cap*.032*(1.-scale);
+        let H=y+slope*u+h+.023*Math.sin(4.*u+id);
+        const coord=[x+cs*v-sn*b,H,z+sn*v+cs*b];
+        return [coord,cap?[b/r,h/r,id+.23,cap]:[u,j/11,id+.23,0]];
+      }
+      const axial=[-1,-.91,-.72,-.46,-.11,.23,.56,.79,.935,1];
+      for(let j=0;j<11;j++){
+        for(let k=1;k<axial.length;k++){
+          let l=axial[k-1],h=axial[k];
+          let A=point(l,j,k-1),B=point(l,j+1,k-1),C=point(h,j+1,k),D=point(h,j,k);
+          face(A,B,C);face(A,C,D);
+        }
+        for(let dir of [-1,1]){
+          const k=dir<0?0:axial.length-1,p=(i,s)=>point(dir,i,k,s,dir);
+          const A=p(j,1),B=p(j+1,1),C=p(j+1,.62),D=p(j,.62);
+          face(A,B,C);face(A,C,D);face(D,C,p(0,0));
+        }
+      }
+    }
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('bark',new T.Float32BufferAttribute(bark,4));
+    const data=new T.InstancedInterleavedBuffer(new Float32Array(CAP*12),12).setUsage(T.DynamicDrawUsage);
+    for(const [k,name] of ['bed','hot','burn'].entries())g.setAttribute(name,new T.InterleavedBufferAttribute(data,4,4*k));
+    const mat=new T.ShaderMaterial({uniforms:{field:uniforms.field},side:T.DoubleSide,transparent:true,forceSinglePass:true,depthTest:true,depthWrite:true,toneMapped:false,
+      vertexShader:`
+        attribute vec4 bed,hot,burn,bark;
+        varying vec3 p;varying vec4 v,h,t;
+        void main(){
+          v=bark; h=hot; t=burn;
+          p=position;
+          vec3 world=bed.xyz+position*bed.w;
+          gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+        }`,
+      fragmentShader:`
+        uniform highp sampler3D field;
+        varying vec3 p;varying vec4 v,h,t;
+        float sq(float x){return x*x;}
+        vec4 tex(vec3 uv){return (texture(field,uv)-.5)*3.96;}
+        void main(){
+          vec3 N=normalize(cross(dFdx(p),dFdy(p)));
+          float grain=h.w+v.z*.87;
+          vec2 u=v.xy;
+          bool end=abs(v.w)>.5;
+          vec2 uv=end?u*.26:u*vec2(.312,.84);
+          vec4 soot=tex(vec3(uv+grain,grain)),small=tex(p*2.68+grain);
+          vec4 splinter=tex(vec3(uv*vec2(2.6,3.135)+.036*soot.xz,grain));
+          vec4 dust=tex(p*8.25+.05*small.xyz+grain);
+          float crack,ash,groove;
+          if(end){
+            float r=length(u);
+            float a=atan(u.y+.0001,u.x);
+            float rays=abs(sin(a*4.+.46*soot.z+.177*small.w+.46*grain))*(.08+r);
+            groove=.5+.5*sin(58.*r+1.76*soot.x+1.4*splinter.y);
+            crack=(1.-smoothstep(.016,.094,rays))*(.8+.2*groove);
+            crack+=.53*(1.-smoothstep(.028,.22,abs(soot.y+.33*small.x)));
+            ash=.043*groove+.06;
+          }else{
+            float b=abs(soot.y+.24*splinter.x+.078*dust.y);
+            float across=abs(sin(17.*u.x+.88*soot.x+.34*splinter.z+.105*small.y+grain));
+            float split=min(b,across*.72);
+            crack=1.-smoothstep(.005,.08,split);
+            groove=1.-smoothstep(.044,.28,split);
+            ash=.134*smoothstep(-.03,1.23,soot.w+.48*small.y+.27*dust.x+.26*N.y);
+          }
+          vec2 delta=p.xz-h.xy;
+          float fuel=h.z*exp(-dot(delta,delta)*3.24);
+          float fire=1.-smoothstep(.40,1.43,length(p.xz));
+          float heat=clamp(.29+.45*fire+.56*fuel+.17*sin(t.x*1.53+grain*7.+p.x*3.7)+.26*soot.z+.116*small.y-.2*N.y,0.,1.);
+          float cr=clamp(.952*crack+.087*small.w+.086*dust.x+.029,0.,1.15);
+          float ember=cr*(.094+1.23*heat)+(end?.174*heat:.036)+.232*heat*heat;
+          vec3 torch=normalize(vec3(h.x*.41,.83,h.y*.41)-p);
+          float light=.21+.79*max(.0,dot(N,torch));
+          float charred=clamp(.075+.032*splinter.y+.024*small.z+.027*dust.w+.016*soot.x+ash,.025,.36);
+          vec3 c=charred*vec3(1.09,1.,.95)*(1.-.51*groove)*(.53+.52*light);
+          c+=vec3(.318,.089,.024)*light*t.y*(.23+.77*fire)*(.76+.29*splinter.y);
+          c+=vec3(1.-exp2(-1.93*ember),.237*sq(ember),.023*sq(ember)*ember)*(.68+.32*heat);
+          gl_FragColor=vec4(c,t.z);
+        }`});
+    let o=new T.Mesh(g,mat);o.name='DF | Split billets';o.matrixAutoUpdate=false;o.frustumCulled=false;o.renderOrder=5680;o.visible=false;N.scene.add(o);return o;
+  }
+  function dressWood(list,t,quality){
+    if(woodBatch)woodBatch.visible=false;
+    stats.woodDraws=stats.logs=0;
+    let n=0,buf;
+    for(const q of list){
+      if(q.kind!==0||n===CAP||!q.bed)continue;
+      const big=q.pyre;
+      if(!big&&!((q.w===.834&&q.h===.95)||(q.w===.728&&q.h===1.01)))continue;
+      const limit=big?(quality?9:19):(quality?38:65);
+      if(q.px<=limit)continue;
+      if(!woodBatch)woodBatch=buildTimbers();
+      if(!buf)buf=woodBatch.geometry.attributes.bed.data;
+      let a=buf.array,i=12*n++,cy=fuel(q,t),k=big?1:q.bed/1.38;
+      a[i]=q.x;a[i+1]=q.y;a[i+2]=q.z;a[i+3]=k;
+      a[i+4]=cy.x*q.w/k;a[i+5]=cy.z*q.w/k;a[i+6]=cy.lift;a[i+7]=q.seed;
+      a[i+8]=t*q.rate;a[i+9]=intensity(q,t);a[i+10]=q.weight*Math.min(1,(q.px-limit)/10);a[i+11]=q.px;
+    }
+    if(!n)return;
+    buf.clearUpdateRanges();buf.addUpdateRange(0,n*12);buf.needsUpdate=true;
+    woodBatch.geometry.instanceCount=n;woodBatch.visible=true;stats.woodDraws=1;stats.logs=n*6;
+  }
+  // F04. One shared, fire-lit shell. The existing bowls remain the distant models.
+  let bowlBatch;
+  function hideBowls(){
+    if(bowlBatch)bowlBatch.visible=false;
+    stats.bowlDraws=stats.bowls=0;
+  }
+  function castIron(){
+    const T=N.THREE,g=new T.InstancedBufferGeometry(),verts=[],trim=[],tau=2*Math.PI;
+    let foot=0;
+    function strip(a,b,c,d,m){
+      for(const v of [a,b,c,a,c,d]){verts.push(...v);trim.push(m,foot)}
+    }
+    // The rolled rim and belly retain nine broad hammered facets. Higher
+    // frequency dents ride over the same low-frequency distortion at each join.
+    function point(a,r,y){
+      const wave=Math.cos(7*a+.4)*.005+Math.sin(13*a-.57)*.004+.0027*Math.cos(23*a+1.9);
+      const face=Math.cos(9*a)*.010-.007;
+      const radius=r*(1+face+wave+.004*Math.cos(4*a+2.1*y));
+      const h=y+.007*Math.sin(5*a+2*y)+.011*Math.sin(2*a)+.004*Math.sin(16*a)+.003*Math.cos(22*a+4*y);
+      return [Math.cos(a)*radius,h,Math.sin(a)*radius]
+    }
+    function spin(profile,n){
+      for(let k=1;k<profile.length;k++){
+        const [r,h]=profile[k-1],[s,t,m]=profile[k];
+        for(let j=0;j<n;j++){
+          const a=tau*j/n,b=tau*(j+1)/n;
+          strip(point(a,r,h),point(b,r,h),point(b,s,t),point(a,s,t),m);
+        }
+      }
+    }
+    // Oxidised plate, black rebates, bright rolled edges, and an ash shelf.
+    spin([[.766,-.786],[.91,-.713,0],[1.033,-.652,2],[1.074,-.612,1],[1.073,-.582,2],
+          [1.308,-.406,0],[1.541,-.201,0],[1.604,-.145,0],[1.668,-.115,2],
+          [1.677,-.086,1],[1.676,-.069,2],[1.654,-.047,3],[1.688,-.039,3],
+          [1.724,-.019,2],[1.743,.071,1],[1.753,.108,3],[1.746,.146,2],
+          [1.713,.168,2],[1.633,.17,1],[1.572,.141,4],[1.421,.065,4],
+          [1.324,.032,5],[1.221,-.013,5],[1.18,-.052,5]],36);
+    // Iron ribs descend from the rim to a collar at the foot.
+    for(let i=0;i<9;i++){
+      const theta=tau*i/9,rows=[[1.04,-.629],[1.117,-.565],[1.348,-.406],[1.577,-.201],[1.648,-.129],[1.637,-.088]];
+      const pt=(j,v)=>{
+        const [r,h]=rows[j],f=j/5;
+        return point(theta+v*(.053+.006*Math.cos(i+f))*(1-.22*f),r+(Math.abs(v)<.9?.019:-.048),h)
+      };
+      for(let j=1;j<rows.length;j++)for(const [a,b,m] of [[-1,-.63,2],[-.63,.63,1],[.63,1,2]])
+        strip(pt(j-1,a),pt(j-1,b),pt(j,b),pt(j,a),m);
+    }
+    // Domed, slightly off-centre rivets on the band.
+    for(let i=0;i<18;i++){
+      const angle=tau*(i+.006*Math.cos(i))/18;
+      const bolt=(k,r,s)=>point(angle+r*Math.cos(tau*k/7)/1.73,1.734+s,.031+.006*Math.sin(i*8.4)+r*Math.sin(tau*k/7));
+      for(let k=0;k<7;k++)for(const [r,s,t,u,m] of [[.049,-.015,.043,.009,3],[.043,.009,.03,.031,2],[.03,.031,0,.036,1]])
+        strip(bolt(k,r,s),bolt(k+1,r,s),bolt(k+1,t,u),bolt(k,t,u),m)
+    }
+    // Only the great pyres have the broad, stone-backed foot.
+    foot=1;
+    spin([[1.05,-1.27],[1.142,-1.242,0],[1.132,-1.18,1],[1.105,-1.158,2],[1.069,-1.145,3],
+      [.905,-.836,0],[.90,-.801,3],[.958,-.786,2],[.961,-.735,1],[.965,-.718,2],[.835,-.684,0]],27);
+    g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    g.setAttribute('trim',new T.Float32BufferAttribute(trim,2));
+    const buf=new T.InstancedInterleavedBuffer(new Float32Array(12*CAP),12).setUsage(T.DynamicDrawUsage);
+    for(const [n,key] of ['site','heat','scaleV'].entries())g.setAttribute(key,new T.InterleavedBufferAttribute(buf,4,n*4));
+    const mat=new T.ShaderMaterial({
+      uniforms:{field:uniforms.field,back:uniforms.back,lens:uniforms.lens},
+      side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:true,depthTest:true,toneMapped:false,
+      vertexShader:`
+      uniform vec3 back;
+      uniform float lens;
+      attribute vec2 trim;
+      attribute vec4 site,heat,scaleV;
+      varying vec3 p,eye;
+      varying vec4 fire;
+      varying vec3 mask;
+      void main(){
+        p=position;
+        if(trim.y>.5&&scaleV.y<.5)p=vec3(.0,-.7,.0);
+        // Narrow bowls sit on legs. Keep the original support arrangement.
+        if(scaleV.y<.5){
+          p.xz*=1.+scaleV.z*(1.-smoothstep(-.73,-.06,p.y));
+        }
+        vec3 point=site.xyz+p*vec3(site.w,scaleV.x,site.w);
+        eye=back+lens*(cameraPosition-point);
+        fire=heat;
+        mask=vec3(trim.x,scaleV.w,trim.y);
+        gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+      }`,
+      fragmentShader:`
+      uniform highp sampler3D field;
+      varying vec3 p,eye;
+      varying vec4 fire;
+      varying vec3 mask;
+      vec4 grain(vec3 x){return (texture(field,x)-.5)*3.84;}
+      void main(){
+        float part=floor(mask.x+.5),fade=mask.y,seed=fire.y;
+        vec3 v=normalize(eye), nor=normalize(cross(dFdx(p),dFdy(p)));
+        // Hammer scale and streaks of oxide run down the side. Sample in
+        // vessel space, keeping the blemishes fixed as the flame moves.
+        vec4 n=grain(p*vec3(.56,.34,.56)+seed);
+        vec4 grit=grain(p*2.22+.068*n.yzx+seed);
+        vec4 pits=grain(p*8.73+.027*grit.yzx+seed);
+        vec3 normal=normalize(nor+.055*n.xzy+.085*grit.xyz+.083*pits.zyx);
+        float rust=smoothstep(.37,1.02,n.g+.39*grit.r+.35*pits.y+.11*grit.w);
+        float edge=part==2.?1.:0.;
+        float oxide=smoothstep(.44,1.,n.b+.23*grit.w+.54*pits.z);
+        float scale=clamp(.88+.155*n.x+.224*grit.z+.281*pits.w,.39,1.37);
+        float hammered=(part==3.?.36:part==1.?1.10:1.)*scale;
+        vec3 alloy=mix(vec3(.104,.118,.143),vec3(.193,.121,.084),rust);
+        alloy=mix(alloy,vec3(.201,.156,.119),part==1.?.32:.0);
+        alloy*=1.-.57*oxide;
+        alloy+=edge*vec3(.092,.086,.076)*(1.-.62*rust);
+        float key=max(0.,dot(normal,normalize(vec3(-.51,.69,.38))));
+        float sky=max(0.,reflect(-v,normal).y);
+        float ao=1.-.49*exp(-28.*abs(p.y+.134))-.33*exp(-18.*abs(p.y+.754));
+        vec3 color=alloy*(.79+.55*key+.64*sky)*ao;
+        float fres=1.-abs(dot(nor,v));
+        color+=vec3(.137,.158,.185)*fres*fres*fres;
+        float pulse=fire.x;
+        vec3 l=normalize(vec3(fire.z,.92+.19*(pulse-1.),fire.w)-p);
+        float ndl=max(0.,dot(l,normal));
+        float spec=pow(max(0.,dot(normal,normalize(l+v))),18.);
+        float h=smoothstep(-.59,.13,p.y);
+        vec3 ember=vec3(1.,.397,.131)*pulse;
+        float glimmer=(.84+.30*pulse+.42*(pulse-1.));
+        // Light wraps below the rolled lip, interrupted by hammer marks.
+        float lip=exp(-21.*abs(p.y+.081));
+        float face=.63+.64*dot(normal.xz,fire.zw);
+        float skew=dot(normal.xz,fire.zw)+.22*(pulse-1.);
+        float groove=max(.0,dot(normal.xz,normalize(vec2(.36,.47)+fire.zw)));
+        float reflected=pow(groove,5.)*(.5+.5*ndl)*(.63+.37*grit.y);
+        color+=ember*(.056+lip*.128)*reflected*glimmer;
+        color*=1.-.079*clamp(-4.*skew,.0,1.)*ao;
+        color+=ember*(lip*.065+h*h*.027)*glimmer*face*(.81+.24*grit.w);
+        color+=ember*(.004+.032*h+.062*h*h+(.167+.26*edge)*ndl+(.68+.14*edge)*glimmer*spec);
+        // A cold reflection along the outside balances the glints on the hot edge.
+        vec3 re=reflect(-v,normal);
+        float streak=max(0.,dot(re.xz,vec2(-.701,.713)));
+        color+=vec3(.145,.184,.247)*pow(streak,5.)*(.37+.91*edge);
+        color*=hammered;
+        color=mix(color,color*vec3(.653,.674,.733),mask.z);
+        color+=vec3(.143,.076,.037)*edge*pulse*(.54+.46*grit.x)*h;
+        if(part>3.5){
+          float loose=smoothstep(-.28,.72,n.w+.59*grit.y+.39*pits.w-.71+float(part>4.5)*.61);
+          float ash=clamp(.29+.109*n.z+.11*grit.x+.15*pits.w,.08,.59);
+          color=mix(color*.31,ash*vec3(1.02,.985,.88),loose);
+          color+=ember*(.103+.116*loose+.053*grit.z);
+        }
+        gl_FragColor=vec4(color,fade);
+      }`
+    });
+    const obj=new T.Mesh(g,mat);
+    obj.name='DF | Hammered braziers';
+    obj.renderOrder=5660;obj.matrixAutoUpdate=false;obj.frustumCulled=false;
+    N.scene.add(obj);
+    return obj;
+  }
+  function dressBowls(list,t,quality){
+    let count=0,buf;
+    for(const q of list){
+      if(!q.bed||q.kind!==0||count>=CAP)continue;
+      const limit=q.pyre?(quality?12:23):(quality?21:38);
+      if(q.px<=limit)continue;
+      // Select by the generator's complete dimensions to leave campfires,
+      // anvils and fireplaces alone. Heights are relative to the fire plane.
+      let r=1,h=1,dy=0,taper=0;
+      if(!q.pyre){
+        if(q.w===.728&&q.h===1.01){ r=.287; h=.327; dy=.016; }
+        else if(q.w===.834&&q.h===.95){ r=.293; h=.487; dy=-.012; taper=.247; }
+        else if(Math.abs(q.w-.71*1.065)<1e-5&&Math.abs(q.h-.61*1.245)<1e-5){r=.304;h=.477;dy=-.057;taper=.1;}
+        else if(Math.abs(q.w-.69*1.135)<1e-5&&Math.abs(q.h-.61*1.27)<1e-5){r=.303;h=.48;dy=-.044;}
+        else if(Math.abs(q.w/q.h-.766/.84)<1e-5&&Math.abs(q.bed/q.h-.41/.84)<1e-5){const s=q.h/.84;r=.281*s;h=.276*s;dy=-.016*s;}
+        else continue;
+      }
+      if(!bowlBatch)bowlBatch=castIron();
+      if(!buf)buf=bowlBatch.geometry.attributes.site.data;
+      const a=buf.array,j=12*count++,d=drift(q,t);
+      a[j]=q.x;a[j+1]=q.y+dy;a[j+2]=q.z;a[j+3]=r;
+      a[j+4]=intensity(q,t);a[j+5]=q.seed;a[j+6]=d[0]*1.68;a[j+7]=d[1]*1.68;
+      a[j+8]=h;a[j+9]=q.pyre?1:0;a[j+10]=taper;a[j+11]=Math.min(1,(q.px-limit)/(limit*.58))*q.weight;
+    }
+    if(!count)return;
+    buf.clearUpdateRanges();buf.addUpdateRange(0,count*12);buf.needsUpdate=true;
+    bowlBatch.geometry.instanceCount=count;bowlBatch.visible=true;
+    stats.bowls=count;stats.bowlDraws=1;
+  }
+
+  function draw(list,t,back,lens,wind,quality){
+    hide();
+    if(!list.length)return;
+    if(!mesh)init();
+    dressTorches(list,t,quality);dressBowls(list,t,quality);dressWood(list,t,quality);
+    uniforms.back.value.fromArray(back);uniforms.lens.value=lens;uniforms.quality.value=quality;
+    const W=N.weather.wind,wl=Math.hypot(W.x,W.z)||1,wx=W.x/wl,wz=W.z/wl;
+    uniforms.breeze.value.set(wx,wz);
+    n=0;
+    for(const q of list){
+      if(stats.active>=CAP)break;
+      const {x,y,z,w,h,kind,seed,phase,bed,weight,px}=q;
+      const pulse=intensity(q,t),time=t*q.rate,wt=(q.roofId?0:wind)*(.74+.22*Math.sin(time*2.61+phase)+.13*Math.sin(time*4.26+phase*.52));
+      patch=kind===0&&bed?fuel(q,t):null;
+      const sx=patch?patch.x:0,sz=patch?patch.z:0;
+      if(bed&&px>4)put(x,y+.004,z,bed,h,seed,4,px,time,pulse,wt,weight,sx*w/bed,sz*w/bed);
+      if(kind<1.5&&px>(quality?22:52)&&(!q.haven||q.seed<.41)){
+        const count=quality&&px>57?3:2;
+        const smokeWeight=(q.haven?.067:kind===1?.093:patch?.313+.091*patch.lift:.151)*weight*Math.min(1,(px-(quality?22:52))/23);
+        for(let j=0;j<count;j++){
+          const v=time*(kind===1?.53:.398)+seed*6.28+j/count;
+          const k=Math.floor(v),r=v-k,sd=seed+.237*j+.728*k;
+          const lean=(patch?wt*2.04:wt*.98+.045)*r*r,span=h*(patch?.134+.351*r:.114+.303*r);
+          const ax=.139*Math.sin(k*1.63+time*1.18+phase+j)+.054*Math.sin(time*3.33+r*7.);
+          const az=.112*Math.cos(2.7*sd+time*1.12+phase);
+          const lift=patch?.57+1.68*r:.65+1.24*r;
+          put(x+(wx*lean+ax*r)*h,y+h*lift,z+(wz*lean+az*r)*h,span*1.24,span*(patch?2.19:1.84),sd,5,px,time,r,wt,smokeWeight);
+        }
+      }
+      const anchor=y+(q.mount?.036*q.mount.sy:0);
+      put(x,anchor,z,w,h*(.73+.27*pulse),seed,kind,px,time,pulse,wt,weight,sx,sz);
+      stats.active++;
+      const count=px<8?0:Math.min(q.haven?2:9,Math.ceil((kind===1?2:8)*Math.min(1,px/40)*(.4+.6*quality)));
+      // Reserve the first spark of an open bed for the active ember.
+      // This replaces one ambient spark, keeping the same instance budget.
+      if(count&&patch&&patch.age>.279&&patch.age<.988){
+        const u=(patch.age-.279)/.709,f=u*(1.42-.42*u),a=phase+patch.i*3.14;
+        const radius=Math.max(.0064*w,.63*h/px);
+        const gain=Math.min(1,u*8)*(1-u*u)*patch.strength;
+        const drift=wt*f*f*1.47;
+        put(x+w*(sx*(1-.32*f)+.095*f*Math.sin(a+9.*u)+wx*drift),y+h*(.087+1.32*f),
+            z+w*(sz*(1-.32*f)+.135*f*Math.cos(a+6.*u)+wz*drift),
+            radius*1.56,radius*(2.7+2.2*u),seed,3,px,time,1-u,0,weight*gain*1.48);stats.sparks++;
+      }
+      // Every few fuel cycles the coals open. Trade ambient spark slots
+      // for a staggered family of flakes from one point on the ember bed.
+      const pop=patch && px>14 && Math.sin(patch.i*2.726+phase+.6)>.172;
+      const jets=pop?Math.min(count-1,quality?4:2):0;
+      for(let j=1;j<=jets;j++){
+        const a=phase+.73*patch.i+2.39996*j;
+        const u=(patch.age-.213-j*.033)/( .467+.064*Math.sin(a*9.) );
+        if(u<=0||u>=1)continue;
+        const flick=.5+.5*Math.sin(9.17*a);
+        const drift=u*(.228+.183*flick);
+        const flight=u*(1.72-.72*u),lift=flight*(.98+.904*flick);
+        const bend=wt*1.7*flight*flight;
+        const dx=sx+Math.cos(a)*drift+.045*Math.sin(a+9.*u)*u+wx*bend;
+        const dz=sz+Math.sin(a)*drift+.054*Math.cos(a-7.*u)*u+wz*bend;
+        const r=Math.max(.0092*w,.994*h/px)*(.8+.38*flick)*(1-.37*u);
+        const gain=Math.min(1,u*9)*(1-u*u)*(.84+.19*Math.sin(17*u+a));
+        put(x+w*dx,y+h*(.096+lift),z+w*dz,r*1.68,r*(5.54-2.8*u),seed,3,px,time,1-u,0,weight*gain*2.065);
+        stats.sparks++;stats.flakes++;
+      }
+      for(let j=patch?1+jets:0;j<count;j++){
+        const burst=j>4,clock=burst?time*.515+seed*31.3+.066*(j-5):time*(.57+.076*j)+seed*23.1+3.97*j;
+        const f=clock-Math.floor(clock);
+        const a=phase+13.71*j+Math.floor(clock)*19.341;
+        if(burst?(Math.sin(Math.floor(clock)*4.14+phase)<-.07):(Math.sin(a*5.11)<(kind===1?.17:-.42)))continue;
+        const e=Math.sin(a*12.3)*.5+.5,amp=Math.sin(f*Math.PI);
+        const size=Math.max(.004*w*(.76+e),.56*h/px);
+        const drift=.237+f*(.162+.093*e),travel=wt*(.54*f+f*f);
+        put(x+w*(Math.cos(a)*drift+Math.sin(8*f+a)*.069+wx*travel),
+            y+h*(.17+f*(1.22-.22*f)*(.82+e*.84)),z+w*(Math.sin(a)*drift+.093*Math.cos(6*f+a)+wz*travel),
+            size*1.59,size*(2.2+e*2.6),seed,3,px,time,1-f,0,weight*amp*(.79+.46*e));stats.sparks++;
+      }
+    }
+    buffer.clearUpdateRanges();buffer.addUpdateRange(0,n*STRIDE);buffer.needsUpdate=true;
+    mesh.geometry.instanceCount=n;mesh.visible=n>0;stats.draws=n?1:0;
+  }
+  function update(scene,hidden,below,debug){
+    if(!enabled||debug||camera.plan){hide();return}
+    visible.length=0;
+    const B=camera.back,L=DF_VIEW.g,wind=N.weather.wind;
+    for(const q of sites[scene]){
+      if((below&&!q.crypt)||(q.roofId&&hidden.has(q.roofId))||!inViewBox(q,.2))continue;
+      const a=q.x-camera.x,b=q.y-camera.y,c=q.z-camera.z;
+      q.depth=a*B[0]+b*B[1]+c*B[2];
+      q.px=q.h*canvas.height/(2*camera.zoom*Math.max(.09,1-L*q.depth));
+      const d=Math.max(0,-q.depth)/Math.max(1,camera.zoom/13.4);
+      q.weight=Math.min(1,Math.max(0,(q.px-1.35)/2.4))*Math.min(1,Math.max(0,(54-d)/27));
+      if(q.weight>.01)visible.push(q);
+    }
+    visible.sort((a,b)=>a.depth-b.depth);
+    if(visible.length>CAP)visible.splice(0,visible.length-CAP);
+    draw(visible,now,B,L,scene||below||!N.options.wind?0:Math.min(.255,wind.strength*.205),N.qualityName==='performance'?0:N.qualityName==='high'?1:.48);
+  }
+  N.fire={field,fitTorch,visible,enabled,mark,take,torch,update,stats,sites,add,draw,intensity,illuminate,drift,hide,get mesh(){return mesh}};
+})();
+
 //
 // "Every light has a reason": lanterns, hearths and braziers light the world around them.
 // Sources are found once, from data the game already has:
@@ -1899,7 +3784,7 @@ void main() {
     // Cluster flame triangles: a flame belongs to the first cluster whose centre is within 1.3 m.
     const cell = 1.3, grid = new Map(), clusters = [];
     for (const t of geometry) {
-      if (t.gpuSkip || !FLAME.test(t.mat) || retired && retired(t)) continue;
+      if (t.gpuSkip || (!t.dfBurn && !FLAME.test(t.mat)) || retired && retired(t)) continue;
       const x = (t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3, y = (t.v[0][1] + t.v[1][1] + t.v[2][1]) / 3, z = (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3;
       const ix = Math.floor(x / cell), iy = Math.floor(y / cell), iz = Math.floor(z / cell);
       let hit = null;
@@ -1912,12 +3797,22 @@ void main() {
         clusters.push(hit);
         const key = ix + ',' + iy + ',' + iz; let list = grid.get(key); if (!list) grid.set(key, list = []); list.push(hit);
       }
+      if (t.dfBurn && !hit.burn) hit.burn=t.dfBurn;
+      if(t.dfBurn&&t.archInterior&&t.archOwner){
+        if(!hit.pockets)hit.pockets=new Set();
+        hit.pockets.add(t.dfBurn);
+      }
       hit.x += x; hit.y += y; hit.z += z; hit.n++; hit.top = Math.max(hit.top, t.v[0][1], t.v[1][1], t.v[2][1]);
     }
     for (const q of clusters) {
-      if (q.n < 4) continue;                                          // a stray painted spark is not a fire
+      if (q.n < 4 && !q.burn) continue;
+      const small=!!q.burn && q.n<4;
       const x = q.x / q.n, z = q.z / q.n, y = q.top + 0.35, big = Math.min(1, q.n / 60);
-      sources[x > keepFrom ? 1 : 0].push({ x, y, z, r: 5.6 + 2.6 * big, k: 0.62 + 0.30 * big, color: FIRE, flicker: 1, phase: x * 1.7 + z * 0.9, roofId: q.roofId });
+      sources[x > keepFrom ? 1 : 0].push({ x, y, z, r: small?2.6+Math.min(1.4,1.4*q.burn.h):5.6 + 2.6 * big, k: small?.24+Math.min(.23,.23*q.burn.h):0.62 + 0.30 * big, color: FIRE, flicker: 1, phase: x * 1.7 + z * 0.9, roofId: q.roofId, burn:q.burn });
+      if(q.pockets){
+        const src=sources[x>keepFrom?1:0].at(-1);
+        src.pockets=[...q.pockets];
+      }
       stats.fires++;
     }
     // M019: lights that a placed asset carries (a lantern post). The sidecar says where on the asset, how far and how warm:
@@ -1925,11 +3820,27 @@ void main() {
     halos.length = 0;
     if (N.assets && N.assets.enabled()) for (const q of N.assets.instances) for (const L of q.def.lights || []) {
       const p = N.assets.toWorld(q, [L.x || 0, L.y || 0, L.z || 0]);
-      sources[N.assets.sceneOf(q.x)].push({ x: p[0], y: p[1], z: p[2], r: L.r ?? 6.4, k: L.k ?? 0.62, color: L.color || LANTERN, flicker: L.flicker ?? 0.25, phase: q.x * 0.8 + q.z, roofId: null });
+      sources[N.assets.sceneOf(q.x)].push({ x: p[0], y: p[1], z: p[2], r: L.r ?? 6.4, k: L.k ?? 0.62, color: L.color || LANTERN, flicker: L.flicker ?? 0.25, phase: q.x * 0.8 + q.z, roofId: null, torch: q.name==='torch_wall_a' ? q : null });
       if (L.halo !== false) halos.push({ x: p[0], y: p[1], z: p[2], wall: false, rad: L.halo || 0.89 });
       stats.assetLights++;
     }
     rhLanternSources(sources[0],halos);
+    // The gate's iron sconce shares a wall with a nearby lantern post.
+    // Their wide radii plus night bloom used to bleach the tower. Tag only actual pairs.
+    if(N.fire.enabled){
+      const lamps=sources[0], torches=lamps.filter(s=>s.torch);
+      function tune(s,k,r,glow){
+        s.fireNight={k,r};
+        const aura=halos.find(a=>a.x===s.x && a.z===s.z && a.y===s.y);
+        if(aura){ aura.rad=glow; if(s.torch)aura.fireTorch=s.torch; }
+      }
+      for(const s of torches){
+        if(s.k>.7)tune(s,0.185,3.0,0.49);
+        else tune(s,0.22,3.21,0.4);
+        for(const l of lamps)if(l!==s && l.flicker===.3 && Math.hypot(l.x-s.x,l.z-s.z)<3.45)
+          tune(l,0.205,3.65,0.65);
+      }
+    }
     stats.total = sources[0].length + sources[1].length;
   }
 
@@ -1943,12 +3854,18 @@ void main() {
       const rhFade=skySmooth(.47,.972,look.glow||0),rhInterior=scene===0&&camera.x> -120&&camera.x<146&&camera.z> -78&&camera.z<91&&skyIndoor();
       for (const s of sources[scene]) {
         if(s.rhRow && (rhInterior || rhFade<.016))continue;
-        if(s.rhHearth && !rhInterior)continue;
+        // The forge sits close to the armorer. Give registered hearths the
+        // same cutaway as the fire before sorting the limited light slots.
+        const hearth13=s.burn?.site;
+        if(hearth13?.haven){
+          if(!rhInterior||hidden.has(hearth13.roofId)||insideBuilding(player().x,player().z)?.id!==hearth13.haven)continue;
+        }else if(s.rhHearth && (!rhInterior || hidden.has('rh-inside-'+s.rhHearth)))continue;
         if (s.roofId && hidden.has(s.roofId)) continue;
         const d = Math.hypot(s.x - camera.x, (s.y - camera.y) * 1.6, s.z - camera.z);
         if (d > reach + s.r) continue;
         s.d = d; s.w = Math.min(1, (reach + s.r - d) / 3);            // fade in at the edge of reach instead of popping
         if(s.rhRow)s.w*=rhFade;
+        if(hearth13?.haven==='copper-stag')s.d*=.32;
         chosen.push(s);
       }
       chosen.sort((a, b) => a.d - b.d);
@@ -1963,12 +3880,36 @@ void main() {
         }
       }
     }
+    const bank=U.dfBank13.value;
+    bank.set(0,0,0,0);
+    U.dfFireMask.value = 0;
     for (let i = 0; i < N.material.MAX_LAMPS; i++) {
       const P = U['dfLampP' + i].value, C = U['dfLampC' + i].value, s = chosen[i];
+      const cradle=U['dfHearth'+i].value; cradle.w=0;
       if (!s) { P.set(0, -9999, 0, 1e9); C.set(0, 0, 0); continue; }
-      const f = 1 + s.flicker * (0.060 * Math.sin(now * 11 + s.phase) + 0.032 * Math.sin(now * 17 + s.phase * 1.7));
-      const k = s.k * strength * s.w * f;
-      P.set(s.x, s.y, s.z, 1 / (s.r * s.r)); C.set(s.color[0] * k, s.color[1] * k, s.color[2] * k);
+      const site = s.burn?.site || s.torch?.dfFire;
+      if(site?.haven && s.pockets){
+        let x=0,y=0,z=0,g=0,n=0;
+        for(const {site:q} of s.pockets)if(q?.haven){
+          const power=N.fire.intensity(q,now),[dx,dz]=N.fire.drift(q,now);
+          x+=(q.x+dx*q.w*.56)*power;y+=(q.y+q.h*.425)*power;z+=(q.z+dz*q.w*.56)*power;
+          g+=power;n++;
+        }
+        const f=Math.max(.73,Math.min(1.29,1+(g/n-1)*1.36)),home=site.haven.startsWith('home-')||site.haven==='town-home';
+        const radius=(home?3.88:site.haven==='tavern'?5.11:4.38)*(.91+.09*f);
+        const flux=strength*s.w*f*(home?.594:.704)*(1.-.255*skySmooth(.29,.96,look.glow||0));
+        P.set(x/g,y/g+.129*(f-1),z/g,1/(radius*radius));
+        C.set(flux,flux*(.465+.17*(f-1)),flux*(.159+.129*(f-1)));
+        if(!bank.w)bank.set(P.x,P.y,P.z,f);
+        U.dfFireMask.value|=1<<i;
+        continue
+      }
+      const f = site ? N.fire.intensity(site,now) : 1 + s.flicker * (0.060 * Math.sin(now * 11 + s.phase) + 0.032 * Math.sin(now * 17 + s.phase * 1.7));
+      const nightMix=s.fireNight?skySmooth(.26,.98,look.glow||0):0;
+      const k=(nightMix?s.k+(s.fireNight.k-s.k)*nightMix:s.k)*strength*s.w*f;
+      if(site){ U.dfFireMask.value |= 1 << i; cradle.set(site.x,site.y,site.z,site.kind===1?-site.h:site.bed||0); N.fire.illuminate(s,site,now,k,P,C); }
+      else { P.set(s.x, s.y, s.z, 1 / (s.r * s.r)); C.set(s.color[0] * k, s.color[1] * k, s.color[2] * k); }
+      if(nightMix){const r=s.r+(s.fireNight.r-s.r)*nightMix; P.w*=(s.r*s.r)/(r*r);}
     }
     stats.used = chosen.length;
   }
@@ -2131,7 +4072,9 @@ void main() {
     // M042: the party outline (see XRAY_FRAG): the same buffer, drawn again after the sprites
     const xmesh = new T.Mesh(sg, []);
     xmesh.frustumCulled = false; xmesh.matrixAutoUpdate = false; xmesh.renderOrder = 6001;
-    sprite.xray = { mesh: xmesh, materials: new Map(), eye: { value: new T.Vector4() }, back: { value: new T.Vector4() },
+    // C04: Three skips invisible group materials. Keep the same group indices,
+    // including the case where only the last actor in a group has an outline.
+    sprite.xray = { mesh: xmesh, materials: new Map(), skip: new T.ShaderMaterial({ visible: false }), eye: { value: new T.Vector4() }, back: { value: new T.Vector4() },
       color: { value: new T.Vector3(1.0, 0.88, 0.62) }, foe: { value: new T.Vector3(0.94, 0.36, 0.25) } };
     N.scene.add(xmesh);
     // contact shade: M015's blob (dark centre, soft edge)
@@ -2164,13 +4107,14 @@ void main() {
     return m;
   }
 
-  // M057: `tex` = the texture to read the sprite's shape from when it is already on the GPU (a lit sprite's albedo)
+  // Share the drawn albedo with the outline for both baked and lit sprites.
+  // Only the source material owns its texture. The outline never disposes it.
   function xrayMaterial(img, tex) {
     let m = sprite.xray.materials.get(img);
     if (!m) {
       const T = N.THREE, X = sprite.xray;
       m = new T.ShaderMaterial({ name: 'DFSpriteOutline', vertexShader: XRAY_VERT, fragmentShader: XRAY_FRAG,
-        uniforms: { map: { value: tex || N.material.plain(img, false) }, dfXray: X.eye, dfXrayBack: X.back, dfXrayColor: X.color, dfXrayFoe: X.foe,
+        uniforms: { map: { value: tex || spriteMaterial(img).uniforms.map.value }, dfXray: X.eye, dfXrayBack: X.back, dfXrayColor: X.color, dfXrayFoe: X.foe,
           dfXrayTexel: { value: new T.Vector2(1 / (img.naturalWidth || 1), 1 / (img.naturalHeight || 1)) } },
         transparent: true, depthWrite: false, depthTest: true, depthFunc: T.GreaterDepth, side: T.DoubleSide });
       sprite.xray.materials.set(img, m);
@@ -2206,15 +4150,16 @@ void main() {
     const lowTilt = Math.sqrt(Math.max(0.28, Math.tan(camera.pitch) / Math.tan(0.76)));
     X.eye.value.set(persp ? DF_VIEW.eye[0] : 0, persp ? DF_VIEW.eye[1] : 0, persp ? DF_VIEW.eye[2] : 0, 1.6 / Math.min(1, lowTilt));
     X.back.value.set(camera.back[0], camera.back[1], camera.back[2], persp ? 1 : 0);
+    const drawOutline = !below && !camera.plan && N.options.outline !== false;
     let n = 0, last = null, groupStart = 0, heroes = 0;
     stats.heroes = stats.rims = stats.foeOutlines = 0;
     const lead = typeof player === 'function' ? player() : null, forestW = forestShare(look);
     // M057 (step 4.1): a hero whose kit has lit sheets is drawn from them (src/next/62-sprites-lit.js): `e` is one lit
     // entry — its albedo atlas, frame rectangle, material, opacity and height — or null for the baked sheet of M017.
     const BD = g.attributes.dfBody.array, LIT = N.heroLit ? N.heroLit.begin(look, below) : null, upright = Math.abs(Up[1]) > 0.02;
-    const add = (s, e) => {
+    const add = (s, e, baked = !e) => {
       const img = e ? e.img : s.img, key = e ? e.mat : img;
-      if (key !== last) { if (last) g.addGroup(groupStart * 6, (n - groupStart) * 6, mats.length - 1); mats.push(e ? e.mat : spriteMaterial(img)); xmats.push(xrayMaterial(img, e ? e.e.tex : null)); last = key; groupStart = n; }
+      if (key !== last) { if (last) g.addGroup(groupStart * 6, (n - groupStart) * 6, mats.length - 1); mats.push(e ? e.mat : spriteMaterial(img)); xmats.push(X.skip); last = key; groupStart = n; }
       const [sx, sy, w, h, ox, oy] = e ? e.rect : s.rect, k = e && e.scale ? e.scale : s.scale, bx = s.x, by = (e ? s.litY : undefined) ?? s.y ?? 0, bz = s.z, iw = img.naturalWidth, ih = img.naturalHeight;
       let u0 = sx / iw, u1 = (sx + w) / iw; const v0 = sy / ih, v1 = (sy + h) / ih;
       if (s.flip && !e) { const t = u0; u0 = u1; u1 = t; }              // M070: a lit enemy has eight directions (only the old two-way art flips)
@@ -2232,17 +4177,23 @@ void main() {
       // toward the camera so that every pixel stays where the card would have shown it (1 / sin^2 of the camera's tilt)
       const hz = Math.hypot(Up[0], Up[2]), lay = (e || s.groundFeet) && s.kind === 'enemy' && upright && hz > 0.05 && oy < 0 && oy + h > 0.5 && n < MAX_SPRITES - 2;
       const vm = lay ? v0 + (-oy / h) * (v1 - v0) : v1;
-      const quads = lay ? [[[ox, oy, u0, v0], [ox + w, oy, u1, v0], [ox + w, 0, u1, vm], [ox, 0, u0, vm]], [[ox, 0, u0, vm], [ox + w, 0, u1, vm], [ox + w, oy + h, u1, v1], [ox, oy + h, u0, v1]]]
+      const quads = s.fbPin && N.fbCells && n+15<MAX_SPRITES ? N.fbCells(s,ox,oy,w,h,u0,v0,u1,v1) : lay ? [[[ox, oy, u0, v0], [ox + w, oy, u1, v0], [ox + w, 0, u1, vm], [ox, 0, u0, vm]], [[ox, 0, u0, vm], [ox + w, 0, u1, vm], [ox + w, oy + h, u1, v1], [ox, oy + h, u0, v1]]]
         : [[[ox, oy, u0, v0], [ox + w, oy, u1, v0], [ox + w, oy + h, u1, v1], [ox, oy + h, u0, v1]]];
       // M079 (WR001 R1): an enemy in the fight (alive, and set on the party or within 18 m of the leader) shows through what
       // hides it, as the heroes do since M042 — Menu → Camera → Enemy outlines
       const foe = !hero && s.kind === 'enemy' && foeOutlineOn() && s.entity && s.entity.hp > 0 && (s.entity.aggro || bossOf(s.entity) || (lead && Math.hypot(s.entity.x - lead.x, s.entity.z - lead.z) < 18));
-      const lamp = (night > 0 && !e ? lampsAt(bx, by + 0.9, bz) : 0) + (counts && N.options.outline !== false ? 2 : 0) + (foe ? 4 : 0);   // M042: + 2 = a hero (its outline shows); M079: + 4 = an enemy in the fight
-      if (counts || foe) { if (counts) heroes++; xmats[xmats.length - 1].uniforms.dfXrayTexel.value.set(0.08 / k / iw, 0.08 / k / ih); }
+      const lamp = (night > 0 && baked ? lampsAt(bx, by + 0.9, bz) : 0) + (counts && N.options.outline !== false ? 2 : 0) + (foe ? 4 : 0);   // M042: + 2 = a hero (its outline shows); M079: + 4 = an enemy in the fight
+      if (counts) heroes++;
+      if (drawOutline && (counts || foe)) {
+        // Other cards top out at 0.5 in dfSprite.w, below XRAY_FRAG's 1.5 cutoff.
+        const slot = xmats.length - 1;
+        if (xmats[slot] === X.skip) xmats[slot] = xrayMaterial(img, e ? e.e.tex : null);
+        xmats[slot].uniforms.dfXrayTexel.value.set(0.08 / k / iw, 0.08 / k / ih);
+      }
       if (foe) stats.foeOutlines++;
       const ys = e ? e.sy : 1, inv = e ? e.inv : 1;                 // lit: drawn at the height a real figure has at this tilt; inv: sprite height -> the figure's own
       quads.forEach((corner, qi) => {
-        const ground = qi === 1, gk = ground ? 1 / (hz * hz) : 0;   // on the ground: y below the feet line -> y / sin^2 toward the camera
+        const ground = lay && qi === 1, gk = ground ? 1 / (hz * hz) : 0;   // on the ground: y below the feet line -> y / sin^2 toward the camera
         let vi = n * 6;
         for (const i of [0, 1, 2, 0, 2, 3]) {
           const c = corner[i], x = c[0] * k, y = -c[1] * k * ys;
@@ -2268,16 +4219,29 @@ void main() {
       if (!s.img || !s.img.complete || !s.img.naturalWidth) continue;
       const lit = LIT && (s.kind === 'hero' || s.litKey) ? N.heroLit.entries(s) : null;      // heroes; enemies once step 4.2 gives them lit sheets (s.litKey)
       if (lit && s.entity?.role === 'warden') N.ewStyle?.(s, lit);
-      if (lit && s.entity?.role === 'caster') N.ecStyle?.(s, lit);
+      if (lit && s.entity?.role === 'caster') {
+        // Apply before the caster-specific style copies the material's uniforms.
+        if(!s.litKey && (s.clip==='cast'||s.clip==='run_cast')) N.spells?.palm?.(s,lit);
+        N.ecStyle?.(s, lit);
+      }
       if (s.kind === 'hero' && s.entity?.role === 'fighter' && N.fhStyle) {
+        if (s.fbHead && !lit) N.fbFallback?.(s);
         const fh = N.fhStyle(s, lit, spriteMaterial);
-        if (fh) { add(s, fh); continue; }
+        if (fh) { add(s, fh, true); continue; }
+      }
+      if (s.kind === 'hero' && s.entity?.role === 'caster' && N.chStyle) {
+        const ch = N.chStyle(s, lit, spriteMaterial);
+        if (ch) { add(s, ch, true); continue; }
+      }
+      if (s.kind === 'hero' && s.entity?.role === 'warden' && N.whStyle) {
+        const wh = N.whStyle(s, lit, spriteMaterial);
+        if (wh) { add(s, wh, true); continue; }
       }
       if (lit) for (const e of lit) add(s, e); else add(s, null);
     }
     if (last) g.addGroup(groupStart * 6, (n - groupStart) * 6, mats.length - 1);
     sprite.mesh.material = mats; sprite.mesh.visible = n > 0;
-    X.mesh.material = xmats; X.mesh.visible = heroes > 0 && !below && !camera.plan && N.options.outline !== false;
+    X.mesh.material = xmats; X.mesh.visible = heroes > 0 && drawOutline;
     upload(g, n * 6);
     stats.sprites = n; stats.spriteCalls = mats.length;
   }
@@ -2288,7 +4252,8 @@ void main() {
     let n = 0;
     // Props, trunks and walls now have real sun shadows, so their blobs are kept weak (look.contact).
     // Sprites cast no sun shadow: the blob is what stands a hero or an enemy on the ground (look.contactSprite).
-    for (const s of currentShadows()) {
+    const stains=currentShadows(); N.fbSoles?.(stains);
+    for (const s of stains) {
       if (n >= MAX_BLOBS) break;
       if (s.dfRetired) continue;                                     // M018: the old art it belonged to was replaced
       if (s.roofId && hidden.has(s.roofId)) continue;
@@ -2311,7 +4276,15 @@ void main() {
     stats.blobs = n;
   }
 
-  N.sprites = { releaseCasterImage(img) { N.sprites.releaseFighterImage(img); },
+  N.sprites = { releaseRestImage(img) {
+    const main = sprite?.materials.get(img);
+    const xray = sprite?.xray.materials.get(img);
+    const tex = main?.uniforms.map.value;
+    const other = xray?.uniforms.map.value;
+    if (other && other !== tex) other.dispose();
+    N.sprites.releaseFighterImage(img);
+    if (main) { main.dispose(); tex.dispose(); sprite.materials.delete(img); }
+  }, releaseCasterImage(img) { N.sprites.releaseFighterImage(img); },
   releaseWardenImage(img) { N.sprites.releaseFighterImage(img); },
   releaseFighterImage(img) {
     const m = sprite?.xray.materials.get(img);
@@ -2486,13 +4459,14 @@ DF_NEXT.heroLitData = {"caster":{"kit":"Caster v8","finishes":["crisp","soft"],"
   const lampUniforms = () => { let s = ''; for (let i = 0; i < N.material.MAX_LAMPS; i++) s += `uniform vec4 dfLampP${i}; uniform vec3 dfLampC${i};\n`; return s; };
   const lampCalls = () => { let s = ''; for (let i = 0; i < N.material.MAX_LAMPS; i++) s += `#if DF_LAMPS > ${i}\n  DF_LAMP(dfLampP${i}, dfLampC${i})\n#endif\n`; return s; };
   const SHADOW_GLSL = `
-uniform vec4 dfShadowInfo, dfShadowFar;      // shadow texel (u, v), strength, on/off; far fade (M038)
+uniform vec4 dfShadowInfo, dfShadowFar;      // shadow texel (u, v), strength, viewport fraction (0 = off); far fade (M038)
 uniform highp sampler2DShadow dfShadowMap;
 float sunShadow(vec3 p, vec3 world) {
   vec2 edge = min(p.xy, 1.0 - p.xy);
   float inside = clamp(min(edge.x, edge.y) * 48.0, 0.0, 1.0) * step(p.z, 1.0);
   if (dfShadowFar.w > 0.0) inside *= 1.0 - smoothstep(dfShadowFar.z, dfShadowFar.w, length(world.xz - dfShadowFar.xy));
   if (inside <= 0.0) return 1.0;
+  p.xy *= dfShadowInfo.w;    // C03: logical map to the live viewport after edge fade
   vec2 t = dfShadowInfo.xy;
   float s = 0.25 * (texture(dfShadowMap, vec3(p.xy + vec2(-0.65, -0.65) * t, p.z)) + texture(dfShadowMap, vec3(p.xy + vec2(0.65, -0.65) * t, p.z))
                   + texture(dfShadowMap, vec3(p.xy + vec2(-0.65, 0.65) * t, p.z)) + texture(dfShadowMap, vec3(p.xy + vec2(0.65, 0.65) * t, p.z)));
@@ -2511,6 +4485,10 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
 }`;
   const litFrag = () => `
+#ifdef DF_PALM
+uniform float dfPalmEdge;
+uniform vec4 dfPalm;  // pixel centre in this atlas, radius, time from release
+#endif
 uniform sampler2D map, dfNE, dfNoise;
 uniform vec3 dfSunDir, dfKey, dfMid, dfShade, dfBounce;
 uniform vec4 dfRamp, dfCloud, dfLeaf, dfWet, dfFogColor, dfFogRange, dfEye, dfFar;
@@ -2654,6 +4632,40 @@ void main() {
   float haze = dfFogColor.a * (0.75 * smoothstep(dfFogRange.x, dfFogRange.y, depth * 1.18) + 0.25 * smoothstep(dfFogRange.z, dfFogRange.w, rad));
   col = mix(col, dfFogColor.rgb, haze * dfHeroA.w * (1.0 - core));
   if (dfFar.z > 0.0) col = mix(col, dfFarColor, dfFar.z * dfHeroA.w * smoothstep(dfFar.x, dfFar.y, length(vCard - dfEye.xyz)));
+#ifdef DF_PALM
+  if(dfPalm.z < 0.){
+    vec2 dp=vUv*vec2(textureSize(map,0))-dfPalm.xy;
+    float hot=dfPalm.w;
+    float spot=exp(-dot(dp*vec2(.95,.82),dp*vec2(.95,.82))*.00124);
+    float rim=clamp(.16+.72*c.r+.36*c.g,.0,1.);
+    col+=vec3(.293,.121,.034)*rim*hot*spot*(vec3(1.)-min(vec3(1.),col)*.74);
+    float rad=length(dp)/(-dfPalm.z);
+    // Cut out yellow ink and its filtered fringe. The surrounding skin has
+    // more red than green and stays opaque at the knuckles.
+    float gold=smoothstep(.19,.48,c.g)*smoothstep(.015,.13,c.g-c.b)
+              *(1.-smoothstep(.105,.24,c.r-c.g));
+    float mask=(1.-smoothstep(1.034,1.34,rad))*gold;
+    float ember=1.-smoothstep(.10,.706,rad);
+    c.a*=1.-mask*(1.-.56*ember);
+    if(c.a<.117 && mask>.0)discard;
+    col=mix(col,vec3(.85+.45*ember,.111+.212*ember,.018+.023*ember),max(mask,
+       smoothstep(.74,.91,c.r)*smoothstep(.69,.85,c.g)*(1.-smoothstep(.61,1.16,rad))));
+  }
+  if(dfPalm.z > 0.){
+    vec2 delta = vUv*vec2(textureSize(map,0))-dfPalm.xy;
+    float d = length(delta*vec2(1.,1.28))/dfPalm.z;
+    float pulse = 1.-smoothstep(.0,.159,dfPalm.w);
+    float lit = smoothstep(.675,.919,c.r)*smoothstep(.55,.818,c.g);
+    // The baked flame has its own dark outline. Past the fingertips
+    // it must disappear with the centre or it leaves a hollow ring.
+    float outer = dfPalmEdge==0. ? 0. : smoothstep(-.78,.32,delta.x*sign(dfPalmEdge)+abs(dfPalmEdge));
+    float mask = max(lit*(1.-smoothstep(.73,1.18,d)),outer*(1.-smoothstep(1.12,1.39,d)));
+    float ember = (.28+.72*pulse)*(1.-smoothstep(.06,.99,d));
+    col = mix(col,vec3(1.,.188+.34*pulse,.033+.087*pulse)*(.58+.54*ember),mask);
+    c.a *= 1.-mask*(1.-(.04+.96*ember)*pulse);
+    if (c.a < .083) discard;
+  }
+#endif
   gl_FragColor = vec4(col * vSprite.x, c.a * vSprite.y);
 }`;
   // The sun shadow of a lit sprite: its frame as the sun sees it, laid on the ground away from the sun. Multiplied
@@ -2728,7 +4740,7 @@ void main() {
       const T = N.THREE, el = sheet.elev * Math.PI / 180;
       if (!e.tex) e.tex = texture(e.img, mips);
       if (!ne.tex) ne.tex = texture(ne.img, false);
-      e.mat = new T.ShaderMaterial({ name: 'DFSpriteLit', vertexShader: LIT_VERT, fragmentShader: litFrag(),
+      e.mat = new T.ShaderMaterial({ name: 'DFSpriteLit', vertexShader: LIT_VERT, fragmentShader: kind==='skeletalLich' ? litFrag().replace('vec3(1.0, 0.56, 0.24) * (glow','vec3(0.24, 0.74, 1.0) * (glow').replace('vec3(1.0, 0.86, 0.52) * (smoothstep(dfHeroF.w','vec3(0.16, 0.72, 1.0) * (smoothstep(dfHeroF.w') : litFrag(),
         uniforms: worldUniforms({ map: { value: e.tex }, dfNE: { value: ne.tex }, dfSheet: { value: new T.Vector4(Math.sin(el), Math.cos(el), 0, 0) } }, kind),
         defines: { DF_LAMPS: N.quality.lamps }, transparent: true, depthWrite: true, depthTest: true, side: T.DoubleSide });
       if (light) {
@@ -2738,7 +4750,7 @@ void main() {
     }
     if (e.mat.defines.DF_LAMPS !== N.quality.lamps) { e.mat.defines.DF_LAMPS = N.quality.lamps; e.mat.needsUpdate = true; }
     e.mat.uniforms.dfSheet.value.z = mips ? TUNE.mipBias : 0;
-    e.mat.uniforms.dfSheet.value.w = FILTER && kind === 'hero' && opt.tone && !mips && N.qualityName !== 'performance' ? 1 : 0;
+    e.mat.uniforms.dfSheet.value.w = FILTER && (kind === 'hero'||kind === 'skeletalLich') && opt.tone && !mips && N.qualityName !== 'performance' ? 1 : 0;
     return e.mat;
   }
   function shadowMaterial(e) {
@@ -2784,7 +4796,8 @@ void main() {
     // the brightest reflections. The pixel floor, rim, local lamp colour and emission still read.
     // Use the sky already blended this frame, never a preset name or a separate clock.
     let weatherTone = 0, cloudCover = 0;
-    if (opt.tone && look.weights && !below && !camera.plan) {
+    const outdoorTone = opt.tone && look.weights && !below && !camera.plan;
+    if (outdoorTone) {
       const v = SKY.visual, day = SKY_PRESETS.highland;
       cloudCover = Math.min(1, Math.max(0, (day.diffuse - v.diffuse) / 0.26));
       const dim = Math.max(0, lum(day.tint) - lum(v.tint));
@@ -2804,15 +4817,18 @@ void main() {
       const rel = b => lum(b.map((v, i) => v * level / K.ref[i])), keyRel = rel(look.key);
       const avg = 0.35 * keyRel + 0.40 * rel(look.mid) + 0.25 * rel(look.shade) * mixd(K.shade, K.shadeDark);
       const tone = kind === 'hero' ? weatherTone : 0;
-      const target = mix3(K.avgFloor, K.avgFloorIn, K.avgFloorNight) * (1 - tone * (0.14 + 0.04 * night));
+      // Roll off the strongest daylight on painted cloth and plate together. Only
+      // adjust the party outdoors, leaving the indoor, enemy and spell profiles intact.
+      const sunlight = kind === 'hero' && outdoorTone ? (1 - dark) * (1 - .55 * cloudCover) : 0;
+      const target = mix3(K.avgFloor, K.avgFloorIn, K.avgFloorNight) * (1 - tone * (0.18 + 0.03 * night));
       const lift = Math.max(1, target / Math.max(avg, 0.05));
-      const base = level; level *= lift;
+      const base = level; level *= lift * (1 - 0.035 * sunlight);
       U.dfHeroA.value.set(level, K.floor, mix3(K.tint, K.tintIn, K.tintDark) + 0.10 * tone, K.fog);
-      U.dfHeroB.value.set(mixd(K.shade, K.shadeDark), K.wrap, mixd(K.rim, K.rimDark ?? K.rim), K.glow);
+      U.dfHeroB.value.set(mixd(K.shade, K.shadeDark), K.wrap, mixd(K.rim, K.rimDark ?? K.rim) * (1 - .16 * sunlight), K.glow);
       // In dim skies, keep the lamp on the side that faces it instead of washing the whole coat in orange.
       U.dfHeroC.value.set(K.wetDark, K.wetSheen * (1 - 0.32 * tone), K.castShare, K.lampWrap + 0.23 * tone);
-      U.dfHeroD.value.set(base * K.lamp * (1 - 0.08 * tone), K.shoulder[0] - 0.17 * tone, K.shoulder[1] + 0.75 * tone, K.rimShade || 0);
-      U.dfHeroE.value.set(K.specEdge[0], K.specEdge[1], K.spec * (1 - nosun) * (1 - 0.35 * night) * (1 - tone * (0.16 + 0.40 * cloudCover)), K.specLamp * (1 - 0.20 * tone));
+      U.dfHeroD.value.set(base * K.lamp * (1 - 0.08 * tone), K.shoulder[0] - 0.17 * tone - 0.13 * sunlight, K.shoulder[1] + 0.75 * tone + 0.55 * sunlight, K.rimShade || 0);
+      U.dfHeroE.value.set(K.specEdge[0], K.specEdge[1], K.spec * (1 - nosun) * (1 - .22 * sunlight) * (1 - 0.35 * night) * (1 - tone * (0.16 + 0.40 * cloudCover)), K.specLamp * (1 - 0.20 * tone));
       U.dfHeroRef.value.fromArray(K.ref);
       // rim: heroes — the key light's own colour (warm by day, cool under the moon); enemies — the zone's cool rim
       U.dfHeroF.value.set(K.rimFrom, K.rimTo, (K.eyeShine || 0) * eyeK, K.eyeFrom || 0.30);
@@ -2837,7 +4853,7 @@ void main() {
     // which lit sheets: a hero's role, or the name a sprite record carries in `litKey` (enemies, step 4.2). The record must
     // say clip, row (0..7: S, SE, E, NE, N, NW, W, SW as seen by the camera) and frame index, as heroSprite() does.
     const key = s.litKey || (s.entity && s.entity.role), kind = s.kind === 'hero' ? 'hero' : s.litKind && KINDS[s.litKind] ? s.litKind : 'enemy';   // (M079: litKind)
-    if (!frame || !key || !s.clip || s.row === undefined || (opt.only && !opt.only.includes(key))) return null;
+    if (!frame || !key || !s.clip || s.row === undefined || (opt.only && !opt.only.includes(s.fbHead ? 'fighter' : key))) return null;
     const R = ensure(key, s.litFinish); if (!R || !R.ok) return null;
     const d = R.data, hs = d.heights;
     // the chosen finish; while its sheets are still loading (it was just picked in the Menu), the one drawn until now
@@ -2988,8 +5004,8 @@ void main() {
   }
   // EF01. Attach already decoded sheets. No preload, start-up allocation or
   // replacement of the baked Fighter. Detach only this experiment's resources.
-  function fighterPack(data, images) {
-    const key = 'efFighter', old = roles[key];
+  function fighterPack(data, images, rest = false) {
+    const key = rest ? 'fbFighter' : 'efFighter', old = roles[key];
     if (old) {
       for (const e of Object.values(old.fin.crisp[0])) {
         N.sprites.releaseFighterImage?.(e.img);
@@ -3002,16 +5018,16 @@ void main() {
       if (frame) frame.casters = frame.casters.filter(c => c.R !== old);
       if (typeof cardLights !== 'undefined' && cardLights.forEach)
         cardLights.forEach((slot, a) => { if (slot === old) cardLights.delete(a); });
-      if (out.some(v => v.e?.ef01)) out.length = 0;
+      if (out.some(v => rest ? v.e?.fb03 : v.e?.ef01)) out.length = 0;
       delete roles[key];
       delete DATA[key];
     }
     if (!data) return;
-    if (DATA[key] || !N.active || opt.failed || (opt.only && !opt.only.includes(key)))
+    if (DATA[key] || !N.active || (!rest && (opt.failed || (opt.only && !opt.only.includes(key)))))
       throw Error('Enhanced sheets need the active lit renderer');
     const paint = {}, normals = {};
     for (const [name, pair] of Object.entries(images)) {
-      paint[name] = { img: pair[0], ok: true, tex: null, mat: null, ef01: true };
+      paint[name] = { img: pair[0], ok: true, tex: null, mat: null, [rest ? 'fb03' : 'ef01']: true };
       normals[name] = { img: pair[1], ok: true, tex: null };
     }
     DATA[key] = data;
@@ -3209,7 +5225,7 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
       for (const [, l] of list.slice(0, 12)) {
         const pulse = .96 + .04 * Math.sin(clock * 3.6 + l.x * .8 + l.z), rad = l.rad || (l.wall ? .74 : .89);
         // pulled 0.7 m toward the camera so the lantern's own glass does not cut the halo in half
-        quad(l.x + B[0] * .7, l.y + B[1] * .7, l.z + B[2] * .7, rad, rad, rad, sky.glow * pulse * (l.rhRow?.62*skySmooth(.48,.958,sky.glow):.75)); stats.lamps++;
+        quad(l.x + B[0] * .7, l.y + B[1] * .7, l.z + B[2] * .7, rad, rad, rad, sky.glow * (l.fireTorch?.dfFire ? N.fire.intensity(l.fireTorch.dfFire,now) * (.108 + .54 * skySmooth(.95,3.7,camera.zoom)) : pulse * (l.rhRow?.62*skySmooth(.48,.958,sky.glow):.75))); stats.lamps++;
       }
     }
     if (n > mistQuads) g.addGroup(mistQuads * 6, (n - mistQuads) * 6, 1);
@@ -3481,6 +5497,85 @@ void main() {
   'use strict';
   const N = DF_NEXT;
   // zenith, horizon, lit cloud, shaded cloud, sun glow colour; cloud cover 0..1; glow strength
+  // H01. The four paintings stay resident together. Sampling the existing sky triangle
+  // after opaque geometry keeps the extra work off streets, walls and forest floors.
+  const north = N.northernPeaks = {
+    enabled: N.flag('peaks')!=='0', ready:false, visible:false, failed:false,
+    layers:0, peakBearing:0, visibility:0,
+    set(value){ this.enabled=!!value; return this.enabled; }
+  };
+  const clip01 = a => Math.max(0,Math.min(1,a));
+  const easeNP = a => {a=clip01(a);return a*a*(3-2*a)};
+  const npTints=[[1.015,.976,1.021],[1.034,1.017,.958],[.897,1.018,1.043]];
+  const npEvening=[.725,.571,.596], npFrost=[.395,.491,.662], npWarm=[1.09,.875,.862];
+  function loadNorthTexture(T,u) {
+    const v4=()=>({value:new T.Vector4()});
+    Object.assign(u,{dfNPAtlas:{value:null},dfNPZone:v4(),dfNPView:v4(),dfNPLamp:v4(),dfNPWind:v4(),
+      dfNPLight:{value:new T.Vector3(1,1,1)}});
+    const art=new Image();
+    art.onload=()=>{
+      if(art.naturalWidth!==1536||art.naturalHeight!==1024) {north.failed=true;return;}
+      const map=N.material.plain(art,false);
+      map.name='H01 · Northern Peaks';map.premultiplyAlpha=true;map.generateMipmaps=true;
+      map.minFilter=T.LinearMipmapLinearFilter;
+      u.dfNPAtlas.value=map;north.ready=true;
+    };
+    art.onerror=()=>{north.failed=true};
+    art.src='assets/import/9ffb4177a4a02b61a3a6.webp';
+  }
+  function lightNorth(u,look,sky,world,exterior,k) {
+    const w=look.weights, vis=SKY.visual;
+    const mixIn=north.enabled&&north.ready&&exterior&&w&&!sky.indoor&&!sky.dungeon?
+      1-easeNP((w[4]-.03)/.96):0;
+    const on=mixIn>.0001&&k>.001;
+    north.visible=on;north.layers=0;
+    u.dfNPZone.value.set(0,0,0,0);
+    if(mixIn<=.0001)return;
+    const town=w[0]*(1-easeNP((camera.z-69)/97))*(1-easeNP((-camera.z-92)/110));
+    const wood=clip01(w[2]+w[3]), grass=1-wood-town;
+    const wet=clip01(vis.rain||0), night=clip01(vis.night||0);
+    const warm=easeNP(((vis.glow||0)-.53)/.39)*(1-night);
+    const fog=clip01((vis.amount-.045)/.55), rain=easeNP(wet/.86);
+    const opaque=clip01(.63*easeNP((vis.amount-.32)/.27)+.88*rain+.105*fog+vis.mist*.25);
+    const f=look.fog.color, target=world.dfFogColor.value;
+    // Keep palette continuity even looking straight down. The party, objects and ground
+    // all use this fog uniform. No change to texture resolution, light count or view cells.
+    for(let j=0;j<3;j++){
+      let tint=npTints[0][j]*town+npTints[1][j]*grass+npTints[2][j]*wood;
+      let local=1+(tint-1)*mixIn*(1-.5*night);
+      target.setComponent(j,f[j]*local);
+    }
+    target.w+=mixIn*(1-.65*night)*(.026*grass+.019*town+.037*wood)*(1-.45*opaque);
+    if(!on)return;
+    const V=DF_VIEW, eye=V.eye;
+    // A single mass, north of the map. Both the bearing and the angular size
+    // change continuously between the west gate and the far end of Wildwood.
+    const dx=422-eye[0], dz=3750+eye[2], range=Math.hypot(dx,dz);
+    const scale=Math.max(.808,Math.min(1.073,4160/range)), facing=Math.atan2(dx,dz);
+    north.peakBearing=facing;north.visibility=1-opaque;north.layers=town>.001?4:3;
+    const h=state.horizon;
+    const sun=clip01((vis.diffuse-.12)/.32), bright=.818+.142*sun+.044*vis.ambient;
+    const t=SKY.clock, wind=N.weather.wind, length=Math.hypot(wind.x,wind.z)||1;
+    const z=u.dfNPLamp.value, light=u.dfNPLight.value;
+    for(let j=0;j<3;j++){
+      let evening=npEvening[j], frost=npFrost[j];
+      let cooler=h[j]*(1-.46*warm)+evening*warm*.46;
+      let zone=town*npTints[0][j]+grass*npTints[1][j]+wood*npTints[2][j];
+      let air=(cooler*.67+target.getComponent(j)*.33)*zone;
+      z.setComponent(j,air);
+      const bounce=(1-.48*warm)*vis.tint[j]+.48*warm*npWarm[j];
+      light.setComponent(j,bright*zone*(bounce*(1-night)+frost*night)*(.99-.10*opaque));
+      // The last few metres of terrain fade into the feet of the hills.
+      const hue=air*(.50+.20*opaque+.047*(1.-wood));
+      world.dfFarColor.value.setComponent(j,h[j]+(hue-h[j])*mixIn*k);
+    }
+    world.dfFar.value.z*=1-mixIn*.19*(1-opaque);
+    z.w=sun*(1-night);
+    u.dfNPZone.value.set(mixIn*k,town,wood,N.qualityName==='high'?1:0);
+    u.dfNPView.value.set(facing,scale,opaque,warm);
+    u.dfNPWind.value.set(t*wind.x/length*.0019,t*wind.z/length*.00083,.24+.76*clip01((vis.glow-.09)/.84),night);
+  }
+
   const PAINT = {
     highland: { zenith: [0.43, 0.53, 0.61], horizon: [0.66, 0.70, 0.68], lit: [0.86, 0.85, 0.80], shade: [0.55, 0.59, 0.61], glow: [1.00, 0.90, 0.72], cover: 0.40, sun: 0.22 },
     clear:    { zenith: [0.35, 0.50, 0.67], horizon: [0.67, 0.74, 0.76], lit: [0.92, 0.92, 0.89], shade: [0.64, 0.69, 0.73], glow: [1.00, 0.95, 0.82], cover: 0.14, sun: 0.30 },
@@ -3509,6 +5604,136 @@ uniform vec4 dfSkyN;                          // M041: night 0..1, time (s), 0, 
 uniform vec3 dfSkyMoon;                       // M041: toward the moon (low in the sky, on the side its light comes from)
 uniform sampler2D dfNoise;
 varying vec2 vNdc;
+// H01 | Northern Peaks. The world covers this pass wherever it has depth.
+// Its three projections use the eye, not the plate centre or the player's yaw.
+uniform sampler2D dfNPAtlas;
+uniform vec4 dfNPZone;   // enabled weight, Haven, forest, high quality
+uniform vec4 dfNPView;   // summit bearing, scale, distance veil, warm twilight
+uniform vec4 dfNPLamp;   // atmosphere RGB, moving light on meadows
+uniform vec4 dfNPWind;   // drift, strength of night lamps, night level
+uniform vec3 dfNPLight;  // neutral diffuse response of the illustrated plates
+float northMip;
+vec4 northPlate(float row, float x, float y) {
+  // All four plates share a single premultiplied, mip-filtered texture.
+  float v=min(y,1.975-y);
+  vec4 p=textureLod(dfNPAtlas,vec2(clamp(x,.001,.999),(row+clamp(v,.007,.993))*.25),northMip);
+  return vec4(p.rgb/max(p.a,.008),p.a*(1.-smoothstep(.973,1.16,y)));
+}
+float northRepeat(float u) {
+  return .02864583+.94270833*fract(u);
+}
+vec3 northInk(vec3 art, vec3 air, float fog, float chill) {
+  vec3 tone=art*dfNPLight;
+  tone=mix(tone,vec3(dot(tone,vec3(.266,.609,.125))),chill);
+  return mix(tone,air,clamp(fog,0.,.997));
+}
+float northPlume(vec2 p,float phase) {
+  float rise=p.y;
+  float width=.0013+.011*clamp(rise,0.,1.);
+  float meander=sin(phase+rise*21.)*.0037*rise;
+  float path=p.x-.025*rise*rise-meander;
+  float body=1.-smoothstep(.0,width,abs(path));
+  return body*smoothstep(.0,.075,rise)*(1.-smoothstep(.13,1.,rise));
+}
+vec3 northLandscape(vec3 sky,vec3 d) {
+  if(dfNPZone.x<.0001 || d.y<-.32 || d.y>.32) return sky;
+  float plane=max(.01,length(d.xz));
+  vec2 facing=d.xz/plane;
+  float elevation=d.y/plane;
+  float a=atan(facing.x,-facing.y);
+  float longi=a*.15915494309;
+  // Derivatives of the ray stay continuous over both the meridian and the
+  // lap of a painting. Taking them after fract() produces a bright seam.
+  northMip=clamp(log2(max(.96,max(length(dFdx(d)),length(dFdy(d)))*930.)),0.,3.0);
+  float night=dfNPWind.w, warm=dfNPView.w, veil=dfNPView.z;
+  float forest=dfNPZone.z, haven=dfNPZone.y;
+  vec2 lateral=vec2(-facing.y,facing.x);
+  vec2 eye=dfSkyEye.xz;
+  float along=dot(eye,lateral);
+  float east=dot(eye-vec2(1020.,300.),lateral);
+  float t=dfSkyN.y;
+  vec3 air=dfNPLamp.rgb;
+  // Slow banks of valley cloud. Coordinates meet at the southern meridian.
+  vec2 drift=vec2(facing.x*1.52+facing.y*.35,facing.y*.49+elevation*10.)+dfNPWind.xy;
+  float noise=texture2D(dfNoise,drift).r;
+  float fine=texture2D(dfNoise,drift*vec2(2.85,2.06)+dfNPWind.yx*.41).g;
+  float wisp=smoothstep(.27,.82,noise*.71+fine*.29);
+  float cloudBelt=1.-smoothstep(.005,.064,abs(elevation-.028+.012*(noise-.5)));
+  // The same live cloud layer and its shadows serve every horizon.
+  float high=smoothstep(.005,.284,elevation);
+  float sunlight=1.-night;
+  float top=high*(1.-veil)*sunlight;
+  vec3 tint=vec3(.277,.462,.685);
+  tint=mix(tint,mix(vec3(.493,.383,.552),vec3(.438,.355,.557),haven),warm);
+  float pigment=top*(.3+.37*dfNPLamp.w+.22*warm)*(1.-.27*forest);
+  vec3 outC=mix(sky,sky*.22+tint*.78,pigment);
+  outC+=vec3(.059,.015,.017)*warm*(1.-high)*(1.-veil);
+  // High wisps catch the sun over the peaks. The shapes follow the wind.
+  float cirrus=smoothstep(.54,.82,.72*noise+.28*fine)*smoothstep(.02,.159,elevation);
+  outC=mix(outC,dfCloudLit+warm*vec3(.15,.081,.087),cirrus*sunlight*(1.-veil)*.56);
+  // The crags end in the northwest and northeast. No repeating peak to the south.
+  float ma=(a-dfNPView.x)/dfNPView.y;
+  if(abs(ma)<1.12) {
+    float mx=.568+ma*.531;
+    float my=.835-elevation*4.54/dfNPView.y;
+    vec4 mountain=northPlate(0.,mx,my);
+    float edge=smoothstep(.0,.092,mx)*(1.-smoothstep(.912,1.,mx));
+    float baseHaze=smoothstep(.41,.999,my);
+    vec3 peaks=northInk(mountain.rgb,air,.07+.27*baseHaze+.62*veil+.07*forest+.055*night,.035+.24*veil);
+    // The snow catches the last of the sky while the lower rock stays cool.
+    peaks+=warm*smoothstep(.41,.88,mountain.r)*vec3(.16,.078,.043);
+    peaks=mix(peaks,air,(.12+.34*wisp+.19*veil)*cloudBelt);
+    float mass=mountain.a*edge*smoothstep(-.075,.025,my)*(1.-smoothstep(.92,1.,my));
+    outC=mix(outC,peaks,mass*(1.-.76*veil));
+  }
+  // Broad rolling country at the base of the range. Both the view origin
+  // and terrain elevation move its outline relative to the distant snow.
+  float shape=facing.x*facing.y;
+  float slope=texture2D(dfNoise,facing*.42+.23).r-.5;
+  float h=elevation+(dfSkyEye.y-10.)*.00072;
+  float rural=longi*3.+.773+asin(clamp(east/2200.,-.94,.94))*.47746483+.028*facing.y;
+  float hy=.545+h*(-5.52)+.085*shape+.101*slope;
+  vec4 fields=northPlate(1.,northRepeat(rural),hy);
+  float distHaze=1.-smoothstep(.25,.74,hy);
+  float gale=texture2D(dfNoise,vec2(facing.x*.92+facing.y*.76,hy*.57)+dfNPWind.xy*1.9).r;
+  vec3 down=fields.rgb*vec3(1.005,1.,.975);
+  down*=.89+dfNPLamp.w*(.031+.17*gale);
+  down=mix(down,down*vec3(.66,.82,.94),.77*forest);
+  vec3 bank=northInk(down,air,.058+.238*distHaze+.52*veil+.053*wisp,.063+.24*veil);
+  outC=mix(outC,bank,fields.a*(1.-.31*veil)*smoothstep(.125,.206,hy));
+  // The wet foothills become the ridges of Wildwood. Its old arch is
+  // confined to one sector. Other directions draw only the unbroken canopy.
+  float wy=.245+.445*forest+.256*haven+shape*.108+slope*.155-(elevation+(dfSkyEye.y-10.)*.00123)*4.57;
+  float wu=longi*3.+asin(clamp(east/1600.,-.975,.975))*.47746483+.757+.016*facing.x;
+  float west=1.-smoothstep(.76,.98,abs(a+.20));
+  float wx=northRepeat(wu);
+  float gate=smoothstep(.754,.833,wx)*(1.-smoothstep(.892,.962,wx));
+  wy-=(1.-forest*west)*.34*gate;
+  vec4 trees=northPlate(3.,wx,wy);
+  float stream=.075+.17*wisp+.070*fine;
+  vec3 wood=trees.rgb*mix(vec3(.915,.97,1.),vec3(.74,.93,.952),forest);
+  vec3 ridge=northInk(wood,air,stream+.36*veil+.085*(1.-forest),.07+.28*veil);
+  float thickness=.84+.16*forest+.15*haven;
+  outC=mix(outC,ridge,trees.a*min(thickness,1.)*smoothstep(.09,.19,wy));
+  if(haven>.001 && facing.y<.2){
+    // Haven's roofline sits across the north valley, complete with a
+    // sheltered lee in which a few chimneys still smoke in the rain.
+    float tx=.422+(a+along*.00156)*.645;
+    float ty=.776-(elevation+(dfSkyEye.y-10.)*.00126)*4.36;
+    vec4 town=northPlate(2.,tx,ty);
+    float townBlend=haven*smoothstep(.018,.101,tx)*(1.-smoothstep(.889,.994,tx));
+    float light=smoothstep(.18,.45,town.r-town.b)*smoothstep(.51,.81,town.r);
+    vec3 roof=northInk(town.rgb,air,.104+.070*wisp+.30*veil,.12+.135*veil);
+    roof=mix(roof,vec3(1.,.675,.264)*(.89+.075*noise),light*dfNPWind.z);
+    float smoke=northPlume(vec2(tx-.085,.428-ty),t*.62)+northPlume(vec2(tx-.724,.574-ty),t*.71+.85)+northPlume(vec2(tx-.853,.536-ty),t*.60+3.1);
+    outC=mix(outC,air*1.17,clamp(smoke*(.11+.24*wisp)*townBlend,0.,.5));
+    outC=mix(outC,roof,townBlend*town.a*smoothstep(-.011,.01,ty));
+  }
+  float base=1.-smoothstep(-.124,-.037,elevation);
+  outC=mix(outC,air*(.625+.123*noise),base);
+  return mix(sky,outC,dfNPZone.x*(1.-smoothstep(.245,.315,elevation))*smoothstep(-.32,-.23,elevation));
+}
+
 void main() {
   vec3 d = normalize(dfSkyR * vNdc.x + dfSkyU * vNdc.y + dfSkyB);
   float e = d.y;
@@ -3540,6 +5765,7 @@ void main() {
     col = mix(col, mix(dfCloudShade, dfCloudLit, lit), c * 0.9);
   }
   col = mix(col, dfHorizon, smoothstep(0.004, -0.03, e));     // below the horizon (past the world's end): the haze
+  col = northLandscape(col,d);
   col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -3552,6 +5778,7 @@ void main() {
     U = { dfSkyR: v3(), dfSkyU: v3(), dfSkyB: v3(), dfSkyEye: v3(), dfSkySun: v3(), dfZenith: v3(), dfHorizon: v3(), dfCloudLit: v3(),
       dfCloudShade: v3(), dfGlow: v3(), dfSkyA: { value: new T.Vector4() }, dfSkyN: { value: new T.Vector4() }, dfSkyMoon: v3(),
       dfNoise: N.material.uniforms().dfNoise };
+    loadNorthTexture(T,U);
     const mat = new T.ShaderMaterial({ name: 'DFSky', vertexShader: VERT, fragmentShader: FRAG, uniforms: U,
       depthTest: true, depthWrite: false, depthFunc: T.LessEqualDepth, side: T.DoubleSide });
     mesh = new T.Mesh(g, mat);
@@ -3585,7 +5812,7 @@ void main() {
     const outside = scene === 0 && !below && !camera.plan;
     state.on = k > 0 && outside;
     mesh.visible = state.on;
-    if (k <= 0) { W.dfEye.value.set(0, 0, 0, 0); W.dfFar.value.set(1, 2, 0, 0); return; }      // off (edges apart: no 0 / 0 even where a GPU evaluates it)
+    if (k <= 0) { lightNorth(U,look,sky,W,outside,k); W.dfEye.value.set(0, 0, 0, 0); W.dfFar.value.set(1, 2, 0, 0); return; }      // off (edges apart: no 0 / 0 even where a GPU evaluates it)
     // the horizon: the preset's, drawn a quarter of the way toward the zone's own haze (the Wildwood's sky is duller)
     const f = look.fog.color, fl = (f[0] + f[1] + f[2]) / 3 || 1, h = now.horizon, hl = (h[0] + h[1] + h[2]) / 3;
     for (let i = 0; i < 3; i++) state.horizon[i] = h[i] * 0.75 + f[i] / fl * hl * 0.25;
@@ -3593,6 +5820,7 @@ void main() {
     W.dfEye.value.set(V.eye[0], V.eye[1], V.eye[2], 1);
     W.dfFar.value.set(V.dist + 48 * zs, V.dist + 185 * zs, k, 0);
     W.dfFarColor.value.fromArray(state.horizon);
+    lightNorth(U,look,sky,W,outside,k);
     if (!state.on) return;
     const R = camera.right, Up = camera.up, B = camera.back, sx = camera.halfWidth * V.g, sy = camera.halfHeight * V.g;
     U.dfSkyR.value.set(R[0] * sx, R[1] * sx, R[2] * sx);
@@ -4084,7 +6312,7 @@ void main() {
 const DF_ASSETS = (() => {
   'use strict';
   const N = DF_NEXT;
-  const TABLE = {"aqueduct_arch_a":{"bounds":{"max":[7.0,4.332,1.389],"min":[-7.025,-0.307,-1.393],"radius":7.162},"bytes":682880,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/aqueduct_arch_a.glb","lods":[{"tris":5099,"zoom":0},{"tris":2021,"zoom":17.5},{"tris":601,"zoom":26.0}],"owner":"next","parts":[{"key":"a","kind":"opaque","nodes":["aqueduct_arch_a_LOD0","aqueduct_arch_a_LOD1","aqueduct_arch_a_LOD2"],"tag":"","texture":"albedo","tris":[5099,2021,601]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.4,0.9]},"wear":{"color":[0.26,0.31,0.15],"strength":0.7}},"aqueduct_pier_a":{"bounds":{"max":[1.396,10.977,1.469],"min":[-1.359,-0.152,-1.477],"radius":2.032},"bytes":529576,"collision":[{"angle":0.0,"d":1.35,"h":11.0,"w":1.25,"x":0.0,"z":0.0}],"contact":[{"alpha":0.32,"rx":2.0,"rz":2.1,"x":0.0,"z":0.0}],"footprint":{"d":1.47,"w":1.4,"x":0.0,"z":0.0},"glb":"assets/models/aqueduct_pier_a.glb","lods":[{"tris":3399,"zoom":0},{"tris":1449,"zoom":17.5},{"tris":479,"zoom":26.0}],"owner":"next","parts":[{"key":"p","kind":"opaque","nodes":["aqueduct_pier_a_LOD0","aqueduct_pier_a_LOD1","aqueduct_pier_a_LOD2"],"tag":"","texture":"albedo","tris":[3399,1449,479]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.45,"layer":"scree","r":2.4,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.4,0.9]},"wear":{"color":[0.26,0.31,0.15],"strength":0.7}},"aqueduct_pier_b":{"bounds":{"max":[3.47,3.396,2.242],"min":[-2.385,-0.196,-3.599],"radius":4.999},"bytes":417652,"collision":[{"angle":0.0,"d":1.35,"h":4.2,"w":1.25,"x":0.0,"z":0.0}],"contact":[{"alpha":0.34,"rx":2.6,"rz":2.6,"x":0.0,"z":0.0}],"footprint":{"d":1.82,"w":1.82,"x":0.0,"z":0.0},"glb":"assets/models/aqueduct_pier_b.glb","lods":[{"tris":3200,"zoom":0},{"tris":1350,"zoom":17.5},{"tris":460,"zoom":26.0}],"owner":"next","parts":[{"key":"p","kind":"opaque","nodes":["aqueduct_pier_b_LOD0","aqueduct_pier_b_LOD1","aqueduct_pier_b_LOD2"],"tag":"","texture":"albedo","tris":[3200,1350,460]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.7,"layer":"scree","r":3.4,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.6,1.0]},"wear":{"color":[0.26,0.31,0.15],"strength":0.7}},"barrel_a":{"bounds":{"max":[0.351,0.957,0.326],"min":[-0.325,-0.239,-0.326],"radius":0.479},"bytes":43848,"collision":[{"angle":0.0,"d":0.32,"h":0.95,"w":0.32,"x":0.0,"z":0.0}],"contact":[{"alpha":0.35,"rx":0.5,"rz":0.5,"x":0.0,"z":0.0}],"footprint":{"d":0.35,"w":0.35,"x":0.0,"z":0.0},"glb":"assets/models/barrel_a.glb","lods":[{"tris":522,"zoom":0},{"tris":232,"zoom":17.5},{"tris":82,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["barrel_a_LOD0","barrel_a_LOD1","barrel_a_LOD2"],"tag":"","texture":"albedo","tris":[520,230,80]},{"castShadow":false,"key":"water","kind":"opaque","nodes":["barrel_a_WATER_LOD0","barrel_a_WATER_LOD1","barrel_a_WATER_LOD2"],"tag":"","texture":"water","tris":[2,2,2]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.3,"scale":[0.94,1.06],"spin":1.0,"squash":0.04,"tint":0.06,"warm":0.05,"wear":[0.08,0.2]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"beech_wildwood_a":{"bounds":{"max":[9.742,18.095,7.234],"min":[-9.625,-0.381,-9.17],"radius":13.379},"bytes":315116,"canopy":{"base":5.6,"r":4.89},"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.12,"z":-0.01}],"contact":[{"alpha":0.3,"rx":2.4,"rz":1.9919999999999998,"x":0.1,"z":0.0}],"floor":"beech","footprint":{"d":1.394,"w":1.68,"x":0.1,"z":0.0},"glb":"assets/models/beech_wildwood_a.glb","lods":[{"tris":1817,"zoom":0},{"tris":867,"zoom":17.5},{"tris":402,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.12,"flag":0.0,"height":14.8,"hue":0.05,"push":0.14,"stem":5.6,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["beech_wildwood_a_LOD0","beech_wildwood_a_LOD1","beech_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[957,419,150],"wind":true},{"cover":[{"c":[0.63,11.1,1.0],"r":1.8},{"c":[-2.06,9.47,-1.98],"r":1.8},{"c":[2.67,9.08,-1.97],"r":1.8},{"c":[0.18,10.19,-2.73],"r":1.8},{"c":[-1.96,10.58,0.03],"r":1.8},{"c":[1.13,10.81,-0.75],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":14.8,"hue":0.05,"push":0.14,"stem":5.6,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.92,"wrap":0.36},"key":"crown","kind":"cutout","nodes":["beech_wildwood_a_CANOPY_LOD0","beech_wildwood_a_CANOPY_LOD1","beech_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[860,448,252],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.5,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.27,0.14],"strength":0.55},"wind":{"strength":1.0}},"beech_wildwood_b":{"bounds":{"max":[11.869,16.454,8.601],"min":[-8.17,-0.371,-9.217],"radius":15.027},"bytes":293464,"canopy":{"base":5.0,"r":5.62},"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.08,"z":-0.03}],"contact":[{"alpha":0.3,"rx":2.4,"rz":1.9919999999999998,"x":0.1,"z":0.0}],"floor":"beech","footprint":{"d":1.394,"w":1.68,"x":0.1,"z":0.0},"glb":"assets/models/beech_wildwood_b.glb","lods":[{"tris":1617,"zoom":0},{"tris":759,"zoom":17.5},{"tris":336,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.12,"flag":0.0,"height":13.6,"hue":0.05,"push":0.14,"stem":5.0,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["beech_wildwood_b_LOD0","beech_wildwood_b_LOD1","beech_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[931,419,150],"wind":true},{"cover":[{"c":[-2.11,9.86,2.65],"r":1.8},{"c":[2.41,9.28,-2.3],"r":1.8},{"c":[-1.74,9.35,-1.95],"r":1.8},{"c":[2.66,8.38,1.64],"r":1.8},{"c":[-1.12,9.43,-0.68],"r":1.8},{"c":[1.78,8.99,-1.09],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":13.6,"hue":0.05,"push":0.14,"stem":5.0,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.92,"wrap":0.36},"key":"crown","kind":"cutout","nodes":["beech_wildwood_b_CANOPY_LOD0","beech_wildwood_b_CANOPY_LOD1","beech_wildwood_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[686,340,186],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.5,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.27,0.14],"strength":0.55},"wind":{"strength":1.0}},"bench_town_a":{"bounds":{"max":[1.484,1.066,0.367],"min":[-1.467,-0.239,-0.394],"radius":1.535},"bytes":88776,"collision":[{"angle":0.0,"d":0.45,"h":1.1,"w":1.47,"x":0.0,"z":0.0}],"contact":[{"alpha":0.24,"rx":1.72,"rz":0.55,"x":0.0,"z":0.0}],"footprint":{"d":0.45,"w":1.47,"x":0.0,"z":0.0},"glb":"assets/models/bench_town_a.glb","lods":[{"tris":779,"zoom":0},{"tris":339,"zoom":17.5},{"tris":117,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["bench_town_a_LOD0","bench_town_a_LOD1","bench_town_a_LOD2"],"tag":"","texture":"albedo","tris":[400,204,70]},{"key":"w","kind":"opaque","nodes":["bench_town_a_W_LOD0","bench_town_a_W_LOD1","bench_town_a_W_LOD2"],"tag":"","texture":"albedo","tris":[379,135,47]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.98,1.02],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.04,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"bench_town_b":{"bounds":{"max":[1.424,0.613,0.293],"min":[-1.487,-0.245,-0.292],"radius":1.516},"bytes":85432,"collision":[{"angle":0.0,"d":0.32,"h":0.6,"w":1.47,"x":0.0,"z":0.0}],"contact":[{"alpha":0.24,"rx":1.72,"rz":0.55,"x":0.0,"z":0.0}],"footprint":{"d":0.385,"w":1.47,"x":0.0,"z":0.0},"glb":"assets/models/bench_town_b.glb","lods":[{"tris":779,"zoom":0},{"tris":339,"zoom":17.5},{"tris":117,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["bench_town_b_LOD0","bench_town_b_LOD1","bench_town_b_LOD2"],"tag":"","texture":"albedo","tris":[399,277,113]},{"key":"w","kind":"opaque","nodes":["bench_town_b_W_LOD0","bench_town_b_W_LOD1","bench_town_b_W_LOD2"],"tag":"","texture":"albedo","tris":[380,62,4]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.98,1.02],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.04,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"birch_plains_a":{"bounds":{"max":[6.389,18.232,8.649],"min":[-6.31,-0.361,-8.181],"radius":10.753},"bytes":426104,"collision":[{"angle":0.0,"d":0.3,"h":4.0,"w":0.3,"x":0.13,"z":-0.01}],"contact":[{"alpha":0.3,"rx":1.3,"rz":1.079,"x":0.1,"z":0.0}],"footprint":{"d":0.755,"w":0.91,"x":0.1,"z":0.0},"glb":"assets/models/birch_plains_a.glb","lods":[{"tris":3002,"zoom":0},{"tris":1264,"zoom":17.5},{"tris":450,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.08,"flag":0.0,"height":12.5,"hue":0.07,"push":0.14,"warp":0.16},"key":"wood","kind":"opaque","nodes":["birch_plains_a_LOD0","birch_plains_a_LOD1","birch_plains_a_LOD2"],"tag":"","texture":"bark","tris":[1804,720,240],"wind":true},{"cover":[{"c":[0.1,11.58,1.74],"r":1.8},{"c":[-1.12,6.08,-2.15],"r":1.8},{"c":[-0.24,7.22,2.26],"r":1.8},{"c":[1.14,9.2,-1.14],"r":1.8},{"c":[1.31,6.21,-1.92],"r":1.8},{"c":[1.68,8.34,1.35],"r":1.8}],"crown":{"drop":0.08,"flag":0.0,"height":12.5,"hue":0.07,"push":0.14,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.45,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["birch_plains_a_CANOPY_LOD0","birch_plains_a_CANOPY_LOD1","birch_plains_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[1198,544,210],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":0.7,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"wear":{"color":[0.24,0.3,0.15],"strength":0.45},"wind":{"strength":1.25}},"birch_plains_b":{"bounds":{"max":[9.622,16.532,6.393],"min":[-5.135,-0.365,-6.93],"radius":11.858},"bytes":396596,"collision":[{"angle":0.0,"d":0.3,"h":4.0,"w":0.3,"x":0.13,"z":-0.01}],"contact":[{"alpha":0.3,"rx":1.3,"rz":1.079,"x":0.1,"z":0.0}],"footprint":{"d":0.755,"w":0.91,"x":0.1,"z":0.0},"glb":"assets/models/birch_plains_b.glb","lods":[{"tris":2775,"zoom":0},{"tris":1128,"zoom":17.5},{"tris":407,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.08,"flag":0.0,"height":13.6,"hue":0.07,"push":0.14,"warp":0.16},"key":"wood","kind":"opaque","nodes":["birch_plains_b_LOD0","birch_plains_b_LOD1","birch_plains_b_LOD2"],"tag":"","texture":"bark","tris":[1803,720,239],"wind":true},{"cover":[{"c":[2.3,11.25,-0.69],"r":1.8},{"c":[0.9,7.27,-0.93],"r":1.8},{"c":[0.32,10.25,1.32],"r":1.8},{"c":[2.93,9.08,0.8],"r":1.8},{"c":[0.72,9.9,-1.18],"r":1.8},{"c":[-0.37,8.39,0.64],"r":1.8}],"crown":{"drop":0.08,"flag":0.0,"height":13.6,"hue":0.07,"push":0.14,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.45,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["birch_plains_b_CANOPY_LOD0","birch_plains_b_CANOPY_LOD1","birch_plains_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[972,408,168],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":0.7,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"varyAs":"birch_plains_a","wear":{"color":[0.24,0.3,0.15],"strength":0.45},"wind":{"strength":1.25}},"bramble_a":{"bounds":{"max":[1.72,1.659,1.952],"min":[-2.178,-1.739,-2.302],"radius":3.169},"bytes":28608,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/bramble_a.glb","lods":[{"tris":26,"zoom":0},{"tris":14,"zoom":17.5},{"tris":6,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.28,"shadow":0.55,"wrap":0.42},"key":"leaves","kind":"cutout","nodes":["bramble_a_LOD0","bramble_a_LOD1","bramble_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[26,14,6],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.35}},"cliff_plains_a":{"bounds":{"max":[3.986,3.261,0.411],"min":[-4.429,-0.393,-4.404],"radius":6.246},"bytes":238416,"collision":[{"angle":0.0,"d":0.3,"h":3.6,"w":3.3,"x":0.0,"z":-0.34}],"contact":[{"alpha":0.34,"rx":4.2,"rz":0.55,"x":0.0,"z":-0.25}],"footprint":{"d":0.388,"w":3.3,"x":0.0,"z":-0.252},"glb":"assets/models/cliff_plains_a.glb","lods":[{"tris":1653,"zoom":0},{"tris":779,"zoom":17.5},{"tris":280,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["cliff_plains_a_LOD0","cliff_plains_a_LOD1","cliff_plains_a_LOD2"],"tag":"","texture":"albedo","tris":[1653,779,280]}],"shadowLod":1,"sink":0.108,"skirt":[{"k":0.8,"layer":"scree","r":3.4,"x":0.0,"z":0.5},{"k":0.52,"layer":"earth","r":2.14,"x":1.74,"z":0.2}],"type":"cliff","vary":{"lean":1.5,"scale":[0.82,1.22],"spin":0.22,"squash":0.12,"tint":0.07,"warm":0.05,"wear":[0.2,0.95]},"wear":{"color":[0.33,0.38,0.18],"strength":0.69}},"cliff_ravenfall_a":{"bounds":{"max":[3.179,3.217,0.475],"min":[-3.134,-0.389,-3.803],"radius":4.957},"bytes":196988,"collision":[],"contact":[{"alpha":0.28,"rx":3.21,"rz":0.96,"x":0,"z":-0.54}],"footprint":{"d":0.672,"w":2.247,"x":0.0,"z":-0.54},"glb":"assets/zones/forest/models/cliff_ravenfall_a.glb","lods":[{"tris":1206,"zoom":0},{"tris":565,"zoom":17.5},{"tris":207,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["cliff_ravenfall_a_LOD0","cliff_ravenfall_a_LOD1","cliff_ravenfall_a_LOD2"],"tag":"","texture":"albedo","tris":[1206,565,207]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.68,"layer":"scree","r":2.32,"x":-0.74,"z":-0.42}],"type":"cliff","vary":{"lean":1.4,"scale":[0.97,1.04],"spin":0.045,"squash":0.055,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"cliff_ravenfall_b":{"bounds":{"max":[5.314,3.407,6.071],"min":[-5.399,-0.372,-6.195],"radius":8.218},"bytes":228192,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/cliff_ravenfall_b.glb","lods":[{"tris":1201,"zoom":0},{"tris":690,"zoom":17.5},{"tris":241,"zoom":26.0}],"owner":"forest","parts":[{"cover":[{"c":[0,1,0],"r":6.4}],"key":"body","kind":"opaque","nodes":["cliff_ravenfall_b_LOD0","cliff_ravenfall_b_LOD1","cliff_ravenfall_b_LOD2"],"tag":"","texture":"albedo","tris":[1201,690,241]}],"shadowLod":1,"sink":0.0,"type":"cliff","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"column_king_a":{"bounds":{"max":[1.466,6.464,1.467],"min":[-1.467,-0.239,-1.467],"radius":2.075},"bytes":338372,"collision":[{"angle":0.0,"d":1.3,"h":6.445214777354387,"w":1.3,"x":0.0,"z":0.0}],"contact":[{"alpha":0.35,"rx":1.85,"rz":1.85,"x":0.0,"z":0.0}],"footprint":{"d":1.3,"w":1.3,"x":0.0,"z":0.0},"glb":"assets/models/column_king_a.glb","lods":[{"tris":3199,"zoom":0},{"tris":1399,"zoom":17.5},{"tris":479,"zoom":26.0}],"owner":"next","parts":[{"key":"m","kind":"opaque","nodes":["column_king_a_LOD0","column_king_a_LOD1","column_king_a_LOD2"],"tag":"","texture":"albedo","tris":[3199,1399,479]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.2,"layer":"scree","r":2.05,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.3]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"compass_square_a":{"bounds":{"max":[1.924,0.064,1.931],"min":[-1.937,-0.257,-1.931],"radius":2.735},"bytes":86268,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/compass_square_a.glb","lods":[{"tris":780,"zoom":0},{"tris":340,"zoom":17.5},{"tris":118,"zoom":26.0}],"owner":"next","parts":[{"key":"c","kind":"opaque","nodes":["compass_square_a_LOD0","compass_square_a_LOD1","compass_square_a_LOD2"],"tag":"","texture":"albedo","tris":[780,340,118]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.0,"warm":0.0,"wear":[0.05,0.1]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"fairy_cap":{"bounds":{"max":[0.338,0.42,0.233],"min":[-0.217,-0.217,-0.288],"radius":0.444},"bytes":20320,"collision":[],"contact":[{"alpha":0.46,"rx":0.438,"rz":0.438,"x":0,"z":0}],"footprint":{"d":0.307,"w":0.307,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/fairy_cap.glb","lods":[{"tris":152,"zoom":0},{"tris":68,"zoom":17.5},{"tris":30,"zoom":26.0}],"owner":"forest","parts":[{"castShadow":false,"key":"body","kind":"opaque","nodes":["fairy_cap_LOD0","fairy_cap_LOD1","fairy_cap_LOD2"],"tag":"","texture":"albedo","tris":[152,68,30]}],"shadowLod":1,"sink":0,"type":"ground-cover","vary":{},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"fallen_wildwood_a":{"bounds":{"max":[4.684,1.267,1.271],"min":[-5.357,-0.316,-1.267],"radius":5.506},"bytes":85140,"collision":[{"angle":0.0,"d":0.46,"h":0.9,"w":2.0,"x":-2.4,"z":0.0},{"angle":0.0,"d":0.36,"h":0.7,"w":2.3,"x":1.9,"z":0.0}],"contact":[{"alpha":0.28,"rx":3.6,"rz":2.16,"x":0.0,"z":0.0}],"footprint":{"d":1.512,"w":4.3,"x":-0.1,"z":0.0},"glb":"assets/models/fallen_wildwood_a.glb","lods":[{"tris":734,"zoom":0},{"tris":339,"zoom":17.5},{"tris":116,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["fallen_wildwood_a_LOD0","fallen_wildwood_a_LOD1","fallen_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[734,339,116]}],"sink":0.1,"type":"prop","vary":{"lean":2.0,"scale":[0.85,1.15],"spin":"any","squash":0.08,"tint":0.08,"warm":0.05,"wear":[0.2,0.75]},"wear":{"color":[0.205,0.285,0.125],"strength":1.0}},"fern_a":{"bounds":{"max":[1.741,1.442,1.655],"min":[-1.751,-1.522,-1.879],"radius":2.568},"bytes":26104,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/fern_a.glb","lods":[{"tris":18,"zoom":0},{"tris":10,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["fern_a_LOD0","fern_a_LOD1","fern_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[18,10,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.55}},"flowerbox_a":{"bounds":{"max":[0.627,0.218,0.301],"min":[-0.626,-0.305,-0.005],"radius":0.696},"bytes":30724,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/flowerbox_a.glb","lods":[{"tris":359,"zoom":0},{"tris":159,"zoom":17.5},{"tris":59,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["flowerbox_a_LOD0","flowerbox_a_LOD1","flowerbox_a_LOD2"],"tag":"","texture":"albedo","tris":[359,159,59]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.97,1.03],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.05,"wear":[0.05,0.15]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"flowerbox_b":{"bounds":{"max":[0.849,0.221,0.303],"min":[-0.849,-0.302,-0.0],"radius":0.902},"bytes":33960,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/flowerbox_b.glb","lods":[{"tris":359,"zoom":0},{"tris":159,"zoom":17.5},{"tris":59,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["flowerbox_b_LOD0","flowerbox_b_LOD1","flowerbox_b_LOD2"],"tag":"","texture":"albedo","tris":[359,159,59]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.97,1.03],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.05,"wear":[0.05,0.15]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"flowers_plains_a":{"bounds":{"max":[1.101,1.025,1.065],"min":[-1.275,-1.105,-1.235],"radius":1.775},"bytes":33116,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/flowers_plains_a.glb","lods":[{"tris":10,"zoom":0},{"tris":6,"zoom":17.5},{"tris":2,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.2},"key":"flowers","kind":"cutout","nodes":["flowers_plains_a_LOD0","flowers_plains_a_LOD1","flowers_plains_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[10,6,2],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.8,1.2],"spin":"any","squash":0.15,"tint":0.08,"warm":0.05,"wear":[0,0]},"wind":{"strength":0.8}},"fountain_crown_a":{"bounds":{"max":[2.202,3.008,2.2],"min":[-2.199,-0.241,-2.202],"radius":3.114},"bytes":543256,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/fountain_crown_a.glb","lods":[{"tris":5000,"zoom":0},{"tris":2150,"zoom":17.5},{"tris":690,"zoom":26.0}],"owner":"next","parts":[{"key":"stone","kind":"opaque","nodes":["fountain_crown_a_LOD0","fountain_crown_a_LOD1","fountain_crown_a_LOD2"],"tag":"","texture":"albedo","tris":[5000,2150,690]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.25,"layer":"scree","r":2.7,"x":0.0,"z":0.0}],"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.0,"warm":0.0,"wear":[0.6,0.6]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"goods_a":{"bounds":{"max":[1.631,1.07,1.008],"min":[-1.404,-0.201,-0.809],"radius":1.918},"bytes":103884,"collision":[{"angle":0.0,"d":0.66,"h":1.1,"w":1.3,"x":0.05,"z":0.05}],"contact":[{"alpha":0.34,"rx":1.9,"rz":1.25,"x":0.05,"z":0.1}],"footprint":{"d":0.875,"w":1.33,"x":0.05,"z":0.1},"glb":"assets/models/goods_a.glb","lods":[{"tris":781,"zoom":0},{"tris":322,"zoom":17.5},{"tris":101,"zoom":26.0}],"owner":"next","parts":[{"key":"goods","kind":"opaque","nodes":["goods_a_LOD0","goods_a_LOD1","goods_a_LOD2"],"tag":"","texture":"albedo","tris":[781,322,101]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.8,"layer":"earth","r":1.7,"x":0.0,"z":0.1}],"type":"prop","vary":{"lean":1.0,"scale":[0.95,1.06],"spin":"any","squash":0.03,"tint":0.06,"warm":0.04,"wear":[0.0,0.45]},"wear":{"color":[0.25,0.3,0.15],"strength":0.5}},"grass_plains_a":{"bounds":{"max":[1.176,1.082,1.122],"min":[-1.198,-1.162,-1.206],"radius":1.7},"bytes":37240,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/grass_plains_a.glb","lods":[{"tris":18,"zoom":0},{"tris":10,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.2},"key":"blades","kind":"cutout","nodes":["grass_plains_a_LOD0","grass_plains_a_LOD1","grass_plains_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[18,10,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.7,1.35],"spin":"any","squash":0.2,"tint":0.14,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.7}},"grass_plains_b":{"bounds":{"max":[1.953,1.429,1.668],"min":[-1.861,-1.509,-1.659],"radius":2.568},"bytes":39256,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/grass_plains_b.glb","lods":[{"tris":28,"zoom":0},{"tris":16,"zoom":17.5},{"tris":6,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.2},"key":"blades","kind":"cutout","nodes":["grass_plains_b_LOD0","grass_plains_b_LOD1","grass_plains_b_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[28,16,6],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.22,"tint":0.12,"warm":0.09,"wear":[0,0]},"wind":{"strength":0.75}},"grass_plains_c":{"bounds":{"max":[1.851,1.811,1.851],"min":[-1.862,-1.891,-1.862],"radius":2.633},"bytes":42728,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/grass_plains_c.glb","lods":[{"tris":20,"zoom":0},{"tris":12,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["grass_plains_c_LOD0","grass_plains_c_LOD1","grass_plains_c_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[20,12,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.95}},"grass_plains_d":{"bounds":{"max":[1.341,0.84,0.982],"min":[-1.202,-0.92,-1.412],"radius":1.948},"bytes":29988,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/grass_plains_d.glb","lods":[{"tris":28,"zoom":0},{"tris":16,"zoom":17.5},{"tris":6,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["grass_plains_d_LOD0","grass_plains_d_LOD1","grass_plains_d_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[28,16,6],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.5}},"handcart_a":{"bounds":{"max":[1.082,1.189,0.777],"min":[-2.086,-0.272,-0.785],"radius":2.228},"bytes":109552,"collision":[{"angle":0.0,"d":0.78,"h":1.0,"w":1.25,"x":-0.3,"z":0.0}],"contact":[{"alpha":0.35,"rx":1.5,"rz":0.9,"x":-0.3,"z":0.0}],"footprint":{"d":0.78,"w":1.25,"x":-0.3,"z":0.0},"glb":"assets/models/handcart_a.glb","lods":[{"tris":780,"zoom":0},{"tris":340,"zoom":17.5},{"tris":108,"zoom":26.0}],"owner":"next","parts":[{"key":"c","kind":"opaque","nodes":["handcart_a_LOD0","handcart_a_LOD1","handcart_a_LOD2"],"tag":"","texture":"albedo","tris":[780,340,108]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.97,1.03],"spin":0.3,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.05,0.12]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"haven_alchemist":{"bounds":{"max":[9.076,11.99,0.644],"min":[-9.135,-0.24,-18.639],"radius":20.758},"bytes":270836,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_alchemist.glb","lods":[{"tris":2338,"zoom":0},{"tris":890,"zoom":17.5},{"tris":510,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"front","kind":"opaque","nodes":["haven_alchemist_ROOF_LOD0","haven_alchemist_ROOF_LOD1","haven_alchemist_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[1554,442,238],"wind":true},{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"roof","kind":"opaque","nodes":["haven_alchemist_ROOF_ROOF_LOD0","haven_alchemist_ROOF_ROOF_LOD1","haven_alchemist_ROOF_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[784,448,272],"wind":false}],"type":"building-hall","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.62}},"haven_apothecary":{"bounds":{"max":[8.733,8.768,1.565],"min":[-8.733,-0.24,-14.863],"radius":17.238},"bytes":271800,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_apothecary.glb","lods":[{"tris":2466,"zoom":0},{"tris":844,"zoom":17.5},{"tris":418,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"front","kind":"opaque","nodes":["haven_apothecary_ROOF_LOD0","haven_apothecary_ROOF_LOD1","haven_apothecary_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[2103,649,275],"wind":true},{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"roof","kind":"opaque","nodes":["haven_apothecary_ROOF_ROOF_LOD0","haven_apothecary_ROOF_ROOF_LOD1","haven_apothecary_ROOF_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[363,195,143],"wind":false}],"type":"building-hall","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.62}},"haven_cottage_walk":{"bounds":{"max":[6.645,3.42,3.24],"min":[-6.645,-0.255,-3.24],"radius":7.393},"bytes":268412,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_cottage_walk.glb","lods":[{"tris":2348,"zoom":0},{"tris":1296,"zoom":17.5},{"tris":524,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,2,-3],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"weaver","kind":"opaque","nodes":["haven_cottage_walk_ROOF_LOD0","haven_cottage_walk_ROOF_LOD1","haven_cottage_walk_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[940,496,208],"wind":true},{"castShadow":true,"cover":[{"c":[0,2,3],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"garden","kind":"opaque","nodes":["haven_cottage_walk_ROOF_GARDEN_LOD0","haven_cottage_walk_ROOF_GARDEN_LOD1","haven_cottage_walk_ROOF_GARDEN_LOD2"],"tag":"ROOF","texture":"albedo","tris":[1408,800,316],"wind":true}],"type":"building-large","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.61}},"haven_crown_walk":{"bounds":{"max":[11.795,3.54,11.61],"min":[-11.795,-0.22,-6.987],"radius":16.55},"bytes":286276,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_crown_walk.glb","lods":[{"tris":3272,"zoom":0},{"tris":936,"zoom":17.5},{"tris":584,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"key":"square","kind":"opaque","nodes":["haven_crown_walk_LOD0","haven_crown_walk_LOD1","haven_crown_walk_LOD2"],"tag":"","texture":"albedo","tris":[3272,936,584],"wind":true}],"type":"building-large","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.55}},"haven_enchanter":{"bounds":{"max":[8.942,12.773,0.717],"min":[-8.942,-0.24,-15.533],"radius":17.923},"bytes":255816,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_enchanter.glb","lods":[{"tris":2012,"zoom":0},{"tris":930,"zoom":17.5},{"tris":482,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"front","kind":"opaque","nodes":["haven_enchanter_ROOF_LOD0","haven_enchanter_ROOF_LOD1","haven_enchanter_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[1414,500,268],"wind":true},{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"roof","kind":"opaque","nodes":["haven_enchanter_ROOF_ROOF_LOD0","haven_enchanter_ROOF_ROOF_LOD1","haven_enchanter_ROOF_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[598,430,214],"wind":false}],"type":"building-hall","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.62}},"haven_fan":{"bounds":{"max":[1.825,0.079,1.357],"min":[-1.885,-0.22,-0.08],"radius":2.323},"bytes":43200,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_fan.glb","lods":[{"tris":387,"zoom":0},{"tris":47,"zoom":17.5},{"tris":47,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"key":"masonry","kind":"opaque","nodes":["haven_fan_LOD0","haven_fan_LOD1","haven_fan_LOD2"],"tag":"","texture":"albedo","tris":[387,47,47]}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0.04,"warm":0.024,"wear":[0,0]}},"haven_iron_hearth":{"bounds":{"max":[10.785,10.495,1.55],"min":[-13.275,-0.255,-7.92],"radius":15.458},"bytes":259104,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_iron_hearth.glb","lods":[{"tris":2169,"zoom":0},{"tris":1217,"zoom":17.5},{"tris":616,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,2,0],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"hall","kind":"opaque","nodes":["haven_iron_hearth_ROOF_LOD0","haven_iron_hearth_ROOF_LOD1","haven_iron_hearth_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[1435,787,312],"wind":true},{"castShadow":true,"cover":[{"c":[0,2,0],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"gable","kind":"opaque","nodes":["haven_iron_hearth_ROOF_GABLE_LOD0","haven_iron_hearth_ROOF_GABLE_LOD1","haven_iron_hearth_ROOF_GABLE_LOD2"],"tag":"ROOF","texture":"albedo","tris":[734,430,304],"wind":false}],"type":"building-large","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.61}},"haven_lane_porch":{"bounds":{"max":[6.744,4.228,2.775],"min":[-5.842,-0.255,-2.764],"radius":7.293},"bytes":114332,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_lane_porch.glb","lods":[{"tris":652,"zoom":0},{"tris":456,"zoom":17.5},{"tris":208,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0,2,-2.85],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"stone","kind":"opaque","nodes":["haven_lane_porch_ROOF_LOD0","haven_lane_porch_ROOF_LOD1","haven_lane_porch_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[460,296,132],"wind":true},{"castShadow":false,"cover":[{"c":[0,2,2.85],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"joiner","kind":"opaque","nodes":["haven_lane_porch_ROOF_JOINER_LOD0","haven_lane_porch_ROOF_JOINER_LOD1","haven_lane_porch_ROOF_JOINER_LOD2"],"tag":"ROOF","texture":"albedo","tris":[192,160,76],"wind":false}],"type":"building-piece","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.61}},"haven_loft_window":{"bounds":{"max":[0.888,1.278,0.254],"min":[-0.888,-0.585,-0.29],"radius":0.934},"bytes":23616,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_loft_window.glb","lods":[{"tris":110,"zoom":0},{"tris":46,"zoom":17.5},{"tris":18,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0,0,0],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"window","kind":"opaque","nodes":["haven_loft_window_ROOF_LOD0","haven_loft_window_ROOF_LOD1","haven_loft_window_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[110,46,18],"wind":false}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.61}},"haven_merchant_gable":{"bounds":{"max":[6.107,3.75,0.408],"min":[-6.107,-0.21,0.0],"radius":6.121},"bytes":63160,"castShadow":false,"collision":[],"contact":[],"detail":false,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_merchant_gable.glb","lods":[{"tris":604,"zoom":0},{"tris":194,"zoom":17.5},{"tris":26,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0,1.6,0.15],"r":3}],"fadeTo":0,"key":"masonry","kind":"opaque","nodes":["haven_merchant_gable_ROOF_LOD0","haven_merchant_gable_ROOF_LOD1","haven_merchant_gable_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[604,194,26]}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0.04,"warm":0.024,"wear":[0,0]}},"haven_rose_frame":{"bounds":{"max":[1.445,3.324,0.483],"min":[-0.58,-0.22,0.02],"radius":1.523},"bytes":76088,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_rose_frame.glb","lods":[{"tris":588,"zoom":0},{"tris":166,"zoom":17.5},{"tris":76,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0.32,1.62,0.21],"r":1.7}],"fadeTo":0,"key":"rose","kind":"opaque","nodes":["haven_rose_frame_ROOF_LOD0","haven_rose_frame_ROOF_LOD1","haven_rose_frame_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[588,166,76],"wind":true}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0.04,"warm":0.024,"wear":[0,0]},"wind":{"strength":0.68}},"haven_runnel":{"bounds":{"max":[2.208,0.087,0.372],"min":[-2.364,-0.22,-0.431],"radius":2.403},"bytes":45288,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_runnel.glb","lods":[{"tris":429,"zoom":0},{"tris":57,"zoom":17.5},{"tris":41,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"key":"masonry","kind":"opaque","nodes":["haven_runnel_LOD0","haven_runnel_LOD1","haven_runnel_LOD2"],"tag":"","texture":"albedo","tris":[429,57,41]}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0.04,"warm":0.024,"wear":[0,0]}},"haven_south_apron":{"bounds":{"max":[8.593,3.435,1.4],"min":[-8.593,-0.196,-7.604],"radius":11.474},"bytes":110208,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_south_apron.glb","lights":[{"color":[1.0,0.6,0.26],"flicker":0.55,"halo":0.95,"k":0.85,"r":6.8,"x":-7.88,"y":2.96,"z":0.759999999999998},{"color":[1.0,0.6,0.26],"flicker":0.55,"halo":0.95,"k":0.85,"r":6.8,"x":7.88,"y":2.96,"z":0.759999999999998}],"lods":[{"tris":1146,"zoom":0},{"tris":242,"zoom":17.5},{"tris":178,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"key":"apron","kind":"opaque","nodes":["haven_south_apron_LOD0","haven_south_apron_LOD1","haven_south_apron_LOD2"],"tag":"","texture":"albedo","tris":[1134,230,166]},{"castShadow":false,"emissive":true,"key":"flame","kind":"cutout","nodes":["haven_south_apron_FLAME_LOD0"],"sprite":true,"tag":"FLAME","texture":"flame","tris":[12],"wind":true}],"type":"building-piece","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":2.2}},"haven_south_arch":{"bounds":{"max":[8.915,11.1,2.427],"min":[-8.915,-0.26,1.37],"radius":9.239},"bytes":229836,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_south_arch.glb","lods":[{"tris":2628,"zoom":0},{"tris":738,"zoom":17.5},{"tris":124,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0,7.2,2],"r":8.9}],"fadeTo":0,"key":"arch","kind":"opaque","nodes":["haven_south_arch_ROOF_LOD0","haven_south_arch_ROOF_LOD1","haven_south_arch_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[2628,738,124],"wind":true}],"type":"building-large","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.63}},"hawthorn_plains_a":{"bounds":{"max":[8.074,6.956,7.769],"min":[-6.725,-0.393,-7.107],"radius":11.205},"bytes":361268,"collision":[{"angle":0.0,"d":0.3,"h":4.0,"w":0.3,"x":0.22,"z":-0.06}],"contact":[{"alpha":0.3,"rx":1.5,"rz":1.2449999999999999,"x":0.1,"z":0.0}],"footprint":{"d":0.871,"w":1.05,"x":0.1,"z":0.0},"glb":"assets/models/hawthorn_plains_a.glb","lods":[{"tris":2115,"zoom":0},{"tris":894,"zoom":17.5},{"tris":385,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":1.7,"height":5.6,"hue":0.07,"push":0.14,"warp":0.12},"key":"wood","kind":"opaque","nodes":["hawthorn_plains_a_LOD0","hawthorn_plains_a_LOD1","hawthorn_plains_a_LOD2"],"tag":"","texture":"bark","tris":[1619,640,233],"wind":true},{"cover":[{"c":[2.35,3.74,0.62],"r":1.8},{"c":[-0.65,3.42,-0.62],"r":1.8},{"c":[2.35,2.61,-1.26],"r":1.8},{"c":[0.14,3.59,0.14],"r":1.8},{"c":[1.88,3.12,0.92],"r":1.8},{"c":[-0.08,3.28,0.31],"r":1.8}],"crown":{"drop":0.12,"flag":1.7,"height":5.6,"hue":0.07,"push":0.14,"warp":0.12},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.55,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["hawthorn_plains_a_CANOPY_LOD0","hawthorn_plains_a_CANOPY_LOD1","hawthorn_plains_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[496,254,152],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.0,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"wear":{"color":[0.24,0.29,0.15],"strength":0.9},"wind":{"strength":0.8}},"hawthorn_plains_b":{"bounds":{"max":[7.274,8.32,7.282],"min":[-9.217,-0.368,-8.916],"radius":12.824},"bytes":374424,"collision":[{"angle":0.0,"d":0.3,"h":4.0,"w":0.3,"x":0.22,"z":-0.06}],"contact":[{"alpha":0.3,"rx":1.5,"rz":1.2449999999999999,"x":0.1,"z":0.0}],"footprint":{"d":0.871,"w":1.05,"x":0.1,"z":0.0},"glb":"assets/models/hawthorn_plains_b.glb","lods":[{"tris":2120,"zoom":0},{"tris":897,"zoom":17.5},{"tris":377,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":1.7,"height":5.0,"hue":0.07,"push":0.14,"warp":0.12},"key":"wood","kind":"opaque","nodes":["hawthorn_plains_b_LOD0","hawthorn_plains_b_LOD1","hawthorn_plains_b_LOD2"],"tag":"","texture":"bark","tris":[1610,639,249],"wind":true},{"cover":[{"c":[-0.06,3.66,0.92],"r":1.8},{"c":[-1.59,3.16,-2.81],"r":1.8},{"c":[-1.99,3.14,-0.6],"r":1.8},{"c":[0.94,3.44,-0.73],"r":1.8},{"c":[-1.11,3.58,0.32],"r":1.8},{"c":[-1.03,3.62,-2.12],"r":1.8}],"crown":{"drop":0.12,"flag":1.7,"height":5.0,"hue":0.07,"push":0.14,"warp":0.12},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.55,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["hawthorn_plains_b_CANOPY_LOD0","hawthorn_plains_b_CANOPY_LOD1","hawthorn_plains_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[510,258,128],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.0,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"varyAs":"hawthorn_plains_a","wear":{"color":[0.24,0.29,0.15],"strength":0.9},"wind":{"strength":0.8}},"hazel_wildwood_a":{"bounds":{"max":[5.192,7.793,5.499],"min":[-3.232,-0.445,-5.868],"radius":7.835},"bytes":216228,"canopy":{"base":1.0,"r":3.18},"collision":[{"angle":0.0,"d":0.1,"h":4.0,"w":0.1,"x":0.16,"z":0.01}],"contact":[{"alpha":0.3,"rx":1.2,"rz":0.9959999999999999,"x":0.1,"z":0.0}],"floor":"bush","footprint":{"d":0.697,"w":0.84,"x":0.1,"z":0.0},"glb":"assets/models/hazel_wildwood_a.glb","lods":[{"tris":575,"zoom":0},{"tris":271,"zoom":17.5},{"tris":185,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.14,"flag":0.0,"height":4.4,"hue":0.06,"push":0.14,"warp":0.22},"key":"wood","kind":"opaque","nodes":["hazel_wildwood_a_LOD0","hazel_wildwood_a_LOD1","hazel_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[375,159,113],"wind":true},{"cover":[{"c":[1.3,3.89,0.18],"r":1.8},{"c":[0.17,2.3,-1.78],"r":1.8},{"c":[0.79,2.98,1.68],"r":1.8},{"c":[0.19,3.39,0.4],"r":1.8},{"c":[0.49,3.23,0.49],"r":1.8},{"c":[0.18,3.53,0.51],"r":1.8}],"crown":{"drop":0.14,"flag":0.0,"height":4.4,"hue":0.06,"push":0.14,"warp":0.22},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.85,"wrap":0.4},"key":"crown","kind":"cutout","nodes":["hazel_wildwood_a_CANOPY_LOD0","hazel_wildwood_a_CANOPY_LOD1","hazel_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[200,112,72],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":0.7,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.05,"wear":[0.1,0.9]},"wear":{"color":[0.205,0.265,0.135],"strength":0.6},"wind":{"strength":1.0}},"holly_wildwood_a":{"bounds":{"max":[4.335,6.572,4.101],"min":[-2.886,-0.366,-3.696],"radius":5.968},"bytes":216288,"canopy":{"base":0.45,"r":1.97},"collision":[{"angle":0.0,"d":0.1,"h":4.0,"w":0.1,"x":0.1,"z":-0.03}],"contact":[{"alpha":0.3,"rx":1.2,"rz":0.9959999999999999,"x":0.1,"z":0.0}],"floor":"bush","footprint":{"d":0.697,"w":0.84,"x":0.1,"z":0.0},"glb":"assets/models/holly_wildwood_a.glb","lods":[{"tris":550,"zoom":0},{"tris":252,"zoom":17.5},{"tris":198,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.14,"flag":0.0,"height":3.3,"hue":0.06,"push":0.14,"warp":0.22},"key":"wood","kind":"opaque","nodes":["holly_wildwood_a_LOD0","holly_wildwood_a_LOD1","holly_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[364,160,140],"wind":true},{"cover":[{"c":[1.01,3.08,0.24],"r":1.8},{"c":[-0.24,2.45,0.57],"r":1.8},{"c":[0.65,1.75,-0.1],"r":1.8},{"c":[0.37,2.16,-0.43],"r":1.8},{"c":[0.16,2.23,0.26],"r":1.8},{"c":[0.62,2.18,0.09],"r":1.8}],"crown":{"drop":0.14,"flag":0.0,"height":3.3,"hue":0.06,"push":0.14,"warp":0.22},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.85,"wrap":0.4},"key":"crown","kind":"cutout","nodes":["holly_wildwood_a_CANOPY_LOD0","holly_wildwood_a_CANOPY_LOD1","holly_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[186,92,58],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":0.7,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.05,"wear":[0.1,0.9]},"wear":{"color":[0.205,0.265,0.135],"strength":0.6},"wind":{"strength":1.0}},"iris_wild_a":{"aquatic":true,"bounds":{"max":[1.696,1.656,1.696],"min":[-1.754,-1.736,-1.824],"radius":2.531},"bytes":29264,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/iris_wild_a.glb","lods":[{"tris":14,"zoom":0},{"tris":8,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["iris_wild_a_LOD0","iris_wild_a_LOD1","iris_wild_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[14,8,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.7}},"kerb_avenue_a":{"bounds":{"max":[2.553,0.08,6.333],"min":[-2.551,-0.238,-6.336],"radius":6.831},"bytes":279772,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kerb_avenue_a.glb","lods":[{"tris":3299,"zoom":0},{"tris":1399,"zoom":17.5},{"tris":479,"zoom":26.0}],"owner":"next","parts":[{"key":"k","kind":"opaque","nodes":["kerb_avenue_a_LOD0","kerb_avenue_a_LOD1","kerb_avenue_a_LOD2"],"tag":"","texture":"albedo","tris":[3299,1399,479]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.0,"warm":0.0,"wear":[0.08,0.16]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kerb_square_a":{"bounds":{"max":[14.728,0.089,13.344],"min":[-14.725,-0.166,-13.332],"radius":19.874},"bytes":416384,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kerb_square_a.glb","lods":[{"tris":3300,"zoom":0},{"tris":1400,"zoom":17.5},{"tris":480,"zoom":26.0}],"owner":"next","parts":[{"key":"k","kind":"opaque","nodes":["kerb_square_a_LOD0","kerb_square_a_LOD1","kerb_square_a_LOD2"],"tag":"","texture":"albedo","tris":[3300,1400,480]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.0,"warm":0.0,"wear":[0.08,0.16]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_fieldwall_a":{"bounds":{"max":[17.687,1.035,21.193],"min":[-8.614,-0.243,-27.488],"radius":32.687},"bytes":504828,"collision":[{"angle":-0.0,"d":0.28,"h":0.96,"w":1.65,"x":-6.65,"z":15.2},{"angle":-0.0,"d":0.28,"h":0.96,"w":2.35,"x":-0.35,"z":15.2},{"angle":-1.5708,"d":0.28,"h":0.96,"w":2.85,"x":2.0,"z":18.35},{"angle":-1.5708,"d":0.28,"h":0.96,"w":1.95,"x":-8.3,"z":17.45},{"angle":-0.0,"d":0.28,"h":0.96,"w":2.15,"x":8.65,"z":-15.9},{"angle":-0.0,"d":0.28,"h":0.96,"w":2.35,"x":15.35,"z":-15.9},{"angle":1.5708,"d":0.28,"h":0.96,"w":5.65,"x":6.5,"z":-21.85}],"contact":[],"footprint":{"d":24.35,"w":13.14,"x":4.56,"z":-3.15},"glb":"assets/models/kit_fieldwall_a.glb","lods":[{"tris":3299,"zoom":0},{"tris":1399,"zoom":17.5},{"tris":468,"zoom":26.0}],"owner":"next","parts":[{"key":"wall","kind":"opaque","nodes":["kit_fieldwall_a_LOD0","kit_fieldwall_a_LOD1","kit_fieldwall_a_LOD2"],"tag":"","texture":"albedo","tris":[3299,1399,468]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.4,0.9]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_gardenwall_a":{"bounds":{"max":[6.536,1.138,5.765],"min":[-6.519,-0.284,-5.728],"radius":8.715},"bytes":506004,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_gardenwall_a.glb","lods":[{"tris":3299,"zoom":0},{"tris":1399,"zoom":17.5},{"tris":458,"zoom":26.0}],"owner":"next","parts":[{"key":"wall","kind":"opaque","nodes":["kit_gardenwall_a_LOD0","kit_gardenwall_a_LOD1","kit_gardenwall_a_LOD2"],"tag":"","texture":"albedo","tris":[3299,1399,458]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.4,0.9]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_gate_a":{"bounds":{"max":[8.49,8.735,2.193],"min":[-8.501,-0.507,-1.95],"radius":8.779},"bytes":600264,"collision":[{"angle":0.0,"d":1.77,"h":8.6,"w":1.38,"x":-6.925,"z":0.0},{"angle":0.0,"d":1.77,"h":8.6,"w":1.38,"x":6.925,"z":0.0}],"contact":[{"alpha":0.34,"rx":2.28,"rz":2.67,"x":-6.925,"z":0.0},{"alpha":0.34,"rx":2.28,"rz":2.67,"x":6.925,"z":0.0}],"footprint":{"d":1.869,"w":8.521,"x":0.0,"z":0.0},"glb":"assets/models/kit_gate_a.glb","lods":[{"tris":4981,"zoom":0},{"tris":2080,"zoom":17.5},{"tris":690,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.7,5.4,0.0],"r":3.5},{"c":[0.0,5.4,0.0],"r":3.5},{"c":[3.7,5.4,0.0],"r":3.5}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_gate_a_ROOF_LOD0","kit_gate_a_ROOF_LOD1","kit_gate_a_ROOF_LOD2"],"opening":2.7,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[2300,962,240]},{"cover":[{"c":[-3.7,5.4,0.0],"r":3.5},{"c":[0.0,5.4,0.0],"r":3.5},{"c":[3.7,5.4,0.0],"r":3.5}],"fadeTo":0.0,"key":"top","kind":"opaque","nodes":["kit_gate_a_ROOF_TOP_LOD0","kit_gate_a_ROOF_TOP_LOD1","kit_gate_a_ROOF_TOP_LOD2"],"opening":2.7,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1650,682,254]},{"key":"base","kind":"opaque","nodes":["kit_gate_a_LOD0","kit_gate_a_LOD1","kit_gate_a_LOD2"],"tag":"","texture":"albedo","tris":[901,306,66]},{"foliage":{"mip":0.1,"shadow":1.0,"wrap":0.0},"key":"cloth","kind":"cutout","nodes":["kit_gate_a_CLOTH_LOD0","kit_gate_a_CLOTH_LOD1","kit_gate_a_CLOTH_LOD2"],"tag":"","texture":"sheet","tris":[128,128,128],"wind":true},{"foliage":{"mip":0.05,"shadow":1.0,"wrap":0.0},"key":"grille","kind":"cutout","nodes":["kit_gate_a_GRILLE_LOD0","kit_gate_a_GRILLE_LOD1","kit_gate_a_GRILLE_LOD2"],"tag":"","texture":"sheet","tris":[2,2,2]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.6}},"kit_hall_armorer":{"bounds":{"max":[8.895,4.176,8.531],"min":[-8.895,-0.3,-7.575],"radius":12.325},"bytes":574024,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_armorer.glb","lods":[{"tris":6546,"zoom":0},{"tris":2320,"zoom":17.5},{"tris":620,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_armorer_LOD0","kit_hall_armorer_LOD1","kit_hall_armorer_LOD2"],"tag":"","texture":"albedo","tris":[560,156,76]},{"cover":[{"c":[3.552713678800501e-15,2.2,-7.260000000000002],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_armorer_ROOF_LOD0","kit_hall_armorer_ROOF_LOD1","kit_hall_armorer_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,382,98]},{"cover":[{"c":[3.552713678800501e-15,2.2,7.26],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_armorer_ROOF_WALLS_LOD0","kit_hall_armorer_ROOF_WALLS_LOD1","kit_hall_armorer_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3012,1004,256]},{"cover":[{"c":[8.580000000000005,2.2,-8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_armorer_ROOF_WALLE_LOD0","kit_hall_armorer_ROOF_WALLE_LOD1","kit_hall_armorer_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1108,406,100]},{"cover":[{"c":[-8.579999999999998,2.2,-8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_armorer_ROOF_WALLW_LOD0","kit_hall_armorer_ROOF_WALLW_LOD1","kit_hall_armorer_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[958,372,90]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_bakery":{"bounds":{"max":[9.337,4.462,8.737],"min":[-9.337,-0.3,-7.795],"radius":12.787},"bytes":599568,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_bakery.glb","lods":[{"tris":6505,"zoom":0},{"tris":2329,"zoom":17.5},{"tris":629,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.2],"key":"base","kind":"opaque","nodes":["kit_hall_bakery_LOD0","kit_hall_bakery_LOD1","kit_hall_bakery_LOD2"],"tag":"","texture":"albedo","tris":[560,126,74]},{"cover":[{"c":[-3.552713678800501e-15,2.2,-7.48],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.2],"key":"wallN","kind":"opaque","nodes":["kit_hall_bakery_ROOF_LOD0","kit_hall_bakery_ROOF_LOD1","kit_hall_bakery_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[962,502,116]},{"cover":[{"c":[-3.552713678800501e-15,2.2,7.48],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.2],"key":"wallS","kind":"opaque","nodes":["kit_hall_bakery_ROOF_WALLS_LOD0","kit_hall_bakery_ROOF_WALLS_LOD1","kit_hall_bakery_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3119,1107,299]},{"cover":[{"c":[9.019999999999996,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.2],"key":"wallE","kind":"opaque","nodes":["kit_hall_bakery_ROOF_WALLE_LOD0","kit_hall_bakery_ROOF_WALLE_LOD1","kit_hall_bakery_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[958,312,74]},{"cover":[{"c":[-9.020000000000003,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.2],"key":"wallW","kind":"opaque","nodes":["kit_hall_bakery_ROOF_WALLW_LOD0","kit_hall_bakery_ROOF_WALLW_LOD1","kit_hall_bakery_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[906,282,66]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_fletcher":{"bounds":{"max":[9.179,4.408,8.803],"min":[-8.787,-0.331,-7.469],"radius":12.718},"bytes":635424,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_fletcher.glb","lods":[{"tris":6885,"zoom":0},{"tris":2343,"zoom":17.5},{"tris":643,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_fletcher_LOD0","kit_hall_fletcher_LOD1","kit_hall_fletcher_LOD2"],"tag":"","texture":"albedo","tris":[560,104,50]},{"cover":[{"c":[-1.7763568394002505e-15,2.2,-7.15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_fletcher_ROOF_LOD0","kit_hall_fletcher_ROOF_LOD1","kit_hall_fletcher_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[862,390,68]},{"cover":[{"c":[-1.7763568394002505e-15,2.2,7.15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_fletcher_ROOF_WALLS_LOD0","kit_hall_fletcher_ROOF_WALLS_LOD1","kit_hall_fletcher_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3135,1089,321]},{"cover":[{"c":[8.469999999999999,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_fletcher_ROOF_WALLE_LOD0","kit_hall_fletcher_ROOF_WALLE_LOD1","kit_hall_fletcher_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1520,542,150]},{"cover":[{"c":[-8.470000000000002,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_fletcher_ROOF_WALLW_LOD0","kit_hall_fletcher_ROOF_WALLW_LOD1","kit_hall_fletcher_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[808,218,54]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_general":{"bounds":{"max":[9.335,3.875,9.148],"min":[-9.335,-0.302,-7.465],"radius":13.07},"bytes":605860,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_general.glb","lods":[{"tris":6923,"zoom":0},{"tris":2377,"zoom":17.5},{"tris":627,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.22],"key":"base","kind":"opaque","nodes":["kit_hall_general_LOD0","kit_hall_general_LOD1","kit_hall_general_LOD2"],"tag":"","texture":"albedo","tris":[620,174,92]},{"cover":[{"c":[1.7763568394002505e-15,2.2,-7.150000000000002],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.22],"key":"wallN","kind":"opaque","nodes":["kit_hall_general_ROOF_LOD0","kit_hall_general_ROOF_LOD1","kit_hall_general_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[808,310,78]},{"cover":[{"c":[1.7763568394002505e-15,2.2,7.149999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.22],"key":"wallS","kind":"opaque","nodes":["kit_hall_general_ROOF_WALLS_LOD0","kit_hall_general_ROOF_WALLS_LOD1","kit_hall_general_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3279,1269,301],"wind":true},{"cover":[{"c":[9.020000000000003,2.2,-1.7763568394002505e-15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.22],"key":"wallE","kind":"opaque","nodes":["kit_hall_general_ROOF_WALLE_LOD0","kit_hall_general_ROOF_WALLE_LOD1","kit_hall_general_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1358,360,94]},{"cover":[{"c":[-9.02,2.2,-1.7763568394002505e-15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.22],"key":"wallW","kind":"opaque","nodes":["kit_hall_general_ROOF_WALLW_LOD0","kit_hall_general_ROOF_WALLW_LOD1","kit_hall_general_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[858,264,62]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_herbalist":{"bounds":{"max":[8.457,4.612,8.86],"min":[-8.457,-0.3,-7.365],"radius":12.248},"bytes":623012,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_herbalist.glb","lods":[{"tris":6661,"zoom":0},{"tris":2386,"zoom":17.5},{"tris":645,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_herbalist_LOD0","kit_hall_herbalist_LOD1","kit_hall_herbalist_LOD2"],"tag":"","texture":"albedo","tris":[560,108,60]},{"cover":[{"c":[0.0,2.2,-7.040000000000001],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_herbalist_ROOF_LOD0","kit_hall_herbalist_ROOF_LOD1","kit_hall_herbalist_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[962,402,86]},{"cover":[{"c":[0.0,2.2,7.040000000000001],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_herbalist_ROOF_WALLS_LOD0","kit_hall_herbalist_ROOF_WALLS_LOD1","kit_hall_herbalist_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3273,1294,375],"wind":true},{"cover":[{"c":[8.14,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_herbalist_ROOF_WALLE_LOD0","kit_hall_herbalist_ROOF_WALLE_LOD1","kit_hall_herbalist_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[958,306,68]},{"cover":[{"c":[-8.14,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_herbalist_ROOF_WALLW_LOD0","kit_hall_herbalist_ROOF_WALLW_LOD1","kit_hall_herbalist_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,276,56]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_item":{"bounds":{"max":[8.345,3.638,8.21],"min":[-8.345,-0.301,-7.135],"radius":11.707},"bytes":600780,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_item.glb","lods":[{"tris":6778,"zoom":0},{"tris":2368,"zoom":17.5},{"tris":630,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.12],"key":"base","kind":"opaque","nodes":["kit_hall_item_LOD0","kit_hall_item_LOD1","kit_hall_item_LOD2"],"tag":"","texture":"albedo","tris":[620,184,92]},{"cover":[{"c":[0.0,2.2,-6.82],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.12],"key":"wallN","kind":"opaque","nodes":["kit_hall_item_ROOF_LOD0","kit_hall_item_ROOF_LOD1","kit_hall_item_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1012,422,106]},{"cover":[{"c":[0.0,2.2,6.8199999999999985],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.12],"key":"wallS","kind":"opaque","nodes":["kit_hall_item_ROOF_WALLS_LOD0","kit_hall_item_ROOF_WALLS_LOD1","kit_hall_item_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3131,1187,273],"wind":true},{"cover":[{"c":[8.030000000000001,2.2,-8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.12],"key":"wallE","kind":"opaque","nodes":["kit_hall_item_ROOF_WALLE_LOD0","kit_hall_item_ROOF_WALLE_LOD1","kit_hall_item_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1107,317,91]},{"cover":[{"c":[-8.030000000000001,2.2,-8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.12],"key":"wallW","kind":"opaque","nodes":["kit_hall_item_ROOF_WALLW_LOD0","kit_hall_item_ROOF_WALLW_LOD1","kit_hall_item_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,258,68]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_leather":{"bounds":{"max":[9.295,3.638,8.73],"min":[-8.895,-0.3,-7.355],"radius":12.752},"bytes":594908,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_leather.glb","lods":[{"tris":6970,"zoom":0},{"tris":2418,"zoom":17.5},{"tris":636,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_leather_LOD0","kit_hall_leather_LOD1","kit_hall_leather_LOD2"],"tag":"","texture":"albedo","tris":[560,152,68]},{"cover":[{"c":[-1.7763568394002505e-15,2.2,-7.039999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_leather_ROOF_LOD0","kit_hall_leather_ROOF_LOD1","kit_hall_leather_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[907,327,87]},{"cover":[{"c":[-1.7763568394002505e-15,2.2,7.039999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_leather_ROOF_WALLS_LOD0","kit_hall_leather_ROOF_WALLS_LOD1","kit_hall_leather_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3287,1255,307],"wind":true},{"cover":[{"c":[8.579999999999998,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_leather_ROOF_WALLE_LOD0","kit_hall_leather_ROOF_WALLE_LOD1","kit_hall_leather_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1308,390,100]},{"cover":[{"c":[-8.580000000000002,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_leather_ROOF_WALLW_LOD0","kit_hall_leather_ROOF_WALLW_LOD1","kit_hall_leather_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,294,74]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_smith":{"bounds":{"max":[9.005,4.1,8.409],"min":[-9.005,-0.3,-7.47],"radius":12.321},"bytes":588036,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_smith.glb","lods":[{"tris":6495,"zoom":0},{"tris":2319,"zoom":17.5},{"tris":619,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.14],"key":"base","kind":"opaque","nodes":["kit_hall_smith_LOD0","kit_hall_smith_LOD1","kit_hall_smith_LOD2"],"tag":"","texture":"albedo","tris":[560,130,74]},{"cover":[{"c":[0.0,2.2,-7.149999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.14],"key":"wallN","kind":"opaque","nodes":["kit_hall_smith_ROOF_LOD0","kit_hall_smith_ROOF_LOD1","kit_hall_smith_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[907,471,103]},{"cover":[{"c":[0.0,2.2,7.15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.14],"key":"wallS","kind":"opaque","nodes":["kit_hall_smith_ROOF_WALLS_LOD0","kit_hall_smith_ROOF_WALLS_LOD1","kit_hall_smith_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3012,976,260]},{"cover":[{"c":[8.689999999999998,2.2,8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.14],"key":"wallE","kind":"opaque","nodes":["kit_hall_smith_ROOF_WALLE_LOD0","kit_hall_smith_ROOF_WALLE_LOD1","kit_hall_smith_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1108,392,96]},{"cover":[{"c":[-8.689999999999998,2.2,8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.14],"key":"wallW","kind":"opaque","nodes":["kit_hall_smith_ROOF_WALLW_LOD0","kit_hall_smith_ROOF_WALLW_LOD1","kit_hall_smith_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,350,86]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_storehouse":{"bounds":{"max":[8.015,4.426,8.409],"min":[-8.015,-0.302,-7.465],"radius":11.617},"bytes":553368,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_storehouse.glb","lods":[{"tris":4955,"zoom":0},{"tris":2329,"zoom":17.5},{"tris":629,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_storehouse_LOD0","kit_hall_storehouse_LOD1","kit_hall_storehouse_LOD2"],"tag":"","texture":"albedo","tris":[560,168,72]},{"cover":[{"c":[1.7763568394002505e-15,2.2,-7.149999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_storehouse_ROOF_LOD0","kit_hall_storehouse_ROOF_LOD1","kit_hall_storehouse_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[962,604,144]},{"cover":[{"c":[1.7763568394002505e-15,2.2,7.149999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_storehouse_ROOF_WALLS_LOD0","kit_hall_storehouse_ROOF_WALLS_LOD1","kit_hall_storehouse_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1519,687,191]},{"cover":[{"c":[7.700000000000003,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_storehouse_ROOF_WALLE_LOD0","kit_hall_storehouse_ROOF_WALLE_LOD1","kit_hall_storehouse_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[956,446,108]},{"cover":[{"c":[-7.699999999999999,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_storehouse_ROOF_WALLW_LOD0","kit_hall_storehouse_ROOF_WALLW_LOD1","kit_hall_storehouse_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[958,424,114]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_tailor":{"bounds":{"max":[8.565,5.143,9.165],"min":[-8.98,-0.323,-7.575],"radius":12.831},"bytes":669812,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_tailor.glb","lods":[{"tris":6842,"zoom":0},{"tris":2407,"zoom":17.5},{"tris":660,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_tailor_LOD0","kit_hall_tailor_LOD1","kit_hall_tailor_LOD2"],"tag":"","texture":"albedo","tris":[560,114,42]},{"cover":[{"c":[0.0,2.2,-7.26],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_tailor_ROOF_LOD0","kit_hall_tailor_ROOF_LOD1","kit_hall_tailor_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[820,346,70]},{"cover":[{"c":[0.0,2.2,7.26],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_tailor_ROOF_WALLS_LOD0","kit_hall_tailor_ROOF_WALLS_LOD1","kit_hall_tailor_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3150,1187,330],"wind":true},{"cover":[{"c":[8.25,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_tailor_ROOF_WALLE_LOD0","kit_hall_tailor_ROOF_WALLE_LOD1","kit_hall_tailor_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[892,230,50]},{"cover":[{"c":[-8.25,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_tailor_ROOF_WALLW_LOD0","kit_hall_tailor_ROOF_WALLW_LOD1","kit_hall_tailor_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1420,530,168]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_housewalls_a":{"bounds":{"max":[7.466,4.436,6.481],"min":[-7.449,-0.313,-6.519],"radius":9.911},"bytes":532700,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_housewalls_a.glb","lods":[{"tris":5098,"zoom":0},{"tris":2150,"zoom":17.5},{"tris":690,"zoom":26.0}],"owner":"next","parts":[{"key":"base","kind":"opaque","nodes":["kit_housewalls_a_LOD0","kit_housewalls_a_LOD1","kit_housewalls_a_LOD2"],"tag":"","texture":"albedo","tris":[760,380,146]},{"cover":[{"c":[0.0,2.2,-6.4449999999999985],"r":2.0}],"fadeTo":0.0,"key":"wallN","kind":"opaque","nodes":["kit_housewalls_a_ROOF_LOD0","kit_housewalls_a_ROOF_LOD1","kit_housewalls_a_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1080,408,118]},{"cover":[{"c":[0.0,2.2,6.4449999999999985],"r":2.0}],"fadeTo":0.0,"key":"wallS","kind":"opaque","nodes":["kit_housewalls_a_ROOF_WALLS_LOD0","kit_housewalls_a_ROOF_WALLS_LOD1","kit_housewalls_a_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1179,495,147]},{"cover":[{"c":[7.390000000000001,2.2,0.0],"r":2.0}],"fadeTo":0.0,"key":"wallE","kind":"opaque","nodes":["kit_housewalls_a_ROOF_WALLE_LOD0","kit_housewalls_a_ROOF_WALLE_LOD1","kit_housewalls_a_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1039,445,135]},{"cover":[{"c":[-7.390000000000001,2.2,0.0],"r":2.0}],"fadeTo":0.0,"key":"wallW","kind":"opaque","nodes":["kit_housewalls_a_ROOF_WALLW_LOD0","kit_housewalls_a_ROOF_WALLW_LOD1","kit_housewalls_a_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1040,422,144]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_housewalls_b":{"bounds":{"max":[6.903,3.801,6.335],"min":[-6.898,-0.294,-6.283],"radius":9.369},"bytes":537780,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_housewalls_b.glb","lods":[{"tris":5099,"zoom":0},{"tris":2149,"zoom":17.5},{"tris":689,"zoom":26.0}],"owner":"next","parts":[{"key":"base","kind":"opaque","nodes":["kit_housewalls_b_LOD0","kit_housewalls_b_LOD1","kit_housewalls_b_LOD2"],"tag":"","texture":"albedo","tris":[760,496,174]},{"cover":[{"c":[0.0,2.2,-6.174999999999997],"r":2.0}],"fadeTo":0.0,"key":"wallN","kind":"opaque","nodes":["kit_housewalls_b_ROOF_LOD0","kit_housewalls_b_ROOF_LOD1","kit_housewalls_b_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1080,456,148]},{"cover":[{"c":[0.0,2.2,6.174999999999997],"r":2.0}],"fadeTo":0.0,"key":"wallS","kind":"opaque","nodes":["kit_housewalls_b_ROOF_WALLS_LOD0","kit_housewalls_b_ROOF_WALLS_LOD1","kit_housewalls_b_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1180,418,124]},{"cover":[{"c":[6.769999999999996,2.2,0.0],"r":2.0}],"fadeTo":0.0,"key":"wallE","kind":"opaque","nodes":["kit_housewalls_b_ROOF_WALLE_LOD0","kit_housewalls_b_ROOF_WALLE_LOD1","kit_housewalls_b_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1040,394,122]},{"cover":[{"c":[-6.769999999999996,2.2,0.0],"r":2.0}],"fadeTo":0.0,"key":"wallW","kind":"opaque","nodes":["kit_housewalls_b_ROOF_WALLW_LOD0","kit_housewalls_b_ROOF_WALLW_LOD1","kit_housewalls_b_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1039,385,121]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_a":{"bounds":{"max":[7.759,5.364,6.862],"min":[-7.757,-0.359,-6.856],"radius":10.358},"bytes":611772,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_a.glb","lods":[{"tris":5165,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.2199999999999998,2.4,0.0],"r":7.0},{"c":[0.0,2.4,0.0],"r":7.0},{"c":[2.2199999999999998,2.4,0.0],"r":7.0}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_a_ROOF_LOD0","kit_roof_a_ROOF_LOD1","kit_roof_a_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,884,264]},{"cover":[{"c":[-2.2199999999999998,2.4,0.0],"r":7.0},{"c":[0.0,2.4,0.0],"r":7.0},{"c":[2.2199999999999998,2.4,0.0],"r":7.0}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_a_ROOF_WALL_LOD0","kit_roof_a_ROOF_WALL_LOD1","kit_roof_a_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2865,1216,415]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_b":{"bounds":{"max":[7.118,5.998,6.516],"min":[-7.12,-0.355,-6.515],"radius":9.651},"bytes":587920,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_b.glb","lods":[{"tris":5145,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":678,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-1.9800000000000004,2.4,0.0],"r":6.699999999999999},{"c":[0.0,2.4,0.0],"r":6.699999999999999},{"c":[1.9800000000000004,2.4,0.0],"r":6.699999999999999}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_b_ROOF_LOD0","kit_roof_b_ROOF_LOD1","kit_roof_b_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,849,275]},{"cover":[{"c":[-1.9800000000000004,2.4,0.0],"r":6.699999999999999},{"c":[0.0,2.4,0.0],"r":6.699999999999999},{"c":[1.9800000000000004,2.4,0.0],"r":6.699999999999999}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_b_ROOF_WALL_LOD0","kit_roof_b_ROOF_WALL_LOD1","kit_roof_b_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2846,1250,403]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_d":{"bounds":{"max":[9.693,5.368,4.468],"min":[-9.696,-0.38,-4.475],"radius":10.678},"bytes":580216,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_d.glb","lods":[{"tris":5081,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-5.684,2.4,0.0],"r":4.609999999999999},{"c":[0.0,2.4,0.0],"r":4.609999999999999},{"c":[5.684,2.4,0.0],"r":4.609999999999999}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_d_ROOF_LOD0","kit_roof_d_ROOF_LOD1","kit_roof_d_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,891,299]},{"cover":[{"c":[-5.684,2.4,0.0],"r":4.609999999999999},{"c":[0.0,2.4,0.0],"r":4.609999999999999},{"c":[5.684,2.4,0.0],"r":4.609999999999999}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_d_ROOF_WALL_LOD0","kit_roof_d_ROOF_WALL_LOD1","kit_roof_d_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2782,1209,380]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_h":{"bounds":{"max":[9.409,6.079,7.864],"min":[-9.408,-0.378,-7.865],"radius":12.263},"bytes":619704,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_h.glb","lods":[{"tris":5120,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.7360000000000007,2.4,0.0],"r":8.015},{"c":[0.0,2.4,0.0],"r":8.015},{"c":[2.7360000000000007,2.4,0.0],"r":8.015}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_h_ROOF_LOD0","kit_roof_h_ROOF_LOD1","kit_roof_h_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,770,188]},{"cover":[{"c":[-2.7360000000000007,2.4,0.0],"r":8.015},{"c":[0.0,2.4,0.0],"r":8.015},{"c":[2.7360000000000007,2.4,0.0],"r":8.015}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_h_ROOF_WALL_LOD0","kit_roof_h_ROOF_WALL_LOD1","kit_roof_h_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2820,1329,491]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_j":{"bounds":{"max":[8.701,5.06,6.131],"min":[-8.703,-0.354,-6.127],"radius":10.646},"bytes":567112,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_j.glb","lods":[{"tris":5071,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.56,2.4,0.0],"r":6.2749999999999995},{"c":[0.0,2.4,0.0],"r":6.2749999999999995},{"c":[3.56,2.4,0.0],"r":6.2749999999999995}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_j_ROOF_LOD0","kit_roof_j_ROOF_LOD1","kit_roof_j_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,878,260]},{"cover":[{"c":[-3.56,2.4,0.0],"r":6.2749999999999995},{"c":[0.0,2.4,0.0],"r":6.2749999999999995},{"c":[3.56,2.4,0.0],"r":6.2749999999999995}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_j_ROOF_WALL_LOD0","kit_roof_j_ROOF_WALL_LOD1","kit_roof_j_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2771,1221,419]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_k":{"bounds":{"max":[5.753,1.841,3.525],"min":[-5.756,-0.347,-3.515],"radius":6.75},"bytes":485468,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_k.glb","lods":[{"tris":5019,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":680,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.2920000000000003,2.4,0.0],"r":4.6},{"c":[0.0,2.4,0.0],"r":4.6},{"c":[3.2920000000000003,2.4,0.0],"r":4.6}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_k_ROOF_LOD0","kit_roof_k_ROOF_LOD1","kit_roof_k_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1336,418]},{"cover":[{"c":[-3.2920000000000003,2.4,0.0],"r":4.6},{"c":[0.0,2.4,0.0],"r":4.6},{"c":[3.2920000000000003,2.4,0.0],"r":4.6}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_k_ROOF_WALL_LOD0","kit_roof_k_ROOF_WALL_LOD1","kit_roof_k_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2719,764,262]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_m":{"bounds":{"max":[9.72,6.278,8.187],"min":[-9.718,-0.369,-8.195],"radius":12.714},"bytes":597640,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_m.glb","lods":[{"tris":5078,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.724,2.4,0.0],"r":8.335},{"c":[0.0,2.4,0.0],"r":8.335},{"c":[2.724,2.4,0.0],"r":8.335}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_m_ROOF_LOD0","kit_roof_m_ROOF_LOD1","kit_roof_m_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,780,198]},{"cover":[{"c":[-2.724,2.4,0.0],"r":8.335},{"c":[0.0,2.4,0.0],"r":8.335},{"c":[2.724,2.4,0.0],"r":8.335}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_m_ROOF_WALL_LOD0","kit_roof_m_ROOF_WALL_LOD1","kit_roof_m_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2778,1319,481]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_n":{"bounds":{"max":[12.581,6.294,8.699],"min":[-12.566,-0.36,-8.701],"radius":15.297},"bytes":626768,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_n.glb","lods":[{"tris":5095,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-4.596,2.4,0.0],"r":8.85},{"c":[0.0,2.4,0.0],"r":8.85},{"c":[4.596,2.4,0.0],"r":8.85}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_n_ROOF_LOD0","kit_roof_n_ROOF_LOD1","kit_roof_n_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,754,172]},{"cover":[{"c":[-4.596,2.4,0.0],"r":8.85},{"c":[0.0,2.4,0.0],"r":8.85},{"c":[4.596,2.4,0.0],"r":8.85}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_n_ROOF_WALL_LOD0","kit_roof_n_ROOF_WALL_LOD1","kit_roof_n_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2795,1346,507]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_o":{"bounds":{"max":[8.409,5.352,7.847],"min":[-8.4,-0.39,-7.849],"radius":11.503},"bytes":583224,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_o.glb","lods":[{"tris":5100,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":680,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-1.9440000000000004,2.4,0.0],"r":7.994999999999999},{"c":[0.0,2.4,0.0],"r":7.994999999999999},{"c":[1.9440000000000004,2.4,0.0],"r":7.994999999999999}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_o_ROOF_LOD0","kit_roof_o_ROOF_LOD1","kit_roof_o_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,868,276]},{"cover":[{"c":[-1.9440000000000004,2.4,0.0],"r":7.994999999999999},{"c":[0.0,2.4,0.0],"r":7.994999999999999},{"c":[1.9440000000000004,2.4,0.0],"r":7.994999999999999}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_o_ROOF_WALL_LOD0","kit_roof_o_ROOF_WALL_LOD1","kit_roof_o_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2800,1231,404]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_p":{"bounds":{"max":[13.179,5.984,8.131],"min":[-13.152,-0.435,-8.123],"radius":15.486},"bytes":638792,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_p.glb","lods":[{"tris":5180,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-5.524,2.4,0.0],"r":8.27},{"c":[0.0,2.4,0.0],"r":8.27},{"c":[5.524,2.4,0.0],"r":8.27}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_p_ROOF_LOD0","kit_roof_p_ROOF_LOD1","kit_roof_p_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,736,170]},{"cover":[{"c":[-5.524,2.4,0.0],"r":8.27},{"c":[0.0,2.4,0.0],"r":8.27},{"c":[5.524,2.4,0.0],"r":8.27}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_p_ROOF_WALL_LOD0","kit_roof_p_ROOF_WALL_LOD1","kit_roof_p_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2880,1364,509]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_q":{"bounds":{"max":[7.362,5.062,6.646],"min":[-7.365,-0.367,-6.644],"radius":9.921},"bytes":582628,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_q.glb","lods":[{"tris":5066,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":680,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.0800000000000005,2.4,0.0],"r":6.784999999999999},{"c":[0.0,2.4,0.0],"r":6.784999999999999},{"c":[2.0800000000000005,2.4,0.0],"r":6.784999999999999}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_q_ROOF_LOD0","kit_roof_q_ROOF_LOD1","kit_roof_q_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,889,297]},{"cover":[{"c":[-2.0800000000000005,2.4,0.0],"r":6.784999999999999},{"c":[0.0,2.4,0.0],"r":6.784999999999999},{"c":[2.0800000000000005,2.4,0.0],"r":6.784999999999999}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_q_ROOF_WALL_LOD0","kit_roof_q_ROOF_WALL_LOD1","kit_roof_q_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2767,1210,383]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_r":{"bounds":{"max":[7.362,4.793,6.436],"min":[-7.376,-0.374,-6.446],"radius":9.796},"bytes":586644,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_r.glb","lods":[{"tris":5062,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":680,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.2399999999999998,2.4,0.0],"r":6.585},{"c":[0.0,2.4,0.0],"r":6.585},{"c":[2.2399999999999998,2.4,0.0],"r":6.585}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_r_ROOF_LOD0","kit_roof_r_ROOF_LOD1","kit_roof_r_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,919,287]},{"cover":[{"c":[-2.2399999999999998,2.4,0.0],"r":6.585},{"c":[0.0,2.4,0.0],"r":6.585},{"c":[2.2399999999999998,2.4,0.0],"r":6.585}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_r_ROOF_WALL_LOD0","kit_roof_r_ROOF_WALL_LOD1","kit_roof_r_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2763,1181,393]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_top_armorer":{"bounds":{"max":[8.925,6.206,7.922],"min":[-9.244,-0.344,-7.936],"radius":12.184},"bytes":611196,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_armorer.glb","lods":[{"tris":5074,"zoom":0},{"tris":2053,"zoom":17.5},{"tris":643,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.556,2.4,0.0],"r":8.065},{"c":[0.0,2.4,0.0],"r":8.065},{"c":[2.556,2.4,0.0],"r":8.065}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_armorer_ROOF_LOD0","kit_top_armorer_ROOF_LOD1","kit_top_armorer_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1108,232]},{"cover":[{"c":[-2.556,2.4,0.0],"r":8.065},{"c":[0.0,2.4,0.0],"r":8.065},{"c":[2.556,2.4,0.0],"r":8.065}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_armorer_ROOF_WALL_LOD0","kit_top_armorer_ROOF_WALL_LOD1","kit_top_armorer_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2774,945,411]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_fletcher":{"bounds":{"max":[9.115,5.639,8.067],"min":[-9.339,-0.238,-8.067],"radius":12.341},"bytes":540576,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_fletcher.glb","lods":[{"tris":5006,"zoom":0},{"tris":2058,"zoom":17.5},{"tris":648,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.556,2.4,0.0],"r":8.155},{"c":[0.0,2.4,0.0],"r":8.155},{"c":[2.556,2.4,0.0],"r":8.155}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_fletcher_ROOF_LOD0","kit_top_fletcher_ROOF_LOD1","kit_top_fletcher_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,1233,327]},{"cover":[{"c":[-2.556,2.4,0.0],"r":8.155},{"c":[0.0,2.4,0.0],"r":8.155},{"c":[2.556,2.4,0.0],"r":8.155}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_fletcher_ROOF_WALL_LOD0","kit_top_fletcher_ROOF_WALL_LOD1","kit_top_fletcher_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2707,825,321]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_general":{"bounds":{"max":[5.76,3.758,6.159],"min":[-5.602,-0.24,-6.163],"radius":8.436},"bytes":486916,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_general.glb","lods":[{"tris":5006,"zoom":0},{"tris":2056,"zoom":17.5},{"tris":646,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-1.2224000000000004,2.4,0.0],"r":6.3069999999999995},{"c":[0.0,2.4,0.0],"r":6.3069999999999995},{"c":[1.2224000000000004,2.4,0.0],"r":6.3069999999999995}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_general_ROOF_LOD0","kit_top_general_ROOF_LOD1","kit_top_general_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1396,416]},{"cover":[{"c":[-1.2224000000000004,2.4,0.0],"r":6.3069999999999995},{"c":[0.0,2.4,0.0],"r":6.3069999999999995},{"c":[1.2224000000000004,2.4,0.0],"r":6.3069999999999995}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_general_ROOF_WALL_LOD0","kit_top_general_ROOF_WALL_LOD1","kit_top_general_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2706,660,230]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_herbalist":{"bounds":{"max":[8.592,5.542,7.931],"min":[-8.588,-0.235,-7.931],"radius":11.693},"bytes":584488,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_herbalist.glb","lods":[{"tris":5008,"zoom":0},{"tris":2058,"zoom":17.5},{"tris":648,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.2280000000000006,2.4,0.0],"r":8.035},{"c":[0.0,2.4,0.0],"r":8.035},{"c":[2.2280000000000006,2.4,0.0],"r":8.035}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_herbalist_ROOF_LOD0","kit_top_herbalist_ROOF_LOD1","kit_top_herbalist_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1216,340]},{"cover":[{"c":[-2.2280000000000006,2.4,0.0],"r":8.035},{"c":[0.0,2.4,0.0],"r":8.035},{"c":[2.2280000000000006,2.4,0.0],"r":8.035}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_herbalist_ROOF_WALL_LOD0","kit_top_herbalist_ROOF_WALL_LOD1","kit_top_herbalist_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2708,842,308]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_leather":{"bounds":{"max":[9.025,5.987,7.749],"min":[-9.245,-0.238,-7.751],"radius":12.065},"bytes":515412,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_leather.glb","lods":[{"tris":5006,"zoom":0},{"tris":2056,"zoom":17.5},{"tris":646,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.732,2.4,0.0],"r":7.845},{"c":[0.0,2.4,0.0],"r":7.845},{"c":[2.732,2.4,0.0],"r":7.845}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_leather_ROOF_LOD0","kit_top_leather_ROOF_LOD1","kit_top_leather_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1290,362]},{"cover":[{"c":[-2.732,2.4,0.0],"r":7.845},{"c":[0.0,2.4,0.0],"r":7.845},{"c":[2.732,2.4,0.0],"r":7.845}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_leather_ROOF_WALL_LOD0","kit_top_leather_ROOF_WALL_LOD1","kit_top_leather_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2706,766,284]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_tailor":{"bounds":{"max":[9.129,5.839,8.18],"min":[-8.908,-0.239,-8.18],"radius":12.257},"bytes":523692,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_tailor.glb","lods":[{"tris":5007,"zoom":0},{"tris":2057,"zoom":17.5},{"tris":647,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.2919999999999994,2.4,0.0],"r":8.275},{"c":[0.0,2.4,0.0],"r":8.275},{"c":[2.2919999999999994,2.4,0.0],"r":8.275}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_tailor_ROOF_LOD0","kit_top_tailor_ROOF_LOD1","kit_top_tailor_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,1227,325]},{"cover":[{"c":[-2.2919999999999994,2.4,0.0],"r":8.275},{"c":[0.0,2.4,0.0],"r":8.275},{"c":[2.2919999999999994,2.4,0.0],"r":8.275}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_tailor_ROOF_WALL_LOD0","kit_top_tailor_ROOF_WALL_LOD1","kit_top_tailor_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2708,830,322]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_tower_a":{"bounds":{"max":[2.2,12.516,3.33],"min":[-3.474,-0.354,-2.658],"radius":4.812},"bytes":471824,"collision":[{"angle":0.0,"d":2.4,"h":9.62,"w":1.82,"x":0.0,"z":0.0}],"contact":[{"alpha":0.36,"rx":2.8200000000000003,"rz":3.4,"x":0.0,"z":0.0}],"footprint":{"d":2.4,"w":1.974,"x":0.0,"z":0.0},"glb":"assets/models/kit_tower_a.glb","lods":[{"tris":3353,"zoom":0},{"tris":1476,"zoom":17.5},{"tris":476,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[0.0,3.4,0.0],"r":3.3},{"c":[0.0,6.8,0.0],"r":3.4}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_tower_a_ROOF_LOD0","kit_tower_a_ROOF_LOD1","kit_tower_a_ROOF_LOD2"],"opening":2.4,"rim":0.9,"tag":"ROOF","texture":"albedo","tris":[1800,646,140]},{"cover":[{"c":[0.0,3.4,0.0],"r":3.3},{"c":[0.0,6.8,0.0],"r":3.4}],"fadeTo":0.0,"key":"top","kind":"opaque","nodes":["kit_tower_a_ROOF_TOP_LOD0","kit_tower_a_ROOF_TOP_LOD1","kit_tower_a_ROOF_TOP_LOD2"],"opening":2.4,"rim":0.9,"tag":"ROOF","texture":"albedo","tris":[929,525,179]},{"key":"base","kind":"opaque","nodes":["kit_tower_a_LOD0","kit_tower_a_LOD1","kit_tower_a_LOD2"],"tag":"","texture":"albedo","tris":[518,199,51]},{"foliage":{"mip":0.1,"shadow":1.0,"wrap":0.0},"key":"cloth","kind":"cutout","nodes":["kit_tower_a_CLOTH_LOD0","kit_tower_a_CLOTH_LOD1","kit_tower_a_CLOTH_LOD2"],"tag":"","texture":"sheet","tris":[106,106,106],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.7,"layer":"earth","r":3.5,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.6}},"kit_tower_b":{"bounds":{"max":[2.239,12.269,2.813],"min":[-2.237,-0.355,-2.818],"radius":3.599},"bytes":443620,"collision":[{"angle":0.0,"d":2.4,"h":12.0,"w":1.82,"x":0.0,"z":0.0}],"contact":[{"alpha":0.36,"rx":2.8200000000000003,"rz":3.4,"x":0.0,"z":0.0}],"footprint":{"d":2.4,"w":1.974,"x":0.0,"z":0.0},"glb":"assets/models/kit_tower_b.glb","lods":[{"tris":3362,"zoom":0},{"tris":1497,"zoom":17.5},{"tris":498,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[0.0,3.4,0.0],"r":3.3},{"c":[0.0,6.8,0.0],"r":3.4}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_tower_b_ROOF_LOD0","kit_tower_b_ROOF_LOD1","kit_tower_b_ROOF_LOD2"],"opening":2.4,"rim":0.9,"tag":"ROOF","texture":"albedo","tris":[2719,1139,315]},{"key":"base","kind":"opaque","nodes":["kit_tower_b_LOD0","kit_tower_b_LOD1","kit_tower_b_LOD2"],"tag":"","texture":"albedo","tris":[515,230,55]},{"foliage":{"mip":0.1,"shadow":1.0,"wrap":0.0},"key":"cloth","kind":"cutout","nodes":["kit_tower_b_CLOTH_LOD0","kit_tower_b_CLOTH_LOD1","kit_tower_b_CLOTH_LOD2"],"tag":"","texture":"sheet","tris":[128,128,128],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.7,"layer":"earth","r":3.5,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.6}},"kit_wall_a":{"bounds":{"max":[4.093,4.929,0.989],"min":[-3.988,-0.348,-0.721],"radius":4.211},"bytes":359772,"collision":[{"angle":0.0,"d":0.62,"h":4.8,"w":4.0,"x":0.0,"z":0.0}],"contact":[{"alpha":0.32,"rx":4.3,"rz":1.35,"x":0.0,"z":0.0}],"footprint":{"d":0.945,"w":4.0,"x":0.0,"z":0.0},"glb":"assets/models/kit_wall_a.glb","lods":[{"tris":2555,"zoom":0},{"tris":1049,"zoom":17.5},{"tris":379,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.0,2.7,0.0],"r":2.7},{"c":[-1.0,2.7,0.0],"r":2.7},{"c":[1.0,2.7,0.0],"r":2.7},{"c":[3.0,2.7,0.0],"r":2.7}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_wall_a_ROOF_LOD0","kit_wall_a_ROOF_LOD1","kit_wall_a_ROOF_LOD2"],"opening":2.2,"rim":0.8,"tag":"ROOF","texture":"albedo","tris":[2049,829,307]},{"key":"base","kind":"opaque","nodes":["kit_wall_a_LOD0","kit_wall_a_LOD1","kit_wall_a_LOD2"],"tag":"","texture":"albedo","tris":[506,220,72]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"scree","r":1.5,"x":0.0,"z":0.9}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.0}},"kit_wall_b":{"bounds":{"max":[4.056,4.921,1.853],"min":[-4.309,-0.595,-1.454],"radius":4.69},"bytes":418268,"collision":[{"angle":0.0,"d":0.62,"h":4.8,"w":4.0,"x":0.0,"z":0.0}],"contact":[{"alpha":0.32,"rx":4.3,"rz":1.35,"x":0.0,"z":0.0}],"footprint":{"d":0.945,"w":4.0,"x":0.0,"z":0.0},"glb":"assets/models/kit_wall_b.glb","lods":[{"tris":2652,"zoom":0},{"tris":1102,"zoom":17.5},{"tris":403,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.0,2.7,0.0],"r":2.7},{"c":[-1.0,2.7,0.0],"r":2.7},{"c":[1.0,2.7,0.0],"r":2.7},{"c":[3.0,2.7,0.0],"r":2.7}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_wall_b_ROOF_LOD0","kit_wall_b_ROOF_LOD1","kit_wall_b_ROOF_LOD2"],"opening":2.2,"rim":0.8,"tag":"ROOF","texture":"albedo","tris":[2050,826,304]},{"key":"base","kind":"opaque","nodes":["kit_wall_b_LOD0","kit_wall_b_LOD1","kit_wall_b_LOD2"],"tag":"","texture":"albedo","tris":[510,224,75]},{"castShadow":false,"foliage":{"mip":0.26,"shadow":0.8,"wrap":0.35},"key":"ivy","kind":"cutout","nodes":["kit_wall_b_IVY_LOD0","kit_wall_b_IVY_LOD1","kit_wall_b_IVY_LOD2"],"sprite":true,"tag":"","texture":"sheet","tris":[92,52,24],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"scree","r":1.5,"x":0.0,"z":0.9}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.0}},"lantern_post_a":{"bounds":{"max":[1.004,3.352,0.426],"min":[-0.343,-0.341,-0.329],"radius":1.09},"bytes":61128,"collision":[{"angle":0.0,"d":0.17,"h":3.2,"w":0.17,"x":0.0,"z":0.0}],"contact":[{"alpha":0.34,"rx":0.75,"rz":0.62,"x":0.05,"z":0.0}],"footprint":{"d":0.434,"w":0.525,"x":0.05,"z":0.0},"glb":"assets/models/lantern_post_a.glb","lights":[{"color":[1.0,0.66,0.32],"flicker":0.3,"halo":0.85,"k":0.66,"r":6.6,"x":0.85,"y":2.63,"z":-0.03}],"lods":[{"tris":657,"zoom":0},{"tris":308,"zoom":17.5},{"tris":111,"zoom":26.0}],"owner":"next","parts":[{"key":"post","kind":"opaque","nodes":["lantern_post_a_LOD0","lantern_post_a_LOD1","lantern_post_a_LOD2"],"tag":"","texture":"albedo","tris":[645,296,99]},{"castShadow":false,"emissive":true,"key":"glow","kind":"opaque","nodes":["lantern_post_a_GLOW_LOD0","lantern_post_a_GLOW_LOD1","lantern_post_a_GLOW_LOD2"],"tag":"","texture":"glow","tris":[12,12,12]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.9,"layer":"earth","r":0.85,"x":0.0,"z":0.0}],"type":"prop","vary":{"lean":2.5,"scale":[0.95,1.06],"spin":0.5,"squash":0.02,"tint":0.06,"warm":0.04,"wear":[0.2,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.6}},"lantern_town_a":{"bounds":{"max":[0.276,3.144,0.355],"min":[-0.306,-0.239,-0.331],"radius":0.469},"bytes":66704,"collision":[{"angle":0.0,"d":0.22,"h":3.0,"w":0.22,"x":0.0,"z":0.0}],"contact":[{"alpha":0.3,"rx":0.55,"rz":0.5,"x":0.0,"z":0.0}],"footprint":{"d":0.35,"w":0.385,"x":0.0,"z":0.0},"glb":"assets/models/lantern_town_a.glb","lights":[{"color":[1.0,0.66,0.32],"flicker":0.22,"halo":0.89,"k":0.64,"r":6.4,"x":0.0,"y":2.52,"z":0.0}],"lods":[{"tris":631,"zoom":0},{"tris":301,"zoom":17.5},{"tris":111,"zoom":26.0}],"owner":"next","parts":[{"key":"p","kind":"opaque","nodes":["lantern_town_a_LOD0","lantern_town_a_LOD1","lantern_town_a_LOD2"],"tag":"","texture":"albedo","tris":[619,289,99]},{"castShadow":false,"emissive":true,"key":"glow","kind":"opaque","nodes":["lantern_town_a_GLOW_LOD0","lantern_town_a_GLOW_LOD1","lantern_town_a_GLOW_LOD2"],"tag":"","texture":"glow","tris":[12,12,12]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.6,"scale":[0.98,1.02],"spin":0.6,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.7]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"laundry_line_a":{"bounds":{"max":[1.807,0.1,0.072],"min":[-1.804,-1.559,-0.071],"radius":1.808},"bytes":36876,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/laundry_line_a.glb","lods":[{"tris":368,"zoom":0},{"tris":180,"zoom":17.5},{"tris":72,"zoom":26.0}],"owner":"next","parts":[{"key":"h","kind":"opaque","nodes":["laundry_line_a_LOD0","laundry_line_a_LOD1","laundry_line_a_LOD2"],"tag":"","texture":"albedo","tris":[120,60,24]},{"castShadow":false,"key":"line","kind":"opaque","nodes":["laundry_line_a_LINE_LOD0","laundry_line_a_LINE_LOD1","laundry_line_a_LINE_LOD2"],"tag":"","texture":"rope","tris":[80,48,24]},{"castShadow":true,"foliage":{"mip":0.12,"shadow":1.0,"wrap":0.25},"key":"washing","kind":"cutout","nodes":["laundry_line_a_WASHING_LOD0","laundry_line_a_WASHING_LOD1","laundry_line_a_WASHING_LOD2"],"texture":"sheet","tris":[168,72,24],"wind":true}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.05,"wear":[0.0,0.0]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"laundry_line_b":{"bounds":{"max":[2.703,0.104,0.075],"min":[-2.709,-1.794,-0.071],"radius":2.71},"bytes":38772,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/laundry_line_b.glb","lods":[{"tris":424,"zoom":0},{"tris":204,"zoom":17.5},{"tris":80,"zoom":26.0}],"owner":"next","parts":[{"key":"h","kind":"opaque","nodes":["laundry_line_b_LOD0","laundry_line_b_LOD1","laundry_line_b_LOD2"],"tag":"","texture":"albedo","tris":[120,60,24]},{"castShadow":false,"key":"line","kind":"opaque","nodes":["laundry_line_b_LINE_LOD0","laundry_line_b_LINE_LOD1","laundry_line_b_LINE_LOD2"],"tag":"","texture":"rope","tris":[80,48,24]},{"castShadow":true,"foliage":{"mip":0.12,"shadow":1.0,"wrap":0.25},"key":"washing","kind":"cutout","nodes":["laundry_line_b_WASHING_LOD0","laundry_line_b_WASHING_LOD1","laundry_line_b_WASHING_LOD2"],"texture":"sheet","tris":[224,96,32],"wind":true}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.05,"wear":[0.0,0.0]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"lavender_a":{"bounds":{"max":[1.093,1.053,1.327],"min":[-1.208,-1.133,-1.093],"radius":1.795},"bytes":28340,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/lavender_a.glb","lods":[{"tris":14,"zoom":0},{"tris":8,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["lavender_a_LOD0","lavender_a_LOD1","lavender_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[14,8,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.6}},"lily_wild_a":{"aquatic":true,"bounds":{"max":[1.319,0.028,0.964],"min":[-0.669,-0.3,-1.185],"radius":1.773},"bytes":20924,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/lily_wild_a.glb","lods":[{"tris":20,"zoom":0},{"tris":12,"zoom":17.5},{"tris":8,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.1},"key":"pads","kind":"cutout","nodes":["lily_wild_a_LOD0","lily_wild_a_LOD1","lily_wild_a_LOD2"],"tag":"","texture":"leaf","tris":[20,12,8]}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.8,1.3],"spin":"any","squash":0.1,"tint":0.1,"warm":0.05,"wear":[0,0]}},"log_plains_a":{"bounds":{"max":[1.624,0.584,0.289],"min":[-1.647,-0.202,-0.564],"radius":1.741},"bytes":62408,"collision":[],"contact":[{"alpha":0.28,"rx":1.6,"rz":0.96,"x":0.0,"z":0.0}],"footprint":{"d":0.672,"w":1.12,"x":0.0,"z":0.0},"glb":"assets/models/log_plains_a.glb","lods":[{"tris":760,"zoom":0},{"tris":330,"zoom":17.5},{"tris":110,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["log_plains_a_LOD0","log_plains_a_LOD1","log_plains_a_LOD2"],"tag":"","texture":"bark","tris":[760,330,110]}],"sink":0.08,"type":"prop","vary":{"lean":2.0,"scale":[0.85,1.15],"spin":"any","squash":0.08,"tint":0.08,"warm":0.05,"wear":[0.2,0.75]},"wear":{"color":[0.25,0.3,0.14],"strength":0.7}},"nettle_a":{"bounds":{"max":[1.518,0.942,1.075],"min":[-1.507,-1.022,-1.111],"radius":1.881},"bytes":25816,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/nettle_a.glb","lods":[{"tris":18,"zoom":0},{"tris":10,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.3},"key":"leaves","kind":"cutout","nodes":["nettle_a_LOD0","nettle_a_LOD1","nettle_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[18,10,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.18,"tint":0.12,"warm":0.06,"wear":[0,0]},"wind":{"strength":0.4}},"oak_hollowking_a":{"bounds":{"max":[11.532,20.372,15.286],"min":[-14.959,-0.395,-14.937],"radius":21.388},"bytes":623560,"canopy":{"base":6.6,"r":11.52},"collision":[{"angle":0.0,"d":1.26,"h":4.0,"w":1.26,"x":0.08,"z":-0.01}],"contact":[{"alpha":0.3,"rx":5.0,"rz":4.1499999999999995,"x":0.1,"z":0.0}],"floor":"leaves","footprint":{"d":2.905,"w":3.5,"x":0.1,"z":0.0},"glb":"assets/models/oak_hollowking_a.glb","lods":[{"tris":4199,"zoom":0},{"tris":1912,"zoom":17.5},{"tris":685,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.0,"flag":0.0,"height":22.0,"hue":0.05,"push":0.14,"stem":6.0,"stemW":0.9,"warp":0.0},"key":"wood","kind":"opaque","nodes":["oak_hollowking_a_LOD0","oak_hollowking_a_LOD1","oak_hollowking_a_LOD2"],"tag":"","texture":"bark","tris":[1979,900,187],"wind":true},{"cover":[{"c":[0.03,14.07,6.08],"r":1.8},{"c":[-5.58,8.31,-8.76],"r":1.8},{"c":[8.82,6.65,4.71],"r":1.8},{"c":[-7.84,8.75,5.23],"r":1.8},{"c":[3.1,6.76,-8.52],"r":1.8},{"c":[3.4,12.84,-0.38],"r":1.8}],"crown":{"drop":0.0,"flag":0.0,"height":22.0,"hue":0.05,"push":0.14,"stem":6.0,"stemW":0.9,"warp":0.0},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["oak_hollowking_a_CANOPY_LOD0","oak_hollowking_a_CANOPY_LOD1","oak_hollowking_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[2220,1012,498],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":3.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.275,0.13],"strength":0.85},"wind":{"strength":1.0}},"oak_plains_a":{"bounds":{"max":[8.227,13.112,9.744],"min":[-6.537,-0.374,-7.605],"radius":12.753},"bytes":390216,"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.09,"z":-0.02}],"contact":[{"alpha":0.3,"rx":2.3,"rz":1.9089999999999998,"x":0.1,"z":0.0}],"footprint":{"d":1.336,"w":1.61,"x":0.1,"z":0.0},"glb":"assets/models/oak_plains_a.glb","lods":[{"tris":2780,"zoom":0},{"tris":1176,"zoom":17.5},{"tris":437,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":0.0,"height":9.4,"hue":0.07,"push":0.14,"stem":3.0,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_plains_a_LOD0","oak_plains_a_LOD1","oak_plains_a_LOD2"],"tag":"","texture":"bark","tris":[1856,760,239],"wind":true},{"cover":[{"c":[0.75,6.96,-0.96],"r":1.8},{"c":[3.38,4.07,-2.16],"r":1.8},{"c":[-2.19,6.24,1.12],"r":1.8},{"c":[1.81,5.39,2.08],"r":1.8},{"c":[0.58,6.19,0.88],"r":1.8},{"c":[-0.33,6.31,-1.16],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":9.4,"hue":0.07,"push":0.14,"stem":3.0,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.8,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["oak_plains_a_CANOPY_LOD0","oak_plains_a_CANOPY_LOD1","oak_plains_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[924,416,198],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"wear":{"color":[0.2,0.255,0.13],"strength":0.55},"wind":{"strength":1.0}},"oak_plains_b":{"bounds":{"max":[6.885,15.809,7.364],"min":[-7.235,-0.366,-9.423],"radius":11.881},"bytes":369220,"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.07,"z":-0.04}],"contact":[{"alpha":0.3,"rx":2.3,"rz":1.9089999999999998,"x":0.1,"z":0.0}],"footprint":{"d":1.336,"w":1.61,"x":0.1,"z":0.0},"glb":"assets/models/oak_plains_b.glb","lods":[{"tris":2657,"zoom":0},{"tris":1120,"zoom":17.5},{"tris":411,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":0.0,"height":10.8,"hue":0.07,"push":0.14,"stem":3.4,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_plains_b_LOD0","oak_plains_b_LOD1","oak_plains_b_LOD2"],"tag":"","texture":"bark","tris":[1869,760,239],"wind":true},{"cover":[{"c":[-0.21,8.11,0.07],"r":1.8},{"c":[1.54,6.67,-1.77],"r":1.8},{"c":[0.46,5.92,1.83],"r":1.8},{"c":[-0.96,7.26,-1.52],"r":1.8},{"c":[0.27,6.11,-1.46],"r":1.8},{"c":[0.88,7.21,-1.06],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":10.8,"hue":0.07,"push":0.14,"stem":3.4,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.8,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["oak_plains_b_CANOPY_LOD0","oak_plains_b_CANOPY_LOD1","oak_plains_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[788,360,172],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"wear":{"color":[0.2,0.255,0.13],"strength":0.55},"wind":{"strength":1.0}},"oak_wildwood_a":{"bounds":{"max":[12.315,13.896,8.195],"min":[-8.34,-0.37,-9.183],"radius":15.362},"bytes":418972,"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.12,"z":-0.03}],"contact":[{"alpha":0.3,"rx":2.3,"rz":1.9089999999999998,"x":0.1,"z":0.0}],"footprint":{"d":1.336,"w":1.61,"x":0.1,"z":0.0},"glb":"assets/models/oak_wildwood_a.glb","lods":[{"tris":2932,"zoom":0},{"tris":1253,"zoom":17.5},{"tris":498,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":0.0,"height":10.2,"hue":0.05,"push":0.14,"stem":3.0,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_wildwood_a_LOD0","oak_wildwood_a_LOD1","oak_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[1886,759,240],"wind":true},{"cover":[{"c":[-0.25,8.06,1.27],"r":1.8},{"c":[3.9,5.92,-1.43],"r":1.8},{"c":[-0.48,6.72,-2.73],"r":1.8},{"c":[-1.96,6.71,1.41],"r":1.8},{"c":[0.92,7.16,1.56],"r":1.8},{"c":[-0.39,7.6,-1.73],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":10.2,"hue":0.05,"push":0.14,"stem":3.0,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["oak_wildwood_a_CANOPY_LOD0","oak_wildwood_a_CANOPY_LOD1","oak_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[1046,494,258],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.275,0.13],"strength":0.85},"wind":{"strength":1.0}},"oak_wildwood_b":{"bounds":{"max":[13.312,18.508,9.621],"min":[-9.418,-0.377,-5.901],"radius":16.425},"bytes":347420,"canopy":{"base":5.6,"r":5.82},"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.12,"z":-0.0}],"contact":[{"alpha":0.3,"rx":2.3,"rz":1.9089999999999998,"x":0.1,"z":0.0}],"floor":"leaves","footprint":{"d":1.336,"w":1.61,"x":0.1,"z":0.0},"glb":"assets/models/oak_wildwood_b.glb","lods":[{"tris":1804,"zoom":0},{"tris":847,"zoom":17.5},{"tris":394,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.12,"flag":0.0,"height":14.4,"hue":0.05,"push":0.14,"stem":5.4,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_wildwood_b_LOD0","oak_wildwood_b_LOD1","oak_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[944,419,150],"wind":true},{"cover":[{"c":[0.32,10.35,-0.28],"r":1.8},{"c":[3.16,9.67,2.98],"r":1.8},{"c":[-2.74,9.18,2.1],"r":1.8},{"c":[4.26,8.62,-0.72],"r":1.8},{"c":[-0.15,9.38,3.06],"r":1.8},{"c":[-1.94,9.9,0.86],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":14.4,"hue":0.05,"push":0.14,"stem":5.4,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["oak_wildwood_b_CANOPY_LOD0","oak_wildwood_b_CANOPY_LOD1","oak_wildwood_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[860,428,244],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.275,0.13],"strength":0.85},"wind":{"strength":1.0}},"oak_wildwood_c":{"bounds":{"max":[9.258,17.504,10.522],"min":[-13.873,-0.38,-10.376],"radius":17.412},"bytes":432180,"canopy":{"base":4.7,"r":6.25},"collision":[{"angle":0.0,"d":0.62,"h":4.0,"w":0.62,"x":0.06,"z":-0.04}],"contact":[{"alpha":0.3,"rx":3.0,"rz":2.4899999999999998,"x":0.1,"z":0.0}],"floor":"leaves","footprint":{"d":1.743,"w":2.1,"x":0.1,"z":0.0},"glb":"assets/models/oak_wildwood_c.glb","lods":[{"tris":2356,"zoom":0},{"tris":1087,"zoom":17.5},{"tris":473,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.12,"flag":0.0,"height":15.6,"hue":0.05,"push":0.14,"stem":4.4,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_wildwood_c_LOD0","oak_wildwood_c_LOD1","oak_wildwood_c_LOD2"],"tag":"","texture":"bark","tris":[1236,539,179],"wind":true},{"cover":[{"c":[0.37,9.51,1.82],"r":1.8},{"c":[-5.45,7.19,-2.03],"r":1.8},{"c":[3.34,4.68,4.0],"r":1.8},{"c":[0.49,8.25,-3.79],"r":1.8},{"c":[2.82,8.22,0.78],"r":1.8},{"c":[0.01,8.18,4.35],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":15.6,"hue":0.05,"push":0.14,"stem":4.4,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["oak_wildwood_c_CANOPY_LOD0","oak_wildwood_c_CANOPY_LOD1","oak_wildwood_c_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[1120,548,294],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.9,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.275,0.13],"strength":0.85},"wind":{"strength":1.0}},"planter_town_a":{"bounds":{"max":[1.259,0.561,0.682],"min":[-1.203,-0.24,-0.667],"radius":1.432},"bytes":115660,"collision":[{"angle":0.0,"d":0.67,"h":0.55,"w":1.2,"x":0.0,"z":0.0}],"contact":[{"alpha":0.26,"rx":1.5,"rz":0.97,"x":0.0,"z":0.0}],"footprint":{"d":0.679,"w":1.2,"x":0.0,"z":0.0},"glb":"assets/models/planter_town_a.glb","lods":[{"tris":779,"zoom":0},{"tris":339,"zoom":17.5},{"tris":117,"zoom":26.0}],"owner":"next","parts":[{"key":"t","kind":"opaque","nodes":["planter_town_a_LOD0","planter_town_a_LOD1","planter_town_a_LOD2"],"tag":"","texture":"albedo","tris":[779,339,117]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.04,"wear":[0.4,0.9]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"reed_wild_a":{"aquatic":true,"bounds":{"max":[3.035,2.781,3.356],"min":[-2.821,-2.861,-2.821],"radius":4.525},"bytes":37504,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/reed_wild_a.glb","lods":[{"tris":18,"zoom":0},{"tris":10,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["reed_wild_a_LOD0","reed_wild_a_LOD1","reed_wild_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[18,10,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.9}},"rock_cairn":{"bounds":{"max":[0.842,2.315,0.759],"min":[-0.765,-0.195,-0.723],"radius":1.133},"bytes":107344,"collision":[],"contact":[{"alpha":0.31,"rx":0.76,"rz":0.65,"x":0,"z":0}],"footprint":{"d":0.455,"w":0.532,"x":0.0,"z":0.0},"glb":"assets/models/rock_cairn.glb","lods":[{"tris":634,"zoom":0},{"tris":242,"zoom":17.5},{"tris":96,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_cairn_LOD0","rock_cairn_LOD1","rock_cairn_LOD2"],"tag":"","texture":"albedo","tris":[634,242,96]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.59,"layer":"earth","r":0.9424,"x":-0.22039999999999998,"z":0.11050000000000001},{"k":0.52,"layer":"earth","r":0.6955000000000001,"x":0.38,"z":-0.0845}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_cell_scree":{"bounds":{"max":[10.0,9.03,12.0],"min":[-10.0,-0.467,-8.0],"radius":15.62},"bytes":62544,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_cell_scree.glb","lods":[{"tris":200,"zoom":0},{"tris":200,"zoom":17.5},{"tris":50,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_cell_scree_LOD0","rock_cell_scree_LOD1","rock_cell_scree_LOD2"],"tag":"","texture":"albedo","tris":[200,200,50]}],"sink":0.0,"type":"rock","vary":{}},"rock_delve_brow":{"bounds":{"max":[8.804,7.014,8.412],"min":[-7.72,-0.974,-9.168],"radius":12.711},"bytes":127200,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_delve_brow.glb","lods":[{"tris":468,"zoom":0},{"tris":194,"zoom":17.5},{"tris":92,"zoom":26.0}],"owner":"forest","parts":[{"cover":[{"c":[0,2,0],"r":11}],"key":"body","kind":"opaque","nodes":["rock_delve_brow_LOD0","rock_delve_brow_LOD1","rock_delve_brow_LOD2"],"tag":"","texture":"albedo","tris":[468,194,92]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_delve_scree":{"bounds":{"max":[9.0,9.455,14.0],"min":[-11.0,-0.641,-10.0],"radius":17.804},"bytes":66016,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_delve_scree.glb","lods":[{"tris":240,"zoom":0},{"tris":240,"zoom":17.5},{"tris":60,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_delve_scree_LOD0","rock_delve_scree_LOD1","rock_delve_scree_LOD2"],"tag":"","texture":"albedo","tris":[240,240,60]}],"sink":0.0,"type":"rock","vary":{}},"rock_delve_wall":{"bounds":{"max":[1.951,5.233,1.789],"min":[-2.017,-1.457,-1.668],"radius":2.696},"bytes":47496,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_delve_wall.glb","lods":[{"tris":122,"zoom":0},{"tris":66,"zoom":17.5},{"tris":34,"zoom":26.0}],"owner":"forest","parts":[{"cover":[{"c":[0,2,0],"r":4}],"key":"body","kind":"opaque","nodes":["rock_delve_wall_LOD0","rock_delve_wall_LOD1","rock_delve_wall_LOD2"],"tag":"","texture":"albedo","tris":[122,66,34]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_eyestone":{"bounds":{"max":[0.775,2.943,0.417],"min":[-0.784,-0.311,-0.383],"radius":0.888},"bytes":72416,"collision":[],"contact":[{"alpha":0.31,"rx":0.81,"rz":0.43,"x":0,"z":0}],"footprint":{"d":0.301,"w":0.567,"x":0.0,"z":0.0},"glb":"assets/models/rock_eyestone.glb","lods":[{"tris":792,"zoom":0},{"tris":304,"zoom":17.5},{"tris":118,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_eyestone_LOD0","rock_eyestone_LOD1","rock_eyestone_LOD2"],"tag":"","texture":"albedo","tris":[792,304,118]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.59,"layer":"earth","r":1.0044,"x":-0.2349,"z":0.0731},{"k":0.52,"layer":"earth","r":0.4601,"x":0.405,"z":-0.0559}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ford_ledge":{"bounds":{"max":[0.622,0.049,0.549],"min":[-0.701,-0.921,-0.527],"radius":0.891},"bytes":31888,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/rock_ford_ledge.glb","lods":[{"tris":190,"zoom":0},{"tris":78,"zoom":17.5},{"tris":34,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_ford_ledge_LOD0","rock_ford_ledge_LOD1","rock_ford_ledge_LOD2"],"tag":"","texture":"albedo","tris":[190,78,34]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ford_shoal":{"bounds":{"max":[0.597,0.01,0.565],"min":[-0.587,-0.924,-0.553],"radius":0.822},"bytes":27924,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/rock_ford_shoal.glb","lods":[{"tris":144,"zoom":0},{"tris":62,"zoom":17.5},{"tris":28,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_ford_shoal_LOD0","rock_ford_shoal_LOD1","rock_ford_shoal_LOD2"],"tag":"","texture":"albedo","tris":[144,62,28]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ford_slate":{"bounds":{"max":[0.657,0.021,0.538],"min":[-0.644,-0.927,-0.479],"radius":0.849},"bytes":29308,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/rock_ford_slate.glb","lods":[{"tris":140,"zoom":0},{"tris":62,"zoom":17.5},{"tris":28,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_ford_slate_LOD0","rock_ford_slate_LOD1","rock_ford_slate_LOD2"],"tag":"","texture":"albedo","tris":[140,62,28]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_hobs_tor":{"bounds":{"max":[1.095,2.464,0.992],"min":[-1.172,-0.206,-0.953],"radius":1.535},"bytes":145484,"collision":[],"contact":[{"alpha":0.31,"rx":0.99,"rz":0.85,"x":0,"z":0}],"footprint":{"d":0.595,"w":0.693,"x":0.0,"z":0.0},"glb":"assets/models/rock_hobs_tor.glb","lods":[{"tris":834,"zoom":0},{"tris":342,"zoom":17.5},{"tris":126,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_hobs_tor_LOD0","rock_hobs_tor_LOD1","rock_hobs_tor_LOD2"],"tag":"","texture":"albedo","tris":[834,342,126]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.59,"layer":"earth","r":1.2276,"x":-0.28709999999999997,"z":0.14450000000000002},{"k":0.52,"layer":"earth","r":0.9095,"x":0.495,"z":-0.1105}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_knoll_a":{"bounds":{"max":[1.053,1.671,0.872],"min":[-1.349,-0.349,-0.936],"radius":1.642},"bytes":67036,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_knoll_a.glb","lods":[{"tris":412,"zoom":0},{"tris":174,"zoom":17.5},{"tris":66,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_knoll_a_LOD0","rock_knoll_a_LOD1","rock_knoll_a_LOD2"],"tag":"","texture":"albedo","tris":[412,174,66]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.26,"x":-0.39,"z":0.34}],"type":"rock","vary":{"lean":1.5,"scale":[1,1],"spin":0.08,"squash":0.04,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_knoll_seat":{"bounds":{"max":[0.294,0.547,0.924],"min":[-0.251,-0.293,-0.909],"radius":0.97},"bytes":47420,"collision":[],"contact":[{"alpha":0.34,"rx":0.44,"rz":1.02,"x":0,"z":0}],"footprint":{"d":0.714,"w":0.308,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_knoll_seat.glb","lods":[{"tris":282,"zoom":0},{"tris":118,"zoom":17.5},{"tris":50,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_knoll_seat_LOD0","rock_knoll_seat_LOD1","rock_knoll_seat_LOD2"],"tag":"","texture":"albedo","tris":[282,118,50]}],"shadowLod":1,"sink":0,"type":"rock","vary":{},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_lantern_grove":{"bounds":{"max":[0.383,1.601,0.378],"min":[-0.371,-0.232,-0.356],"radius":0.538},"bytes":97976,"collision":[],"contact":[{"alpha":0.32,"rx":0.53,"rz":0.5035,"x":0,"z":0}],"footprint":{"d":0.352,"w":0.371,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_lantern_grove.glb","lods":[{"tris":540,"zoom":0},{"tris":204,"zoom":17.5},{"tris":80,"zoom":26.0}],"owner":"forest","parts":[{"castShadow":true,"key":"body","kind":"opaque","nodes":["rock_lantern_grove_LOD0","rock_lantern_grove_LOD1","rock_lantern_grove_LOD2"],"tag":"","texture":"albedo","tris":[540,204,80]}],"shadowLod":1,"sink":0,"type":"rock","vary":{},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_mossy_saint":{"bounds":{"max":[0.941,2.292,0.916],"min":[-0.955,-0.365,-0.929],"radius":1.332},"bytes":132484,"collision":[],"contact":[{"alpha":0.31,"rx":1.02,"rz":0.98,"x":0,"z":0}],"footprint":{"d":0.686,"w":0.714,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_mossy_saint.glb","lods":[{"tris":890,"zoom":0},{"tris":394,"zoom":17.5},{"tris":148,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_mossy_saint_LOD0","rock_mossy_saint_LOD1","rock_mossy_saint_LOD2"],"tag":"","texture":"albedo","tris":[890,394,148]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.62,"layer":"earth","r":1.2544,"x":0,"z":0}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_owl_knoll":{"bounds":{"max":[0.592,2.475,0.602],"min":[-0.621,-0.35,-0.598],"radius":0.865},"bytes":107300,"collision":[],"contact":[{"alpha":0.32,"rx":0.81,"rz":0.55,"x":0,"z":0}],"footprint":{"d":0.385,"w":0.567,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_owl_knoll.glb","lods":[{"tris":748,"zoom":0},{"tris":320,"zoom":17.5},{"tris":124,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_owl_knoll_LOD0","rock_owl_knoll_LOD1","rock_owl_knoll_LOD2"],"tag":"","texture":"albedo","tris":[748,320,124]}],"shadowLod":1,"sink":0,"type":"rock","vary":{},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_plains_a":{"bounds":{"max":[1.978,1.292,1.664],"min":[-1.998,-0.356,-1.045],"radius":2.6},"bytes":202744,"collision":[{"angle":0.0,"d":0.9,"h":1.6,"w":1.26,"x":0.05,"z":-0.02},{"angle":0.0,"d":0.52,"h":0.7,"w":0.64,"x":1.33,"z":0.66}],"contact":[{"alpha":0.34,"rx":2.25,"rz":1.7,"x":0.2,"z":0.08}],"footprint":{"d":1.19,"w":1.672,"x":0.298,"z":0.08},"glb":"assets/models/rock_plains_a.glb","lods":[{"tris":879,"zoom":0},{"tris":379,"zoom":17.5},{"tris":130,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_plains_a_LOD0","rock_plains_a_LOD1","rock_plains_a_LOD2"],"tag":"","texture":"albedo","tris":[879,379,130]}],"shadowLod":1,"sink":0.066,"skirt":[{"k":0.49,"layer":"earth","r":1.59,"x":0.69,"z":0.38}],"type":"rock","vary":{"lean":5.0,"scale":[0.8,1.22],"spin":"any","squash":0.1,"tint":0.07,"warm":0.05,"wear":[0.1,0.95]},"wear":{"color":[0.345,0.385,0.185],"strength":0.68}},"rock_plains_b":{"bounds":{"max":[1.797,1.093,1.414],"min":[-2.248,-0.263,-1.263],"radius":2.656},"bytes":120660,"collision":[{"angle":0.0,"d":0.92,"h":1.1,"w":1.62,"x":-0.1,"z":-0.2},{"angle":0.0,"d":0.46,"h":0.7,"w":0.52,"x":-1.75,"z":0.75}],"contact":[{"alpha":0.32,"rx":2.6,"rz":1.75,"x":-0.2,"z":0.0}],"footprint":{"d":1.225,"w":1.945,"x":-0.325,"z":0.0},"glb":"assets/models/rock_plains_b.glb","lods":[{"tris":860,"zoom":0},{"tris":380,"zoom":17.5},{"tris":130,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_plains_b_LOD0","rock_plains_b_LOD1","rock_plains_b_LOD2"],"tag":"","texture":"albedo","tris":[860,380,130]}],"shadowLod":1,"sink":0.046,"skirt":[{"k":0.52,"layer":"earth","r":1.65,"x":-0.85,"z":0.32}],"type":"rock","vary":{"lean":4.0,"scale":[0.78,1.2],"spin":"any","squash":0.1,"tint":0.07,"warm":0.05,"wear":[0.15,0.95]},"wear":{"color":[0.33,0.38,0.18],"strength":0.69}},"rock_plains_c":{"bounds":{"max":[1.994,1.31,1.609],"min":[-2.012,-0.358,-1.095],"radius":2.576},"bytes":125468,"collision":[{"angle":0.0,"d":0.9,"h":1.6,"w":1.26,"x":0.05,"z":-0.02},{"angle":0.0,"d":0.52,"h":0.7,"w":0.64,"x":1.33,"z":0.66}],"contact":[{"alpha":0.34,"rx":2.25,"rz":1.7,"x":0.2,"z":0.08}],"footprint":{"d":1.19,"w":1.672,"x":0.298,"z":0.08},"glb":"assets/models/rock_plains_c.glb","lods":[{"tris":878,"zoom":0},{"tris":379,"zoom":17.5},{"tris":129,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_plains_c_LOD0","rock_plains_c_LOD1","rock_plains_c_LOD2"],"tag":"","texture":"albedo","tris":[878,379,129]}],"shadowLod":1,"sink":0.067,"skirt":[{"k":0.52,"layer":"earth","r":1.62,"x":0.72,"z":0.41}],"type":"rock","vary":{"lean":5.0,"scale":[0.8,1.22],"spin":"any","squash":0.1,"tint":0.07,"warm":0.05,"wear":[0.1,0.95]},"wear":{"color":[0.345,0.385,0.185],"strength":0.69}},"rock_ravenfall_a":{"bounds":{"max":[1.319,1.309,0.845],"min":[-1.44,-0.345,-0.812],"radius":1.669},"bytes":80424,"collision":[],"contact":[{"alpha":0.27,"rx":1.37,"rz":0.82,"x":0,"z":0.02}],"footprint":{"d":0.574,"w":0.959,"x":0.0,"z":0.02},"glb":"assets/zones/forest/models/rock_ravenfall_a.glb","lods":[{"tris":515,"zoom":0},{"tris":154,"zoom":17.5},{"tris":55,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ravenfall_a_LOD0","rock_ravenfall_a_LOD1","rock_ravenfall_a_LOD2"],"tag":"","texture":"albedo","tris":[515,154,55]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.48,"layer":"earth","r":1.02,"x":0.43,"z":0.28}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ravenfall_b":{"bounds":{"max":[1.473,0.606,0.871],"min":[-1.523,-0.381,-0.729],"radius":1.754},"bytes":58492,"collision":[],"contact":[{"alpha":0.23,"rx":1.58,"rz":0.87,"x":0,"z":0.06}],"footprint":{"d":0.609,"w":1.106,"x":0.0,"z":0.06},"glb":"assets/zones/forest/models/rock_ravenfall_b.glb","lods":[{"tris":410,"zoom":0},{"tris":122,"zoom":17.5},{"tris":46,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ravenfall_b_LOD0","rock_ravenfall_b_LOD1","rock_ravenfall_b_LOD2"],"tag":"","texture":"albedo","tris":[410,122,46]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.42,"layer":"earth","r":1.05,"x":-0.61,"z":0.29}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ravenfall_c":{"bounds":{"max":[1.158,2.501,1.058],"min":[-1.245,-0.366,-1.106],"radius":1.665},"bytes":83640,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ravenfall_c.glb","lods":[{"tris":477,"zoom":0},{"tris":135,"zoom":17.5},{"tris":57,"zoom":26.0}],"owner":"forest","parts":[{"cover":[{"c":[0,1,0],"r":1.8}],"key":"body","kind":"opaque","nodes":["rock_ravenfall_c_LOD0","rock_ravenfall_c_LOD1","rock_ravenfall_c_LOD2"],"tag":"","texture":"albedo","tris":[477,135,57]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ring_altar":{"bounds":{"max":[1.347,0.487,0.889],"min":[-1.487,-0.532,-0.855],"radius":1.733},"bytes":57284,"collision":[],"contact":[{"alpha":0.31,"rx":1.54,"rz":0.98,"x":0,"z":0}],"footprint":{"d":0.686,"w":1.078,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ring_altar.glb","lods":[{"tris":304,"zoom":0},{"tris":126,"zoom":17.5},{"tris":52,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ring_altar_LOD0","rock_ring_altar_LOD1","rock_ring_altar_LOD2"],"tag":"","texture":"albedo","tris":[304,126,52]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.62,"layer":"earth","r":1.2544,"x":0,"z":0}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ring_lintel":{"bounds":{"max":[2.108,0.858,0.668],"min":[-2.013,-0.182,-0.59],"radius":2.212},"bytes":48756,"collision":[],"contact":[{"alpha":0.31,"rx":2.03,"rz":0.72,"x":0,"z":0}],"footprint":{"d":0.504,"w":1.421,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ring_lintel.glb","lods":[{"tris":184,"zoom":0},{"tris":78,"zoom":17.5},{"tris":32,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ring_lintel_LOD0","rock_ring_lintel_LOD1","rock_ring_lintel_LOD2"],"tag":"","texture":"albedo","tris":[184,78,32]}],"shadowLod":1,"sink":0.0,"skirt":[],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ring_menhir":{"bounds":{"max":[0.861,3.851,0.484],"min":[-0.946,-0.608,-0.564],"radius":1.101},"bytes":61176,"collision":[],"contact":[{"alpha":0.31,"rx":0.94,"rz":0.62,"x":0,"z":0}],"footprint":{"d":0.434,"w":0.658,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ring_menhir.glb","lods":[{"tris":248,"zoom":0},{"tris":98,"zoom":17.5},{"tris":42,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ring_menhir_LOD0","rock_ring_menhir_LOD1","rock_ring_menhir_LOD2"],"tag":"","texture":"albedo","tris":[248,98,42]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.62,"layer":"earth","r":0.7936,"x":0,"z":0}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ring_portal":{"bounds":{"max":[1.921,4.309,0.515],"min":[-1.94,-0.779,-0.551],"radius":2.017},"bytes":67604,"collision":[],"contact":[{"alpha":0.31,"rx":0.64,"rz":0.59,"x":-1.35,"z":0},{"alpha":0.31,"rx":0.64,"rz":0.59,"x":1.35,"z":0}],"footprint":{"d":0.413,"w":1.798,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ring_portal.glb","lods":[{"tris":384,"zoom":0},{"tris":152,"zoom":17.5},{"tris":66,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ring_portal_LOD0","rock_ring_portal_LOD1","rock_ring_portal_LOD2"],"tag":"","texture":"albedo","tris":[384,152,66]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.62,"layer":"earth","r":0.7552,"x":-1.35,"z":0},{"k":0.62,"layer":"earth","r":0.7552,"x":1.35,"z":0}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rose_a":{"bounds":{"max":[1.518,0.967,1.181],"min":[-1.154,-1.047,-1.157],"radius":1.923},"bytes":21180,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/rose_a.glb","lods":[{"tris":12,"zoom":0},{"tris":6,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["rose_a_LOD0","rose_a_LOD1","rose_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[12,6,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.5}},"signpost_a":{"bounds":{"max":[1.122,2.809,0.705],"min":[-0.657,-0.34,-0.989],"radius":1.495},"bytes":74456,"collision":[{"angle":0.0,"d":0.5,"h":2.8,"w":0.5,"x":0.0,"z":0.0}],"contact":[{"alpha":0.36,"rx":0.85,"rz":0.8,"x":0.0,"z":0.0}],"footprint":{"d":0.56,"w":0.595,"x":0.0,"z":0.0},"glb":"assets/models/signpost_a.glb","lods":[{"tris":701,"zoom":0},{"tris":300,"zoom":17.5},{"tris":98,"zoom":26.0}],"owner":"next","parts":[{"key":"post","kind":"opaque","nodes":["signpost_a_LOD0","signpost_a_LOD1","signpost_a_LOD2"],"tag":"","texture":"albedo","tris":[701,300,98]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.8,"layer":"scree","r":1.0,"x":0.0,"z":0.0}],"type":"prop","vary":{"lean":1.5,"scale":[0.97,1.04],"spin":0.0,"squash":0.02,"tint":0.05,"warm":0.04,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.6}},"snag_wildwood_a":{"bounds":{"max":[1.507,7.635,1.902],"min":[-0.832,-0.377,-0.814],"radius":2.427},"bytes":79816,"collision":[{"angle":0.0,"d":0.42,"h":4.0,"w":0.42,"x":0.14,"z":0.01}],"contact":[{"alpha":0.28,"rx":1.1,"rz":0.8800000000000001,"x":0.1,"z":0.0}],"floor":"dead","footprint":{"d":0.616,"w":0.77,"x":0.1,"z":0.0},"glb":"assets/models/snag_wildwood_a.glb","lods":[{"tris":717,"zoom":0},{"tris":329,"zoom":17.5},{"tris":119,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["snag_wildwood_a_LOD0","snag_wildwood_a_LOD1","snag_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[717,329,119]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.0,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":5.0,"scale":[0.82,1.18],"spin":"any","squash":0.06,"tint":0.08,"warm":0.04,"wear":[0.15,0.85]},"wear":{"color":[0.215,0.275,0.13],"strength":0.9}},"snag_wildwood_b":{"bounds":{"max":[1.299,9.622,1.063],"min":[-1.359,-0.366,-1.438],"radius":1.978},"bytes":112568,"collision":[{"angle":0.0,"d":0.42,"h":4.0,"w":0.42,"x":-0.01,"z":-0.01}],"contact":[{"alpha":0.28,"rx":1.1,"rz":0.8800000000000001,"x":0.1,"z":0.0}],"floor":"dead","footprint":{"d":0.616,"w":0.77,"x":0.1,"z":0.0},"glb":"assets/models/snag_wildwood_b.glb","lods":[{"tris":790,"zoom":0},{"tris":329,"zoom":17.5},{"tris":119,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["snag_wildwood_b_LOD0","snag_wildwood_b_LOD1","snag_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[790,329,119]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.0,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":5.0,"scale":[0.82,1.18],"spin":"any","squash":0.06,"tint":0.08,"warm":0.04,"wear":[0.15,0.85]},"wear":{"color":[0.205,0.262,0.13],"strength":0.85}},"sorrel_a":{"bounds":{"max":[1.223,1.183,1.223],"min":[-1.381,-1.263,-1.498],"radius":2.038},"bytes":28308,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/sorrel_a.glb","lods":[{"tris":12,"zoom":0},{"tris":6,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["sorrel_a_LOD0","sorrel_a_LOD1","sorrel_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[12,6,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.8}},"spruce_wildwood_a":{"bounds":{"max":[5.983,19.194,5.683],"min":[-6.53,-0.363,-5.942],"radius":8.829},"bytes":206324,"canopy":{"base":5.1,"r":2.85},"collision":[{"angle":0.0,"d":0.4,"h":4.0,"w":0.4,"x":0.0,"z":-0.0}],"contact":[{"alpha":0.3,"rx":1.9,"rz":1.577,"x":0.1,"z":0.0}],"floor":"needles","footprint":{"d":1.104,"w":1.33,"x":0.1,"z":0.0},"glb":"assets/models/spruce_wildwood_a.glb","lods":[{"tris":1331,"zoom":0},{"tris":627,"zoom":17.5},{"tris":342,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.16,"flag":0.0,"height":16.0,"hue":0.05,"push":0.14,"warp":0.06},"key":"wood","kind":"opaque","nodes":["spruce_wildwood_a_LOD0","spruce_wildwood_a_LOD1","spruce_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[809,359,130],"wind":true},{"cover":[{"c":[0.14,7.6,-0.01],"r":3.1},{"c":[0.26,10.2,-0.04],"r":2.63},{"c":[0.32,12.8,-0.12],"r":1.92},{"c":[0.31,15.0,-0.18],"r":1.5}],"crown":{"drop":0.16,"flag":0.0,"height":16.0,"hue":0.05,"push":0.14,"warp":0.06},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.9,"wrap":0.36},"key":"crown","kind":"cutout","nodes":["spruce_wildwood_a_CANOPY_LOD0","spruce_wildwood_a_CANOPY_LOD1","spruce_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[522,268,212],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.2,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":2.2,"scale":[0.84,1.16],"spin":"any","squash":0.05,"tint":0.09,"warm":0.03,"wear":[0.1,0.9]},"wear":{"color":[0.2,0.262,0.13],"strength":0.8},"wind":{"strength":0.8}},"spruce_wildwood_b":{"bounds":{"max":[5.493,14.684,6.457],"min":[-5.942,-0.366,-6.176],"radius":8.775},"bytes":200704,"canopy":{"base":3.4,"r":3.04},"collision":[{"angle":0.0,"d":0.4,"h":4.0,"w":0.4,"x":-0.0,"z":-0.01}],"contact":[{"alpha":0.3,"rx":1.9,"rz":1.577,"x":0.1,"z":0.0}],"floor":"needles","footprint":{"d":1.104,"w":1.33,"x":0.1,"z":0.0},"glb":"assets/models/spruce_wildwood_b.glb","lods":[{"tris":1179,"zoom":0},{"tris":560,"zoom":17.5},{"tris":268,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.16,"flag":0.0,"height":14.2,"hue":0.05,"push":0.14,"warp":0.06},"key":"wood","kind":"opaque","nodes":["spruce_wildwood_b_LOD0","spruce_wildwood_b_LOD1","spruce_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[783,360,130],"wind":true},{"cover":[{"c":[-0.27,5.51,-0.12],"r":3.3},{"c":[-0.41,7.47,-0.14],"r":2.8},{"c":[-0.49,9.44,-0.15],"r":2.05},{"c":[-0.52,11.1,-0.19],"r":1.5}],"crown":{"drop":0.16,"flag":0.0,"height":14.2,"hue":0.05,"push":0.14,"warp":0.06},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.9,"wrap":0.36},"key":"crown","kind":"cutout","nodes":["spruce_wildwood_b_CANOPY_LOD0","spruce_wildwood_b_CANOPY_LOD1","spruce_wildwood_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[396,200,138],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.2,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":2.2,"scale":[0.84,1.16],"spin":"any","squash":0.05,"tint":0.09,"warm":0.03,"wear":[0.1,0.9]},"wear":{"color":[0.2,0.262,0.13],"strength":0.8},"wind":{"strength":0.8}},"stump_plains_a":{"bounds":{"max":[0.793,0.832,0.688],"min":[-0.893,-0.303,-0.654],"radius":1.127},"bytes":72948,"collision":[],"contact":[{"alpha":0.28,"rx":1.1,"rz":0.66,"x":0.0,"z":0.0}],"footprint":{"d":0.462,"w":0.77,"x":0.0,"z":0.0},"glb":"assets/models/stump_plains_a.glb","lods":[{"tris":742,"zoom":0},{"tris":330,"zoom":17.5},{"tris":109,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["stump_plains_a_LOD0","stump_plains_a_LOD1","stump_plains_a_LOD2"],"tag":"","texture":"bark","tris":[742,330,109]}],"sink":0.04,"type":"prop","vary":{"lean":2.0,"scale":[0.85,1.15],"spin":"any","squash":0.08,"tint":0.08,"warm":0.05,"wear":[0.2,0.75]},"wear":{"color":[0.24,0.3,0.14],"strength":0.7}},"tor_downs_a":{"bounds":{"max":[2.918,4.526,1.851],"min":[-2.445,-0.405,-1.693],"radius":3.456},"bytes":240036,"collision":[{"angle":0.0,"d":1.6,"h":4.6,"w":2.1,"x":0.0,"z":0.0},{"angle":0.0,"d":0.42,"h":0.7,"w":0.55,"x":2.45,"z":-1.25}],"contact":[{"alpha":0.26,"rx":3.0,"rz":2.4,"x":0.0,"z":0.0}],"footprint":{"d":1.68,"w":2.55,"x":0.45,"z":0.0},"glb":"assets/models/tor_downs_a.glb","lods":[{"tris":1589,"zoom":0},{"tris":689,"zoom":17.5},{"tris":258,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["tor_downs_a_LOD0","tor_downs_a_LOD1","tor_downs_a_LOD2"],"tag":"","texture":"albedo","tris":[1589,689,258]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.54,"layer":"scree","r":3.15,"x":0.0,"z":0.0},{"k":0.62,"layer":"earth","r":1.68,"x":-1.12,"z":0.77}],"type":"cliff","vary":{"lean":2.0,"scale":[0.85,1.12],"spin":"any","squash":0.06,"tint":0.06,"warm":0.04,"wear":[0.3,0.9]},"wear":{"color":[0.3,0.35,0.17],"strength":0.62}},"tor_downs_b":{"bounds":{"max":[3.59,2.833,1.883],"min":[-3.046,-0.432,-2.035],"radius":4.126},"bytes":222472,"collision":[{"angle":0.0,"d":1.7,"h":2.9,"w":2.6,"x":0.0,"z":0.0},{"angle":0.0,"d":0.8,"h":1.8,"w":1.0,"x":2.75,"z":-1.1}],"contact":[{"alpha":0.26,"rx":3.6,"rz":2.5,"x":0.3,"z":0.0}],"footprint":{"d":1.825,"w":3.175,"x":0.575,"z":-0.075},"glb":"assets/models/tor_downs_b.glb","lods":[{"tris":1509,"zoom":0},{"tris":679,"zoom":17.5},{"tris":244,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["tor_downs_b_LOD0","tor_downs_b_LOD1","tor_downs_b_LOD2"],"tag":"","texture":"albedo","tris":[1509,679,244]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.55,"layer":"scree","r":3.76,"x":0.3,"z":0.0},{"k":0.61,"layer":"earth","r":1.96,"x":1.63,"z":-0.63}],"type":"cliff","vary":{"lean":2.0,"scale":[0.85,1.12],"spin":"any","squash":0.06,"tint":0.06,"warm":0.04,"wear":[0.3,0.9]},"wear":{"color":[0.3,0.35,0.17],"strength":0.66}},"torch_wall_a":{"bounds":{"max":[1.115,1.004,0.573],"min":[-0.045,-0.239,-0.61],"radius":1.271},"bytes":55004,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/torch_wall_a.glb","lights":[{"color":[1.0,0.6,0.26],"flicker":0.55,"halo":0.95,"k":0.85,"r":6.8,"x":0.52,"y":0.62,"z":0.0}],"lods":[{"tris":426,"zoom":0},{"tris":196,"zoom":17.5},{"tris":76,"zoom":26.0}],"owner":"next","parts":[{"key":"iron","kind":"opaque","nodes":["torch_wall_a_LOD0","torch_wall_a_LOD1","torch_wall_a_LOD2"],"tag":"","texture":"albedo","tris":[420,190,70]},{"castShadow":false,"emissive":true,"key":"flame","kind":"cutout","nodes":["torch_wall_a_FLAME_LOD0","torch_wall_a_FLAME_LOD1","torch_wall_a_FLAME_LOD2"],"sprite":true,"tag":"","texture":"flame","tris":[6,6,6],"wind":true}],"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.96,1.05],"spin":0.0,"squash":0.02,"tint":0.05,"warm":0.03,"wear":[0.2,0.7]},"wear":{"color":[0.3,0.2,0.12],"strength":0.4},"wind":{"strength":2.2}},"trough_town_a":{"bounds":{"max":[1.701,1.121,0.553],"min":[-1.284,-0.238,-0.502],"radius":1.789},"bytes":121684,"collision":[{"angle":0.0,"d":0.525,"h":0.62,"w":1.35,"x":0.0,"z":0.0}],"contact":[{"alpha":0.35,"rx":1.6,"rz":0.7749999999999999,"x":0.0,"z":0.0}],"footprint":{"d":0.542,"w":1.35,"x":0.0,"z":0.0},"glb":"assets/models/trough_town_a.glb","lods":[{"tris":762,"zoom":0},{"tris":332,"zoom":17.5},{"tris":108,"zoom":26.0}],"owner":"next","parts":[{"key":"t","kind":"opaque","nodes":["trough_town_a_LOD0","trough_town_a_LOD1","trough_town_a_LOD2"],"tag":"","texture":"albedo","tris":[760,330,106]},{"castShadow":false,"key":"water","kind":"opaque","nodes":["trough_town_a_WATER_LOD0","trough_town_a_WATER_LOD1","trough_town_a_WATER_LOD2"],"tag":"","texture":"water","tris":[2,2,2]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.3,"layer":"mud","r":1.6,"x":0.0,"z":0.0}],"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.12,0.25]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"tuft_wild_a":{"bounds":{"max":[0.861,0.748,0.838],"min":[-0.9,-0.808,-0.778],"radius":1.23},"bytes":34116,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/tuft_wild_a.glb","lods":[{"tris":16,"zoom":0},{"tris":8,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.85,"wrap":0.2},"key":"blades","kind":"cutout","nodes":["tuft_wild_a_LOD0","tuft_wild_a_LOD1","tuft_wild_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[16,8,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.72,1.3],"spin":"any","squash":0.18,"tint":0.12,"warm":0.07,"wear":[0,0]},"wind":{"strength":0.55}},"wall_outwork_a":{"bounds":{"max":[6.739,5.38,2.071],"min":[-5.19,-0.389,-1.979],"radius":7.05},"bytes":704832,"collision":[{"angle":0.0,"d":0.83,"h":4.96,"w":1.95,"x":-3.01,"z":0.0},{"angle":0.0,"d":0.83,"h":3.07,"w":1.45,"x":0.38,"z":0.0},{"angle":0.0,"d":0.83,"h":1.77,"w":0.8,"x":2.63,"z":0.0},{"angle":0.0,"d":0.59,"h":2.8,"w":0.65,"x":-3.16,"z":-1.3},{"angle":0.0,"d":0.94,"h":0.9,"w":1.1,"x":4.42,"z":-0.06}],"contact":[{"alpha":0.36,"rx":4.9,"rz":1.75,"x":-1.1,"z":0.0},{"alpha":0.3,"rx":2.4,"rz":2.0,"x":4.4,"z":0.0}],"footprint":{"d":1.645,"w":5.52,"x":0.56,"z":-0.245},"glb":"assets/models/wall_outwork_a.glb","lods":[{"tris":3453,"zoom":0},{"tris":1450,"zoom":17.5},{"tris":478,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.78,2.4,0.0],"r":2.7},{"c":[-1.65,2.4,0.0],"r":2.7},{"c":[0.47,2.4,0.0],"r":2.7},{"c":[2.36,2.4,0.0],"r":2.7}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["wall_outwork_a_ROOF_LOD0","wall_outwork_a_ROOF_LOD1","wall_outwork_a_ROOF_LOD2"],"opening":2.2,"rim":0.8,"tag":"ROOF","texture":"albedo","tris":[2498,1137,368]},{"key":"rubble","kind":"opaque","nodes":["wall_outwork_a_LOD0","wall_outwork_a_LOD1","wall_outwork_a_LOD2"],"tag":"","texture":"albedo","tris":[955,313,110]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.8,"scale":[0.97,1.04],"spin":0.04,"squash":0.015,"tint":0.05,"warm":0.035,"wear":[0.15,0.85]},"wear":{"color":[0.25,0.295,0.15],"strength":0.86}},"waystone_a":{"bounds":{"max":[0.447,1.005,0.302],"min":[-0.391,-0.288,-0.185],"radius":0.539},"bytes":38108,"collision":[{"angle":0.0,"d":0.22,"h":1.5,"w":0.3,"x":0.0,"z":0.0}],"contact":[{"alpha":0.34,"rx":0.75,"rz":0.62,"x":0.02,"z":0.02}],"footprint":{"d":0.434,"w":0.525,"x":0.02,"z":0.02},"glb":"assets/models/waystone_a.glb","lods":[{"tris":420,"zoom":0},{"tris":190,"zoom":17.5},{"tris":80,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["waystone_a_LOD0","waystone_a_LOD1","waystone_a_LOD2"],"tag":"","texture":"albedo","tris":[420,190,80]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":6.0,"scale":[0.9,1.15],"spin":"any","squash":0.06,"tint":0.06,"warm":0.04,"wear":[0.3,0.95]},"wear":{"color":[0.33,0.38,0.18],"strength":0.86}},"windmill_downs_a":{"bounds":{"max":[6.698,13.953,3.596],"min":[-6.691,-0.249,-7.928],"radius":10.379},"bytes":584628,"collision":[{"angle":0.0,"d":2.6,"h":8.0,"w":2.6,"x":0.0,"z":0.0}],"contact":[{"alpha":0.3,"rx":3.2,"rz":3.2,"x":0.0,"z":0.0}],"footprint":{"d":2.6,"w":2.6,"x":0.0,"z":0.0},"glb":"assets/models/windmill_downs_a.glb","lods":[{"tris":5000,"zoom":0},{"tris":2063,"zoom":17.5},{"tris":636,"zoom":26.0}],"owner":"next","parts":[{"key":"mill","kind":"opaque","nodes":["windmill_downs_a_LOD0","windmill_downs_a_LOD1","windmill_downs_a_LOD2"],"tag":"","texture":"albedo","tris":[5000,2063,636]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.35,"layer":"scree","r":3.6,"x":0.0,"z":0.0}],"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.03,"wear":[0.25,0.5]},"wear":{"color":[0.25,0.3,0.15],"strength":0.55}},"yew_wildwood_a":{"bounds":{"max":[11.208,11.124,7.708],"min":[-9.652,-0.397,-10.644],"radius":15.457},"bytes":362720,"canopy":{"base":1.7,"r":5.38},"collision":[{"angle":0.0,"d":0.62,"h":4.0,"w":0.62,"x":0.14,"z":-0.03}],"contact":[{"alpha":0.3,"rx":2.6,"rz":2.158,"x":0.1,"z":0.0}],"floor":"yew","footprint":{"d":1.511,"w":1.82,"x":0.1,"z":0.0},"glb":"assets/models/yew_wildwood_a.glb","lods":[{"tris":1738,"zoom":0},{"tris":814,"zoom":17.5},{"tris":363,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.1,"flag":0.0,"height":8.4,"hue":0.04,"push":0.14,"warp":0.18},"key":"wood","kind":"opaque","nodes":["yew_wildwood_a_LOD0","yew_wildwood_a_LOD1","yew_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[930,420,149],"wind":true},{"cover":[{"c":[0.09,5.62,-0.23],"r":1.8},{"c":[3.77,2.86,0.96],"r":1.8},{"c":[-2.99,3.2,2.44],"r":1.8},{"c":[-0.25,3.41,-3.32],"r":1.8},{"c":[-0.49,4.33,2.28],"r":1.8},{"c":[-3.06,4.24,0.07],"r":1.8}],"crown":{"drop":0.1,"flag":0.0,"height":8.4,"hue":0.04,"push":0.14,"warp":0.18},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["yew_wildwood_a_CANOPY_LOD0","yew_wildwood_a_CANOPY_LOD1","yew_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[808,394,214],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.8,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.03,"wear":[0.1,0.9]},"wear":{"color":[0.19,0.25,0.125],"strength":0.8},"wind":{"strength":0.6}},"yew_wildwood_b":{"bounds":{"max":[10.974,10.126,12.644],"min":[-9.552,-0.387,-9.356],"radius":16.742},"bytes":368972,"canopy":{"base":1.5,"r":5.79},"collision":[{"angle":0.0,"d":0.7,"h":4.0,"w":0.7,"x":0.02,"z":-0.04}],"contact":[{"alpha":0.3,"rx":2.6,"rz":2.158,"x":0.1,"z":0.0}],"floor":"yew","footprint":{"d":1.511,"w":1.82,"x":0.1,"z":0.0},"glb":"assets/models/yew_wildwood_b.glb","lods":[{"tris":1813,"zoom":0},{"tris":876,"zoom":17.5},{"tris":430,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.1,"flag":0.0,"height":7.2,"hue":0.04,"push":0.14,"warp":0.18},"key":"wood","kind":"opaque","nodes":["yew_wildwood_b_LOD0","yew_wildwood_b_LOD1","yew_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[933,420,150],"wind":true},{"cover":[{"c":[-0.57,4.9,0.59],"r":1.8},{"c":[3.99,2.2,-1.1],"r":1.8},{"c":[0.36,4.35,-3.12],"r":1.8},{"c":[-3.43,4.22,-1.88],"r":1.8},{"c":[-3.06,3.35,2.52],"r":1.8},{"c":[-1.16,3.61,3.71],"r":1.8}],"crown":{"drop":0.1,"flag":0.0,"height":7.2,"hue":0.04,"push":0.14,"warp":0.18},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["yew_wildwood_b_CANOPY_LOD0","yew_wildwood_b_CANOPY_LOD1","yew_wildwood_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[880,456,280],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.8,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.03,"wear":[0.1,0.9]},"wear":{"color":[0.19,0.25,0.125],"strength":0.8},"wind":{"strength":0.6}}};                    // build.py: { name: sidecar + { glb: data URI } }
+  const TABLE = {"aqueduct_arch_a":{"bounds":{"max":[7.0,4.332,1.389],"min":[-7.025,-0.307,-1.393],"radius":7.162},"bytes":682880,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/aqueduct_arch_a.glb","lods":[{"tris":5099,"zoom":0},{"tris":2021,"zoom":17.5},{"tris":601,"zoom":26.0}],"owner":"next","parts":[{"key":"a","kind":"opaque","nodes":["aqueduct_arch_a_LOD0","aqueduct_arch_a_LOD1","aqueduct_arch_a_LOD2"],"tag":"","texture":"albedo","tris":[5099,2021,601]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.4,0.9]},"wear":{"color":[0.26,0.31,0.15],"strength":0.7}},"aqueduct_pier_a":{"bounds":{"max":[1.396,10.977,1.469],"min":[-1.359,-0.152,-1.477],"radius":2.032},"bytes":529576,"collision":[{"angle":0.0,"d":1.35,"h":11.0,"w":1.25,"x":0.0,"z":0.0}],"contact":[{"alpha":0.32,"rx":2.0,"rz":2.1,"x":0.0,"z":0.0}],"footprint":{"d":1.47,"w":1.4,"x":0.0,"z":0.0},"glb":"assets/models/aqueduct_pier_a.glb","lods":[{"tris":3399,"zoom":0},{"tris":1449,"zoom":17.5},{"tris":479,"zoom":26.0}],"owner":"next","parts":[{"key":"p","kind":"opaque","nodes":["aqueduct_pier_a_LOD0","aqueduct_pier_a_LOD1","aqueduct_pier_a_LOD2"],"tag":"","texture":"albedo","tris":[3399,1449,479]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.45,"layer":"scree","r":2.4,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.4,0.9]},"wear":{"color":[0.26,0.31,0.15],"strength":0.7}},"aqueduct_pier_b":{"bounds":{"max":[3.47,3.396,2.242],"min":[-2.385,-0.196,-3.599],"radius":4.999},"bytes":417652,"collision":[{"angle":0.0,"d":1.35,"h":4.2,"w":1.25,"x":0.0,"z":0.0}],"contact":[{"alpha":0.34,"rx":2.6,"rz":2.6,"x":0.0,"z":0.0}],"footprint":{"d":1.82,"w":1.82,"x":0.0,"z":0.0},"glb":"assets/models/aqueduct_pier_b.glb","lods":[{"tris":3200,"zoom":0},{"tris":1350,"zoom":17.5},{"tris":460,"zoom":26.0}],"owner":"next","parts":[{"key":"p","kind":"opaque","nodes":["aqueduct_pier_b_LOD0","aqueduct_pier_b_LOD1","aqueduct_pier_b_LOD2"],"tag":"","texture":"albedo","tris":[3200,1350,460]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.7,"layer":"scree","r":3.4,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.6,1.0]},"wear":{"color":[0.26,0.31,0.15],"strength":0.7}},"barrel_a":{"bounds":{"max":[0.351,0.957,0.326],"min":[-0.325,-0.239,-0.326],"radius":0.479},"bytes":43848,"collision":[{"angle":0.0,"d":0.32,"h":0.95,"w":0.32,"x":0.0,"z":0.0}],"contact":[{"alpha":0.35,"rx":0.5,"rz":0.5,"x":0.0,"z":0.0}],"footprint":{"d":0.35,"w":0.35,"x":0.0,"z":0.0},"glb":"assets/models/barrel_a.glb","lods":[{"tris":522,"zoom":0},{"tris":232,"zoom":17.5},{"tris":82,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["barrel_a_LOD0","barrel_a_LOD1","barrel_a_LOD2"],"tag":"","texture":"albedo","tris":[520,230,80]},{"castShadow":false,"key":"water","kind":"opaque","nodes":["barrel_a_WATER_LOD0","barrel_a_WATER_LOD1","barrel_a_WATER_LOD2"],"tag":"","texture":"water","tris":[2,2,2]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.3,"scale":[0.94,1.06],"spin":1.0,"squash":0.04,"tint":0.06,"warm":0.05,"wear":[0.08,0.2]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"beech_wildwood_a":{"bounds":{"max":[9.742,18.095,7.234],"min":[-9.625,-0.381,-9.17],"radius":13.379},"bytes":315116,"canopy":{"base":5.6,"r":4.89},"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.12,"z":-0.01}],"contact":[{"alpha":0.3,"rx":2.4,"rz":1.9919999999999998,"x":0.1,"z":0.0}],"floor":"beech","footprint":{"d":1.394,"w":1.68,"x":0.1,"z":0.0},"glb":"assets/models/beech_wildwood_a.glb","lods":[{"tris":1817,"zoom":0},{"tris":867,"zoom":17.5},{"tris":402,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.12,"flag":0.0,"height":14.8,"hue":0.05,"push":0.14,"stem":5.6,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["beech_wildwood_a_LOD0","beech_wildwood_a_LOD1","beech_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[957,419,150],"wind":true},{"cover":[{"c":[0.63,11.1,1.0],"r":1.8},{"c":[-2.06,9.47,-1.98],"r":1.8},{"c":[2.67,9.08,-1.97],"r":1.8},{"c":[0.18,10.19,-2.73],"r":1.8},{"c":[-1.96,10.58,0.03],"r":1.8},{"c":[1.13,10.81,-0.75],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":14.8,"hue":0.05,"push":0.14,"stem":5.6,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.92,"wrap":0.36},"key":"crown","kind":"cutout","nodes":["beech_wildwood_a_CANOPY_LOD0","beech_wildwood_a_CANOPY_LOD1","beech_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[860,448,252],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.5,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.27,0.14],"strength":0.55},"wind":{"strength":1.0}},"beech_wildwood_b":{"bounds":{"max":[11.869,16.454,8.601],"min":[-8.17,-0.371,-9.217],"radius":15.027},"bytes":293464,"canopy":{"base":5.0,"r":5.62},"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.08,"z":-0.03}],"contact":[{"alpha":0.3,"rx":2.4,"rz":1.9919999999999998,"x":0.1,"z":0.0}],"floor":"beech","footprint":{"d":1.394,"w":1.68,"x":0.1,"z":0.0},"glb":"assets/models/beech_wildwood_b.glb","lods":[{"tris":1617,"zoom":0},{"tris":759,"zoom":17.5},{"tris":336,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.12,"flag":0.0,"height":13.6,"hue":0.05,"push":0.14,"stem":5.0,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["beech_wildwood_b_LOD0","beech_wildwood_b_LOD1","beech_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[931,419,150],"wind":true},{"cover":[{"c":[-2.11,9.86,2.65],"r":1.8},{"c":[2.41,9.28,-2.3],"r":1.8},{"c":[-1.74,9.35,-1.95],"r":1.8},{"c":[2.66,8.38,1.64],"r":1.8},{"c":[-1.12,9.43,-0.68],"r":1.8},{"c":[1.78,8.99,-1.09],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":13.6,"hue":0.05,"push":0.14,"stem":5.0,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.92,"wrap":0.36},"key":"crown","kind":"cutout","nodes":["beech_wildwood_b_CANOPY_LOD0","beech_wildwood_b_CANOPY_LOD1","beech_wildwood_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[686,340,186],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.5,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.27,0.14],"strength":0.55},"wind":{"strength":1.0}},"bench_town_a":{"bounds":{"max":[1.484,1.066,0.367],"min":[-1.467,-0.239,-0.394],"radius":1.535},"bytes":88776,"collision":[{"angle":0.0,"d":0.45,"h":1.1,"w":1.47,"x":0.0,"z":0.0}],"contact":[{"alpha":0.24,"rx":1.72,"rz":0.55,"x":0.0,"z":0.0}],"footprint":{"d":0.45,"w":1.47,"x":0.0,"z":0.0},"glb":"assets/models/bench_town_a.glb","lods":[{"tris":779,"zoom":0},{"tris":339,"zoom":17.5},{"tris":117,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["bench_town_a_LOD0","bench_town_a_LOD1","bench_town_a_LOD2"],"tag":"","texture":"albedo","tris":[400,204,70]},{"key":"w","kind":"opaque","nodes":["bench_town_a_W_LOD0","bench_town_a_W_LOD1","bench_town_a_W_LOD2"],"tag":"","texture":"albedo","tris":[379,135,47]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.98,1.02],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.04,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"bench_town_b":{"bounds":{"max":[1.424,0.613,0.293],"min":[-1.487,-0.245,-0.292],"radius":1.516},"bytes":85432,"collision":[{"angle":0.0,"d":0.32,"h":0.6,"w":1.47,"x":0.0,"z":0.0}],"contact":[{"alpha":0.24,"rx":1.72,"rz":0.55,"x":0.0,"z":0.0}],"footprint":{"d":0.385,"w":1.47,"x":0.0,"z":0.0},"glb":"assets/models/bench_town_b.glb","lods":[{"tris":779,"zoom":0},{"tris":339,"zoom":17.5},{"tris":117,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["bench_town_b_LOD0","bench_town_b_LOD1","bench_town_b_LOD2"],"tag":"","texture":"albedo","tris":[399,277,113]},{"key":"w","kind":"opaque","nodes":["bench_town_b_W_LOD0","bench_town_b_W_LOD1","bench_town_b_W_LOD2"],"tag":"","texture":"albedo","tris":[380,62,4]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.98,1.02],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.04,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"birch_plains_a":{"bounds":{"max":[6.389,18.232,8.649],"min":[-6.31,-0.361,-8.181],"radius":10.753},"bytes":426104,"collision":[{"angle":0.0,"d":0.3,"h":4.0,"w":0.3,"x":0.13,"z":-0.01}],"contact":[{"alpha":0.3,"rx":1.3,"rz":1.079,"x":0.1,"z":0.0}],"footprint":{"d":0.755,"w":0.91,"x":0.1,"z":0.0},"glb":"assets/models/birch_plains_a.glb","lods":[{"tris":3002,"zoom":0},{"tris":1264,"zoom":17.5},{"tris":450,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.08,"flag":0.0,"height":12.5,"hue":0.07,"push":0.14,"warp":0.16},"key":"wood","kind":"opaque","nodes":["birch_plains_a_LOD0","birch_plains_a_LOD1","birch_plains_a_LOD2"],"tag":"","texture":"bark","tris":[1804,720,240],"wind":true},{"cover":[{"c":[0.1,11.58,1.74],"r":1.8},{"c":[-1.12,6.08,-2.15],"r":1.8},{"c":[-0.24,7.22,2.26],"r":1.8},{"c":[1.14,9.2,-1.14],"r":1.8},{"c":[1.31,6.21,-1.92],"r":1.8},{"c":[1.68,8.34,1.35],"r":1.8}],"crown":{"drop":0.08,"flag":0.0,"height":12.5,"hue":0.07,"push":0.14,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.45,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["birch_plains_a_CANOPY_LOD0","birch_plains_a_CANOPY_LOD1","birch_plains_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[1198,544,210],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":0.7,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"wear":{"color":[0.24,0.3,0.15],"strength":0.45},"wind":{"strength":1.25}},"birch_plains_b":{"bounds":{"max":[9.622,16.532,6.393],"min":[-5.135,-0.365,-6.93],"radius":11.858},"bytes":396596,"collision":[{"angle":0.0,"d":0.3,"h":4.0,"w":0.3,"x":0.13,"z":-0.01}],"contact":[{"alpha":0.3,"rx":1.3,"rz":1.079,"x":0.1,"z":0.0}],"footprint":{"d":0.755,"w":0.91,"x":0.1,"z":0.0},"glb":"assets/models/birch_plains_b.glb","lods":[{"tris":2775,"zoom":0},{"tris":1128,"zoom":17.5},{"tris":407,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.08,"flag":0.0,"height":13.6,"hue":0.07,"push":0.14,"warp":0.16},"key":"wood","kind":"opaque","nodes":["birch_plains_b_LOD0","birch_plains_b_LOD1","birch_plains_b_LOD2"],"tag":"","texture":"bark","tris":[1803,720,239],"wind":true},{"cover":[{"c":[2.3,11.25,-0.69],"r":1.8},{"c":[0.9,7.27,-0.93],"r":1.8},{"c":[0.32,10.25,1.32],"r":1.8},{"c":[2.93,9.08,0.8],"r":1.8},{"c":[0.72,9.9,-1.18],"r":1.8},{"c":[-0.37,8.39,0.64],"r":1.8}],"crown":{"drop":0.08,"flag":0.0,"height":13.6,"hue":0.07,"push":0.14,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.45,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["birch_plains_b_CANOPY_LOD0","birch_plains_b_CANOPY_LOD1","birch_plains_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[972,408,168],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":0.7,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"varyAs":"birch_plains_a","wear":{"color":[0.24,0.3,0.15],"strength":0.45},"wind":{"strength":1.25}},"bramble_a":{"bounds":{"max":[1.72,1.659,1.952],"min":[-2.178,-1.739,-2.302],"radius":3.169},"bytes":28608,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/bramble_a.glb","lods":[{"tris":26,"zoom":0},{"tris":14,"zoom":17.5},{"tris":6,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.28,"shadow":0.55,"wrap":0.42},"key":"leaves","kind":"cutout","nodes":["bramble_a_LOD0","bramble_a_LOD1","bramble_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[26,14,6],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.35}},"cliff_plains_a":{"bounds":{"max":[3.986,3.261,0.411],"min":[-4.429,-0.393,-4.404],"radius":6.246},"bytes":238416,"collision":[{"angle":0.0,"d":0.3,"h":3.6,"w":3.3,"x":0.0,"z":-0.34}],"contact":[{"alpha":0.34,"rx":4.2,"rz":0.55,"x":0.0,"z":-0.25}],"footprint":{"d":0.388,"w":3.3,"x":0.0,"z":-0.252},"glb":"assets/models/cliff_plains_a.glb","lods":[{"tris":1653,"zoom":0},{"tris":779,"zoom":17.5},{"tris":280,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["cliff_plains_a_LOD0","cliff_plains_a_LOD1","cliff_plains_a_LOD2"],"tag":"","texture":"albedo","tris":[1653,779,280]}],"shadowLod":1,"sink":0.108,"skirt":[{"k":0.8,"layer":"scree","r":3.4,"x":0.0,"z":0.5},{"k":0.52,"layer":"earth","r":2.14,"x":1.74,"z":0.2}],"type":"cliff","vary":{"lean":1.5,"scale":[0.82,1.22],"spin":0.22,"squash":0.12,"tint":0.07,"warm":0.05,"wear":[0.2,0.95]},"wear":{"color":[0.33,0.38,0.18],"strength":0.69}},"cliff_ravenfall_a":{"bounds":{"max":[3.179,3.217,0.475],"min":[-3.134,-0.389,-3.803],"radius":4.957},"bytes":196988,"collision":[],"contact":[{"alpha":0.28,"rx":3.21,"rz":0.96,"x":0,"z":-0.54}],"footprint":{"d":0.672,"w":2.247,"x":0.0,"z":-0.54},"glb":"assets/zones/forest/models/cliff_ravenfall_a.glb","lods":[{"tris":1206,"zoom":0},{"tris":565,"zoom":17.5},{"tris":207,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["cliff_ravenfall_a_LOD0","cliff_ravenfall_a_LOD1","cliff_ravenfall_a_LOD2"],"tag":"","texture":"albedo","tris":[1206,565,207]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.68,"layer":"scree","r":2.32,"x":-0.74,"z":-0.42}],"type":"cliff","vary":{"lean":1.4,"scale":[0.97,1.04],"spin":0.045,"squash":0.055,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"cliff_ravenfall_b":{"bounds":{"max":[5.314,3.407,6.071],"min":[-5.399,-0.372,-6.195],"radius":8.218},"bytes":228192,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/cliff_ravenfall_b.glb","lods":[{"tris":1201,"zoom":0},{"tris":690,"zoom":17.5},{"tris":241,"zoom":26.0}],"owner":"forest","parts":[{"cover":[{"c":[0,1,0],"r":6.4}],"key":"body","kind":"opaque","nodes":["cliff_ravenfall_b_LOD0","cliff_ravenfall_b_LOD1","cliff_ravenfall_b_LOD2"],"tag":"","texture":"albedo","tris":[1201,690,241]}],"shadowLod":1,"sink":0.0,"type":"cliff","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"column_king_a":{"bounds":{"max":[1.466,6.464,1.467],"min":[-1.467,-0.239,-1.467],"radius":2.075},"bytes":338372,"collision":[{"angle":0.0,"d":1.3,"h":6.445214777354387,"w":1.3,"x":0.0,"z":0.0}],"contact":[{"alpha":0.35,"rx":1.85,"rz":1.85,"x":0.0,"z":0.0}],"footprint":{"d":1.3,"w":1.3,"x":0.0,"z":0.0},"glb":"assets/models/column_king_a.glb","lods":[{"tris":3199,"zoom":0},{"tris":1399,"zoom":17.5},{"tris":479,"zoom":26.0}],"owner":"next","parts":[{"key":"m","kind":"opaque","nodes":["column_king_a_LOD0","column_king_a_LOD1","column_king_a_LOD2"],"tag":"","texture":"albedo","tris":[3199,1399,479]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.2,"layer":"scree","r":2.05,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.3]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"compass_square_a":{"bounds":{"max":[1.924,0.064,1.931],"min":[-1.937,-0.257,-1.931],"radius":2.735},"bytes":86268,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/compass_square_a.glb","lods":[{"tris":780,"zoom":0},{"tris":340,"zoom":17.5},{"tris":118,"zoom":26.0}],"owner":"next","parts":[{"key":"c","kind":"opaque","nodes":["compass_square_a_LOD0","compass_square_a_LOD1","compass_square_a_LOD2"],"tag":"","texture":"albedo","tris":[780,340,118]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.0,"warm":0.0,"wear":[0.05,0.1]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"fairy_cap":{"bounds":{"max":[0.338,0.42,0.233],"min":[-0.217,-0.217,-0.288],"radius":0.444},"bytes":20320,"collision":[],"contact":[{"alpha":0.46,"rx":0.438,"rz":0.438,"x":0,"z":0}],"footprint":{"d":0.307,"w":0.307,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/fairy_cap.glb","lods":[{"tris":152,"zoom":0},{"tris":68,"zoom":17.5},{"tris":30,"zoom":26.0}],"owner":"forest","parts":[{"castShadow":false,"key":"body","kind":"opaque","nodes":["fairy_cap_LOD0","fairy_cap_LOD1","fairy_cap_LOD2"],"tag":"","texture":"albedo","tris":[152,68,30]}],"shadowLod":1,"sink":0,"type":"ground-cover","vary":{},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"fallen_wildwood_a":{"bounds":{"max":[4.865,1.51,1.288],"min":[-5.32,-0.311,-1.425],"radius":5.508},"bytes":120204,"collision":[{"angle":0.0,"d":0.46,"h":0.9,"w":2.0,"x":-2.4,"z":0.0},{"angle":0.0,"d":0.36,"h":0.7,"w":2.3,"x":1.9,"z":0.0}],"contact":[{"alpha":0.28,"rx":3.6,"rz":2.16,"x":0.0,"z":0.0}],"footprint":{"d":1.512,"w":4.3,"x":-0.1,"z":0.0},"glb":"assets/import/e40d20033e4654bc268b.glb","lods":[{"tris":684,"zoom":0},{"tris":306,"zoom":17.5},{"tris":105,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["fallen_wildwood_a_LOD0","fallen_wildwood_a_LOD1","fallen_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[684,306,105]}],"sink":0.1,"type":"prop","vary":{"lean":2.0,"scale":[0.85,1.15],"spin":"any","squash":0.08,"tint":0.08,"warm":0.05,"wear":[0.2,0.75]},"wear":{"color":[0.205,0.285,0.125],"strength":1.0}},"fern_a":{"bounds":{"max":[1.741,1.442,1.655],"min":[-1.751,-1.522,-1.879],"radius":2.568},"bytes":26104,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/fern_a.glb","lods":[{"tris":18,"zoom":0},{"tris":10,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["fern_a_LOD0","fern_a_LOD1","fern_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[18,10,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.55}},"flowerbox_a":{"bounds":{"max":[0.627,0.218,0.301],"min":[-0.626,-0.305,-0.005],"radius":0.696},"bytes":30724,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/flowerbox_a.glb","lods":[{"tris":359,"zoom":0},{"tris":159,"zoom":17.5},{"tris":59,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["flowerbox_a_LOD0","flowerbox_a_LOD1","flowerbox_a_LOD2"],"tag":"","texture":"albedo","tris":[359,159,59]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.97,1.03],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.05,"wear":[0.05,0.15]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"flowerbox_b":{"bounds":{"max":[0.849,0.221,0.303],"min":[-0.849,-0.302,-0.0],"radius":0.902},"bytes":33960,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/flowerbox_b.glb","lods":[{"tris":359,"zoom":0},{"tris":159,"zoom":17.5},{"tris":59,"zoom":26.0}],"owner":"next","parts":[{"key":"b","kind":"opaque","nodes":["flowerbox_b_LOD0","flowerbox_b_LOD1","flowerbox_b_LOD2"],"tag":"","texture":"albedo","tris":[359,159,59]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.97,1.03],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.05,"wear":[0.05,0.15]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"flowers_plains_a":{"bounds":{"max":[1.101,1.025,1.065],"min":[-1.275,-1.105,-1.235],"radius":1.775},"bytes":33116,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/flowers_plains_a.glb","lods":[{"tris":10,"zoom":0},{"tris":6,"zoom":17.5},{"tris":2,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.2},"key":"flowers","kind":"cutout","nodes":["flowers_plains_a_LOD0","flowers_plains_a_LOD1","flowers_plains_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[10,6,2],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.8,1.2],"spin":"any","squash":0.15,"tint":0.08,"warm":0.05,"wear":[0,0]},"wind":{"strength":0.8}},"fountain_crown_a":{"bounds":{"max":[2.202,3.008,2.2],"min":[-2.199,-0.241,-2.202],"radius":3.114},"bytes":543256,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/fountain_crown_a.glb","lods":[{"tris":5000,"zoom":0},{"tris":2150,"zoom":17.5},{"tris":690,"zoom":26.0}],"owner":"next","parts":[{"key":"stone","kind":"opaque","nodes":["fountain_crown_a_LOD0","fountain_crown_a_LOD1","fountain_crown_a_LOD2"],"tag":"","texture":"albedo","tris":[5000,2150,690]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.25,"layer":"scree","r":2.7,"x":0.0,"z":0.0}],"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.0,"warm":0.0,"wear":[0.6,0.6]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"goods_a":{"bounds":{"max":[1.631,1.07,1.008],"min":[-1.404,-0.201,-0.809],"radius":1.918},"bytes":103884,"collision":[{"angle":0.0,"d":0.66,"h":1.1,"w":1.3,"x":0.05,"z":0.05}],"contact":[{"alpha":0.34,"rx":1.9,"rz":1.25,"x":0.05,"z":0.1}],"footprint":{"d":0.875,"w":1.33,"x":0.05,"z":0.1},"glb":"assets/models/goods_a.glb","lods":[{"tris":781,"zoom":0},{"tris":322,"zoom":17.5},{"tris":101,"zoom":26.0}],"owner":"next","parts":[{"key":"goods","kind":"opaque","nodes":["goods_a_LOD0","goods_a_LOD1","goods_a_LOD2"],"tag":"","texture":"albedo","tris":[781,322,101]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.8,"layer":"earth","r":1.7,"x":0.0,"z":0.1}],"type":"prop","vary":{"lean":1.0,"scale":[0.95,1.06],"spin":"any","squash":0.03,"tint":0.06,"warm":0.04,"wear":[0.0,0.45]},"wear":{"color":[0.25,0.3,0.15],"strength":0.5}},"grass_plains_a":{"bounds":{"max":[1.176,1.082,1.122],"min":[-1.198,-1.162,-1.206],"radius":1.7},"bytes":37240,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/grass_plains_a.glb","lods":[{"tris":18,"zoom":0},{"tris":10,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.2},"key":"blades","kind":"cutout","nodes":["grass_plains_a_LOD0","grass_plains_a_LOD1","grass_plains_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[18,10,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.7,1.35],"spin":"any","squash":0.2,"tint":0.14,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.7}},"grass_plains_b":{"bounds":{"max":[1.953,1.429,1.668],"min":[-1.861,-1.509,-1.659],"radius":2.568},"bytes":39256,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/grass_plains_b.glb","lods":[{"tris":28,"zoom":0},{"tris":16,"zoom":17.5},{"tris":6,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.2},"key":"blades","kind":"cutout","nodes":["grass_plains_b_LOD0","grass_plains_b_LOD1","grass_plains_b_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[28,16,6],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.22,"tint":0.12,"warm":0.09,"wear":[0,0]},"wind":{"strength":0.75}},"grass_plains_c":{"bounds":{"max":[1.851,1.811,1.851],"min":[-1.862,-1.891,-1.862],"radius":2.633},"bytes":42728,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/grass_plains_c.glb","lods":[{"tris":20,"zoom":0},{"tris":12,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["grass_plains_c_LOD0","grass_plains_c_LOD1","grass_plains_c_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[20,12,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.95}},"grass_plains_d":{"bounds":{"max":[1.341,0.84,0.982],"min":[-1.202,-0.92,-1.412],"radius":1.948},"bytes":29988,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/grass_plains_d.glb","lods":[{"tris":28,"zoom":0},{"tris":16,"zoom":17.5},{"tris":6,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["grass_plains_d_LOD0","grass_plains_d_LOD1","grass_plains_d_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[28,16,6],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.5}},"handcart_a":{"bounds":{"max":[1.082,1.189,0.777],"min":[-2.086,-0.272,-0.785],"radius":2.228},"bytes":109552,"collision":[{"angle":0.0,"d":0.78,"h":1.0,"w":1.25,"x":-0.3,"z":0.0}],"contact":[{"alpha":0.35,"rx":1.5,"rz":0.9,"x":-0.3,"z":0.0}],"footprint":{"d":0.78,"w":1.25,"x":-0.3,"z":0.0},"glb":"assets/models/handcart_a.glb","lods":[{"tris":780,"zoom":0},{"tris":340,"zoom":17.5},{"tris":108,"zoom":26.0}],"owner":"next","parts":[{"key":"c","kind":"opaque","nodes":["handcart_a_LOD0","handcart_a_LOD1","handcart_a_LOD2"],"tag":"","texture":"albedo","tris":[780,340,108]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.97,1.03],"spin":0.3,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.05,0.12]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"haven_alchemist":{"bounds":{"max":[9.076,11.99,0.644],"min":[-9.135,-0.24,-18.639],"radius":20.758},"bytes":270836,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_alchemist.glb","lods":[{"tris":2338,"zoom":0},{"tris":890,"zoom":17.5},{"tris":510,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"front","kind":"opaque","nodes":["haven_alchemist_ROOF_LOD0","haven_alchemist_ROOF_LOD1","haven_alchemist_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[1554,442,238],"wind":true},{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"roof","kind":"opaque","nodes":["haven_alchemist_ROOF_ROOF_LOD0","haven_alchemist_ROOF_ROOF_LOD1","haven_alchemist_ROOF_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[784,448,272],"wind":false}],"type":"building-hall","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.62}},"haven_apothecary":{"bounds":{"max":[8.733,8.768,1.565],"min":[-8.733,-0.24,-14.863],"radius":17.238},"bytes":271800,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_apothecary.glb","lods":[{"tris":2466,"zoom":0},{"tris":844,"zoom":17.5},{"tris":418,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"front","kind":"opaque","nodes":["haven_apothecary_ROOF_LOD0","haven_apothecary_ROOF_LOD1","haven_apothecary_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[2103,649,275],"wind":true},{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"roof","kind":"opaque","nodes":["haven_apothecary_ROOF_ROOF_LOD0","haven_apothecary_ROOF_ROOF_LOD1","haven_apothecary_ROOF_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[363,195,143],"wind":false}],"type":"building-hall","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.62}},"haven_cottage_walk":{"bounds":{"max":[6.645,3.42,3.24],"min":[-6.645,-0.255,-3.24],"radius":7.393},"bytes":268412,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_cottage_walk.glb","lods":[{"tris":2348,"zoom":0},{"tris":1296,"zoom":17.5},{"tris":524,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,2,-3],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"weaver","kind":"opaque","nodes":["haven_cottage_walk_ROOF_LOD0","haven_cottage_walk_ROOF_LOD1","haven_cottage_walk_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[940,496,208],"wind":true},{"castShadow":true,"cover":[{"c":[0,2,3],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"garden","kind":"opaque","nodes":["haven_cottage_walk_ROOF_GARDEN_LOD0","haven_cottage_walk_ROOF_GARDEN_LOD1","haven_cottage_walk_ROOF_GARDEN_LOD2"],"tag":"ROOF","texture":"albedo","tris":[1408,800,316],"wind":true}],"type":"building-large","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.61}},"haven_crown_walk":{"bounds":{"max":[11.795,3.54,11.61],"min":[-11.795,-0.22,-6.987],"radius":16.55},"bytes":286276,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_crown_walk.glb","lods":[{"tris":3272,"zoom":0},{"tris":936,"zoom":17.5},{"tris":584,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"key":"square","kind":"opaque","nodes":["haven_crown_walk_LOD0","haven_crown_walk_LOD1","haven_crown_walk_LOD2"],"tag":"","texture":"albedo","tris":[3272,936,584],"wind":true}],"type":"building-large","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.55}},"haven_enchanter":{"bounds":{"max":[8.942,12.773,0.717],"min":[-8.942,-0.24,-15.533],"radius":17.923},"bytes":255816,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_enchanter.glb","lods":[{"tris":2012,"zoom":0},{"tris":930,"zoom":17.5},{"tris":482,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"front","kind":"opaque","nodes":["haven_enchanter_ROOF_LOD0","haven_enchanter_ROOF_LOD1","haven_enchanter_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[1414,500,268],"wind":true},{"castShadow":true,"cover":[{"c":[0,3,0],"r":4}],"fadeTo":0,"glass":[0.25,0.5,0.125,1.1],"key":"roof","kind":"opaque","nodes":["haven_enchanter_ROOF_ROOF_LOD0","haven_enchanter_ROOF_ROOF_LOD1","haven_enchanter_ROOF_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[598,430,214],"wind":false}],"type":"building-hall","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.62}},"haven_fan":{"bounds":{"max":[1.825,0.079,1.357],"min":[-1.885,-0.22,-0.08],"radius":2.323},"bytes":43200,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_fan.glb","lods":[{"tris":387,"zoom":0},{"tris":47,"zoom":17.5},{"tris":47,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"key":"masonry","kind":"opaque","nodes":["haven_fan_LOD0","haven_fan_LOD1","haven_fan_LOD2"],"tag":"","texture":"albedo","tris":[387,47,47]}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0.04,"warm":0.024,"wear":[0,0]}},"haven_iron_hearth":{"bounds":{"max":[10.785,10.495,1.55],"min":[-13.275,-0.255,-7.92],"radius":15.458},"bytes":259104,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_iron_hearth.glb","lods":[{"tris":2169,"zoom":0},{"tris":1217,"zoom":17.5},{"tris":616,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":true,"cover":[{"c":[0,2,0],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"hall","kind":"opaque","nodes":["haven_iron_hearth_ROOF_LOD0","haven_iron_hearth_ROOF_LOD1","haven_iron_hearth_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[1435,787,312],"wind":true},{"castShadow":true,"cover":[{"c":[0,2,0],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"gable","kind":"opaque","nodes":["haven_iron_hearth_ROOF_GABLE_LOD0","haven_iron_hearth_ROOF_GABLE_LOD1","haven_iron_hearth_ROOF_GABLE_LOD2"],"tag":"ROOF","texture":"albedo","tris":[734,430,304],"wind":false}],"type":"building-large","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.61}},"haven_lane_porch":{"bounds":{"max":[6.744,4.228,2.775],"min":[-5.842,-0.255,-2.764],"radius":7.293},"bytes":114332,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_lane_porch.glb","lods":[{"tris":652,"zoom":0},{"tris":456,"zoom":17.5},{"tris":208,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0,2,-2.85],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"stone","kind":"opaque","nodes":["haven_lane_porch_ROOF_LOD0","haven_lane_porch_ROOF_LOD1","haven_lane_porch_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[460,296,132],"wind":true},{"castShadow":false,"cover":[{"c":[0,2,2.85],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"joiner","kind":"opaque","nodes":["haven_lane_porch_ROOF_JOINER_LOD0","haven_lane_porch_ROOF_JOINER_LOD1","haven_lane_porch_ROOF_JOINER_LOD2"],"tag":"ROOF","texture":"albedo","tris":[192,160,76],"wind":false}],"type":"building-piece","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.61}},"haven_loft_window":{"bounds":{"max":[0.888,1.278,0.254],"min":[-0.888,-0.585,-0.29],"radius":0.934},"bytes":23616,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_loft_window.glb","lods":[{"tris":110,"zoom":0},{"tris":46,"zoom":17.5},{"tris":18,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0,0,0],"r":3}],"fadeTo":0,"glass":[0.25,0.5,0.25,1.13],"key":"window","kind":"opaque","nodes":["haven_loft_window_ROOF_LOD0","haven_loft_window_ROOF_LOD1","haven_loft_window_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[110,46,18],"wind":false}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.61}},"haven_merchant_gable":{"bounds":{"max":[6.107,3.75,0.408],"min":[-6.107,-0.21,0.0],"radius":6.121},"bytes":63160,"castShadow":false,"collision":[],"contact":[],"detail":false,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_merchant_gable.glb","lods":[{"tris":604,"zoom":0},{"tris":194,"zoom":17.5},{"tris":26,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0,1.6,0.15],"r":3}],"fadeTo":0,"key":"masonry","kind":"opaque","nodes":["haven_merchant_gable_ROOF_LOD0","haven_merchant_gable_ROOF_LOD1","haven_merchant_gable_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[604,194,26]}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0.04,"warm":0.024,"wear":[0,0]}},"haven_rose_frame":{"bounds":{"max":[1.445,3.324,0.483],"min":[-0.58,-0.22,0.02],"radius":1.523},"bytes":76088,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_rose_frame.glb","lods":[{"tris":588,"zoom":0},{"tris":166,"zoom":17.5},{"tris":76,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0.32,1.62,0.21],"r":1.7}],"fadeTo":0,"key":"rose","kind":"opaque","nodes":["haven_rose_frame_ROOF_LOD0","haven_rose_frame_ROOF_LOD1","haven_rose_frame_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[588,166,76],"wind":true}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0.04,"warm":0.024,"wear":[0,0]},"wind":{"strength":0.68}},"haven_runnel":{"bounds":{"max":[2.208,0.087,0.372],"min":[-2.364,-0.22,-0.431],"radius":2.403},"bytes":45288,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_runnel.glb","lods":[{"tris":429,"zoom":0},{"tris":57,"zoom":17.5},{"tris":41,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"key":"masonry","kind":"opaque","nodes":["haven_runnel_LOD0","haven_runnel_LOD1","haven_runnel_LOD2"],"tag":"","texture":"albedo","tris":[429,57,41]}],"type":"prop","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0.04,"warm":0.024,"wear":[0,0]}},"haven_south_apron":{"bounds":{"max":[8.593,3.435,1.4],"min":[-8.593,-0.196,-7.604],"radius":11.474},"bytes":110208,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_south_apron.glb","lights":[{"color":[1.0,0.6,0.26],"flicker":0.55,"halo":0.95,"k":0.85,"r":6.8,"x":-7.88,"y":2.96,"z":0.759999999999998},{"color":[1.0,0.6,0.26],"flicker":0.55,"halo":0.95,"k":0.85,"r":6.8,"x":7.88,"y":2.96,"z":0.759999999999998}],"lods":[{"tris":1146,"zoom":0},{"tris":242,"zoom":17.5},{"tris":178,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"key":"apron","kind":"opaque","nodes":["haven_south_apron_LOD0","haven_south_apron_LOD1","haven_south_apron_LOD2"],"tag":"","texture":"albedo","tris":[1134,230,166]},{"castShadow":false,"emissive":true,"key":"flame","kind":"cutout","nodes":["haven_south_apron_FLAME_LOD0"],"sprite":true,"tag":"FLAME","texture":"flame","tris":[12],"wind":true}],"type":"building-piece","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":2.2}},"haven_south_arch":{"bounds":{"max":[8.915,11.1,2.427],"min":[-8.915,-0.26,1.37],"radius":9.239},"bytes":229836,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/haven/models/haven_south_arch.glb","lods":[{"tris":2628,"zoom":0},{"tris":738,"zoom":17.5},{"tris":124,"zoom":26.0}],"owner":"haven","parts":[{"castShadow":false,"cover":[{"c":[0,7.2,2],"r":8.9}],"fadeTo":0,"key":"arch","kind":"opaque","nodes":["haven_south_arch_ROOF_LOD0","haven_south_arch_ROOF_LOD1","haven_south_arch_ROOF_LOD2"],"tag":"ROOF","texture":"albedo","tris":[2628,738,124],"wind":true}],"type":"building-large","vary":{"lean":0,"scale":[1,1],"spin":0,"squash":0,"tint":0,"warm":0,"wear":[0,0]},"wind":{"strength":0.63}},"hawthorn_plains_a":{"bounds":{"max":[8.074,6.956,7.769],"min":[-6.725,-0.393,-7.107],"radius":11.205},"bytes":361268,"collision":[{"angle":0.0,"d":0.3,"h":4.0,"w":0.3,"x":0.22,"z":-0.06}],"contact":[{"alpha":0.3,"rx":1.5,"rz":1.2449999999999999,"x":0.1,"z":0.0}],"footprint":{"d":0.871,"w":1.05,"x":0.1,"z":0.0},"glb":"assets/models/hawthorn_plains_a.glb","lods":[{"tris":2115,"zoom":0},{"tris":894,"zoom":17.5},{"tris":385,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":1.7,"height":5.6,"hue":0.07,"push":0.14,"warp":0.12},"key":"wood","kind":"opaque","nodes":["hawthorn_plains_a_LOD0","hawthorn_plains_a_LOD1","hawthorn_plains_a_LOD2"],"tag":"","texture":"bark","tris":[1619,640,233],"wind":true},{"cover":[{"c":[2.35,3.74,0.62],"r":1.8},{"c":[-0.65,3.42,-0.62],"r":1.8},{"c":[2.35,2.61,-1.26],"r":1.8},{"c":[0.14,3.59,0.14],"r":1.8},{"c":[1.88,3.12,0.92],"r":1.8},{"c":[-0.08,3.28,0.31],"r":1.8}],"crown":{"drop":0.12,"flag":1.7,"height":5.6,"hue":0.07,"push":0.14,"warp":0.12},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.55,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["hawthorn_plains_a_CANOPY_LOD0","hawthorn_plains_a_CANOPY_LOD1","hawthorn_plains_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[496,254,152],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.0,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"wear":{"color":[0.24,0.29,0.15],"strength":0.9},"wind":{"strength":0.8}},"hawthorn_plains_b":{"bounds":{"max":[7.274,8.32,7.282],"min":[-9.217,-0.368,-8.916],"radius":12.824},"bytes":374424,"collision":[{"angle":0.0,"d":0.3,"h":4.0,"w":0.3,"x":0.22,"z":-0.06}],"contact":[{"alpha":0.3,"rx":1.5,"rz":1.2449999999999999,"x":0.1,"z":0.0}],"footprint":{"d":0.871,"w":1.05,"x":0.1,"z":0.0},"glb":"assets/models/hawthorn_plains_b.glb","lods":[{"tris":2120,"zoom":0},{"tris":897,"zoom":17.5},{"tris":377,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":1.7,"height":5.0,"hue":0.07,"push":0.14,"warp":0.12},"key":"wood","kind":"opaque","nodes":["hawthorn_plains_b_LOD0","hawthorn_plains_b_LOD1","hawthorn_plains_b_LOD2"],"tag":"","texture":"bark","tris":[1610,639,249],"wind":true},{"cover":[{"c":[-0.06,3.66,0.92],"r":1.8},{"c":[-1.59,3.16,-2.81],"r":1.8},{"c":[-1.99,3.14,-0.6],"r":1.8},{"c":[0.94,3.44,-0.73],"r":1.8},{"c":[-1.11,3.58,0.32],"r":1.8},{"c":[-1.03,3.62,-2.12],"r":1.8}],"crown":{"drop":0.12,"flag":1.7,"height":5.0,"hue":0.07,"push":0.14,"warp":0.12},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.55,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["hawthorn_plains_b_CANOPY_LOD0","hawthorn_plains_b_CANOPY_LOD1","hawthorn_plains_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[510,258,128],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.0,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"varyAs":"hawthorn_plains_a","wear":{"color":[0.24,0.29,0.15],"strength":0.9},"wind":{"strength":0.8}},"hazel_wildwood_a":{"bounds":{"max":[5.192,7.793,5.499],"min":[-3.232,-0.445,-5.868],"radius":7.835},"bytes":216228,"canopy":{"base":1.0,"r":3.18},"collision":[{"angle":0.0,"d":0.1,"h":4.0,"w":0.1,"x":0.16,"z":0.01}],"contact":[{"alpha":0.3,"rx":1.2,"rz":0.9959999999999999,"x":0.1,"z":0.0}],"floor":"bush","footprint":{"d":0.697,"w":0.84,"x":0.1,"z":0.0},"glb":"assets/models/hazel_wildwood_a.glb","lods":[{"tris":575,"zoom":0},{"tris":271,"zoom":17.5},{"tris":185,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.14,"flag":0.0,"height":4.4,"hue":0.06,"push":0.14,"warp":0.22},"key":"wood","kind":"opaque","nodes":["hazel_wildwood_a_LOD0","hazel_wildwood_a_LOD1","hazel_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[375,159,113],"wind":true},{"cover":[{"c":[1.3,3.89,0.18],"r":1.8},{"c":[0.17,2.3,-1.78],"r":1.8},{"c":[0.79,2.98,1.68],"r":1.8},{"c":[0.19,3.39,0.4],"r":1.8},{"c":[0.49,3.23,0.49],"r":1.8},{"c":[0.18,3.53,0.51],"r":1.8}],"crown":{"drop":0.14,"flag":0.0,"height":4.4,"hue":0.06,"push":0.14,"warp":0.22},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.85,"wrap":0.4},"key":"crown","kind":"cutout","nodes":["hazel_wildwood_a_CANOPY_LOD0","hazel_wildwood_a_CANOPY_LOD1","hazel_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[200,112,72],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":0.7,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.05,"wear":[0.1,0.9]},"wear":{"color":[0.205,0.265,0.135],"strength":0.6},"wind":{"strength":1.0}},"holly_wildwood_a":{"bounds":{"max":[4.335,6.572,4.101],"min":[-2.886,-0.366,-3.696],"radius":5.968},"bytes":216288,"canopy":{"base":0.45,"r":1.97},"collision":[{"angle":0.0,"d":0.1,"h":4.0,"w":0.1,"x":0.1,"z":-0.03}],"contact":[{"alpha":0.3,"rx":1.2,"rz":0.9959999999999999,"x":0.1,"z":0.0}],"floor":"bush","footprint":{"d":0.697,"w":0.84,"x":0.1,"z":0.0},"glb":"assets/models/holly_wildwood_a.glb","lods":[{"tris":550,"zoom":0},{"tris":252,"zoom":17.5},{"tris":198,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.14,"flag":0.0,"height":3.3,"hue":0.06,"push":0.14,"warp":0.22},"key":"wood","kind":"opaque","nodes":["holly_wildwood_a_LOD0","holly_wildwood_a_LOD1","holly_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[364,160,140],"wind":true},{"cover":[{"c":[1.01,3.08,0.24],"r":1.8},{"c":[-0.24,2.45,0.57],"r":1.8},{"c":[0.65,1.75,-0.1],"r":1.8},{"c":[0.37,2.16,-0.43],"r":1.8},{"c":[0.16,2.23,0.26],"r":1.8},{"c":[0.62,2.18,0.09],"r":1.8}],"crown":{"drop":0.14,"flag":0.0,"height":3.3,"hue":0.06,"push":0.14,"warp":0.22},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.85,"wrap":0.4},"key":"crown","kind":"cutout","nodes":["holly_wildwood_a_CANOPY_LOD0","holly_wildwood_a_CANOPY_LOD1","holly_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[186,92,58],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":0.7,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.05,"wear":[0.1,0.9]},"wear":{"color":[0.205,0.265,0.135],"strength":0.6},"wind":{"strength":1.0}},"iris_wild_a":{"aquatic":true,"bounds":{"max":[1.696,1.656,1.696],"min":[-1.754,-1.736,-1.824],"radius":2.531},"bytes":29264,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/iris_wild_a.glb","lods":[{"tris":14,"zoom":0},{"tris":8,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["iris_wild_a_LOD0","iris_wild_a_LOD1","iris_wild_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[14,8,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.7}},"kerb_avenue_a":{"bounds":{"max":[2.553,0.08,6.333],"min":[-2.551,-0.238,-6.336],"radius":6.831},"bytes":279772,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kerb_avenue_a.glb","lods":[{"tris":3299,"zoom":0},{"tris":1399,"zoom":17.5},{"tris":479,"zoom":26.0}],"owner":"next","parts":[{"key":"k","kind":"opaque","nodes":["kerb_avenue_a_LOD0","kerb_avenue_a_LOD1","kerb_avenue_a_LOD2"],"tag":"","texture":"albedo","tris":[3299,1399,479]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.0,"warm":0.0,"wear":[0.08,0.16]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kerb_square_a":{"bounds":{"max":[14.728,0.089,13.344],"min":[-14.725,-0.166,-13.332],"radius":19.874},"bytes":416384,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kerb_square_a.glb","lods":[{"tris":3300,"zoom":0},{"tris":1400,"zoom":17.5},{"tris":480,"zoom":26.0}],"owner":"next","parts":[{"key":"k","kind":"opaque","nodes":["kerb_square_a_LOD0","kerb_square_a_LOD1","kerb_square_a_LOD2"],"tag":"","texture":"albedo","tris":[3300,1400,480]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.0,"warm":0.0,"wear":[0.08,0.16]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_fieldwall_a":{"bounds":{"max":[17.687,1.035,21.193],"min":[-8.614,-0.243,-27.488],"radius":32.687},"bytes":504828,"collision":[{"angle":-0.0,"d":0.28,"h":0.96,"w":1.65,"x":-6.65,"z":15.2},{"angle":-0.0,"d":0.28,"h":0.96,"w":2.35,"x":-0.35,"z":15.2},{"angle":-1.5708,"d":0.28,"h":0.96,"w":2.85,"x":2.0,"z":18.35},{"angle":-1.5708,"d":0.28,"h":0.96,"w":1.95,"x":-8.3,"z":17.45},{"angle":-0.0,"d":0.28,"h":0.96,"w":2.15,"x":8.65,"z":-15.9},{"angle":-0.0,"d":0.28,"h":0.96,"w":2.35,"x":15.35,"z":-15.9},{"angle":1.5708,"d":0.28,"h":0.96,"w":5.65,"x":6.5,"z":-21.85}],"contact":[],"footprint":{"d":24.35,"w":13.14,"x":4.56,"z":-3.15},"glb":"assets/models/kit_fieldwall_a.glb","lods":[{"tris":3299,"zoom":0},{"tris":1399,"zoom":17.5},{"tris":468,"zoom":26.0}],"owner":"next","parts":[{"key":"wall","kind":"opaque","nodes":["kit_fieldwall_a_LOD0","kit_fieldwall_a_LOD1","kit_fieldwall_a_LOD2"],"tag":"","texture":"albedo","tris":[3299,1399,468]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.4,0.9]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_gardenwall_a":{"bounds":{"max":[6.536,1.138,5.765],"min":[-6.519,-0.284,-5.728],"radius":8.715},"bytes":506004,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_gardenwall_a.glb","lods":[{"tris":3299,"zoom":0},{"tris":1399,"zoom":17.5},{"tris":458,"zoom":26.0}],"owner":"next","parts":[{"key":"wall","kind":"opaque","nodes":["kit_gardenwall_a_LOD0","kit_gardenwall_a_LOD1","kit_gardenwall_a_LOD2"],"tag":"","texture":"albedo","tris":[3299,1399,458]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.4,0.9]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_gate_a":{"bounds":{"max":[8.49,8.735,2.193],"min":[-8.501,-0.507,-1.95],"radius":8.779},"bytes":600264,"collision":[{"angle":0.0,"d":1.77,"h":8.6,"w":1.38,"x":-6.925,"z":0.0},{"angle":0.0,"d":1.77,"h":8.6,"w":1.38,"x":6.925,"z":0.0}],"contact":[{"alpha":0.34,"rx":2.28,"rz":2.67,"x":-6.925,"z":0.0},{"alpha":0.34,"rx":2.28,"rz":2.67,"x":6.925,"z":0.0}],"footprint":{"d":1.869,"w":8.521,"x":0.0,"z":0.0},"glb":"assets/models/kit_gate_a.glb","lods":[{"tris":4981,"zoom":0},{"tris":2080,"zoom":17.5},{"tris":690,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.7,5.4,0.0],"r":3.5},{"c":[0.0,5.4,0.0],"r":3.5},{"c":[3.7,5.4,0.0],"r":3.5}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_gate_a_ROOF_LOD0","kit_gate_a_ROOF_LOD1","kit_gate_a_ROOF_LOD2"],"opening":2.7,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[2300,962,240]},{"cover":[{"c":[-3.7,5.4,0.0],"r":3.5},{"c":[0.0,5.4,0.0],"r":3.5},{"c":[3.7,5.4,0.0],"r":3.5}],"fadeTo":0.0,"key":"top","kind":"opaque","nodes":["kit_gate_a_ROOF_TOP_LOD0","kit_gate_a_ROOF_TOP_LOD1","kit_gate_a_ROOF_TOP_LOD2"],"opening":2.7,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1650,682,254]},{"key":"base","kind":"opaque","nodes":["kit_gate_a_LOD0","kit_gate_a_LOD1","kit_gate_a_LOD2"],"tag":"","texture":"albedo","tris":[901,306,66]},{"foliage":{"mip":0.1,"shadow":1.0,"wrap":0.0},"key":"cloth","kind":"cutout","nodes":["kit_gate_a_CLOTH_LOD0","kit_gate_a_CLOTH_LOD1","kit_gate_a_CLOTH_LOD2"],"tag":"","texture":"sheet","tris":[128,128,128],"wind":true},{"foliage":{"mip":0.05,"shadow":1.0,"wrap":0.0},"key":"grille","kind":"cutout","nodes":["kit_gate_a_GRILLE_LOD0","kit_gate_a_GRILLE_LOD1","kit_gate_a_GRILLE_LOD2"],"tag":"","texture":"sheet","tris":[2,2,2]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.6}},"kit_hall_armorer":{"bounds":{"max":[8.895,4.176,8.531],"min":[-8.895,-0.3,-7.575],"radius":12.325},"bytes":574024,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_armorer.glb","lods":[{"tris":6546,"zoom":0},{"tris":2320,"zoom":17.5},{"tris":620,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_armorer_LOD0","kit_hall_armorer_LOD1","kit_hall_armorer_LOD2"],"tag":"","texture":"albedo","tris":[560,156,76]},{"cover":[{"c":[3.552713678800501e-15,2.2,-7.260000000000002],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_armorer_ROOF_LOD0","kit_hall_armorer_ROOF_LOD1","kit_hall_armorer_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,382,98]},{"cover":[{"c":[3.552713678800501e-15,2.2,7.26],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_armorer_ROOF_WALLS_LOD0","kit_hall_armorer_ROOF_WALLS_LOD1","kit_hall_armorer_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3012,1004,256]},{"cover":[{"c":[8.580000000000005,2.2,-8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_armorer_ROOF_WALLE_LOD0","kit_hall_armorer_ROOF_WALLE_LOD1","kit_hall_armorer_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1108,406,100]},{"cover":[{"c":[-8.579999999999998,2.2,-8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_armorer_ROOF_WALLW_LOD0","kit_hall_armorer_ROOF_WALLW_LOD1","kit_hall_armorer_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[958,372,90]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_bakery":{"bounds":{"max":[9.337,4.462,8.737],"min":[-9.337,-0.3,-7.795],"radius":12.787},"bytes":599568,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_bakery.glb","lods":[{"tris":6505,"zoom":0},{"tris":2329,"zoom":17.5},{"tris":629,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.2],"key":"base","kind":"opaque","nodes":["kit_hall_bakery_LOD0","kit_hall_bakery_LOD1","kit_hall_bakery_LOD2"],"tag":"","texture":"albedo","tris":[560,126,74]},{"cover":[{"c":[-3.552713678800501e-15,2.2,-7.48],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.2],"key":"wallN","kind":"opaque","nodes":["kit_hall_bakery_ROOF_LOD0","kit_hall_bakery_ROOF_LOD1","kit_hall_bakery_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[962,502,116]},{"cover":[{"c":[-3.552713678800501e-15,2.2,7.48],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.2],"key":"wallS","kind":"opaque","nodes":["kit_hall_bakery_ROOF_WALLS_LOD0","kit_hall_bakery_ROOF_WALLS_LOD1","kit_hall_bakery_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3119,1107,299]},{"cover":[{"c":[9.019999999999996,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.2],"key":"wallE","kind":"opaque","nodes":["kit_hall_bakery_ROOF_WALLE_LOD0","kit_hall_bakery_ROOF_WALLE_LOD1","kit_hall_bakery_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[958,312,74]},{"cover":[{"c":[-9.020000000000003,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.2],"key":"wallW","kind":"opaque","nodes":["kit_hall_bakery_ROOF_WALLW_LOD0","kit_hall_bakery_ROOF_WALLW_LOD1","kit_hall_bakery_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[906,282,66]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_fletcher":{"bounds":{"max":[9.179,4.408,8.803],"min":[-8.787,-0.331,-7.469],"radius":12.718},"bytes":635424,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_fletcher.glb","lods":[{"tris":6885,"zoom":0},{"tris":2343,"zoom":17.5},{"tris":643,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_fletcher_LOD0","kit_hall_fletcher_LOD1","kit_hall_fletcher_LOD2"],"tag":"","texture":"albedo","tris":[560,104,50]},{"cover":[{"c":[-1.7763568394002505e-15,2.2,-7.15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_fletcher_ROOF_LOD0","kit_hall_fletcher_ROOF_LOD1","kit_hall_fletcher_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[862,390,68]},{"cover":[{"c":[-1.7763568394002505e-15,2.2,7.15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_fletcher_ROOF_WALLS_LOD0","kit_hall_fletcher_ROOF_WALLS_LOD1","kit_hall_fletcher_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3135,1089,321]},{"cover":[{"c":[8.469999999999999,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_fletcher_ROOF_WALLE_LOD0","kit_hall_fletcher_ROOF_WALLE_LOD1","kit_hall_fletcher_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1520,542,150]},{"cover":[{"c":[-8.470000000000002,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_fletcher_ROOF_WALLW_LOD0","kit_hall_fletcher_ROOF_WALLW_LOD1","kit_hall_fletcher_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[808,218,54]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_general":{"bounds":{"max":[9.335,3.875,9.148],"min":[-9.335,-0.302,-7.465],"radius":13.07},"bytes":605860,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_general.glb","lods":[{"tris":6923,"zoom":0},{"tris":2377,"zoom":17.5},{"tris":627,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.22],"key":"base","kind":"opaque","nodes":["kit_hall_general_LOD0","kit_hall_general_LOD1","kit_hall_general_LOD2"],"tag":"","texture":"albedo","tris":[620,174,92]},{"cover":[{"c":[1.7763568394002505e-15,2.2,-7.150000000000002],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.22],"key":"wallN","kind":"opaque","nodes":["kit_hall_general_ROOF_LOD0","kit_hall_general_ROOF_LOD1","kit_hall_general_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[808,310,78]},{"cover":[{"c":[1.7763568394002505e-15,2.2,7.149999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.22],"key":"wallS","kind":"opaque","nodes":["kit_hall_general_ROOF_WALLS_LOD0","kit_hall_general_ROOF_WALLS_LOD1","kit_hall_general_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3279,1269,301],"wind":true},{"cover":[{"c":[9.020000000000003,2.2,-1.7763568394002505e-15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.22],"key":"wallE","kind":"opaque","nodes":["kit_hall_general_ROOF_WALLE_LOD0","kit_hall_general_ROOF_WALLE_LOD1","kit_hall_general_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1358,360,94]},{"cover":[{"c":[-9.02,2.2,-1.7763568394002505e-15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.22],"key":"wallW","kind":"opaque","nodes":["kit_hall_general_ROOF_WALLW_LOD0","kit_hall_general_ROOF_WALLW_LOD1","kit_hall_general_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[858,264,62]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_herbalist":{"bounds":{"max":[8.457,4.612,8.86],"min":[-8.457,-0.3,-7.365],"radius":12.248},"bytes":623012,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_herbalist.glb","lods":[{"tris":6661,"zoom":0},{"tris":2386,"zoom":17.5},{"tris":645,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_herbalist_LOD0","kit_hall_herbalist_LOD1","kit_hall_herbalist_LOD2"],"tag":"","texture":"albedo","tris":[560,108,60]},{"cover":[{"c":[0.0,2.2,-7.040000000000001],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_herbalist_ROOF_LOD0","kit_hall_herbalist_ROOF_LOD1","kit_hall_herbalist_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[962,402,86]},{"cover":[{"c":[0.0,2.2,7.040000000000001],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_herbalist_ROOF_WALLS_LOD0","kit_hall_herbalist_ROOF_WALLS_LOD1","kit_hall_herbalist_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3273,1294,375],"wind":true},{"cover":[{"c":[8.14,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_herbalist_ROOF_WALLE_LOD0","kit_hall_herbalist_ROOF_WALLE_LOD1","kit_hall_herbalist_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[958,306,68]},{"cover":[{"c":[-8.14,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_herbalist_ROOF_WALLW_LOD0","kit_hall_herbalist_ROOF_WALLW_LOD1","kit_hall_herbalist_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,276,56]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_item":{"bounds":{"max":[8.345,3.638,8.21],"min":[-8.345,-0.301,-7.135],"radius":11.707},"bytes":600780,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_item.glb","lods":[{"tris":6778,"zoom":0},{"tris":2368,"zoom":17.5},{"tris":630,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.12],"key":"base","kind":"opaque","nodes":["kit_hall_item_LOD0","kit_hall_item_LOD1","kit_hall_item_LOD2"],"tag":"","texture":"albedo","tris":[620,184,92]},{"cover":[{"c":[0.0,2.2,-6.82],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.12],"key":"wallN","kind":"opaque","nodes":["kit_hall_item_ROOF_LOD0","kit_hall_item_ROOF_LOD1","kit_hall_item_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1012,422,106]},{"cover":[{"c":[0.0,2.2,6.8199999999999985],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.12],"key":"wallS","kind":"opaque","nodes":["kit_hall_item_ROOF_WALLS_LOD0","kit_hall_item_ROOF_WALLS_LOD1","kit_hall_item_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3131,1187,273],"wind":true},{"cover":[{"c":[8.030000000000001,2.2,-8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.12],"key":"wallE","kind":"opaque","nodes":["kit_hall_item_ROOF_WALLE_LOD0","kit_hall_item_ROOF_WALLE_LOD1","kit_hall_item_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1107,317,91]},{"cover":[{"c":[-8.030000000000001,2.2,-8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.12],"key":"wallW","kind":"opaque","nodes":["kit_hall_item_ROOF_WALLW_LOD0","kit_hall_item_ROOF_WALLW_LOD1","kit_hall_item_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,258,68]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_leather":{"bounds":{"max":[9.295,3.638,8.73],"min":[-8.895,-0.3,-7.355],"radius":12.752},"bytes":594908,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_leather.glb","lods":[{"tris":6970,"zoom":0},{"tris":2418,"zoom":17.5},{"tris":636,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_leather_LOD0","kit_hall_leather_LOD1","kit_hall_leather_LOD2"],"tag":"","texture":"albedo","tris":[560,152,68]},{"cover":[{"c":[-1.7763568394002505e-15,2.2,-7.039999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_leather_ROOF_LOD0","kit_hall_leather_ROOF_LOD1","kit_hall_leather_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[907,327,87]},{"cover":[{"c":[-1.7763568394002505e-15,2.2,7.039999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_leather_ROOF_WALLS_LOD0","kit_hall_leather_ROOF_WALLS_LOD1","kit_hall_leather_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3287,1255,307],"wind":true},{"cover":[{"c":[8.579999999999998,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_leather_ROOF_WALLE_LOD0","kit_hall_leather_ROOF_WALLE_LOD1","kit_hall_leather_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1308,390,100]},{"cover":[{"c":[-8.580000000000002,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_leather_ROOF_WALLW_LOD0","kit_hall_leather_ROOF_WALLW_LOD1","kit_hall_leather_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,294,74]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_smith":{"bounds":{"max":[9.005,4.1,8.409],"min":[-9.005,-0.3,-7.47],"radius":12.321},"bytes":588036,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_smith.glb","lods":[{"tris":6495,"zoom":0},{"tris":2319,"zoom":17.5},{"tris":619,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.14],"key":"base","kind":"opaque","nodes":["kit_hall_smith_LOD0","kit_hall_smith_LOD1","kit_hall_smith_LOD2"],"tag":"","texture":"albedo","tris":[560,130,74]},{"cover":[{"c":[0.0,2.2,-7.149999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.14],"key":"wallN","kind":"opaque","nodes":["kit_hall_smith_ROOF_LOD0","kit_hall_smith_ROOF_LOD1","kit_hall_smith_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[907,471,103]},{"cover":[{"c":[0.0,2.2,7.15],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.14],"key":"wallS","kind":"opaque","nodes":["kit_hall_smith_ROOF_WALLS_LOD0","kit_hall_smith_ROOF_WALLS_LOD1","kit_hall_smith_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3012,976,260]},{"cover":[{"c":[8.689999999999998,2.2,8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.14],"key":"wallE","kind":"opaque","nodes":["kit_hall_smith_ROOF_WALLE_LOD0","kit_hall_smith_ROOF_WALLE_LOD1","kit_hall_smith_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1108,392,96]},{"cover":[{"c":[-8.689999999999998,2.2,8.881784197001252e-16],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.14],"key":"wallW","kind":"opaque","nodes":["kit_hall_smith_ROOF_WALLW_LOD0","kit_hall_smith_ROOF_WALLW_LOD1","kit_hall_smith_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[908,350,86]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_storehouse":{"bounds":{"max":[8.015,4.426,8.409],"min":[-8.015,-0.302,-7.465],"radius":11.617},"bytes":553368,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_storehouse.glb","lods":[{"tris":4955,"zoom":0},{"tris":2329,"zoom":17.5},{"tris":629,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_storehouse_LOD0","kit_hall_storehouse_LOD1","kit_hall_storehouse_LOD2"],"tag":"","texture":"albedo","tris":[560,168,72]},{"cover":[{"c":[1.7763568394002505e-15,2.2,-7.149999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_storehouse_ROOF_LOD0","kit_hall_storehouse_ROOF_LOD1","kit_hall_storehouse_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[962,604,144]},{"cover":[{"c":[1.7763568394002505e-15,2.2,7.149999999999999],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_storehouse_ROOF_WALLS_LOD0","kit_hall_storehouse_ROOF_WALLS_LOD1","kit_hall_storehouse_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1519,687,191]},{"cover":[{"c":[7.700000000000003,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_storehouse_ROOF_WALLE_LOD0","kit_hall_storehouse_ROOF_WALLE_LOD1","kit_hall_storehouse_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[956,446,108]},{"cover":[{"c":[-7.699999999999999,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_storehouse_ROOF_WALLW_LOD0","kit_hall_storehouse_ROOF_WALLW_LOD1","kit_hall_storehouse_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[958,424,114]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_hall_tailor":{"bounds":{"max":[8.565,5.143,9.165],"min":[-8.98,-0.323,-7.575],"radius":12.831},"bytes":669812,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_hall_tailor.glb","lods":[{"tris":6842,"zoom":0},{"tris":2407,"zoom":17.5},{"tris":660,"zoom":26.0}],"owner":"next","parts":[{"glass":[0.04688,0.42188,0.1875,1.1],"key":"base","kind":"opaque","nodes":["kit_hall_tailor_LOD0","kit_hall_tailor_LOD1","kit_hall_tailor_LOD2"],"tag":"","texture":"albedo","tris":[560,114,42]},{"cover":[{"c":[0.0,2.2,-7.26],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallN","kind":"opaque","nodes":["kit_hall_tailor_ROOF_LOD0","kit_hall_tailor_ROOF_LOD1","kit_hall_tailor_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[820,346,70]},{"cover":[{"c":[0.0,2.2,7.26],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallS","kind":"opaque","nodes":["kit_hall_tailor_ROOF_WALLS_LOD0","kit_hall_tailor_ROOF_WALLS_LOD1","kit_hall_tailor_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[3150,1187,330],"wind":true},{"cover":[{"c":[8.25,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallE","kind":"opaque","nodes":["kit_hall_tailor_ROOF_WALLE_LOD0","kit_hall_tailor_ROOF_WALLE_LOD1","kit_hall_tailor_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[892,230,50]},{"cover":[{"c":[-8.25,2.2,-0.0],"r":2.0}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875,1.1],"key":"wallW","kind":"opaque","nodes":["kit_hall_tailor_ROOF_WALLW_LOD0","kit_hall_tailor_ROOF_WALLW_LOD1","kit_hall_tailor_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1420,530,168]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-hall","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.02,"wear":[0.12,0.34]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8},"wind":{"strength":1.0}},"kit_housewalls_a":{"bounds":{"max":[7.466,4.436,6.481],"min":[-7.449,-0.313,-6.519],"radius":9.911},"bytes":532700,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_housewalls_a.glb","lods":[{"tris":5098,"zoom":0},{"tris":2150,"zoom":17.5},{"tris":690,"zoom":26.0}],"owner":"next","parts":[{"key":"base","kind":"opaque","nodes":["kit_housewalls_a_LOD0","kit_housewalls_a_LOD1","kit_housewalls_a_LOD2"],"tag":"","texture":"albedo","tris":[760,380,146]},{"cover":[{"c":[0.0,2.2,-6.4449999999999985],"r":2.0}],"fadeTo":0.0,"key":"wallN","kind":"opaque","nodes":["kit_housewalls_a_ROOF_LOD0","kit_housewalls_a_ROOF_LOD1","kit_housewalls_a_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1080,408,118]},{"cover":[{"c":[0.0,2.2,6.4449999999999985],"r":2.0}],"fadeTo":0.0,"key":"wallS","kind":"opaque","nodes":["kit_housewalls_a_ROOF_WALLS_LOD0","kit_housewalls_a_ROOF_WALLS_LOD1","kit_housewalls_a_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1179,495,147]},{"cover":[{"c":[7.390000000000001,2.2,0.0],"r":2.0}],"fadeTo":0.0,"key":"wallE","kind":"opaque","nodes":["kit_housewalls_a_ROOF_WALLE_LOD0","kit_housewalls_a_ROOF_WALLE_LOD1","kit_housewalls_a_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1039,445,135]},{"cover":[{"c":[-7.390000000000001,2.2,0.0],"r":2.0}],"fadeTo":0.0,"key":"wallW","kind":"opaque","nodes":["kit_housewalls_a_ROOF_WALLW_LOD0","kit_housewalls_a_ROOF_WALLW_LOD1","kit_housewalls_a_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1040,422,144]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_housewalls_b":{"bounds":{"max":[6.903,3.801,6.335],"min":[-6.898,-0.294,-6.283],"radius":9.369},"bytes":537780,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_housewalls_b.glb","lods":[{"tris":5099,"zoom":0},{"tris":2149,"zoom":17.5},{"tris":689,"zoom":26.0}],"owner":"next","parts":[{"key":"base","kind":"opaque","nodes":["kit_housewalls_b_LOD0","kit_housewalls_b_LOD1","kit_housewalls_b_LOD2"],"tag":"","texture":"albedo","tris":[760,496,174]},{"cover":[{"c":[0.0,2.2,-6.174999999999997],"r":2.0}],"fadeTo":0.0,"key":"wallN","kind":"opaque","nodes":["kit_housewalls_b_ROOF_LOD0","kit_housewalls_b_ROOF_LOD1","kit_housewalls_b_ROOF_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1080,456,148]},{"cover":[{"c":[0.0,2.2,6.174999999999997],"r":2.0}],"fadeTo":0.0,"key":"wallS","kind":"opaque","nodes":["kit_housewalls_b_ROOF_WALLS_LOD0","kit_housewalls_b_ROOF_WALLS_LOD1","kit_housewalls_b_ROOF_WALLS_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1180,418,124]},{"cover":[{"c":[6.769999999999996,2.2,0.0],"r":2.0}],"fadeTo":0.0,"key":"wallE","kind":"opaque","nodes":["kit_housewalls_b_ROOF_WALLE_LOD0","kit_housewalls_b_ROOF_WALLE_LOD1","kit_housewalls_b_ROOF_WALLE_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1040,394,122]},{"cover":[{"c":[-6.769999999999996,2.2,0.0],"r":2.0}],"fadeTo":0.0,"key":"wallW","kind":"opaque","nodes":["kit_housewalls_b_ROOF_WALLW_LOD0","kit_housewalls_b_ROOF_WALLW_LOD1","kit_housewalls_b_ROOF_WALLW_LOD2"],"opening":2.5,"rim":1.0,"tag":"ROOF","texture":"albedo","tris":[1039,385,121]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.0,"layer":"earth","r":0.5,"x":0.0,"z":0.0}],"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_a":{"bounds":{"max":[7.759,5.364,6.862],"min":[-7.757,-0.359,-6.856],"radius":10.358},"bytes":611772,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_a.glb","lods":[{"tris":5165,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.2199999999999998,2.4,0.0],"r":7.0},{"c":[0.0,2.4,0.0],"r":7.0},{"c":[2.2199999999999998,2.4,0.0],"r":7.0}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_a_ROOF_LOD0","kit_roof_a_ROOF_LOD1","kit_roof_a_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,884,264]},{"cover":[{"c":[-2.2199999999999998,2.4,0.0],"r":7.0},{"c":[0.0,2.4,0.0],"r":7.0},{"c":[2.2199999999999998,2.4,0.0],"r":7.0}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_a_ROOF_WALL_LOD0","kit_roof_a_ROOF_WALL_LOD1","kit_roof_a_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2865,1216,415]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_b":{"bounds":{"max":[7.118,5.998,6.516],"min":[-7.12,-0.355,-6.515],"radius":9.651},"bytes":587920,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_b.glb","lods":[{"tris":5145,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":678,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-1.9800000000000004,2.4,0.0],"r":6.699999999999999},{"c":[0.0,2.4,0.0],"r":6.699999999999999},{"c":[1.9800000000000004,2.4,0.0],"r":6.699999999999999}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_b_ROOF_LOD0","kit_roof_b_ROOF_LOD1","kit_roof_b_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,849,275]},{"cover":[{"c":[-1.9800000000000004,2.4,0.0],"r":6.699999999999999},{"c":[0.0,2.4,0.0],"r":6.699999999999999},{"c":[1.9800000000000004,2.4,0.0],"r":6.699999999999999}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_b_ROOF_WALL_LOD0","kit_roof_b_ROOF_WALL_LOD1","kit_roof_b_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2846,1250,403]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_d":{"bounds":{"max":[9.693,5.368,4.468],"min":[-9.696,-0.38,-4.475],"radius":10.678},"bytes":580216,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_d.glb","lods":[{"tris":5081,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-5.684,2.4,0.0],"r":4.609999999999999},{"c":[0.0,2.4,0.0],"r":4.609999999999999},{"c":[5.684,2.4,0.0],"r":4.609999999999999}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_d_ROOF_LOD0","kit_roof_d_ROOF_LOD1","kit_roof_d_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,891,299]},{"cover":[{"c":[-5.684,2.4,0.0],"r":4.609999999999999},{"c":[0.0,2.4,0.0],"r":4.609999999999999},{"c":[5.684,2.4,0.0],"r":4.609999999999999}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_d_ROOF_WALL_LOD0","kit_roof_d_ROOF_WALL_LOD1","kit_roof_d_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2782,1209,380]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_h":{"bounds":{"max":[9.409,6.079,7.864],"min":[-9.408,-0.378,-7.865],"radius":12.263},"bytes":619704,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_h.glb","lods":[{"tris":5120,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.7360000000000007,2.4,0.0],"r":8.015},{"c":[0.0,2.4,0.0],"r":8.015},{"c":[2.7360000000000007,2.4,0.0],"r":8.015}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_h_ROOF_LOD0","kit_roof_h_ROOF_LOD1","kit_roof_h_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,770,188]},{"cover":[{"c":[-2.7360000000000007,2.4,0.0],"r":8.015},{"c":[0.0,2.4,0.0],"r":8.015},{"c":[2.7360000000000007,2.4,0.0],"r":8.015}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_h_ROOF_WALL_LOD0","kit_roof_h_ROOF_WALL_LOD1","kit_roof_h_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2820,1329,491]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_j":{"bounds":{"max":[8.701,5.06,6.131],"min":[-8.703,-0.354,-6.127],"radius":10.646},"bytes":567112,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_j.glb","lods":[{"tris":5071,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.56,2.4,0.0],"r":6.2749999999999995},{"c":[0.0,2.4,0.0],"r":6.2749999999999995},{"c":[3.56,2.4,0.0],"r":6.2749999999999995}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_j_ROOF_LOD0","kit_roof_j_ROOF_LOD1","kit_roof_j_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,878,260]},{"cover":[{"c":[-3.56,2.4,0.0],"r":6.2749999999999995},{"c":[0.0,2.4,0.0],"r":6.2749999999999995},{"c":[3.56,2.4,0.0],"r":6.2749999999999995}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_j_ROOF_WALL_LOD0","kit_roof_j_ROOF_WALL_LOD1","kit_roof_j_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2771,1221,419]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_k":{"bounds":{"max":[5.753,1.841,3.525],"min":[-5.756,-0.347,-3.515],"radius":6.75},"bytes":485468,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_k.glb","lods":[{"tris":5019,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":680,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.2920000000000003,2.4,0.0],"r":4.6},{"c":[0.0,2.4,0.0],"r":4.6},{"c":[3.2920000000000003,2.4,0.0],"r":4.6}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_k_ROOF_LOD0","kit_roof_k_ROOF_LOD1","kit_roof_k_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1336,418]},{"cover":[{"c":[-3.2920000000000003,2.4,0.0],"r":4.6},{"c":[0.0,2.4,0.0],"r":4.6},{"c":[3.2920000000000003,2.4,0.0],"r":4.6}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_k_ROOF_WALL_LOD0","kit_roof_k_ROOF_WALL_LOD1","kit_roof_k_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2719,764,262]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_m":{"bounds":{"max":[9.72,6.278,8.187],"min":[-9.718,-0.369,-8.195],"radius":12.714},"bytes":597640,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_m.glb","lods":[{"tris":5078,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.724,2.4,0.0],"r":8.335},{"c":[0.0,2.4,0.0],"r":8.335},{"c":[2.724,2.4,0.0],"r":8.335}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_m_ROOF_LOD0","kit_roof_m_ROOF_LOD1","kit_roof_m_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,780,198]},{"cover":[{"c":[-2.724,2.4,0.0],"r":8.335},{"c":[0.0,2.4,0.0],"r":8.335},{"c":[2.724,2.4,0.0],"r":8.335}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_m_ROOF_WALL_LOD0","kit_roof_m_ROOF_WALL_LOD1","kit_roof_m_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2778,1319,481]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_n":{"bounds":{"max":[12.581,6.294,8.699],"min":[-12.566,-0.36,-8.701],"radius":15.297},"bytes":626768,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_n.glb","lods":[{"tris":5095,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-4.596,2.4,0.0],"r":8.85},{"c":[0.0,2.4,0.0],"r":8.85},{"c":[4.596,2.4,0.0],"r":8.85}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_n_ROOF_LOD0","kit_roof_n_ROOF_LOD1","kit_roof_n_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,754,172]},{"cover":[{"c":[-4.596,2.4,0.0],"r":8.85},{"c":[0.0,2.4,0.0],"r":8.85},{"c":[4.596,2.4,0.0],"r":8.85}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_n_ROOF_WALL_LOD0","kit_roof_n_ROOF_WALL_LOD1","kit_roof_n_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2795,1346,507]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_o":{"bounds":{"max":[8.409,5.352,7.847],"min":[-8.4,-0.39,-7.849],"radius":11.503},"bytes":583224,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_o.glb","lods":[{"tris":5100,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":680,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-1.9440000000000004,2.4,0.0],"r":7.994999999999999},{"c":[0.0,2.4,0.0],"r":7.994999999999999},{"c":[1.9440000000000004,2.4,0.0],"r":7.994999999999999}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_o_ROOF_LOD0","kit_roof_o_ROOF_LOD1","kit_roof_o_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,868,276]},{"cover":[{"c":[-1.9440000000000004,2.4,0.0],"r":7.994999999999999},{"c":[0.0,2.4,0.0],"r":7.994999999999999},{"c":[1.9440000000000004,2.4,0.0],"r":7.994999999999999}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_o_ROOF_WALL_LOD0","kit_roof_o_ROOF_WALL_LOD1","kit_roof_o_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2800,1231,404]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_p":{"bounds":{"max":[13.179,5.984,8.131],"min":[-13.152,-0.435,-8.123],"radius":15.486},"bytes":638792,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_p.glb","lods":[{"tris":5180,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":679,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-5.524,2.4,0.0],"r":8.27},{"c":[0.0,2.4,0.0],"r":8.27},{"c":[5.524,2.4,0.0],"r":8.27}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_p_ROOF_LOD0","kit_roof_p_ROOF_LOD1","kit_roof_p_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,736,170]},{"cover":[{"c":[-5.524,2.4,0.0],"r":8.27},{"c":[0.0,2.4,0.0],"r":8.27},{"c":[5.524,2.4,0.0],"r":8.27}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_p_ROOF_WALL_LOD0","kit_roof_p_ROOF_WALL_LOD1","kit_roof_p_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2880,1364,509]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_q":{"bounds":{"max":[7.362,5.062,6.646],"min":[-7.365,-0.367,-6.644],"radius":9.921},"bytes":582628,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_q.glb","lods":[{"tris":5066,"zoom":0},{"tris":2099,"zoom":17.5},{"tris":680,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.0800000000000005,2.4,0.0],"r":6.784999999999999},{"c":[0.0,2.4,0.0],"r":6.784999999999999},{"c":[2.0800000000000005,2.4,0.0],"r":6.784999999999999}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_q_ROOF_LOD0","kit_roof_q_ROOF_LOD1","kit_roof_q_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,889,297]},{"cover":[{"c":[-2.0800000000000005,2.4,0.0],"r":6.784999999999999},{"c":[0.0,2.4,0.0],"r":6.784999999999999},{"c":[2.0800000000000005,2.4,0.0],"r":6.784999999999999}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_q_ROOF_WALL_LOD0","kit_roof_q_ROOF_WALL_LOD1","kit_roof_q_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2767,1210,383]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_roof_r":{"bounds":{"max":[7.362,4.793,6.436],"min":[-7.376,-0.374,-6.446],"radius":9.796},"bytes":586644,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_roof_r.glb","lods":[{"tris":5062,"zoom":0},{"tris":2100,"zoom":17.5},{"tris":680,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.2399999999999998,2.4,0.0],"r":6.585},{"c":[0.0,2.4,0.0],"r":6.585},{"c":[2.2399999999999998,2.4,0.0],"r":6.585}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_roof_r_ROOF_LOD0","kit_roof_r_ROOF_LOD1","kit_roof_r_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,919,287]},{"cover":[{"c":[-2.2399999999999998,2.4,0.0],"r":6.585},{"c":[0.0,2.4,0.0],"r":6.585},{"c":[2.2399999999999998,2.4,0.0],"r":6.585}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_roof_r_ROOF_WALL_LOD0","kit_roof_r_ROOF_WALL_LOD1","kit_roof_r_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2763,1181,393]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.35,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86}},"kit_top_armorer":{"bounds":{"max":[8.925,6.206,7.922],"min":[-9.244,-0.344,-7.936],"radius":12.184},"bytes":611196,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_armorer.glb","lods":[{"tris":5074,"zoom":0},{"tris":2053,"zoom":17.5},{"tris":643,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.556,2.4,0.0],"r":8.065},{"c":[0.0,2.4,0.0],"r":8.065},{"c":[2.556,2.4,0.0],"r":8.065}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_armorer_ROOF_LOD0","kit_top_armorer_ROOF_LOD1","kit_top_armorer_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1108,232]},{"cover":[{"c":[-2.556,2.4,0.0],"r":8.065},{"c":[0.0,2.4,0.0],"r":8.065},{"c":[2.556,2.4,0.0],"r":8.065}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_armorer_ROOF_WALL_LOD0","kit_top_armorer_ROOF_WALL_LOD1","kit_top_armorer_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2774,945,411]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_fletcher":{"bounds":{"max":[9.115,5.639,8.067],"min":[-9.339,-0.238,-8.067],"radius":12.341},"bytes":540576,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_fletcher.glb","lods":[{"tris":5006,"zoom":0},{"tris":2058,"zoom":17.5},{"tris":648,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.556,2.4,0.0],"r":8.155},{"c":[0.0,2.4,0.0],"r":8.155},{"c":[2.556,2.4,0.0],"r":8.155}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_fletcher_ROOF_LOD0","kit_top_fletcher_ROOF_LOD1","kit_top_fletcher_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,1233,327]},{"cover":[{"c":[-2.556,2.4,0.0],"r":8.155},{"c":[0.0,2.4,0.0],"r":8.155},{"c":[2.556,2.4,0.0],"r":8.155}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_fletcher_ROOF_WALL_LOD0","kit_top_fletcher_ROOF_WALL_LOD1","kit_top_fletcher_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2707,825,321]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_general":{"bounds":{"max":[5.76,3.758,6.159],"min":[-5.602,-0.24,-6.163],"radius":8.436},"bytes":486916,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_general.glb","lods":[{"tris":5006,"zoom":0},{"tris":2056,"zoom":17.5},{"tris":646,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-1.2224000000000004,2.4,0.0],"r":6.3069999999999995},{"c":[0.0,2.4,0.0],"r":6.3069999999999995},{"c":[1.2224000000000004,2.4,0.0],"r":6.3069999999999995}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_general_ROOF_LOD0","kit_top_general_ROOF_LOD1","kit_top_general_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1396,416]},{"cover":[{"c":[-1.2224000000000004,2.4,0.0],"r":6.3069999999999995},{"c":[0.0,2.4,0.0],"r":6.3069999999999995},{"c":[1.2224000000000004,2.4,0.0],"r":6.3069999999999995}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_general_ROOF_WALL_LOD0","kit_top_general_ROOF_WALL_LOD1","kit_top_general_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2706,660,230]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_herbalist":{"bounds":{"max":[8.592,5.542,7.931],"min":[-8.588,-0.235,-7.931],"radius":11.693},"bytes":584488,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_herbalist.glb","lods":[{"tris":5008,"zoom":0},{"tris":2058,"zoom":17.5},{"tris":648,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.2280000000000006,2.4,0.0],"r":8.035},{"c":[0.0,2.4,0.0],"r":8.035},{"c":[2.2280000000000006,2.4,0.0],"r":8.035}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_herbalist_ROOF_LOD0","kit_top_herbalist_ROOF_LOD1","kit_top_herbalist_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1216,340]},{"cover":[{"c":[-2.2280000000000006,2.4,0.0],"r":8.035},{"c":[0.0,2.4,0.0],"r":8.035},{"c":[2.2280000000000006,2.4,0.0],"r":8.035}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_herbalist_ROOF_WALL_LOD0","kit_top_herbalist_ROOF_WALL_LOD1","kit_top_herbalist_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2708,842,308]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_leather":{"bounds":{"max":[9.025,5.987,7.749],"min":[-9.245,-0.238,-7.751],"radius":12.065},"bytes":515412,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_leather.glb","lods":[{"tris":5006,"zoom":0},{"tris":2056,"zoom":17.5},{"tris":646,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.732,2.4,0.0],"r":7.845},{"c":[0.0,2.4,0.0],"r":7.845},{"c":[2.732,2.4,0.0],"r":7.845}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_leather_ROOF_LOD0","kit_top_leather_ROOF_LOD1","kit_top_leather_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2300,1290,362]},{"cover":[{"c":[-2.732,2.4,0.0],"r":7.845},{"c":[0.0,2.4,0.0],"r":7.845},{"c":[2.732,2.4,0.0],"r":7.845}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_leather_ROOF_WALL_LOD0","kit_top_leather_ROOF_WALL_LOD1","kit_top_leather_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2706,766,284]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_top_tailor":{"bounds":{"max":[9.129,5.839,8.18],"min":[-8.908,-0.239,-8.18],"radius":12.257},"bytes":523692,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/kit_top_tailor.glb","lods":[{"tris":5007,"zoom":0},{"tris":2057,"zoom":17.5},{"tris":647,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-2.2919999999999994,2.4,0.0],"r":8.275},{"c":[0.0,2.4,0.0],"r":8.275},{"c":[2.2919999999999994,2.4,0.0],"r":8.275}],"fadeTo":0.0,"key":"roof","kind":"opaque","nodes":["kit_top_tailor_ROOF_LOD0","kit_top_tailor_ROOF_LOD1","kit_top_tailor_ROOF_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2299,1227,325]},{"cover":[{"c":[-2.2919999999999994,2.4,0.0],"r":8.275},{"c":[0.0,2.4,0.0],"r":8.275},{"c":[2.2919999999999994,2.4,0.0],"r":8.275}],"fadeTo":0.0,"glass":[0.04688,0.42188,0.1875],"key":"wall","kind":"opaque","nodes":["kit_top_tailor_ROOF_WALL_LOD0","kit_top_tailor_ROOF_WALL_LOD1","kit_top_tailor_ROOF_WALL_LOD2"],"opening":3.0,"rim":1.1,"tag":"ROOF","texture":"albedo","tris":[2708,830,322]}],"shadowLod":1,"sink":0.0,"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.04,"wear":[0.12,0.36]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"kit_tower_a":{"bounds":{"max":[2.2,12.516,3.33],"min":[-3.474,-0.354,-2.658],"radius":4.812},"bytes":471824,"collision":[{"angle":0.0,"d":2.4,"h":9.62,"w":1.82,"x":0.0,"z":0.0}],"contact":[{"alpha":0.36,"rx":2.8200000000000003,"rz":3.4,"x":0.0,"z":0.0}],"footprint":{"d":2.4,"w":1.974,"x":0.0,"z":0.0},"glb":"assets/models/kit_tower_a.glb","lods":[{"tris":3353,"zoom":0},{"tris":1476,"zoom":17.5},{"tris":476,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[0.0,3.4,0.0],"r":3.3},{"c":[0.0,6.8,0.0],"r":3.4}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_tower_a_ROOF_LOD0","kit_tower_a_ROOF_LOD1","kit_tower_a_ROOF_LOD2"],"opening":2.4,"rim":0.9,"tag":"ROOF","texture":"albedo","tris":[1800,646,140]},{"cover":[{"c":[0.0,3.4,0.0],"r":3.3},{"c":[0.0,6.8,0.0],"r":3.4}],"fadeTo":0.0,"key":"top","kind":"opaque","nodes":["kit_tower_a_ROOF_TOP_LOD0","kit_tower_a_ROOF_TOP_LOD1","kit_tower_a_ROOF_TOP_LOD2"],"opening":2.4,"rim":0.9,"tag":"ROOF","texture":"albedo","tris":[929,525,179]},{"key":"base","kind":"opaque","nodes":["kit_tower_a_LOD0","kit_tower_a_LOD1","kit_tower_a_LOD2"],"tag":"","texture":"albedo","tris":[518,199,51]},{"foliage":{"mip":0.1,"shadow":1.0,"wrap":0.0},"key":"cloth","kind":"cutout","nodes":["kit_tower_a_CLOTH_LOD0","kit_tower_a_CLOTH_LOD1","kit_tower_a_CLOTH_LOD2"],"tag":"","texture":"sheet","tris":[106,106,106],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.7,"layer":"earth","r":3.5,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.6}},"kit_tower_b":{"bounds":{"max":[2.239,12.269,2.813],"min":[-2.237,-0.355,-2.818],"radius":3.599},"bytes":443620,"collision":[{"angle":0.0,"d":2.4,"h":12.0,"w":1.82,"x":0.0,"z":0.0}],"contact":[{"alpha":0.36,"rx":2.8200000000000003,"rz":3.4,"x":0.0,"z":0.0}],"footprint":{"d":2.4,"w":1.974,"x":0.0,"z":0.0},"glb":"assets/models/kit_tower_b.glb","lods":[{"tris":3362,"zoom":0},{"tris":1497,"zoom":17.5},{"tris":498,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[0.0,3.4,0.0],"r":3.3},{"c":[0.0,6.8,0.0],"r":3.4}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_tower_b_ROOF_LOD0","kit_tower_b_ROOF_LOD1","kit_tower_b_ROOF_LOD2"],"opening":2.4,"rim":0.9,"tag":"ROOF","texture":"albedo","tris":[2719,1139,315]},{"key":"base","kind":"opaque","nodes":["kit_tower_b_LOD0","kit_tower_b_LOD1","kit_tower_b_LOD2"],"tag":"","texture":"albedo","tris":[515,230,55]},{"foliage":{"mip":0.1,"shadow":1.0,"wrap":0.0},"key":"cloth","kind":"cutout","nodes":["kit_tower_b_CLOTH_LOD0","kit_tower_b_CLOTH_LOD1","kit_tower_b_CLOTH_LOD2"],"tag":"","texture":"sheet","tris":[128,128,128],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.7,"layer":"earth","r":3.5,"x":0.0,"z":0.0}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.6}},"kit_wall_a":{"bounds":{"max":[4.093,4.929,0.989],"min":[-3.988,-0.348,-0.721],"radius":4.211},"bytes":359772,"collision":[{"angle":0.0,"d":0.62,"h":4.8,"w":4.0,"x":0.0,"z":0.0}],"contact":[{"alpha":0.32,"rx":4.3,"rz":1.35,"x":0.0,"z":0.0}],"footprint":{"d":0.945,"w":4.0,"x":0.0,"z":0.0},"glb":"assets/models/kit_wall_a.glb","lods":[{"tris":2555,"zoom":0},{"tris":1049,"zoom":17.5},{"tris":379,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.0,2.7,0.0],"r":2.7},{"c":[-1.0,2.7,0.0],"r":2.7},{"c":[1.0,2.7,0.0],"r":2.7},{"c":[3.0,2.7,0.0],"r":2.7}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_wall_a_ROOF_LOD0","kit_wall_a_ROOF_LOD1","kit_wall_a_ROOF_LOD2"],"opening":2.2,"rim":0.8,"tag":"ROOF","texture":"albedo","tris":[2049,829,307]},{"key":"base","kind":"opaque","nodes":["kit_wall_a_LOD0","kit_wall_a_LOD1","kit_wall_a_LOD2"],"tag":"","texture":"albedo","tris":[506,220,72]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"scree","r":1.5,"x":0.0,"z":0.9}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.0}},"kit_wall_b":{"bounds":{"max":[4.056,4.921,1.853],"min":[-4.309,-0.595,-1.454],"radius":4.69},"bytes":418268,"collision":[{"angle":0.0,"d":0.62,"h":4.8,"w":4.0,"x":0.0,"z":0.0}],"contact":[{"alpha":0.32,"rx":4.3,"rz":1.35,"x":0.0,"z":0.0}],"footprint":{"d":0.945,"w":4.0,"x":0.0,"z":0.0},"glb":"assets/models/kit_wall_b.glb","lods":[{"tris":2652,"zoom":0},{"tris":1102,"zoom":17.5},{"tris":403,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.0,2.7,0.0],"r":2.7},{"c":[-1.0,2.7,0.0],"r":2.7},{"c":[1.0,2.7,0.0],"r":2.7},{"c":[3.0,2.7,0.0],"r":2.7}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["kit_wall_b_ROOF_LOD0","kit_wall_b_ROOF_LOD1","kit_wall_b_ROOF_LOD2"],"opening":2.2,"rim":0.8,"tag":"ROOF","texture":"albedo","tris":[2050,826,304]},{"key":"base","kind":"opaque","nodes":["kit_wall_b_LOD0","kit_wall_b_LOD1","kit_wall_b_LOD2"],"tag":"","texture":"albedo","tris":[510,224,75]},{"castShadow":false,"foliage":{"mip":0.26,"shadow":0.8,"wrap":0.35},"key":"ivy","kind":"cutout","nodes":["kit_wall_b_IVY_LOD0","kit_wall_b_IVY_LOD1","kit_wall_b_IVY_LOD2"],"sprite":true,"tag":"","texture":"sheet","tris":[92,52,24],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"scree","r":1.5,"x":0.0,"z":0.9}],"type":"building-piece","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.85]},"wear":{"color":[0.25,0.3,0.15],"strength":0.86},"wind":{"strength":1.0}},"lantern_post_a":{"bounds":{"max":[1.004,3.352,0.426],"min":[-0.343,-0.341,-0.329],"radius":1.09},"bytes":61128,"collision":[{"angle":0.0,"d":0.17,"h":3.2,"w":0.17,"x":0.0,"z":0.0}],"contact":[{"alpha":0.34,"rx":0.75,"rz":0.62,"x":0.05,"z":0.0}],"footprint":{"d":0.434,"w":0.525,"x":0.05,"z":0.0},"glb":"assets/models/lantern_post_a.glb","lights":[{"color":[1.0,0.66,0.32],"flicker":0.3,"halo":0.85,"k":0.66,"r":6.6,"x":0.85,"y":2.63,"z":-0.03}],"lods":[{"tris":657,"zoom":0},{"tris":308,"zoom":17.5},{"tris":111,"zoom":26.0}],"owner":"next","parts":[{"key":"post","kind":"opaque","nodes":["lantern_post_a_LOD0","lantern_post_a_LOD1","lantern_post_a_LOD2"],"tag":"","texture":"albedo","tris":[645,296,99]},{"castShadow":false,"emissive":true,"key":"glow","kind":"opaque","nodes":["lantern_post_a_GLOW_LOD0","lantern_post_a_GLOW_LOD1","lantern_post_a_GLOW_LOD2"],"tag":"","texture":"glow","tris":[12,12,12]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.9,"layer":"earth","r":0.85,"x":0.0,"z":0.0}],"type":"prop","vary":{"lean":2.5,"scale":[0.95,1.06],"spin":0.5,"squash":0.02,"tint":0.06,"warm":0.04,"wear":[0.2,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.6}},"lantern_town_a":{"bounds":{"max":[0.276,3.144,0.355],"min":[-0.306,-0.239,-0.331],"radius":0.469},"bytes":66704,"collision":[{"angle":0.0,"d":0.22,"h":3.0,"w":0.22,"x":0.0,"z":0.0}],"contact":[{"alpha":0.3,"rx":0.55,"rz":0.5,"x":0.0,"z":0.0}],"footprint":{"d":0.35,"w":0.385,"x":0.0,"z":0.0},"glb":"assets/models/lantern_town_a.glb","lights":[{"color":[1.0,0.66,0.32],"flicker":0.22,"halo":0.89,"k":0.64,"r":6.4,"x":0.0,"y":2.52,"z":0.0}],"lods":[{"tris":631,"zoom":0},{"tris":301,"zoom":17.5},{"tris":111,"zoom":26.0}],"owner":"next","parts":[{"key":"p","kind":"opaque","nodes":["lantern_town_a_LOD0","lantern_town_a_LOD1","lantern_town_a_LOD2"],"tag":"","texture":"albedo","tris":[619,289,99]},{"castShadow":false,"emissive":true,"key":"glow","kind":"opaque","nodes":["lantern_town_a_GLOW_LOD0","lantern_town_a_GLOW_LOD1","lantern_town_a_GLOW_LOD2"],"tag":"","texture":"glow","tris":[12,12,12]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.6,"scale":[0.98,1.02],"spin":0.6,"squash":0.0,"tint":0.05,"warm":0.03,"wear":[0.2,0.7]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"laundry_line_a":{"bounds":{"max":[1.807,0.1,0.072],"min":[-1.804,-1.559,-0.071],"radius":1.808},"bytes":36876,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/laundry_line_a.glb","lods":[{"tris":368,"zoom":0},{"tris":180,"zoom":17.5},{"tris":72,"zoom":26.0}],"owner":"next","parts":[{"key":"h","kind":"opaque","nodes":["laundry_line_a_LOD0","laundry_line_a_LOD1","laundry_line_a_LOD2"],"tag":"","texture":"albedo","tris":[120,60,24]},{"castShadow":false,"key":"line","kind":"opaque","nodes":["laundry_line_a_LINE_LOD0","laundry_line_a_LINE_LOD1","laundry_line_a_LINE_LOD2"],"tag":"","texture":"rope","tris":[80,48,24]},{"castShadow":true,"foliage":{"mip":0.12,"shadow":1.0,"wrap":0.25},"key":"washing","kind":"cutout","nodes":["laundry_line_a_WASHING_LOD0","laundry_line_a_WASHING_LOD1","laundry_line_a_WASHING_LOD2"],"texture":"sheet","tris":[168,72,24],"wind":true}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.05,"wear":[0.0,0.0]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"laundry_line_b":{"bounds":{"max":[2.703,0.104,0.075],"min":[-2.709,-1.794,-0.071],"radius":2.71},"bytes":38772,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/laundry_line_b.glb","lods":[{"tris":424,"zoom":0},{"tris":204,"zoom":17.5},{"tris":80,"zoom":26.0}],"owner":"next","parts":[{"key":"h","kind":"opaque","nodes":["laundry_line_b_LOD0","laundry_line_b_LOD1","laundry_line_b_LOD2"],"tag":"","texture":"albedo","tris":[120,60,24]},{"castShadow":false,"key":"line","kind":"opaque","nodes":["laundry_line_b_LINE_LOD0","laundry_line_b_LINE_LOD1","laundry_line_b_LINE_LOD2"],"tag":"","texture":"rope","tris":[80,48,24]},{"castShadow":true,"foliage":{"mip":0.12,"shadow":1.0,"wrap":0.25},"key":"washing","kind":"cutout","nodes":["laundry_line_b_WASHING_LOD0","laundry_line_b_WASHING_LOD1","laundry_line_b_WASHING_LOD2"],"texture":"sheet","tris":[224,96,32],"wind":true}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.05,"wear":[0.0,0.0]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"lavender_a":{"bounds":{"max":[1.093,1.053,1.327],"min":[-1.208,-1.133,-1.093],"radius":1.795},"bytes":28340,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/lavender_a.glb","lods":[{"tris":14,"zoom":0},{"tris":8,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["lavender_a_LOD0","lavender_a_LOD1","lavender_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[14,8,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.6}},"lily_wild_a":{"aquatic":true,"bounds":{"max":[1.319,0.028,0.964],"min":[-0.669,-0.3,-1.185],"radius":1.773},"bytes":20924,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/lily_wild_a.glb","lods":[{"tris":20,"zoom":0},{"tris":12,"zoom":17.5},{"tris":8,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.1},"key":"pads","kind":"cutout","nodes":["lily_wild_a_LOD0","lily_wild_a_LOD1","lily_wild_a_LOD2"],"tag":"","texture":"leaf","tris":[20,12,8]}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.8,1.3],"spin":"any","squash":0.1,"tint":0.1,"warm":0.05,"wear":[0,0]}},"log_plains_a":{"bounds":{"max":[1.712,0.809,0.543],"min":[-1.692,-0.208,-0.319],"radius":1.796},"bytes":111780,"collision":[],"contact":[{"alpha":0.28,"rx":1.6,"rz":0.96,"x":0.0,"z":0.0}],"footprint":{"d":0.672,"w":1.12,"x":0.0,"z":0.0},"glb":"assets/import/63ed3a87034dd6c14e10.glb","lods":[{"tris":657,"zoom":0},{"tris":312,"zoom":17.5},{"tris":87,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["log_plains_a_LOD0","log_plains_a_LOD1","log_plains_a_LOD2"],"tag":"","texture":"bark","tris":[657,312,87]}],"sink":0.08,"type":"prop","vary":{"lean":2.0,"scale":[0.85,1.15],"spin":"any","squash":0.08,"tint":0.08,"warm":0.05,"wear":[0.2,0.75]},"wear":{"color":[0.25,0.3,0.14],"strength":0.7}},"nettle_a":{"bounds":{"max":[1.518,0.942,1.075],"min":[-1.507,-1.022,-1.111],"radius":1.881},"bytes":25816,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/nettle_a.glb","lods":[{"tris":18,"zoom":0},{"tris":10,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.3},"key":"leaves","kind":"cutout","nodes":["nettle_a_LOD0","nettle_a_LOD1","nettle_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[18,10,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.18,"tint":0.12,"warm":0.06,"wear":[0,0]},"wind":{"strength":0.4}},"oak_hollowking_a":{"bounds":{"max":[11.532,20.372,15.286],"min":[-14.959,-0.395,-14.937],"radius":21.388},"bytes":623560,"canopy":{"base":6.6,"r":11.52},"collision":[{"angle":0.0,"d":1.26,"h":4.0,"w":1.26,"x":0.08,"z":-0.01}],"contact":[{"alpha":0.3,"rx":5.0,"rz":4.1499999999999995,"x":0.1,"z":0.0}],"floor":"leaves","footprint":{"d":2.905,"w":3.5,"x":0.1,"z":0.0},"glb":"assets/models/oak_hollowking_a.glb","lods":[{"tris":4199,"zoom":0},{"tris":1912,"zoom":17.5},{"tris":685,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.0,"flag":0.0,"height":22.0,"hue":0.05,"push":0.14,"stem":6.0,"stemW":0.9,"warp":0.0},"key":"wood","kind":"opaque","nodes":["oak_hollowking_a_LOD0","oak_hollowking_a_LOD1","oak_hollowking_a_LOD2"],"tag":"","texture":"bark","tris":[1979,900,187],"wind":true},{"cover":[{"c":[0.03,14.07,6.08],"r":1.8},{"c":[-5.58,8.31,-8.76],"r":1.8},{"c":[8.82,6.65,4.71],"r":1.8},{"c":[-7.84,8.75,5.23],"r":1.8},{"c":[3.1,6.76,-8.52],"r":1.8},{"c":[3.4,12.84,-0.38],"r":1.8}],"crown":{"drop":0.0,"flag":0.0,"height":22.0,"hue":0.05,"push":0.14,"stem":6.0,"stemW":0.9,"warp":0.0},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["oak_hollowking_a_CANOPY_LOD0","oak_hollowking_a_CANOPY_LOD1","oak_hollowking_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[2220,1012,498],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":3.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.275,0.13],"strength":0.85},"wind":{"strength":1.0}},"oak_plains_a":{"bounds":{"max":[8.227,13.112,9.744],"min":[-6.537,-0.374,-7.605],"radius":12.753},"bytes":390216,"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.09,"z":-0.02}],"contact":[{"alpha":0.3,"rx":2.3,"rz":1.9089999999999998,"x":0.1,"z":0.0}],"footprint":{"d":1.336,"w":1.61,"x":0.1,"z":0.0},"glb":"assets/models/oak_plains_a.glb","lods":[{"tris":2780,"zoom":0},{"tris":1176,"zoom":17.5},{"tris":437,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":0.0,"height":9.4,"hue":0.07,"push":0.14,"stem":3.0,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_plains_a_LOD0","oak_plains_a_LOD1","oak_plains_a_LOD2"],"tag":"","texture":"bark","tris":[1856,760,239],"wind":true},{"cover":[{"c":[0.75,6.96,-0.96],"r":1.8},{"c":[3.38,4.07,-2.16],"r":1.8},{"c":[-2.19,6.24,1.12],"r":1.8},{"c":[1.81,5.39,2.08],"r":1.8},{"c":[0.58,6.19,0.88],"r":1.8},{"c":[-0.33,6.31,-1.16],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":9.4,"hue":0.07,"push":0.14,"stem":3.0,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.8,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["oak_plains_a_CANOPY_LOD0","oak_plains_a_CANOPY_LOD1","oak_plains_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[924,416,198],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"wear":{"color":[0.2,0.255,0.13],"strength":0.55},"wind":{"strength":1.0}},"oak_plains_b":{"bounds":{"max":[6.885,15.809,7.364],"min":[-7.235,-0.366,-9.423],"radius":11.881},"bytes":369220,"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.07,"z":-0.04}],"contact":[{"alpha":0.3,"rx":2.3,"rz":1.9089999999999998,"x":0.1,"z":0.0}],"footprint":{"d":1.336,"w":1.61,"x":0.1,"z":0.0},"glb":"assets/models/oak_plains_b.glb","lods":[{"tris":2657,"zoom":0},{"tris":1120,"zoom":17.5},{"tris":411,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":0.0,"height":10.8,"hue":0.07,"push":0.14,"stem":3.4,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_plains_b_LOD0","oak_plains_b_LOD1","oak_plains_b_LOD2"],"tag":"","texture":"bark","tris":[1869,760,239],"wind":true},{"cover":[{"c":[-0.21,8.11,0.07],"r":1.8},{"c":[1.54,6.67,-1.77],"r":1.8},{"c":[0.46,5.92,1.83],"r":1.8},{"c":[-0.96,7.26,-1.52],"r":1.8},{"c":[0.27,6.11,-1.46],"r":1.8},{"c":[0.88,7.21,-1.06],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":10.8,"hue":0.07,"push":0.14,"stem":3.4,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.8,"wrap":0.45},"key":"crown","kind":"cutout","nodes":["oak_plains_b_CANOPY_LOD0","oak_plains_b_CANOPY_LOD1","oak_plains_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[788,360,172],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.06,"wear":[0.1,0.9]},"wear":{"color":[0.2,0.255,0.13],"strength":0.55},"wind":{"strength":1.0}},"oak_wildwood_a":{"bounds":{"max":[12.315,13.896,8.195],"min":[-8.34,-0.37,-9.183],"radius":15.362},"bytes":418972,"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.12,"z":-0.03}],"contact":[{"alpha":0.3,"rx":2.3,"rz":1.9089999999999998,"x":0.1,"z":0.0}],"footprint":{"d":1.336,"w":1.61,"x":0.1,"z":0.0},"glb":"assets/models/oak_wildwood_a.glb","lods":[{"tris":2932,"zoom":0},{"tris":1253,"zoom":17.5},{"tris":498,"zoom":26.0}],"owner":"next","parts":[{"crown":{"drop":0.12,"flag":0.0,"height":10.2,"hue":0.05,"push":0.14,"stem":3.0,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_wildwood_a_LOD0","oak_wildwood_a_LOD1","oak_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[1886,759,240],"wind":true},{"cover":[{"c":[-0.25,8.06,1.27],"r":1.8},{"c":[3.9,5.92,-1.43],"r":1.8},{"c":[-0.48,6.72,-2.73],"r":1.8},{"c":[-1.96,6.71,1.41],"r":1.8},{"c":[0.92,7.16,1.56],"r":1.8},{"c":[-0.39,7.6,-1.73],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":10.2,"hue":0.05,"push":0.14,"stem":3.0,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["oak_wildwood_a_CANOPY_LOD0","oak_wildwood_a_CANOPY_LOD1","oak_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[1046,494,258],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.275,0.13],"strength":0.85},"wind":{"strength":1.0}},"oak_wildwood_b":{"bounds":{"max":[13.312,18.508,9.621],"min":[-9.418,-0.377,-5.901],"radius":16.425},"bytes":347420,"canopy":{"base":5.6,"r":5.82},"collision":[{"angle":0.0,"d":0.46,"h":4.0,"w":0.46,"x":0.12,"z":-0.0}],"contact":[{"alpha":0.3,"rx":2.3,"rz":1.9089999999999998,"x":0.1,"z":0.0}],"floor":"leaves","footprint":{"d":1.336,"w":1.61,"x":0.1,"z":0.0},"glb":"assets/models/oak_wildwood_b.glb","lods":[{"tris":1804,"zoom":0},{"tris":847,"zoom":17.5},{"tris":394,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.12,"flag":0.0,"height":14.4,"hue":0.05,"push":0.14,"stem":5.4,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_wildwood_b_LOD0","oak_wildwood_b_LOD1","oak_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[944,419,150],"wind":true},{"cover":[{"c":[0.32,10.35,-0.28],"r":1.8},{"c":[3.16,9.67,2.98],"r":1.8},{"c":[-2.74,9.18,2.1],"r":1.8},{"c":[4.26,8.62,-0.72],"r":1.8},{"c":[-0.15,9.38,3.06],"r":1.8},{"c":[-1.94,9.9,0.86],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":14.4,"hue":0.05,"push":0.14,"stem":5.4,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["oak_wildwood_b_CANOPY_LOD0","oak_wildwood_b_CANOPY_LOD1","oak_wildwood_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[860,428,244],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.4,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.275,0.13],"strength":0.85},"wind":{"strength":1.0}},"oak_wildwood_c":{"bounds":{"max":[9.258,17.504,10.522],"min":[-13.873,-0.38,-10.376],"radius":17.412},"bytes":432180,"canopy":{"base":4.7,"r":6.25},"collision":[{"angle":0.0,"d":0.62,"h":4.0,"w":0.62,"x":0.06,"z":-0.04}],"contact":[{"alpha":0.3,"rx":3.0,"rz":2.4899999999999998,"x":0.1,"z":0.0}],"floor":"leaves","footprint":{"d":1.743,"w":2.1,"x":0.1,"z":0.0},"glb":"assets/models/oak_wildwood_c.glb","lods":[{"tris":2356,"zoom":0},{"tris":1087,"zoom":17.5},{"tris":473,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.12,"flag":0.0,"height":15.6,"hue":0.05,"push":0.14,"stem":4.4,"stemW":0.9,"warp":0.16},"key":"wood","kind":"opaque","nodes":["oak_wildwood_c_LOD0","oak_wildwood_c_LOD1","oak_wildwood_c_LOD2"],"tag":"","texture":"bark","tris":[1236,539,179],"wind":true},{"cover":[{"c":[0.37,9.51,1.82],"r":1.8},{"c":[-5.45,7.19,-2.03],"r":1.8},{"c":[3.34,4.68,4.0],"r":1.8},{"c":[0.49,8.25,-3.79],"r":1.8},{"c":[2.82,8.22,0.78],"r":1.8},{"c":[0.01,8.18,4.35],"r":1.8}],"crown":{"drop":0.12,"flag":0.0,"height":15.6,"hue":0.05,"push":0.14,"stem":4.4,"stemW":0.9,"warp":0.16},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["oak_wildwood_c_CANOPY_LOD0","oak_wildwood_c_CANOPY_LOD1","oak_wildwood_c_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[1120,548,294],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.9,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.04,"wear":[0.1,0.9]},"wear":{"color":[0.215,0.275,0.13],"strength":0.85},"wind":{"strength":1.0}},"planter_town_a":{"bounds":{"max":[1.259,0.561,0.682],"min":[-1.203,-0.24,-0.667],"radius":1.432},"bytes":115660,"collision":[{"angle":0.0,"d":0.67,"h":0.55,"w":1.2,"x":0.0,"z":0.0}],"contact":[{"alpha":0.26,"rx":1.5,"rz":0.97,"x":0.0,"z":0.0}],"footprint":{"d":0.679,"w":1.2,"x":0.0,"z":0.0},"glb":"assets/models/planter_town_a.glb","lods":[{"tris":779,"zoom":0},{"tris":339,"zoom":17.5},{"tris":117,"zoom":26.0}],"owner":"next","parts":[{"key":"t","kind":"opaque","nodes":["planter_town_a_LOD0","planter_town_a_LOD1","planter_town_a_LOD2"],"tag":"","texture":"albedo","tris":[779,339,117]}],"shadowLod":1,"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.06,"warm":0.04,"wear":[0.4,0.9]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"reed_wild_a":{"aquatic":true,"bounds":{"max":[3.035,2.781,3.356],"min":[-2.821,-2.861,-2.821],"radius":4.525},"bytes":37504,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/reed_wild_a.glb","lods":[{"tris":18,"zoom":0},{"tris":10,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["reed_wild_a_LOD0","reed_wild_a_LOD1","reed_wild_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[18,10,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.9}},"rock_cairn":{"bounds":{"max":[0.842,2.315,0.759],"min":[-0.765,-0.195,-0.723],"radius":1.133},"bytes":107344,"collision":[],"contact":[{"alpha":0.31,"rx":0.76,"rz":0.65,"x":0,"z":0}],"footprint":{"d":0.455,"w":0.532,"x":0.0,"z":0.0},"glb":"assets/models/rock_cairn.glb","lods":[{"tris":634,"zoom":0},{"tris":242,"zoom":17.5},{"tris":96,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_cairn_LOD0","rock_cairn_LOD1","rock_cairn_LOD2"],"tag":"","texture":"albedo","tris":[634,242,96]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.59,"layer":"earth","r":0.9424,"x":-0.22039999999999998,"z":0.11050000000000001},{"k":0.52,"layer":"earth","r":0.6955000000000001,"x":0.38,"z":-0.0845}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_cell_scree":{"bounds":{"max":[10.0,9.03,12.0],"min":[-10.0,-0.467,-8.0],"radius":15.62},"bytes":62544,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_cell_scree.glb","lods":[{"tris":200,"zoom":0},{"tris":200,"zoom":17.5},{"tris":50,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_cell_scree_LOD0","rock_cell_scree_LOD1","rock_cell_scree_LOD2"],"tag":"","texture":"albedo","tris":[200,200,50]}],"sink":0.0,"type":"rock","vary":{}},"rock_delve_brow":{"bounds":{"max":[8.804,7.014,8.412],"min":[-7.72,-0.974,-9.168],"radius":12.711},"bytes":127200,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_delve_brow.glb","lods":[{"tris":468,"zoom":0},{"tris":194,"zoom":17.5},{"tris":92,"zoom":26.0}],"owner":"forest","parts":[{"cover":[{"c":[0,2,0],"r":11}],"key":"body","kind":"opaque","nodes":["rock_delve_brow_LOD0","rock_delve_brow_LOD1","rock_delve_brow_LOD2"],"tag":"","texture":"albedo","tris":[468,194,92]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_delve_scree":{"bounds":{"max":[9.0,9.455,14.0],"min":[-11.0,-0.641,-10.0],"radius":17.804},"bytes":66016,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_delve_scree.glb","lods":[{"tris":240,"zoom":0},{"tris":240,"zoom":17.5},{"tris":60,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_delve_scree_LOD0","rock_delve_scree_LOD1","rock_delve_scree_LOD2"],"tag":"","texture":"albedo","tris":[240,240,60]}],"sink":0.0,"type":"rock","vary":{}},"rock_delve_wall":{"bounds":{"max":[1.951,5.233,1.789],"min":[-2.017,-1.457,-1.668],"radius":2.696},"bytes":47496,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_delve_wall.glb","lods":[{"tris":122,"zoom":0},{"tris":66,"zoom":17.5},{"tris":34,"zoom":26.0}],"owner":"forest","parts":[{"cover":[{"c":[0,2,0],"r":4}],"key":"body","kind":"opaque","nodes":["rock_delve_wall_LOD0","rock_delve_wall_LOD1","rock_delve_wall_LOD2"],"tag":"","texture":"albedo","tris":[122,66,34]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_eyestone":{"bounds":{"max":[0.775,2.943,0.417],"min":[-0.784,-0.311,-0.383],"radius":0.888},"bytes":72416,"collision":[],"contact":[{"alpha":0.31,"rx":0.81,"rz":0.43,"x":0,"z":0}],"footprint":{"d":0.301,"w":0.567,"x":0.0,"z":0.0},"glb":"assets/models/rock_eyestone.glb","lods":[{"tris":792,"zoom":0},{"tris":304,"zoom":17.5},{"tris":118,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_eyestone_LOD0","rock_eyestone_LOD1","rock_eyestone_LOD2"],"tag":"","texture":"albedo","tris":[792,304,118]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.59,"layer":"earth","r":1.0044,"x":-0.2349,"z":0.0731},{"k":0.52,"layer":"earth","r":0.4601,"x":0.405,"z":-0.0559}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ford_ledge":{"bounds":{"max":[0.622,0.049,0.549],"min":[-0.701,-0.921,-0.527],"radius":0.891},"bytes":31888,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/rock_ford_ledge.glb","lods":[{"tris":190,"zoom":0},{"tris":78,"zoom":17.5},{"tris":34,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_ford_ledge_LOD0","rock_ford_ledge_LOD1","rock_ford_ledge_LOD2"],"tag":"","texture":"albedo","tris":[190,78,34]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ford_shoal":{"bounds":{"max":[0.597,0.01,0.565],"min":[-0.587,-0.924,-0.553],"radius":0.822},"bytes":27924,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/rock_ford_shoal.glb","lods":[{"tris":144,"zoom":0},{"tris":62,"zoom":17.5},{"tris":28,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_ford_shoal_LOD0","rock_ford_shoal_LOD1","rock_ford_shoal_LOD2"],"tag":"","texture":"albedo","tris":[144,62,28]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ford_slate":{"bounds":{"max":[0.657,0.021,0.538],"min":[-0.644,-0.927,-0.479],"radius":0.849},"bytes":29308,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/rock_ford_slate.glb","lods":[{"tris":140,"zoom":0},{"tris":62,"zoom":17.5},{"tris":28,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_ford_slate_LOD0","rock_ford_slate_LOD1","rock_ford_slate_LOD2"],"tag":"","texture":"albedo","tris":[140,62,28]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_hobs_tor":{"bounds":{"max":[1.095,2.464,0.992],"min":[-1.172,-0.206,-0.953],"radius":1.535},"bytes":145484,"collision":[],"contact":[{"alpha":0.31,"rx":0.99,"rz":0.85,"x":0,"z":0}],"footprint":{"d":0.595,"w":0.693,"x":0.0,"z":0.0},"glb":"assets/models/rock_hobs_tor.glb","lods":[{"tris":834,"zoom":0},{"tris":342,"zoom":17.5},{"tris":126,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_hobs_tor_LOD0","rock_hobs_tor_LOD1","rock_hobs_tor_LOD2"],"tag":"","texture":"albedo","tris":[834,342,126]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.59,"layer":"earth","r":1.2276,"x":-0.28709999999999997,"z":0.14450000000000002},{"k":0.52,"layer":"earth","r":0.9095,"x":0.495,"z":-0.1105}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_knoll_a":{"bounds":{"max":[1.053,1.671,0.872],"min":[-1.349,-0.349,-0.936],"radius":1.642},"bytes":67036,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_knoll_a.glb","lods":[{"tris":412,"zoom":0},{"tris":174,"zoom":17.5},{"tris":66,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_knoll_a_LOD0","rock_knoll_a_LOD1","rock_knoll_a_LOD2"],"tag":"","texture":"albedo","tris":[412,174,66]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.26,"x":-0.39,"z":0.34}],"type":"rock","vary":{"lean":1.5,"scale":[1,1],"spin":0.08,"squash":0.04,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_knoll_seat":{"bounds":{"max":[0.294,0.547,0.924],"min":[-0.251,-0.293,-0.909],"radius":0.97},"bytes":47420,"collision":[],"contact":[{"alpha":0.34,"rx":0.44,"rz":1.02,"x":0,"z":0}],"footprint":{"d":0.714,"w":0.308,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_knoll_seat.glb","lods":[{"tris":282,"zoom":0},{"tris":118,"zoom":17.5},{"tris":50,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_knoll_seat_LOD0","rock_knoll_seat_LOD1","rock_knoll_seat_LOD2"],"tag":"","texture":"albedo","tris":[282,118,50]}],"shadowLod":1,"sink":0,"type":"rock","vary":{},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_lantern_grove":{"bounds":{"max":[0.383,1.601,0.378],"min":[-0.371,-0.232,-0.356],"radius":0.538},"bytes":97976,"collision":[],"contact":[{"alpha":0.32,"rx":0.53,"rz":0.5035,"x":0,"z":0}],"footprint":{"d":0.352,"w":0.371,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_lantern_grove.glb","lods":[{"tris":540,"zoom":0},{"tris":204,"zoom":17.5},{"tris":80,"zoom":26.0}],"owner":"forest","parts":[{"castShadow":true,"key":"body","kind":"opaque","nodes":["rock_lantern_grove_LOD0","rock_lantern_grove_LOD1","rock_lantern_grove_LOD2"],"tag":"","texture":"albedo","tris":[540,204,80]}],"shadowLod":1,"sink":0,"type":"rock","vary":{},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_mossy_saint":{"bounds":{"max":[0.941,2.292,0.916],"min":[-0.955,-0.365,-0.929],"radius":1.332},"bytes":132484,"collision":[],"contact":[{"alpha":0.31,"rx":1.02,"rz":0.98,"x":0,"z":0}],"footprint":{"d":0.686,"w":0.714,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_mossy_saint.glb","lods":[{"tris":890,"zoom":0},{"tris":394,"zoom":17.5},{"tris":148,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_mossy_saint_LOD0","rock_mossy_saint_LOD1","rock_mossy_saint_LOD2"],"tag":"","texture":"albedo","tris":[890,394,148]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.62,"layer":"earth","r":1.2544,"x":0,"z":0}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_owl_knoll":{"bounds":{"max":[0.592,2.475,0.602],"min":[-0.621,-0.35,-0.598],"radius":0.865},"bytes":107300,"collision":[],"contact":[{"alpha":0.32,"rx":0.81,"rz":0.55,"x":0,"z":0}],"footprint":{"d":0.385,"w":0.567,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_owl_knoll.glb","lods":[{"tris":748,"zoom":0},{"tris":320,"zoom":17.5},{"tris":124,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_owl_knoll_LOD0","rock_owl_knoll_LOD1","rock_owl_knoll_LOD2"],"tag":"","texture":"albedo","tris":[748,320,124]}],"shadowLod":1,"sink":0,"type":"rock","vary":{},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_plains_a":{"bounds":{"max":[1.978,1.292,1.664],"min":[-1.998,-0.356,-1.045],"radius":2.6},"bytes":202744,"collision":[{"angle":0.0,"d":0.9,"h":1.6,"w":1.26,"x":0.05,"z":-0.02},{"angle":0.0,"d":0.52,"h":0.7,"w":0.64,"x":1.33,"z":0.66}],"contact":[{"alpha":0.34,"rx":2.25,"rz":1.7,"x":0.2,"z":0.08}],"footprint":{"d":1.19,"w":1.672,"x":0.298,"z":0.08},"glb":"assets/models/rock_plains_a.glb","lods":[{"tris":879,"zoom":0},{"tris":379,"zoom":17.5},{"tris":130,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_plains_a_LOD0","rock_plains_a_LOD1","rock_plains_a_LOD2"],"tag":"","texture":"albedo","tris":[879,379,130]}],"shadowLod":1,"sink":0.066,"skirt":[{"k":0.49,"layer":"earth","r":1.59,"x":0.69,"z":0.38}],"type":"rock","vary":{"lean":5.0,"scale":[0.8,1.22],"spin":"any","squash":0.1,"tint":0.07,"warm":0.05,"wear":[0.1,0.95]},"wear":{"color":[0.345,0.385,0.185],"strength":0.68}},"rock_plains_b":{"bounds":{"max":[1.797,1.093,1.414],"min":[-2.248,-0.263,-1.263],"radius":2.656},"bytes":120660,"collision":[{"angle":0.0,"d":0.92,"h":1.1,"w":1.62,"x":-0.1,"z":-0.2},{"angle":0.0,"d":0.46,"h":0.7,"w":0.52,"x":-1.75,"z":0.75}],"contact":[{"alpha":0.32,"rx":2.6,"rz":1.75,"x":-0.2,"z":0.0}],"footprint":{"d":1.225,"w":1.945,"x":-0.325,"z":0.0},"glb":"assets/models/rock_plains_b.glb","lods":[{"tris":860,"zoom":0},{"tris":380,"zoom":17.5},{"tris":130,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_plains_b_LOD0","rock_plains_b_LOD1","rock_plains_b_LOD2"],"tag":"","texture":"albedo","tris":[860,380,130]}],"shadowLod":1,"sink":0.046,"skirt":[{"k":0.52,"layer":"earth","r":1.65,"x":-0.85,"z":0.32}],"type":"rock","vary":{"lean":4.0,"scale":[0.78,1.2],"spin":"any","squash":0.1,"tint":0.07,"warm":0.05,"wear":[0.15,0.95]},"wear":{"color":[0.33,0.38,0.18],"strength":0.69}},"rock_plains_c":{"bounds":{"max":[1.994,1.31,1.609],"min":[-2.012,-0.358,-1.095],"radius":2.576},"bytes":125468,"collision":[{"angle":0.0,"d":0.9,"h":1.6,"w":1.26,"x":0.05,"z":-0.02},{"angle":0.0,"d":0.52,"h":0.7,"w":0.64,"x":1.33,"z":0.66}],"contact":[{"alpha":0.34,"rx":2.25,"rz":1.7,"x":0.2,"z":0.08}],"footprint":{"d":1.19,"w":1.672,"x":0.298,"z":0.08},"glb":"assets/models/rock_plains_c.glb","lods":[{"tris":878,"zoom":0},{"tris":379,"zoom":17.5},{"tris":129,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["rock_plains_c_LOD0","rock_plains_c_LOD1","rock_plains_c_LOD2"],"tag":"","texture":"albedo","tris":[878,379,129]}],"shadowLod":1,"sink":0.067,"skirt":[{"k":0.52,"layer":"earth","r":1.62,"x":0.72,"z":0.41}],"type":"rock","vary":{"lean":5.0,"scale":[0.8,1.22],"spin":"any","squash":0.1,"tint":0.07,"warm":0.05,"wear":[0.1,0.95]},"wear":{"color":[0.345,0.385,0.185],"strength":0.69}},"rock_ravenfall_a":{"bounds":{"max":[1.319,1.309,0.845],"min":[-1.44,-0.345,-0.812],"radius":1.669},"bytes":80424,"collision":[],"contact":[{"alpha":0.27,"rx":1.37,"rz":0.82,"x":0,"z":0.02}],"footprint":{"d":0.574,"w":0.959,"x":0.0,"z":0.02},"glb":"assets/zones/forest/models/rock_ravenfall_a.glb","lods":[{"tris":515,"zoom":0},{"tris":154,"zoom":17.5},{"tris":55,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ravenfall_a_LOD0","rock_ravenfall_a_LOD1","rock_ravenfall_a_LOD2"],"tag":"","texture":"albedo","tris":[515,154,55]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.48,"layer":"earth","r":1.02,"x":0.43,"z":0.28}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ravenfall_b":{"bounds":{"max":[1.473,0.606,0.871],"min":[-1.523,-0.381,-0.729],"radius":1.754},"bytes":58492,"collision":[],"contact":[{"alpha":0.23,"rx":1.58,"rz":0.87,"x":0,"z":0.06}],"footprint":{"d":0.609,"w":1.106,"x":0.0,"z":0.06},"glb":"assets/zones/forest/models/rock_ravenfall_b.glb","lods":[{"tris":410,"zoom":0},{"tris":122,"zoom":17.5},{"tris":46,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ravenfall_b_LOD0","rock_ravenfall_b_LOD1","rock_ravenfall_b_LOD2"],"tag":"","texture":"albedo","tris":[410,122,46]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.42,"layer":"earth","r":1.05,"x":-0.61,"z":0.29}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ravenfall_c":{"bounds":{"max":[1.158,2.501,1.058],"min":[-1.245,-0.366,-1.106],"radius":1.665},"bytes":83640,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ravenfall_c.glb","lods":[{"tris":477,"zoom":0},{"tris":135,"zoom":17.5},{"tris":57,"zoom":26.0}],"owner":"forest","parts":[{"cover":[{"c":[0,1,0],"r":1.8}],"key":"body","kind":"opaque","nodes":["rock_ravenfall_c_LOD0","rock_ravenfall_c_LOD1","rock_ravenfall_c_LOD2"],"tag":"","texture":"albedo","tris":[477,135,57]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ring_altar":{"bounds":{"max":[1.347,0.487,0.889],"min":[-1.487,-0.532,-0.855],"radius":1.733},"bytes":57284,"collision":[],"contact":[{"alpha":0.31,"rx":1.54,"rz":0.98,"x":0,"z":0}],"footprint":{"d":0.686,"w":1.078,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ring_altar.glb","lods":[{"tris":304,"zoom":0},{"tris":126,"zoom":17.5},{"tris":52,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ring_altar_LOD0","rock_ring_altar_LOD1","rock_ring_altar_LOD2"],"tag":"","texture":"albedo","tris":[304,126,52]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.62,"layer":"earth","r":1.2544,"x":0,"z":0}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ring_lintel":{"bounds":{"max":[2.108,0.858,0.668],"min":[-2.013,-0.182,-0.59],"radius":2.212},"bytes":48756,"collision":[],"contact":[{"alpha":0.31,"rx":2.03,"rz":0.72,"x":0,"z":0}],"footprint":{"d":0.504,"w":1.421,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ring_lintel.glb","lods":[{"tris":184,"zoom":0},{"tris":78,"zoom":17.5},{"tris":32,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ring_lintel_LOD0","rock_ring_lintel_LOD1","rock_ring_lintel_LOD2"],"tag":"","texture":"albedo","tris":[184,78,32]}],"shadowLod":1,"sink":0.0,"skirt":[],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ring_menhir":{"bounds":{"max":[0.861,3.851,0.484],"min":[-0.946,-0.608,-0.564],"radius":1.101},"bytes":61176,"collision":[],"contact":[{"alpha":0.31,"rx":0.94,"rz":0.62,"x":0,"z":0}],"footprint":{"d":0.434,"w":0.658,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ring_menhir.glb","lods":[{"tris":248,"zoom":0},{"tris":98,"zoom":17.5},{"tris":42,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ring_menhir_LOD0","rock_ring_menhir_LOD1","rock_ring_menhir_LOD2"],"tag":"","texture":"albedo","tris":[248,98,42]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.62,"layer":"earth","r":0.7936,"x":0,"z":0}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rock_ring_portal":{"bounds":{"max":[1.921,4.309,0.515],"min":[-1.94,-0.779,-0.551],"radius":2.017},"bytes":67604,"collision":[],"contact":[{"alpha":0.31,"rx":0.64,"rz":0.59,"x":-1.35,"z":0},{"alpha":0.31,"rx":0.64,"rz":0.59,"x":1.35,"z":0}],"footprint":{"d":0.413,"w":1.798,"x":0.0,"z":0.0},"glb":"assets/zones/forest/models/rock_ring_portal.glb","lods":[{"tris":384,"zoom":0},{"tris":152,"zoom":17.5},{"tris":66,"zoom":26.0}],"owner":"forest","parts":[{"key":"body","kind":"opaque","nodes":["rock_ring_portal_LOD0","rock_ring_portal_LOD1","rock_ring_portal_LOD2"],"tag":"","texture":"albedo","tris":[384,152,66]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.62,"layer":"earth","r":0.7552,"x":-1.35,"z":0},{"k":0.62,"layer":"earth","r":0.7552,"x":1.35,"z":0}],"type":"rock","vary":{"lean":3,"scale":[0.91,1.07],"spin":0.25,"squash":0.085,"tint":0.055,"warm":0.04,"wear":[0.34,0.93]},"wear":{"color":[0.272,0.328,0.166],"strength":0.53}},"rose_a":{"bounds":{"max":[1.518,0.967,1.181],"min":[-1.154,-1.047,-1.157],"radius":1.923},"bytes":21180,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/rose_a.glb","lods":[{"tris":12,"zoom":0},{"tris":6,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["rose_a_LOD0","rose_a_LOD1","rose_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[12,6,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.5}},"signpost_a":{"bounds":{"max":[1.122,2.809,0.705],"min":[-0.657,-0.34,-0.989],"radius":1.495},"bytes":74456,"collision":[{"angle":0.0,"d":0.5,"h":2.8,"w":0.5,"x":0.0,"z":0.0}],"contact":[{"alpha":0.36,"rx":0.85,"rz":0.8,"x":0.0,"z":0.0}],"footprint":{"d":0.56,"w":0.595,"x":0.0,"z":0.0},"glb":"assets/models/signpost_a.glb","lods":[{"tris":701,"zoom":0},{"tris":300,"zoom":17.5},{"tris":98,"zoom":26.0}],"owner":"next","parts":[{"key":"post","kind":"opaque","nodes":["signpost_a_LOD0","signpost_a_LOD1","signpost_a_LOD2"],"tag":"","texture":"albedo","tris":[701,300,98]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.8,"layer":"scree","r":1.0,"x":0.0,"z":0.0}],"type":"prop","vary":{"lean":1.5,"scale":[0.97,1.04],"spin":0.0,"squash":0.02,"tint":0.05,"warm":0.04,"wear":[0.3,0.8]},"wear":{"color":[0.25,0.3,0.15],"strength":0.6}},"snag_wildwood_a":{"bounds":{"max":[1.535,7.617,1.661],"min":[-1.104,-0.744,-1.931],"radius":2.467},"bytes":206456,"collision":[{"angle":0.0,"d":0.42,"h":4.0,"w":0.42,"x":0.14,"z":0.01}],"contact":[{"alpha":0.28,"rx":1.1,"rz":0.8800000000000001,"x":0.1,"z":0.0}],"floor":"dead","footprint":{"d":0.616,"w":0.77,"x":0.1,"z":0.0},"glb":"assets/import/f04ae9201085ad254226.glb","lods":[{"tris":2139,"zoom":0},{"tris":640,"zoom":17.5},{"tris":177,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["snag_wildwood_a_LOD0","snag_wildwood_a_LOD1","snag_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[2139,640,177]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.0,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":5.0,"scale":[0.82,1.18],"spin":"any","squash":0.06,"tint":0.08,"warm":0.04,"wear":[0.15,0.85]},"wear":{"color":[0.215,0.275,0.13],"strength":0.9}},"snag_wildwood_b":{"bounds":{"max":[0.988,9.5,1.29],"min":[-1.506,-0.38,-1.673],"radius":2.251},"bytes":206984,"collision":[{"angle":0.0,"d":0.42,"h":4.0,"w":0.42,"x":-0.01,"z":-0.01}],"contact":[{"alpha":0.28,"rx":1.1,"rz":0.8800000000000001,"x":0.1,"z":0.0}],"floor":"dead","footprint":{"d":0.616,"w":0.77,"x":0.1,"z":0.0},"glb":"assets/import/a87f21a71a73a29b3d8f.glb","lods":[{"tris":2130,"zoom":0},{"tris":641,"zoom":17.5},{"tris":171,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["snag_wildwood_b_LOD0","snag_wildwood_b_LOD1","snag_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[2130,641,171]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.0,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":5.0,"scale":[0.82,1.18],"spin":"any","squash":0.06,"tint":0.08,"warm":0.04,"wear":[0.15,0.85]},"wear":{"color":[0.205,0.262,0.13],"strength":0.85}},"sorrel_a":{"bounds":{"max":[1.223,1.183,1.223],"min":[-1.381,-1.263,-1.498],"radius":2.038},"bytes":28308,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/sorrel_a.glb","lods":[{"tris":12,"zoom":0},{"tris":6,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.9,"wrap":0.25},"key":"leaves","kind":"cutout","nodes":["sorrel_a_LOD0","sorrel_a_LOD1","sorrel_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[12,6,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.75,1.25],"spin":"any","squash":0.2,"tint":0.12,"warm":0.08,"wear":[0,0]},"wind":{"strength":0.8}},"spruce_wildwood_a":{"bounds":{"max":[5.983,19.194,5.683],"min":[-6.53,-0.363,-5.942],"radius":8.829},"bytes":236368,"canopy":{"base":5.1,"r":2.85},"collision":[{"angle":0.0,"d":0.4,"h":4.0,"w":0.4,"x":0.0,"z":-0.0}],"contact":[{"alpha":0.3,"rx":1.9,"rz":1.577,"x":0.1,"z":0.0}],"floor":"needles","footprint":{"d":1.104,"w":1.33,"x":0.1,"z":0.0},"glb":"assets/import/33e3a74a0a71429438d5.glb","lods":[{"tris":1331,"zoom":0},{"tris":627,"zoom":17.5},{"tris":342,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.16,"flag":0.0,"height":16.0,"hue":0.05,"push":0.14,"warp":0.06},"key":"wood","kind":"opaque","nodes":["spruce_wildwood_a_LOD0","spruce_wildwood_a_LOD1","spruce_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[809,359,130],"wind":true},{"cover":[{"c":[0.14,7.6,-0.01],"r":3.1},{"c":[0.26,10.2,-0.04],"r":2.63},{"c":[0.32,12.8,-0.12],"r":1.92},{"c":[0.31,15.0,-0.18],"r":1.5}],"crown":{"drop":0.16,"flag":0.0,"height":16.0,"hue":0.05,"push":0.14,"warp":0.06},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.9,"wrap":0.36},"key":"crown","kind":"cutout","nodes":["spruce_wildwood_a_CANOPY_LOD0","spruce_wildwood_a_CANOPY_LOD1","spruce_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[522,268,212],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.2,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":2.2,"scale":[0.84,1.16],"spin":"any","squash":0.05,"tint":0.09,"warm":0.03,"wear":[0.1,0.9]},"wear":{"color":[0.2,0.262,0.13],"strength":0.8},"wind":{"strength":0.8}},"spruce_wildwood_b":{"bounds":{"max":[5.493,14.684,6.457],"min":[-5.942,-0.366,-6.176],"radius":8.775},"bytes":228108,"canopy":{"base":3.4,"r":3.04},"collision":[{"angle":0.0,"d":0.4,"h":4.0,"w":0.4,"x":-0.0,"z":-0.01}],"contact":[{"alpha":0.3,"rx":1.9,"rz":1.577,"x":0.1,"z":0.0}],"floor":"needles","footprint":{"d":1.104,"w":1.33,"x":0.1,"z":0.0},"glb":"assets/import/729868802231350273a5.glb","lods":[{"tris":1179,"zoom":0},{"tris":560,"zoom":17.5},{"tris":268,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.16,"flag":0.0,"height":14.2,"hue":0.05,"push":0.14,"warp":0.06},"key":"wood","kind":"opaque","nodes":["spruce_wildwood_b_LOD0","spruce_wildwood_b_LOD1","spruce_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[783,360,130],"wind":true},{"cover":[{"c":[-0.27,5.51,-0.12],"r":3.3},{"c":[-0.41,7.47,-0.14],"r":2.8},{"c":[-0.49,9.44,-0.15],"r":2.05},{"c":[-0.52,11.1,-0.19],"r":1.5}],"crown":{"drop":0.16,"flag":0.0,"height":14.2,"hue":0.05,"push":0.14,"warp":0.06},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.9,"wrap":0.36},"key":"crown","kind":"cutout","nodes":["spruce_wildwood_b_CANOPY_LOD0","spruce_wildwood_b_CANOPY_LOD1","spruce_wildwood_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[396,200,138],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.5,"layer":"earth","r":1.2,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":2.2,"scale":[0.84,1.16],"spin":"any","squash":0.05,"tint":0.09,"warm":0.03,"wear":[0.1,0.9]},"wear":{"color":[0.2,0.262,0.13],"strength":0.8},"wind":{"strength":0.8}},"stump_plains_a":{"bounds":{"max":[0.909,0.903,0.867],"min":[-0.938,-0.24,-0.768],"radius":1.277},"bytes":122848,"collision":[],"contact":[{"alpha":0.28,"rx":1.1,"rz":0.66,"x":0.0,"z":0.0}],"footprint":{"d":0.462,"w":0.77,"x":0.0,"z":0.0},"glb":"assets/import/b0891c912f8bebbffb5c.glb","lods":[{"tris":663,"zoom":0},{"tris":284,"zoom":17.5},{"tris":85,"zoom":26.0}],"owner":"next","parts":[{"key":"wood","kind":"opaque","nodes":["stump_plains_a_LOD0","stump_plains_a_LOD1","stump_plains_a_LOD2"],"tag":"","texture":"bark","tris":[663,284,85]}],"sink":0.04,"type":"prop","vary":{"lean":2.0,"scale":[0.85,1.15],"spin":"any","squash":0.08,"tint":0.08,"warm":0.05,"wear":[0.2,0.75]},"wear":{"color":[0.24,0.3,0.14],"strength":0.7}},"tor_downs_a":{"bounds":{"max":[2.918,4.526,1.851],"min":[-2.445,-0.405,-1.693],"radius":3.456},"bytes":240036,"collision":[{"angle":0.0,"d":1.6,"h":4.6,"w":2.1,"x":0.0,"z":0.0},{"angle":0.0,"d":0.42,"h":0.7,"w":0.55,"x":2.45,"z":-1.25}],"contact":[{"alpha":0.26,"rx":3.0,"rz":2.4,"x":0.0,"z":0.0}],"footprint":{"d":1.68,"w":2.55,"x":0.45,"z":0.0},"glb":"assets/models/tor_downs_a.glb","lods":[{"tris":1589,"zoom":0},{"tris":689,"zoom":17.5},{"tris":258,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["tor_downs_a_LOD0","tor_downs_a_LOD1","tor_downs_a_LOD2"],"tag":"","texture":"albedo","tris":[1589,689,258]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.54,"layer":"scree","r":3.15,"x":0.0,"z":0.0},{"k":0.62,"layer":"earth","r":1.68,"x":-1.12,"z":0.77}],"type":"cliff","vary":{"lean":2.0,"scale":[0.85,1.12],"spin":"any","squash":0.06,"tint":0.06,"warm":0.04,"wear":[0.3,0.9]},"wear":{"color":[0.3,0.35,0.17],"strength":0.62}},"tor_downs_b":{"bounds":{"max":[3.59,2.833,1.883],"min":[-3.046,-0.432,-2.035],"radius":4.126},"bytes":222472,"collision":[{"angle":0.0,"d":1.7,"h":2.9,"w":2.6,"x":0.0,"z":0.0},{"angle":0.0,"d":0.8,"h":1.8,"w":1.0,"x":2.75,"z":-1.1}],"contact":[{"alpha":0.26,"rx":3.6,"rz":2.5,"x":0.3,"z":0.0}],"footprint":{"d":1.825,"w":3.175,"x":0.575,"z":-0.075},"glb":"assets/models/tor_downs_b.glb","lods":[{"tris":1509,"zoom":0},{"tris":679,"zoom":17.5},{"tris":244,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["tor_downs_b_LOD0","tor_downs_b_LOD1","tor_downs_b_LOD2"],"tag":"","texture":"albedo","tris":[1509,679,244]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.55,"layer":"scree","r":3.76,"x":0.3,"z":0.0},{"k":0.61,"layer":"earth","r":1.96,"x":1.63,"z":-0.63}],"type":"cliff","vary":{"lean":2.0,"scale":[0.85,1.12],"spin":"any","squash":0.06,"tint":0.06,"warm":0.04,"wear":[0.3,0.9]},"wear":{"color":[0.3,0.35,0.17],"strength":0.66}},"torch_wall_a":{"bounds":{"max":[1.115,1.004,0.573],"min":[-0.045,-0.239,-0.61],"radius":1.271},"bytes":55004,"castShadow":false,"collision":[],"contact":[],"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/torch_wall_a.glb","lights":[{"color":[1.0,0.6,0.26],"flicker":0.55,"halo":0.95,"k":0.85,"r":6.8,"x":0.52,"y":0.62,"z":0.0}],"lods":[{"tris":426,"zoom":0},{"tris":196,"zoom":17.5},{"tris":76,"zoom":26.0}],"owner":"next","parts":[{"key":"iron","kind":"opaque","nodes":["torch_wall_a_LOD0","torch_wall_a_LOD1","torch_wall_a_LOD2"],"tag":"","texture":"albedo","tris":[420,190,70]},{"castShadow":false,"emissive":true,"key":"flame","kind":"cutout","nodes":["torch_wall_a_FLAME_LOD0","torch_wall_a_FLAME_LOD1","torch_wall_a_FLAME_LOD2"],"sprite":true,"tag":"","texture":"flame","tris":[6,6,6],"wind":true}],"sink":0.0,"type":"prop","vary":{"lean":0.0,"scale":[0.96,1.05],"spin":0.0,"squash":0.02,"tint":0.05,"warm":0.03,"wear":[0.2,0.7]},"wear":{"color":[0.3,0.2,0.12],"strength":0.4},"wind":{"strength":2.2}},"trough_town_a":{"bounds":{"max":[1.701,1.121,0.553],"min":[-1.284,-0.238,-0.502],"radius":1.789},"bytes":121684,"collision":[{"angle":0.0,"d":0.525,"h":0.62,"w":1.35,"x":0.0,"z":0.0}],"contact":[{"alpha":0.35,"rx":1.6,"rz":0.7749999999999999,"x":0.0,"z":0.0}],"footprint":{"d":0.542,"w":1.35,"x":0.0,"z":0.0},"glb":"assets/models/trough_town_a.glb","lods":[{"tris":762,"zoom":0},{"tris":332,"zoom":17.5},{"tris":108,"zoom":26.0}],"owner":"next","parts":[{"key":"t","kind":"opaque","nodes":["trough_town_a_LOD0","trough_town_a_LOD1","trough_town_a_LOD2"],"tag":"","texture":"albedo","tris":[760,330,106]},{"castShadow":false,"key":"water","kind":"opaque","nodes":["trough_town_a_WATER_LOD0","trough_town_a_WATER_LOD1","trough_town_a_WATER_LOD2"],"tag":"","texture":"water","tris":[2,2,2]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.3,"layer":"mud","r":1.6,"x":0.0,"z":0.0}],"type":"prop","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.04,"warm":0.03,"wear":[0.12,0.25]},"wear":{"color":[0.25,0.3,0.15],"strength":0.8}},"tuft_wild_a":{"bounds":{"max":[0.861,0.748,0.838],"min":[-0.9,-0.808,-0.778],"radius":1.23},"bytes":34116,"castShadow":false,"collision":[],"contact":[],"detail":true,"footprint":{"d":0.3,"w":0.3,"x":0.0,"z":0.0},"glb":"assets/models/tuft_wild_a.glb","lods":[{"tris":16,"zoom":0},{"tris":8,"zoom":17.5},{"tris":4,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"foliage":{"mip":0.3,"shadow":0.85,"wrap":0.2},"key":"blades","kind":"cutout","nodes":["tuft_wild_a_LOD0","tuft_wild_a_LOD1","tuft_wild_a_LOD2"],"sprite":true,"tag":"","texture":"leaf","tris":[16,8,4],"wind":true}],"sink":0.0,"type":"ground-cover","vary":{"lean":0.0,"scale":[0.72,1.3],"spin":"any","squash":0.18,"tint":0.12,"warm":0.07,"wear":[0,0]},"wind":{"strength":0.55}},"wall_outwork_a":{"bounds":{"max":[6.739,5.38,2.071],"min":[-5.19,-0.389,-1.979],"radius":7.05},"bytes":704832,"collision":[{"angle":0.0,"d":0.83,"h":4.96,"w":1.95,"x":-3.01,"z":0.0},{"angle":0.0,"d":0.83,"h":3.07,"w":1.45,"x":0.38,"z":0.0},{"angle":0.0,"d":0.83,"h":1.77,"w":0.8,"x":2.63,"z":0.0},{"angle":0.0,"d":0.59,"h":2.8,"w":0.65,"x":-3.16,"z":-1.3},{"angle":0.0,"d":0.94,"h":0.9,"w":1.1,"x":4.42,"z":-0.06}],"contact":[{"alpha":0.36,"rx":4.9,"rz":1.75,"x":-1.1,"z":0.0},{"alpha":0.3,"rx":2.4,"rz":2.0,"x":4.4,"z":0.0}],"footprint":{"d":1.645,"w":5.52,"x":0.56,"z":-0.245},"glb":"assets/models/wall_outwork_a.glb","lods":[{"tris":3453,"zoom":0},{"tris":1450,"zoom":17.5},{"tris":478,"zoom":26.0}],"owner":"next","parts":[{"cover":[{"c":[-3.78,2.4,0.0],"r":2.7},{"c":[-1.65,2.4,0.0],"r":2.7},{"c":[0.47,2.4,0.0],"r":2.7},{"c":[2.36,2.4,0.0],"r":2.7}],"fadeTo":0.0,"key":"wall","kind":"opaque","nodes":["wall_outwork_a_ROOF_LOD0","wall_outwork_a_ROOF_LOD1","wall_outwork_a_ROOF_LOD2"],"opening":2.2,"rim":0.8,"tag":"ROOF","texture":"albedo","tris":[2498,1137,368]},{"key":"rubble","kind":"opaque","nodes":["wall_outwork_a_LOD0","wall_outwork_a_LOD1","wall_outwork_a_LOD2"],"tag":"","texture":"albedo","tris":[955,313,110]}],"shadowLod":1,"sink":0.0,"type":"building-piece","vary":{"lean":0.8,"scale":[0.97,1.04],"spin":0.04,"squash":0.015,"tint":0.05,"warm":0.035,"wear":[0.15,0.85]},"wear":{"color":[0.25,0.295,0.15],"strength":0.86}},"waystone_a":{"bounds":{"max":[0.447,1.005,0.302],"min":[-0.391,-0.288,-0.185],"radius":0.539},"bytes":38108,"collision":[{"angle":0.0,"d":0.22,"h":1.5,"w":0.3,"x":0.0,"z":0.0}],"contact":[{"alpha":0.34,"rx":0.75,"rz":0.62,"x":0.02,"z":0.02}],"footprint":{"d":0.434,"w":0.525,"x":0.02,"z":0.02},"glb":"assets/models/waystone_a.glb","lods":[{"tris":420,"zoom":0},{"tris":190,"zoom":17.5},{"tris":80,"zoom":26.0}],"owner":"next","parts":[{"key":"body","kind":"opaque","nodes":["waystone_a_LOD0","waystone_a_LOD1","waystone_a_LOD2"],"tag":"","texture":"albedo","tris":[420,190,80]}],"shadowLod":1,"sink":0.0,"type":"rock","vary":{"lean":6.0,"scale":[0.9,1.15],"spin":"any","squash":0.06,"tint":0.06,"warm":0.04,"wear":[0.3,0.95]},"wear":{"color":[0.33,0.38,0.18],"strength":0.86}},"windmill_downs_a":{"bounds":{"max":[6.698,13.953,3.596],"min":[-6.691,-0.249,-7.928],"radius":10.379},"bytes":584628,"collision":[{"angle":0.0,"d":2.6,"h":8.0,"w":2.6,"x":0.0,"z":0.0}],"contact":[{"alpha":0.3,"rx":3.2,"rz":3.2,"x":0.0,"z":0.0}],"footprint":{"d":2.6,"w":2.6,"x":0.0,"z":0.0},"glb":"assets/models/windmill_downs_a.glb","lods":[{"tris":5000,"zoom":0},{"tris":2063,"zoom":17.5},{"tris":636,"zoom":26.0}],"owner":"next","parts":[{"key":"mill","kind":"opaque","nodes":["windmill_downs_a_LOD0","windmill_downs_a_LOD1","windmill_downs_a_LOD2"],"tag":"","texture":"albedo","tris":[5000,2063,636]}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.35,"layer":"scree","r":3.6,"x":0.0,"z":0.0}],"type":"building-large","vary":{"lean":0.0,"scale":[1.0,1.0],"spin":0.0,"squash":0.0,"tint":0.03,"warm":0.03,"wear":[0.25,0.5]},"wear":{"color":[0.25,0.3,0.15],"strength":0.55}},"yew_wildwood_a":{"bounds":{"max":[11.208,11.124,7.708],"min":[-9.652,-0.397,-10.644],"radius":15.457},"bytes":362720,"canopy":{"base":1.7,"r":5.38},"collision":[{"angle":0.0,"d":0.62,"h":4.0,"w":0.62,"x":0.14,"z":-0.03}],"contact":[{"alpha":0.3,"rx":2.6,"rz":2.158,"x":0.1,"z":0.0}],"floor":"yew","footprint":{"d":1.511,"w":1.82,"x":0.1,"z":0.0},"glb":"assets/models/yew_wildwood_a.glb","lods":[{"tris":1738,"zoom":0},{"tris":814,"zoom":17.5},{"tris":363,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.1,"flag":0.0,"height":8.4,"hue":0.04,"push":0.14,"warp":0.18},"key":"wood","kind":"opaque","nodes":["yew_wildwood_a_LOD0","yew_wildwood_a_LOD1","yew_wildwood_a_LOD2"],"tag":"","texture":"bark","tris":[930,420,149],"wind":true},{"cover":[{"c":[0.09,5.62,-0.23],"r":1.8},{"c":[3.77,2.86,0.96],"r":1.8},{"c":[-2.99,3.2,2.44],"r":1.8},{"c":[-0.25,3.41,-3.32],"r":1.8},{"c":[-0.49,4.33,2.28],"r":1.8},{"c":[-3.06,4.24,0.07],"r":1.8}],"crown":{"drop":0.1,"flag":0.0,"height":8.4,"hue":0.04,"push":0.14,"warp":0.18},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["yew_wildwood_a_CANOPY_LOD0","yew_wildwood_a_CANOPY_LOD1","yew_wildwood_a_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[808,394,214],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.8,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.03,"wear":[0.1,0.9]},"wear":{"color":[0.19,0.25,0.125],"strength":0.8},"wind":{"strength":0.6}},"yew_wildwood_b":{"bounds":{"max":[10.974,10.126,12.644],"min":[-9.552,-0.387,-9.356],"radius":16.742},"bytes":368972,"canopy":{"base":1.5,"r":5.79},"collision":[{"angle":0.0,"d":0.7,"h":4.0,"w":0.7,"x":0.02,"z":-0.04}],"contact":[{"alpha":0.3,"rx":2.6,"rz":2.158,"x":0.1,"z":0.0}],"floor":"yew","footprint":{"d":1.511,"w":1.82,"x":0.1,"z":0.0},"glb":"assets/models/yew_wildwood_b.glb","lods":[{"tris":1813,"zoom":0},{"tris":876,"zoom":17.5},{"tris":430,"zoom":26.0}],"owner":"next","parts":[{"castShadow":false,"crown":{"drop":0.1,"flag":0.0,"height":7.2,"hue":0.04,"push":0.14,"warp":0.18},"key":"wood","kind":"opaque","nodes":["yew_wildwood_b_LOD0","yew_wildwood_b_LOD1","yew_wildwood_b_LOD2"],"tag":"","texture":"bark","tris":[933,420,150],"wind":true},{"cover":[{"c":[-0.57,4.9,0.59],"r":1.8},{"c":[3.99,2.2,-1.1],"r":1.8},{"c":[0.36,4.35,-3.12],"r":1.8},{"c":[-3.43,4.22,-1.88],"r":1.8},{"c":[-3.06,3.35,2.52],"r":1.8},{"c":[-1.16,3.61,3.71],"r":1.8}],"crown":{"drop":0.1,"flag":0.0,"height":7.2,"hue":0.04,"push":0.14,"warp":0.18},"fadeTo":0.0,"foliage":{"mip":0.26,"shadow":0.95,"wrap":0.34},"key":"crown","kind":"cutout","nodes":["yew_wildwood_b_CANOPY_LOD0","yew_wildwood_b_CANOPY_LOD1","yew_wildwood_b_CANOPY_LOD2"],"opening":3.0,"rim":1.3,"sprite":true,"tag":"CANOPY","texture":"leaf","tris":[880,456,280],"wind":true}],"shadowLod":1,"sink":0.0,"skirt":[{"k":0.6,"layer":"earth","r":1.8,"x":0.0,"z":0.0}],"type":"tree","vary":{"lean":3.0,"scale":[0.86,1.14],"spin":"any","squash":0.06,"tint":0.1,"warm":0.03,"wear":[0.1,0.9]},"wear":{"color":[0.19,0.25,0.125],"strength":0.8},"wind":{"strength":0.6}}};                    // build.py: { name: sidecar + { glb: data URI } }
   const CELL = 32;                                  // metres; 2 x 2 of the game's 16 m chunks
   const CELL_WIDE = 64, WIDE = new Set(['ground-cover', 'rock', 'prop']);   // M029: small things in wider cells (fewer draw calls)
   const MARGIN = 0.12;                              // collision boxes are a little larger than the art, as in the game's box()
@@ -4325,6 +6553,426 @@ const DF_ASSETS = (() => {
     return true;
   };
 
+  // Tree bases. Directions in the bark mesh's XZ plane, measured where
+  // the flutes cross ground level. Vary the reach of successive roots.
+  function rootForm(radius, height, spread, degrees) {
+    const lengths = [1,.69,.9,.53,.77];
+    return {radius, height, spread, rays:degrees.map((d,i) => {
+      const a = d*Math.PI/180;
+      return {x:Math.cos(a), z:Math.sin(a), length:lengths[i]};
+    })};
+  }
+  A.rootForms = N.flag('roots') === '0' || N.flag('grounding') === '0' ? {} : {
+    oak_plains_a:     rootForm(.78,1.10,.48,[341,105,278,229,59]),
+    oak_plains_b:     rootForm(.68,1.02,.51,[237,54,306,4]),
+    oak_wildwood_a:   rootForm(.79,1.12,.45,[356,156,301,242]),
+    oak_wildwood_b:   rootForm(.84,1.15,.47,[283,37,195,333,116]),
+    oak_wildwood_c:   rootForm(1.1,1.36,.4,[40,280,353,170,233]),
+    beech_wildwood_a: rootForm(.74,1.04,.46,[336,41,202,283,109]),
+    beech_wildwood_b: rootForm(.85,1.09,.45,[350,231,55,177,305]),
+    yew_wildwood_a:   rootForm(.91,1.19,.42,[333,204,61,139]),
+    yew_wildwood_b:   rootForm(1.1,1.32,.22,[66,327,255,177]),
+    spruce_wildwood_a:rootForm(.57,.85,.41,[208,344,61,145,274]),
+    spruce_wildwood_b:rootForm(.62,.88,.4,[200,328,63,121,277]),
+    birch_plains_a:   rootForm(.43,.73,.35,[338,239,125,29]),
+    birch_plains_b:   rootForm(.44,.72,.35,[21,305,198,107]),
+    hawthorn_plains_a:rootForm(.39,.66,.29,[337,58,224,115]),
+    hawthorn_plains_b:rootForm(.33,.65,.2,[318,196,75]),
+  };
+
+  // Grain across / along the stem (tiles per metre), relief and whether
+  // the marks run across the stem. One shader for all six families.
+  const barkProfiles = {
+    oak:      [.84,.35,1.06,0],
+    yew:      [1.07,.29,1.0,0],
+    spruce:   [1.17,.95,.92,0],
+    beech:    [.64,.53,.29,0],
+    hawthorn: [1.21,.68,.85,0],
+    birch:    [1.38,1.14,.80,1],
+  };
+
+  // Once per bark mesh and LOD. Keep UV seams, tree height and wind
+  // weights. Only position and packed normals differ from the source.
+  function flareRoots(src, form) {
+    const position = src.attributes.position.clone(), normal = src.attributes.dfNormal.clone();
+    const h = form.height;
+    for (let i=0; i<position.count; i++) {
+      const y = position.getY(i);
+      if (y >= h) continue;
+      const x = position.getX(i), z = position.getZ(i), r = Math.hypot(x,z);
+      if (r < .0001) continue;
+      const c = x/r, s = z/r;
+      let ridge = 0, turn = 0;
+      for (const ray of form.rays) {
+        const dot = c*ray.x+s*ray.z;
+        if (dot <= 0) continue;
+        const w = ray.length * dot**7;
+        ridge += w*dot;
+        turn += 8*w*(c*ray.z-s*ray.x);
+      }
+      const u = Math.min(1,(h-y)/(h+.25)), fall = u*u*(2-u)*form.spread;
+      const slope = u<1 ? -u*(4-3*u)*form.spread/(h+.25) : 0;
+      const scale = 1+ridge*fall;
+      // Draw the skirt further into the ground as the base broadens.
+      // The join at grade is smooth, even on the downhill side.
+      const depth = Math.min(2.6, 3.35*form.radius), band = 0.12;
+      const uDepth = Math.min(1,Math.max(0,(band-y)/(2*band)));
+      position.setXYZ(i,x*scale,y-depth*(y < -band ? -y : band*uDepth*uDepth),z*scale);
+
+      // Inverse transpose of the radial stretch, including its change
+      // around the trunk and up the bark. Preserve packed occlusion (W).
+      const nx=normal.getX(i), nz=normal.getZ(i);
+      const radial = (nx*c+nz*s)/scale;
+      const tangent = (nz*c-nx*s-radial*turn*fall)/scale;
+      const vertical = (normal.getY(i)-radial*ridge*r*slope)/(1+depth*uDepth);
+      const k = 1/(Math.hypot(radial,tangent,vertical) || 1);
+      normal.setXYZ(i,(c*radial-s*tangent)*k,vertical*k,(s*radial+c*tangent)*k);
+    }
+    return {attributes:{...src.attributes, position, dfNormal:normal}, index:src.index, boundingSphere:src.boundingSphere};
+  }
+
+  // Mean painted bark colour, then the distance from the stem at which
+  // the branch grain takes over. Short whorls start close to the spruce.
+  const limbProfiles = {
+    spruce:   [.366,.307,.252,.39],
+    hawthorn: [.314,.297,.263,.32],
+    yew:      [.344,.234,.180,.52],
+  };
+
+  // Broken tips of the dead whorls, from dfconifer.skeleton in GLB space.
+  // Leave the small stubs lost during simplification alone.
+  const breaks = {
+    spruce_wildwood_a: [[.67,2.09,-.88],[.62,2.89,.06],[.59,3.58,.38],[-.84,3.15,-.53],
+                         [.32,4.71,-.99],[.13,4.98,-1.32],[-.95,5,.68]],
+    spruce_wildwood_b: [[-1.11,1.55,.38],[.01,2.6,.75],[-.04,2.25,-1.33],[.05,3.11,1.20],[.43,3.49,-.79]],
+  };
+
+  // Once per wood LOD, never per instance. Treat the two banks of a UV
+  // seam as a single point for the shape and the lighting. Keep the UVs,
+  // occlusion, wind and triangle list exactly as authored.
+  function shapeLimbs(src, name, lod, form) {
+    const T = N.THREE, V = T.Vector3, attrs = src.attributes;
+    const joint = new T.BufferAttribute(new Uint8Array(attrs.position.count*2),2,true);
+    const result = {...src, attributes:{...attrs, dfJoint:joint}};
+    if (lod === 2) return result;
+    const pos = result.attributes.position = attrs.position.clone();
+    const normal = result.attributes.dfNormal = attrs.dfNormal.clone();
+    const ramp = x => { const t=Math.min(1,Math.max(0,x)); return t*t*(3-2*t); };
+    const ids = new Map(), points = [], copies = [];
+    for (let i=0;i<pos.count;i++) {
+      const p = new V().fromBufferAttribute(pos,i), key = p.x+','+p.y+','+p.z;
+      let v = ids.get(key);
+      if (!v) {
+        const w = ramp((p.y-form.height)/.42);
+        v = {id:points.length, p, w, next:p.clone(), delta:new V(), weight:0, n:new V(), pocket:0};
+        ids.set(key,v); points.push(v);
+      }
+      copies.push(v);
+    }
+    const faces = [], edges = new Map(), idx = src.index.array;
+    const side = new V(), axis = new V(), dir = new V();
+    function cross(out,a,b,c) {
+      return out.subVectors(b,a).cross(side.subVectors(c,a));
+    }
+    function link(f,a,b,c) {
+      const key = Math.min(a.id,b.id)*points.length+Math.max(a.id,b.id);
+      const e = edges.get(key);
+      if (e) { e.g=f; e.d=c; }
+      else edges.set(key,{f,a,b,c});
+    }
+    for (let i=0;i<idx.length;i+=3) {
+      const a=copies[idx[i]], b=copies[idx[i+1]], c=copies[idx[i+2]];
+      if (!a.w && !b.w && !c.w) continue;
+      const n=cross(new V(),a.p,b.p,c.p), area=n.length();
+      if (area<1e-8) continue;
+      const f={a,b,c,area,n:n.normalize(),initial:n.clone()};
+      faces.push(f);
+      link(f,a,b,c); link(f,b,c,a); link(f,c,a,b);
+    }
+    // Open very tight folds across each shared edge. Move the opposite
+    // corners apart across the fold, limited by their distance to the edge.
+    function open(v,a,sign,k) {
+      const altitude = side.subVectors(v.p,a.p).cross(axis).length();
+      v.delta.addScaledVector(dir,sign*k*Math.min(.0065,.14*altitude));
+      v.weight+=k;
+    }
+    for (let step=0;step<6;step++) {
+      for (const {a,b,c,d,f,g} of edges.values()) {
+        if (!g) continue;
+        // Ease the inner collar towards its neighbours on the first
+        // pass. Weight the shorter edges more to keep long boughs intact.
+        if (!step) {
+          dir.subVectors(b.p,a.p);
+          const scale=.19/Math.max(.04,dir.length());
+          a.delta.addScaledVector(dir,scale); b.delta.addScaledVector(dir,-scale);
+          a.weight+=scale; b.weight+=scale;
+          continue;
+        }
+        const k=ramp((-f.n.dot(g.n)-.18)/.79);
+        if (!k) continue;
+        dir.subVectors(f.n,g.n).normalize();
+        axis.subVectors(b.p,a.p).normalize();
+        const sign=Math.sign(side.subVectors(c.p,d.p).dot(dir));
+        open(c,a,sign,k); open(d,a,-sign,k);
+      }
+      for (const v of points) {
+        v.delta.divideScalar(Math.max(1,v.weight));
+        if (!step) v.delta.multiplyScalar(.22).clampLength(0,.007);
+        v.next.copy(v.p).addScaledVector(v.delta,v.w);
+        v.delta.set(0,0,0); v.weight=0;
+      }
+      // Test against the original face. Back off locally around thin
+      // triangles. If a pass cannot be made safe, keep the last safe mesh.
+      let safe=false;
+      for (let retry=0;retry<6;retry++) {
+        safe=true;
+        for (const {a,b,c,initial,area} of faces) {
+          const n=cross(dir,a.next,b.next,c.next), len=n.length();
+          if (len>=.72*area && len<=1.75*area && n.dot(initial)>=.91*len) continue;
+          safe=false;
+          for (const v of [a,b,c]) v.next.lerp(v.p,retry<4 ? .5 : 1);
+        }
+        if (safe) break;
+      }
+      if (!safe) break;
+      for (const v of points) v.p.copy(v.next);
+      for (const f of faces) cross(f.n,f.a.p,f.b.p,f.c.p).normalize();
+    }
+    // Angle-weighted normals keep small faces at the fork from being
+    // overwhelmed by long faces. Shade only the inside of each crease.
+    function accumulate(a,b,c,n) {
+      a.n.addScaledVector(n,dir.subVectors(b.p,a.p).angleTo(side.subVectors(c.p,a.p)));
+    }
+    for (const {a,b,c,n} of faces) {
+      accumulate(a,b,c,n); accumulate(b,c,a,n); accumulate(c,a,b,n);
+    }
+    for (const {a,b,d,f,g} of edges.values()) {
+      if (!g || side.subVectors(d.p,a.p).dot(f.n)<=0) continue;
+      const k=ramp((.92-f.n.dot(g.n))/.96);
+      a.pocket=Math.max(a.pocket,k); b.pocket=Math.max(b.pocket,k);
+    }
+    for (const v of points) v.n.normalize();
+    for (let i=0;i<copies.length;i++) {
+      const {p,n,w,pocket}=copies[i];
+      if (!w) continue;
+      pos.setXYZ(i,p.x,p.y,p.z);
+      const old=dir.fromBufferAttribute(normal,i);
+      old.lerp(n,w*.72*ramp((old.dot(n)+.25)/.8)).normalize();
+      normal.setXYZ(i,old.x,old.y,old.z);
+      let tip=0;
+      if (breaks[name]) for (const [x,y,z] of breaks[name]) {
+        const dist=Math.hypot(p.x-x,p.y-y,p.z-z);
+        tip=Math.max(tip,ramp((.17-dist)/.115));
+      }
+      joint.setXY(i,w*pocket,tip);
+    }
+    return result;
+  }
+
+  // TF01. Each lower crown reuses a subset of the full crown's spray centres.
+  // The exported copies also change the texture tile, roll and wind phase at
+  // each switch. Reuse the full-detail vertices and change only their span.
+  // The middle index includes any sprays unique to the far silhouette.
+  function continuousCrown(levels) {
+    const T = N.THREE, src = levels[0];
+    function radii(g) {
+      const p = g.attributes.position, c = g.attributes.dfCorner, map = new Map();
+      for (let i = 0; i < p.count; i++) {
+        const key = p.getX(i) + '/' + p.getY(i) + '/' + p.getZ(i);
+        if (!map.has(key)) map.set(key, Math.hypot(c.getX(i), c.getY(i)));
+      }
+      return map;
+    }
+    const p = src.attributes.position, c = src.attributes.dfCorner;
+    const mid = radii(levels[1]), far = radii(levels[2]);
+    const spans = new Float32Array(p.count * 2), im = [], il = [];
+    for (let i = 0; i < p.count; i++) {
+      const key = p.getX(i) + '/' + p.getY(i) + '/' + p.getZ(i);
+      const radius = Math.max(.00001, Math.hypot(c.getX(i), c.getY(i)));
+      spans[2*i] = (mid.get(key) || 0) / radius;
+      spans[2*i+1] = (far.get(key) || 0) / radius;
+    }
+    for (let j = 0; j < src.index.count; j += 3) {
+      const v = src.index.getX(j), w = src.index.getX(j+1), u = src.index.getX(j+2);
+      if (spans[2*v] || spans[2*v+1]) im.push(v,w,u);
+      if (spans[2*v+1]) il.push(v,w,u);
+    }
+    if (!im.length || !il.length) return null;
+    const attr = new T.BufferAttribute(spans, 2);
+    return [src.index, im, il].map(index => {
+      const g = new T.BufferGeometry();
+      g.setIndex(index);
+      for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
+      g.setAttribute('dfLeafSpan', attr);
+      g.boundingSphere = src.boundingSphere;
+      return g;
+    });
+  }
+
+  // Distance between tufts, outward reach and tip droop (m), width
+  // relative to height, and the four lighting weights in DF_CANOPY.
+  const canopyProfiles = {
+    oak:      {gap:1.04, reach:.22, hang:.06, width:1.09, light:[.14,.19,.10,.10]},
+    beech:    {gap:.93,  reach:.16, hang:.11, width:1.04, light:[.14,.20,.10,.09]},
+    birch:    {gap:.76,  reach:.14, hang:.26, width:.91, slack:.10, trailing:true, light:[.13,.18,.13,.10]},
+    hawthorn: {gap:.64,  reach:.13, hang:.04, width:1.02, light:[.16,.21,.12,.13]},
+    yew:      {gap:.98,  reach:.19, hang:.14, width:1.10, light:[.11,.21,.08,.09]},
+    spruce:   {gap:.88,  reach:.16, hang:.23, width:1.045, light:[.12,.17,.025,.08]},
+  };
+
+  // dfcrown exports each spray as four vertices at one centre. Build
+  // small tufts within the authored twig groups on the finest mesh. The
+  // coarser meshes reuse a subset of these centres with larger corners.
+  // Reuse the same displacement so a surviving spray stays on its twig.
+  function shapeCanopy(geo, profile) {
+    const cardKey = (a,i) => [a.dfCrown.getX(i),a.position.getX(i),a.position.getY(i),a.position.getZ(i)].join(',');
+    const anchors = new Map(), offsets = new Map(), a = geo[0].attributes;
+    const bodies = [], fringe = [];
+    const {gap,reach,hang,width,slack=.04} = profile;
+    // The birch has long curtains of leaves. Its lit caps can drift
+    // clear of the large shaded card below. Keep the cap on the same
+    // twig, leaving the hanging strands below it free to trail.
+    const hearts = [];
+    if (profile.trailing) {
+      for (let i=0; i<a.position.count; i+=4) {
+        if (a.dfWind.getZ(i)<.5) hearts.push({
+          id:a.dfCrown.getX(i), p:new N.THREE.Vector3().fromBufferAttribute(a.position,i)
+        });
+      }
+    }
+    for (let i=0; i<a.position.count; i+=4) {
+      const p = new N.THREE.Vector3().fromBufferAttribute(a.position,i);
+      const id = a.dfCrown.getX(i), mobile = a.dfWind.getZ(i);
+      const tips = mobile>.92, core = mobile<.5;
+      // A twig number can be shared by two distant sprays. Cluster
+      // locally and keep the large interior cards close to their axes.
+      if (!anchors.has(id)) anchors.set(id,[]);
+      const group = anchors.get(id);
+      let nearest=null, d=gap*gap;
+      for (const q of group) {
+        const r = p.distanceToSquared(q.p);
+        if (r<d) { nearest=q; d=r; }
+      }
+      if (!nearest) {
+        const phase = id*813 + p.x*2.16 - p.z*1.41 + p.y*1.72;
+        nearest = {p, lift:Math.sin(phase), fan:Math.cos(phase*1.73)};
+        if (!core) group.push(nearest);
+      }
+      const {lift,fan} = nearest;
+      const r = Math.max(.6,Math.hypot(p.x,p.z));
+      const gain = core ? .12 : tips ? 1 : .74;
+      const radial = reach*(.32+.68*lift)*gain;
+      const pull = core ? 0 : tips ? .15 : .25;
+      const step = nearest.p.clone().sub(p).multiplyScalar(pull);
+      step.x += radial*p.x/r;
+      step.z += radial*p.z/r;
+      step.y += gain*(.12*fan - hang*(tips ? .72 : .3)*(.9-.55*lift));
+      if (profile.trailing) {
+        if (core) step.y += .21;
+        else {
+          let under=null, best=2.1*2.1;
+          for (const heart of hearts) {
+            if (heart.id!==id || heart.p.y>=p.y) continue;
+            const d = heart.p.distanceToSquared(p);
+            if (d<best) { under=heart.p; best=d; }
+          }
+          if (under && p.y-under.y>.76) {
+            const fall = Math.min(.46,(p.y-under.y-.76)*.76);
+            step.lerp(under.clone().sub(p).setLength(fall),Math.min(1,fall*3.5));
+          }
+        }
+      }
+      step.clampLength(0,profile.trailing ? .46 : .38);
+      // Keep projected area stable. Vary the aspect and lean of whole
+      // tufts, with narrower hanging sprays and broader conifer shelves.
+      const stretch = 1 + gain*(width-1+.11*fan);
+      const shear = gain*.21*lift;
+      offsets.set(cardKey(a,i),{step,stretch,shear});
+      const radius = .50*Math.hypot(a.dfCorner.getX(i),a.dfCorner.getY(i));
+      const centre = p.clone().add(step);
+      (tips ? fringe : bodies).push({id,centre,step,radius,outer:a.dfCrown.getY(i)>.5});
+    }
+    // A rim spray needs a nearby body. Prefer its own twig or a
+    // permanent neighbour, so thinning the outer crown cannot remove
+    // its support. Keep the long trailing tips of the birch.
+    for (const tip of fringe) {
+      let best=null, distance=Infinity;
+      for (const body of bodies) {
+        if (body.outer && body.id!==tip.id) continue;
+        const d = body.centre.distanceToSquared(tip.centre);
+        if (d<distance) { distance=d; best=body; }
+      }
+      if (!best) continue;
+      const length = Math.sqrt(distance);
+      const excess = length - (tip.radius + best.radius + slack);
+      if (excess>0) {
+        const toward = best.centre.clone().sub(tip.centre);
+        tip.step.addScaledVector(toward,.94*excess/length).clampLength(0,.46);
+      }
+    }
+    return geo.map(src => {
+      const a = src.attributes, position = a.position.clone(), dfCorner = a.dfCorner.clone();
+      for (let i=0; i<position.count; i+=4) {
+        const tuft = offsets.get(cardKey(a,i));
+        if (!tuft) continue;
+        const {step,stretch,shear} = tuft;
+        for (let j=i;j<i+4;j++) {
+          position.setXYZ(j,position.getX(j)+step.x,position.getY(j)+step.y,position.getZ(j)+step.z);
+          const x=dfCorner.getX(j), y=dfCorner.getY(j);
+          dfCorner.setXY(j,x*stretch + shear*y,y/stretch);
+        }
+      }
+      return {attributes:{...a,position,dfCorner}, index:src.index, boundingSphere:src.boundingSphere};
+    });
+  }
+
+  // Delay (seconds), bend and flutter gains. The model's own wind
+  // strength and per-vertex weights still determine how far it moves.
+  const breezeProfiles = {
+    oak:      [.54, .86, .96], beech:    [.43, .94, 1.02],
+    spruce:   [.39, .91, .55], yew:      [.50, .78, .56],
+    birch:    [.30,1.02,1.18], hawthorn: [.29, .88, .93],
+    hazel:    [.26, .93,1.05], holly:    [.32, .79, .71],
+    grass_plains_a: [.06,1.35,1.0], grass_plains_b: [.08,1.40, .96],
+    grass_plains_c: [.13,1.52, .92], grass_plains_d: [.05,1.08, .82],
+    reed_wild_a:    [.20,1.65, .68], iris_wild_a:    [.15,1.29, .73],
+    tuft_wild_a:    [.06,1.14, .90], fern_a:         [.16,1.02, .67],
+    flowers_plains_a: [.13,1.23,.81], sorrel_a: [.11,1.16,.86],
+    lavender_a: [.14,1.09,.70], nettle_a: [.09,1.07,.78],
+    bramble_a:  [.19, .83,.58], rose_a:   [.17, .93,.65],
+  };
+
+  // The outer stems can sit nearly a metre from the anchor. Sample
+  // the same 4 m A-C triangles as groundY, caching their vertices for
+  // this model only. A single slope misses the far side of a crest.
+  function swardSlopes(list, heights) {
+    const data = new Int8Array(4 * list.length);
+    function corner(i,j) {
+      const k=j*4096+i;  // grid coordinates, well beyond the map's width
+      let h=heights.get(k);
+      if (h===undefined) { h=groundY(4*i,4*j); heights.set(k,h); }
+      return h;
+    }
+    function height(x,z) {
+      const i=Math.floor(x/4), j=Math.floor(z/4), u=x/4-i, v=z/4-j;
+      const a=corner(i,j+1), c=corner(i+1,j);
+      return u+v<1 ? a*v+c*u+corner(i,j)*(1-u-v)
+                   : a*(1-u)+c*(1-v)+corner(i+1,j+1)*(u+v-1);
+    }
+    const encode = f => Math.round(Math.max(-1,Math.min(1,f))*127);
+    for (let k=0; k<list.length; k++) {
+      const {x,z,sx,sz}=list[k], r=.85*Math.max(sx,sz,.01), h=height(x,z);
+      const w=height(x-r,z), e=height(x+r,z), n=height(x,z-r), s=height(x,z+r);
+      // XY is the grade. ZW bends the two sides down independently
+      // on ridges. In hollows the extra overlap is already hidden.
+      data[4*k]   = encode((e-w)/(2*r));
+      data[4*k+1] = encode((s-n)/(2*r));
+      data[4*k+2] = encode(Math.max(0,h-.5*(w+e))/r);
+      data[4*k+3] = encode(Math.max(0,h-.5*(n+s))/r);
+    }
+    return new N.THREE.InstancedBufferAttribute(data,4,true);
+  }
+
   // --- loading the models -----------------------------------------------------------------------
   function bytesOf(dataUri) {
     const bin = atob(dataUri.slice(dataUri.indexOf(',') + 1)), out = new Uint8Array(bin.length);
@@ -4339,6 +6987,37 @@ const DF_ASSETS = (() => {
     tex.anisotropy = cutout ? 1 : N.quality.aniso;
     tex.needsUpdate = true;
     return tex;
+  }
+  // One sheet for wild batches only. Each row keeps its own silhouette
+  // at distance using the original 256px map as the reference for mip gain.
+  const bladeRows = ['grass_plains_a','grass_plains_b','grass_plains_c','grass_plains_d','tuft_wild_a'];
+  const bladeGain = [.45,.40,.30,.55,.30];
+  function bindBlades(material, row, sheet) {
+    const u = material.uniforms;
+    u.map.value = sheet;
+    u.dfBladeRow.value = row;
+    u.dfFoliage.value.z = bladeGain[row];
+  }
+  let bladeSheet = null, bladeQueue = [];
+  function loadBlades(material, row) {
+    if (bladeSheet) return bindBlades(material,row,bladeSheet);
+    if (!bladeQueue) return;   // failed once, keep the embedded textures
+    bladeQueue.push({material,row});
+    if (bladeQueue.length > 1) return;
+    const done = A.wait(), img = new Image();
+    img.decoding = 'async';
+    img.onload = img.onerror = () => {
+      try {
+        if (img.naturalWidth === 768 && img.naturalHeight === 960) {
+          bladeSheet = prepareTexture(new N.THREE.Texture(img),true);
+          for (const item of bladeQueue) bindBlades(item.material,item.row,bladeSheet);
+        }
+      } finally {
+        bladeQueue = null;
+        done();
+      }
+    };
+    img.src = "assets/import/20e4efec424e0dba52cf.webp";
   }
   function prepareGeometry(src, sprite) {
     const T = N.THREE, g = new T.BufferGeometry();
@@ -4379,12 +7058,37 @@ const DF_ASSETS = (() => {
       // M033: a tree built by dfcrown.py carries `crown` on its wood and its leaf part: the game poses every copy differently
       // (a leaf part needs its per-card crown data for that; without it the part is drawn as before M033)
       const crown = p.crown && (!p.sprite || first.geometry.attributes._dfcrown) ? p.crown : null;
-      const material = N.material.custom(texture, { asset: true, cutout, sprite: !!p.sprite, wind: !!p.wind, crown, windKind: p.wind ? (def.type === 'tree' ? 1 : def.type === 'ground-cover' ? 2 : 0) : 0, foliage: p.foliage, emissive: !!p.emissive, glass: Array.isArray(p.glass) ? p.glass : null,     // M059: glass: the building kit's lit windows (dfbuild.py)
+      const bark = A.rootForms[name] && p.key === 'wood' && p.texture === 'bark' && N.flag('bark') !== '0'
+        ? barkProfiles[name.split('_')[0]] : null;
+      const options = { asset: true, cutout, sprite: !!p.sprite, wind: !!p.wind, crown, windKind: p.wind ? (def.type === 'tree' ? 1 : def.type === 'ground-cover' ? 2 : 0) : 0, foliage: p.foliage, emissive: !!p.emissive, glass: Array.isArray(p.glass) ? p.glass : null,     // M059: glass: the building kit's lit windows (dfbuild.py)
         cover: p.cover ? { radius: p.opening ?? 2.8, rim: p.rim ?? 1.0 } : null,
-        side: cutout ? T.DoubleSide : T.FrontSide, wear: def.wear ? [def.wear.color[0], def.wear.color[1], def.wear.color[2], cutout ? 0 : def.wear.strength] : null });
+        side: cutout ? T.DoubleSide : T.FrontSide, wear: def.wear ? [def.wear.color[0], def.wear.color[1], def.wear.color[2], cutout ? 0 : def.wear.strength] : null };
+      const limbs = bark && N.flag('limbs') !== '0' && limbProfiles[name.split('_')[0]];
+      const canopy = A.rootForms[name] && p.key === 'crown' && p.sprite && cutout && crown && N.flag('canopy') !== '0'
+        ? canopyProfiles[name.split('_')[0]] : null;
+      const breeze = options.windKind && N.flag('breeze') !== '0'
+        ? breezeProfiles[def.type === 'tree' ? name.split('_')[0] : name] : null;
+      const bladeRow = bladeRows.indexOf(name);
+      const sward = p.sprite && p.wind && cutout && bladeRow >= 0 && N.flag('sward') !== '0';
       const geo = p.nodes.map(n => { const m = nodes.get(n); if (!m) throw Error('node ' + n + ' is missing in the .glb'); return prepareGeometry(m.geometry, !!p.sprite); });
       while (geo.length < 3) geo.push(geo[geo.length - 1]);
-      parts.push({ def: p, material, texture, cutout, geo, tris: geo.map(g => g.index.count / 3), cover: p.cover || null, fadeTo: p.fadeTo ?? 0, opening: p.opening ?? 2.8, crown });
+      options.tree = def.type === 'tree';
+      options.farStem = options.tree && !!def.canopy && p.castShadow === false;
+      const spans = options.tree && p.sprite && crown ? continuousCrown(geo) : null;
+      options.spans = !!spans;
+      const material = N.material.custom(texture, { ...options, sward, breeze, canopy:canopy && canopy.light, bark, limbs,
+        forkHeight:bark ? A.rootForms[name].height : undefined });
+      if (sward && N.flag('blades') !== '0') loadBlades(material,bladeRow);
+      const part = { def: p, material, texture, cutout, geo, spans, tris: (spans || geo).map(g => g.index.count / 3), cover: p.cover || null, fadeTo: p.fadeTo ?? 0, opening: p.opening ?? 2.8, crown };
+      // A shared model may also appear in town. Build its plain variant
+      // only on demand and share every buffer and the original texture.
+      if (canopy) {
+        part.canopy = shapeCanopy(geo,canopy);
+        // Match spray centres after the woodland offsets, retaining the original silhouette in town.
+        if (spans) part.spans = continuousCrown(part.canopy) || spans;
+      }
+      if (bark || canopy || breeze || sward) part.plain = () => part.stock || (part.stock = { ...part, canopy:null, spans, material: N.material.custom(texture, options) });
+      parts.push(part);
     }
     A.loaded[name] = { parts };
     makeCells(name);
@@ -4402,10 +7106,112 @@ const DF_ASSETS = (() => {
     return [q.x + lx * cs + lz * sn, q.y + p[1] * q.sy, q.z - lx * sn + lz * cs];
   };
 
+  // The fallen timber is modelled along local X. Settle it against the
+  // same two terrain triangles drawn by 84-terrain, once at cell creation.
+  // The horizontal anchor and gameplay boxes stay at their authored pose.
+  function timberPitch(q, half) {
+    const step = N.terrain?.GRID || 2;
+    const c = Math.cos(q.rot), s = Math.sin(q.rot);
+    function height(offset) {
+      const x = (q.x + offset*c)/step, z = (q.z - offset*s)/step;
+      const i = Math.floor(x), j = Math.floor(z), a = x-i, b = z-j;
+      const sw = groundY(i*step, (j+1)*step), ne = groundY((i+1)*step, j*step);
+      return a+b < 1 ? sw*b + ne*a + groundY(i*step, j*step)*(1-a-b)
+                     : sw*(1-a) + ne*(1-b) + groundY((i+1)*step, (j+1)*step)*(a+b-1);
+    }
+    const r = half*q.sx;
+    const grade = (height(r)-height(-r))/(2*r);
+    return Math.atan(Math.max(-.32, Math.min(.32, grade)));
+  }
+
   // --- cells and instanced meshes -----------------------------------------------------------------
+  // C03: a 32 or 64 m cell may cover most of a street. Test each rigid
+  // batch against the camera too. Positions and instance matrices are fixed
+  // after loading. Use the final geometry and the actual float32 transforms.
+  const localBoxes = new WeakMap(), cardRadii = new WeakMap();
+  // C04: allow only the known wind and billboard paths. Posed trees and
+  // other deformations keep the original whole-cell visibility decision.
+  const windFlags = new Set(['DF_ASSET','DF_WIND','DF_SPRITE','DF_PCF','DF_LAMPS','DF_CUTOUT',
+    'DF_COVER','DF_ALPHA_MIP','DF_A2C','DF_GLASS','DF_ROCK']);
+  const windAttrs = new Set(['position','uv','dfNormal','dfWind','dfCorner','dfTint','dfVary']);
+  const maxWind = 0.20;   // normal strength is 0.16. Stronger weather bypasses this extra test.
+  function plainAttribute(a, count, size, type, normalized) {
+    return (a?.isBufferAttribute || a?.isInterleavedBufferAttribute) &&
+      !a.isInstancedBufferAttribute && !a.data?.isInstancedInterleavedBuffer &&
+      a.count === count && a.itemSize === size && a.array instanceof type && a.normalized === normalized;
+  }
+  function partBounds(P, meshes, matrix) {
+    const d = P.material.defines;
+    if (P.material.name !== 'DFWorld:custom' || !d?.DF_ASSET ||
+        'DF_CROWN' in d || 'DF_DUSKWOOD' in d) return null;
+    const wind = 'DF_WIND' in d, sprite = 'DF_SPRITE' in d;
+    const first = meshes[0], vary = first.geometry.attributes.dfVary;
+    if (wind || sprite) {
+      for (const k in d) if (!windFlags.has(k)) return null;
+      if (wind && (d.DF_WIND !== 1 || !P.material.uniforms?.dfWindA ||
+          P.material.uniforms.dfWindA !== N.material.uniforms().dfWindA ||
+          !vary?.isInstancedBufferAttribute || vary.itemSize !== 4 || vary.meshPerAttribute !== 1 ||
+          vary.count !== first.count || vary.normalized || !(vary.array instanceof Float32Array))) return null;
+      if (sprite && d.DF_SPRITE !== 1) return null;
+    }
+    let radius = 0;
+    const T = N.THREE, local = new T.Box3();
+    // One conservative box across all selectable levels, including LOD bias.
+    for (const mesh of meshes) {
+      const pos = mesh.geometry.attributes.position;
+      if (!pos?.count || pos.isGLBufferAttribute) return null;
+      if (wind || sprite) {
+        const attrs = mesh.geometry.attributes;
+        for (const k in attrs) if (!windAttrs.has(k)) return null;
+        if (!plainAttribute(pos, pos.count, 3, Float32Array, false)) return null;
+        // The normalized byte input bounds both sway and flutter weights by one.
+        if (wind && (attrs.dfVary !== vary || !plainAttribute(attrs.dfWind, pos.count, 4, Uint8Array, true))) return null;
+        if (sprite) {
+          const c = attrs.dfCorner;
+          if (!plainAttribute(c, pos.count, 2, Float32Array, false)) return null;
+          let r = cardRadii.get(c);
+          if (r === undefined) {
+            r = 0;
+            for (let i = 0; i < c.count; i++) r = Math.max(r, Math.hypot(c.getX(i), c.getY(i)));
+            cardRadii.set(c, r);
+          }
+          radius = Math.max(radius, r);
+        }
+      }
+      let box = localBoxes.get(pos);
+      if (!box) {
+        box = new T.Box3().setFromBufferAttribute(pos);
+        localBoxes.set(pos, box);
+      }
+      local.union(box);
+    }
+    const bounds = new T.Box3(), copy = new T.Box3();
+    for (let i = 0; i < first.count; i++) {
+      first.getMatrixAt(i, matrix);
+      copy.copy(local).applyMatrix4(matrix);
+      if (wind || sprite) {
+        // VERT lean <= hypot(1.08,.08) for grass, hypot(1,.34) for cloth.
+        // Flutter <= hypot(.30,.18,.30). Round their sum up for GPU precision.
+        let pad = wind ? 1.70 * maxWind * Math.abs(vary.getY(i)) : 0;
+        // Wind rotates the corner, then the view basis rotates it into the world.
+        // Only the length of the first instance column changes its radius.
+        const m = matrix.elements;
+        if (sprite) pad += 1.01 * radius * Math.hypot(m[0], m[1], m[2]);
+        if (!Number.isFinite(pad)) return null;
+        copy.expandByScalar(pad);
+      }
+      bounds.union(copy);
+    }
+    const a = bounds.min, b = bounds.max;
+    if (!Number.isFinite(a.x + a.y + a.z + b.x + b.y + b.z)) return null;
+    return { wind, center: [(a.x+b.x)*.5, (a.y+b.y)*.5, (a.z+b.z)*.5],
+      extent: [(b.x-a.x)*.5, (b.y-a.y)*.5, (b.z-a.z)*.5] };
+  }
   function makeCells(name) {
+    const rest = name === 'fallen_wildwood_a' ? 4.35 : name === 'log_plains_a' ? 1.48 : 0;
+    const settle = rest && N.flag('timber') !== '0';
     const T = N.THREE, def = A.table[name], L = A.loaded[name], list = A.byAsset.get(name) || [];
-    const groups = new Map();
+    const groups = new Map(), heights = new Map();
     // M069: ground cover does not stand in water deeper than its ankles (a river now lies from bank to bank: src/next/76-water.js)
     const drowned = def.type === 'ground-cover' && !def.aquatic && N.water && N.water.enabled ? N.water.depthAt : null;   // (M088: reeds, rushes and lilies stand IN the water)
     for (const inst of list) {
@@ -4416,7 +7222,15 @@ const DF_ASSETS = (() => {
       const size = WIDE.has(def.type) ? CELL_WIDE : CELL, bias = def.type === 'ground-cover' ? 0 : inst.bias;
       const scene = sceneOf(inst.x), cx = Math.floor(inst.x / size), cz = Math.floor(inst.z / size), ck = scene + '|' + cx + '|' + cz + (size === CELL ? '' : '|w');
       let cell = A.cells.get(ck);
-      if (!cell) { cell = { key: ck, scene, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], center: null, extent: null, buckets: [], visible: false }; A.cells.set(ck, cell); }
+      if (!cell) {
+        // C02: keep the original mesh buffers and transforms. Detached cells
+        // need no Three.js matrix walk. The light sees its own set of cells.
+        const viewNode = new T.Object3D(), shadowNode = new T.Object3D();
+        viewNode.matrixAutoUpdate = shadowNode.matrixAutoUpdate = false;
+        cell = { key: ck, scene, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity],
+          center: null, extent: null, buckets: [], visible: false, inShadowBox: false, viewNode, shadowNode };
+        A.cells.set(ck, cell);
+      }
       const reach = def.bounds.radius * Math.max(inst.sx, inst.sz) + 0.5;
       cell.min[0] = Math.min(cell.min[0], inst.x - reach); cell.max[0] = Math.max(cell.max[0], inst.x + reach);
       cell.min[2] = Math.min(cell.min[2], inst.z - reach); cell.max[2] = Math.max(cell.max[2], inst.z + reach);
@@ -4429,40 +7243,79 @@ const DF_ASSETS = (() => {
     const m4 = new T.Matrix4(), pos = new T.Vector3(), quat = new T.Quaternion(), lean = new T.Quaternion(), scl = new T.Vector3(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     for (const b of groups.values()) {
       const n = b.list.length;
+      if (def.type === 'tree') b.treeStep = new T.InstancedBufferAttribute(new Float32Array(n*3), 3).setUsage(T.DynamicDrawUsage);
       const matrix = new T.InstancedBufferAttribute(new Float32Array(n * 16), 16), tint = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4);
       for (let i = 0; i < n; i++) {
         const q = b.list[i];
         pos.set(q.x, q.y, q.z); scl.set(q.sx, q.sy, q.sz);
-        quat.setFromAxisAngle(up, q.rot); lean.setFromAxisAngle(axis.set(Math.cos(q.leanDir), 0, Math.sin(q.leanDir)), q.lean); quat.premultiply(lean);
+        quat.setFromAxisAngle(up, q.rot);
+        if (settle && !q.follow && (q.zone === 'plains' || q.zone === 'forest')) {
+          const pitch = timberPitch(q, rest);
+          quat.multiply(lean.setFromAxisAngle(axis.set(0, 0, 1), pitch));
+          const dy = Math.abs(Math.sin(pitch)) * def.bounds.radius * q.sx;
+          b.cell.min[1] = Math.min(b.cell.min[1], q.y + def.bounds.min[1]*q.sy - dy - .5);
+          b.cell.max[1] = Math.max(b.cell.max[1], q.y + def.bounds.max[1]*q.sy + dy + .5);
+        } else {
+          lean.setFromAxisAngle(axis.set(Math.cos(q.leanDir), 0, Math.sin(q.leanDir)), q.lean);
+          quat.premultiply(lean);
+        }
         m4.compose(pos, quat, scl); m4.toArray(matrix.array, i * 16);
         tint.array[i * 4] = q.tint[0]; tint.array[i * 4 + 1] = q.tint[1]; tint.array[i * 4 + 2] = q.tint[2]; tint.array[i * 4 + 3] = q.wear;
         q.matrix = m4.clone();
       }
-      for (const P of L.parts) {
+      // A model shared with a town or a landmark keeps its original mesh
+      // in those cells. Never split an existing draw batch.
+      const wild = (def.type === 'tree' || def.type === 'ground-cover') && b.list.every(q =>
+        (q.zone === 'plains' || q.zone === 'forest') && !q.follow);
+      const form = wild ? A.rootForms[name] : null;
+      for (const source of L.parts) {
+        const P = !wild && source.plain ? source.plain() : source;
+        if (N.fire?.enabled && name==='torch_wall_a' && P.def.key==='flame') { for (const q of b.list) N.fire.torch(q); continue; }
         const vary = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4);
         const wind = def.wind || {};
         for (let i = 0; i < n; i++) { const q = b.list[i]; vary.array[i * 4] = q.phase; vary.array[i * 4 + 1] = q.gust * (wind.strength ?? 1); vary.array[i * 4 + 2] = 1; vary.array[i * 4 + 3] = q.seed; }
         if (P.cover) vary.setUsage(T.DynamicDrawUsage);
+        const slope = P.material.defines.DF_SWARD ? swardSlopes(b.list, heights) : null;
         const byGeo = new Map(), meshes = [];
         const meshFor = gi => {
           let mesh = byGeo.get(gi);
           if (!mesh) {
-            const src = P.geo[gi], g = new T.BufferGeometry();
+            // Preserve the original caster without duplicating any vertex buffers.
+            let src = gi >= 3 ? (P.canopy || P.geo)[gi-3] : (P.spans || P.canopy || P.geo)[gi];
+            if (form && P.def.key === 'wood' && P.def.texture === 'bark') {
+              const roots = P.roots || (P.roots = []);
+              src = roots[gi] || (roots[gi] = flareRoots(src,form));
+              if (P.material.defines.DF_LIMBS) {
+                const limbs = P.limbs || (P.limbs = []);
+                src = limbs[gi] || (limbs[gi] = shapeLimbs(src,name,gi,form));
+              }
+            }
+            const g = new T.BufferGeometry();
             g.setIndex(src.index); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
+            if (b.treeStep && gi < 3) {
+              g.setAttribute('dfTreeStep', b.treeStep);
+              if (P.material.defines.DF_STEM_LOD) {
+                // One small buffer per source and level, shared by all cells.
+                const level = src.dfStemLod || (src.dfStemLod = new T.BufferAttribute(new Uint8Array(src.attributes.position.count).fill(gi), 1));
+                g.setAttribute('dfStemLod', level);
+              }
+            }
+            if (slope) g.setAttribute('dfSlope', slope);
             g.setAttribute('dfTint', tint); g.setAttribute('dfVary', vary); g.boundingSphere = src.boundingSphere;
             mesh = new T.InstancedMesh(g, P.material, n);
-            mesh.instanceMatrix = matrix; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.dfTris = P.tris[gi] * n;
-            A.group.add(mesh); byGeo.set(gi, mesh);
+            mesh.instanceMatrix = matrix; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.dfTris = src.index.count/3 * n;
+            if (gi < 3) b.cell.viewNode.add(mesh); byGeo.set(gi, mesh);
           }
           return mesh;
         };
         for (let lod = 0; lod < 3; lod++) meshes.push(meshFor(Math.min(2, lod + b.bias)));
         let caster = null;
         if (def.castShadow !== false && P.def.castShadow !== false) {
-          caster = N.castShadow(meshFor(Math.min(2, Math.max(def.shadowLod ?? 1, b.bias))), P.cutout ? P.texture : null, { sprite: !!P.def.sprite, crown: P.crown });
+          caster = N.castShadow(meshFor((P.spans ? 3 : 0) + Math.min(2, Math.max(def.shadowLod ?? 1, b.bias))), P.cutout ? P.texture : null, { sprite: !!P.def.sprite, crown: P.crown, parent: b.cell.shadowNode });
           caster.visible = false; caster.dfCount = n;
         }
-        const part = { P, meshes, caster, vary, fade: P.cover ? new Float32Array(n).fill(1) : null, spheres: null };
+        const part = { P, meshes, caster, vary, fade: P.cover ? new Float32Array(n).fill(1) : null, spheres: null,
+          viewBounds: partBounds(P, meshes, m4) };
         if (P.cover) {                                                // cover spheres of every copy, in world space
           part.spheres = b.list.map(q => P.cover.map(s => { const v = new T.Vector3(s.c[0], s.c[1], s.c[2]).applyMatrix4(q.matrix); return [v.x, v.y, v.z, s.r * Math.max(q.sx, q.sy, q.sz)]; }));
         }
@@ -4485,8 +7338,9 @@ const DF_ASSETS = (() => {
     if (N.flag('foeopen') === '0' || below || camera.plan || typeof enemy === 'undefined' || typeof player !== 'function') { foeAmt.clear(); return []; }
     const p = player(), k = 1 - Math.exp(-dt * 7), seen = new Set(), out = [];
     for (const e of enemy) {
+      const visibility = enemySightAlpha(e); if (!visibility) continue;
       seen.add(e);
-      const t = inFight(e, p) ? 1 : 0; let a = foeAmt.get(e) || 0;
+      const t = inFight(e, p) ? visibility : 0; let a = foeAmt.get(e) || 0;
       a += (t - a) * k; if (Math.abs(t - a) < 0.01) a = t;
       if (a > 0) foeAmt.set(e, a); else foeAmt.delete(e);
       if (a > 0.01) out.push({ e, a, d: Math.hypot(e.x - p.x, e.z - p.z) });
@@ -4497,6 +7351,31 @@ const DF_ASSETS = (() => {
       const h = e.def || {}, fly = h.flight ? 1.6 : 0;
       return { x: e.x, y: groundY(e.x, e.z) + fly + Math.min(1.0, (h.height || 1) * 0.6), z: e.z, w: a };
     });
+  }
+
+  // TF01. One crown mesh at a time. Retire sprays only when they are zero
+  // size. For a short interval the two wood meshes share complementary
+  // samples. Neither choice ever changes the authored shadow mesh.
+  function treeTransition(b, ze, persp, qualityBias) {
+    const state = b.treeStep, arr = state.array;
+    const t0 = Math.max(0, Math.min(1, (ze - (LOD_ZOOM[0]-2.6)) / 3.6));
+    const t1 = Math.max(0, Math.min(1, (ze - (LOD_ZOOM[1]-3.2)) / 4.4));
+    const bias = Math.min(2, b.bias + qualityBias);
+    const step = Math.min(2, bias + t0 + t1);
+    // Only the low view omits distant saplings and fine Wildwood stems.
+    // Start closing them within the haze. Entering perspective also eases in.
+    const far = persp ? Math.max(0, Math.min(1, (ze - 24.6) / 4.5)) * Math.min(1, DF_VIEW.k * 6) : 0;
+    const retain = 1 - far*far*(3-2*far);
+    if (step !== b.treeLevel || retain !== b.treeKeep) {
+      b.treeLevel = step; b.treeKeep = retain;
+      for (let i=0; i<b.list.length; i++) {
+        arr[i*3] = step;
+        arr[i*3+1] = b.bias >= 1 ? retain : 1;
+        arr[i*3+2] = b.bias >= 1 || b.def.canopy ? retain : 1;
+      }
+      state.needsUpdate = true;
+    }
+    return Math.max(0, Math.floor(step) - b.bias);
   }
 
   // --- once per frame -----------------------------------------------------------------------------
@@ -4518,6 +7397,8 @@ const DF_ASSETS = (() => {
     const opens = N.options.openings !== false;                       // M086: the benchmark's openings-off run (no slot counts)
     const heroes = !below && !camera.plan && opens ? party.filter(a => a.hp > 0 && !a.level && !a.stair) : [];
     const B = camera.back, U = N.material.uniforms();
+    const wa = U.dfWindA?.value;
+    const windOK = wa && Math.abs(wa.z) <= maxWind && wa.x * wa.x + wa.y * wa.y <= 1.002 && Number.isFinite(wa.w);
     for (let i = 0; i < 3; i++) { const a = heroes[i], h = U['dfHero' + i].value; if (a) h.set(a.x, (a.y || 0) + 1.0, a.z, 1); else h.set(0, 0, 0, 0); }
     U.dfOpen.value.set(camera.plan ? 1 : 0, 0, 0, 0);
     // M079 (WR001 R1): crowns open round the enemies in the fight too — up to eight, nearest the leader first
@@ -4533,26 +7414,47 @@ const DF_ASSETS = (() => {
     for (const o of openers) { if (!persp) { o.L = B; continue; } const E = DF_VIEW.eye, x = E[0] - o.x, y = E[1] - o.y, z = E[2] - o.z, l = Math.hypot(x, y, z) || 1; o.L = [x / l, y / l, z / l]; }
     for (const cell of A.cells.values()) {
       const show = cell.scene === scene && !below && inViewBox(cell, 1.5);
-      cell.visible = show;
-      let cellLod = lod, cellSkip = skipDetail;
+      // C01: newly hidden cells must clear their meshes once. Distant cells
+      // already have all their levels hidden, including late-loaded parts.
+      if (!show && !cell.visible) continue;
+      if (show !== cell.visible) {
+        if (show) A.group.add(cell.viewNode);
+        else A.group.remove(cell.viewNode);
+        cell.visible = show;
+      }
+      let cellLod = lod, cellSkip = skipDetail, ze = z;
       if (persp && show && cell.center) {
         const c = cell.center, e = cell.extent, d = Math.max(1, viewEyeDistance(c[0], c[1], c[2]) - Math.hypot(e[0], e[2]) * 0.5);
-        const ze = z * d / eyeD; let r = cell.zoomLod ?? raw;
+        ze = z * d / eyeD; let r = cell.zoomLod ?? raw;
         if (r === 0) r = ze > up1 ? 2 : ze > up0 ? 1 : 0;
         else if (r === 1) r = ze > up1 ? 2 : ze < down0 ? 0 : 1;
         else r = ze < down0 ? 0 : ze < down1 ? 1 : 2;
         cell.zoomLod = r; cellLod = Math.min(2, r + perfLod); cellSkip = skipDetail || ze > 24;
       } else cell.zoomLod = null;
-      const farCell = persp && cell.zoomLod === 2;                      // M088: at the low camera, a cell seen at the far level of detail ...
       for (const b of cell.buckets) {
-        const on = show && !(b.detail && cellSkip) && !(noCover && b.def.type === 'ground-cover')   // (M086: the benchmark's ground-cover-off run)
-          && !(farCell && b.bias >= 1 && b.def.type === 'tree');   // (M088) ... leaves its saplings and bushes out (a forest's far cells were half its draw calls)
+        const on = show && !(b.detail && cellSkip) && !(noCover && b.def.type === 'ground-cover');
+        const treeLod = on && b.treeStep ? treeTransition(b,ze,persp,perfLod) : 0;
+        let counted = false;
         for (const part of b.parts) {
           for (let i = 0; i < 3; i++) part.meshes[i].visible = false;
           if (!on) continue;
-          if (farCell && b.def.canopy && part.P.def.castShadow === false) continue;   // M088: ... and a forest tree's stem, which the mist and its own crown hide at that distance
-          const mesh = part.meshes[cellLod]; mesh.visible = true;
-          st.calls++; st.triangles += mesh.dfTris; st.visibleInstances += part === b.parts[0] ? b.list.length : 0;
+          if (b.treeStep && b.treeKeep === 0 && (b.bias >= 1 || (b.def.canopy && part.P.def.castShadow === false))) continue;
+          const bounds = part.viewBounds;
+          if (!bounds || (bounds.wind && !windOK) || inViewBox(bounds, 1.5)) {
+            let drawLod = part.P.spans ? treeLod : cellLod;
+            if (b.treeStep && part.P.material.defines.DF_STEM_LOD) {
+              const f = b.treeLevel - Math.floor(b.treeLevel);
+              drawLod = treeLod + (f >= 0.68 ? 1 : 0);
+              if (f > 0.32 && f < 0.68) {
+                const next = part.meshes[treeLod+1];
+                next.visible = true; st.calls++; st.triangles += next.dfTris;
+              }
+            }
+            const mesh = part.meshes[drawLod]; mesh.visible = true;
+            st.calls++; st.triangles += mesh.dfTris;
+            if (!counted) { st.visibleInstances += b.list.length; counted = true; }
+          }
+          // Maintain opening fades outside the frustum so a turn never reveals a stale roof.
           if (!part.fade) continue;
           // Cover: does this copy's crown or roof come between the camera and a party member? Then it
           // opens (the material cuts the opening round the hero; here only the copy's amount is eased).
@@ -4590,6 +7492,13 @@ const DF_ASSETS = (() => {
         const px = c[0] * r[0] + c[1] * r[1] + c[2] * r[2], py = c[0] * u[0] + c[1] * u[1] + c[2] * u[2];
         const rx = Math.abs(r[0]) * e[0] + Math.abs(r[1]) * e[1] + Math.abs(r[2]) * e[2], ry = Math.abs(u[0]) * e[0] + Math.abs(u[1]) * e[1] + Math.abs(u[2]) * e[2];
         on = Math.abs(px - cx) <= ex + rx && Math.abs(py - cy) <= ey + ry;
+      }
+      // The shadow volume and the view are independent.
+      if (!on && !cell.inShadowBox) continue;
+      if (on !== cell.inShadowBox) {
+        if (on) N.casterScene.add(cell.shadowNode);
+        else N.casterScene.remove(cell.shadowNode);
+        cell.inShadowBox = on;
       }
       for (const b of cell.buckets) for (const part of b.parts) if (part.caster) {
         if (N.options.groundCover === false && b.def.type === 'ground-cover') { part.caster.visible = false; continue; }   // (M086: the benchmark's ground-cover-off run)
@@ -4857,6 +7766,7 @@ const DF_ASSETS = (() => {
 (() => {
   'use strict';
   const N = DF_NEXT, A = N.assets;
+  const verges = N.flag('verges') !== '0';
   const PAGE = 64, TPM = 4, RES = PAGE * TPM, GRID = 2, LIFT = 0.018;
 
   // The painted layers, in the order of the texture array (art/terrain_layers/build_terrain_layers.py).
@@ -4977,6 +7887,9 @@ const DF_ASSETS = (() => {
   const EDGE_WANDER = 0.30;                                                // share of the feather the line may wander
   function coverage(x, z, feather) {
     const d = depthAt(x, z); if (d <= 0) return 0;
+    // The weighted value noise is in [0,1]. Above the full feather
+    // even its largest possible displacement still gives full coverage.
+    if (feather > 0 && d > feather + 1e-6) return 1;
     const n = T.noise ? T.noise.fbm(x / 9.5 + 31.7, z / 9.5 - 12.3, 4711, 3) : 0.5;
     const k = (d - feather * EDGE_WANDER * n) / (feather * (1 - EDGE_WANDER));
     return k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
@@ -4998,18 +7911,24 @@ const DF_ASSETS = (() => {
   T.WATER = /Water|Tarn|Mire(?!Bank)|Moat|Pond|Brook|Stream/;
   function covers(t) {
     const mat = t.mat, land = mat === 'terrain';
-    const v = t.v;
+    // The southern roads were draped 6 cm above the old land. Their
+    // footprint is already in the paint. Use all four corners for both
+    // triangles so a partial overlap cannot cut a road on the diagonal.
+    const road = verges && mat === 'dirt' && (t.m050Road || t.m050Track);
+    const v = road ? road.v : t.v;
     if (!land) {
-      if (t.n[1] < 0.9 || T.WATER.test(mat)) return false;                              // water always stays: the painter gives it a bank, it is never ground to replace
+      // The Tor Path climbs steeper ground than flat yard art. Accept
+      // marked road surfaces up to 45 degrees, testing the steeper half.
+      if ((road ? road.ny < Math.SQRT1_2 : t.n[1] < 0.9) || T.WATER.test(mat)) return false;                              // water always stays: the painter gives it a bank, it is never ground to replace
       if (GROUND[mat] === undefined) {
         const cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cz = (v[0][2] + v[1][2] + v[2][2]) / 3, s = sectionAt(cx, cz);
         if (!s || !s.replaces || !s.replaces.test(mat)) return false;
       }
     }
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, deep = Infinity, feather = 0;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (road ? 4 : 3); i++) {
       const x = v[i][0], z = v[i][2];
-      if (!land && v[i][1] - groundY(x, z) > LIFT - 0.0005 && GROUND[mat] !== undefined) return false;      // ground art lying higher than the painted ground stays (garden beds, steps)
+      if (!land && !road && v[i][1] - groundY(x, z) > LIFT - 0.0005 && GROUND[mat] !== undefined) return false;      // ground art lying higher than the painted ground stays (garden beds, steps)
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
       deep = Math.min(deep, depthAt(x, z)); feather = Math.max(feather, featherAt(x, z));
     }
@@ -5019,6 +7938,7 @@ const DF_ASSETS = (() => {
     if (deep - 0.58 * edge < (feather || T.cover.feather) + 0.75) return false;
     if (inHole(x0 - 0.6, z0 - 0.6, x1 + 0.6, z1 + 0.6)) return false;
     const s = sectionAt((x0 + x1) / 2, (z0 + z1) / 2);
+    if (road && (!s || (s.zone !== 'plains' && s.zone !== 'forest'))) return false;
     if (land) { T.stats.coveredTerrain++; if (s) s.counts.terrain++; } else { T.stats.coveredArt++; if (s) s.counts.art++; }
     return true;
   }
@@ -5052,6 +7972,30 @@ const DF_ASSETS = (() => {
   }
 
   // --- the layers as one texture array -----------------------------------------------------------
+  // One repeating detail sheet for all painted countryside. Keep the
+  // original eight layers and all page maps intact on either load path.
+  function loadDetail(shared) {
+    if (N.flag('underfoot') === '0' || !T.sections.some(s => s.zone === 'plains' || s.zone === 'forest')) return;
+    const TH = N.THREE, done = A.wait(), img = new Image();
+    img.decoding = 'async';
+    img.onerror = done;
+    img.onload = () => {
+      try {
+        if (img.naturalWidth !== 512 || img.naturalHeight !== 512) return;
+        const tex = new TH.Texture(img);
+        tex.colorSpace = TH.NoColorSpace; tex.flipY = tex.premultiplyAlpha = false;
+        tex.wrapS = tex.wrapT = TH.RepeatWrapping;
+        tex.magFilter = TH.LinearFilter; tex.minFilter = TH.LinearMipmapLinearFilter;
+        tex.generateMipmaps = true; tex.needsUpdate = true;
+        shared.detail.value = tex;
+        // The East Gate shares a page with the town. Clip in metres.
+        shared.blend.value.z = TOWN.maxX;
+        shared.blend.value.w = CASTLE_GROUNDS.moatWest;
+      } finally { done(); }
+    };
+    img.src = "assets/import/8c8923bd0c3938a88d1a.webp";
+  }
+
   function makeShared() {
     const TH = N.THREE, n = LAYERS.length, data = new Uint8Array(LAYER_SIZE * LAYER_SIZE * 4 * n);
     for (let l = 0; l < n; l++) {                                           // flat colour until the paint is in
@@ -5063,11 +8007,12 @@ const DF_ASSETS = (() => {
     tex.wrapS = tex.wrapT = TH.RepeatWrapping; tex.magFilter = TH.LinearFilter; tex.minFilter = TH.LinearMipmapLinearFilter; tex.generateMipmaps = true;
     tex.anisotropy = N.quality.aniso; tex.needsUpdate = true;
     const v4 = (a, b, c, d) => new TH.Vector4(a, b, c, d);
-    T.shared = { texture: tex, data, layers: { value: tex },
+    T.shared = { texture: tex, data, detail: { value: null }, layers: { value: tex },
       layerA: { value: LAYERS.map(L => v4(1 / L.metres, 1 / L.second, L.built, L.mean)) },
       layerB: { value: LAYERS.map(L => v4(L.tint[0], L.tint[1], L.tint[2], L.wet)) },
       blend: { value: v4(0.55, 0.075, 0, 0) } };
     const done = A.wait(); let left = n;
+    loadDetail(T.shared);
     // M025: read the paint through WebGL, not a 2D canvas. A canvas keeps its pixels premultiplied by alpha, and a
     // layer's alpha is its HEIGHT: in the deepest pits (alpha near 0) the colour came back black. Hidden under dry
     // grass in M019, those pits showed as black specks once the road was earth again (and as black holes between
@@ -5117,7 +8062,12 @@ const DF_ASSETS = (() => {
     t.flipY = false; t.needsUpdate = true; return t;
   }
   function buildPage(page, ready) {
-    const TH = N.THREE, t0 = performance.now();
+    const steps = buildPageSteps(page, ready);
+    while (!steps.next().done) {}
+  }
+  function* buildPageSteps(page, ready) {
+    const TH = N.THREE;
+    let t0 = performance.now();
     const maps = ready || T.paint(page);                                             // { A, B, T: Uint8Array((RES + 2)^2 * 4), blend: bool, empty: bool }
     page.maps = maps; page.empty = maps.empty;
     if (maps.empty) return;
@@ -5126,10 +8076,17 @@ const DF_ASSETS = (() => {
     page.texA = pageTexture(maps.A, size); page.texB = pageTexture(maps.B, size); page.texT = pageTexture(maps.T, size);
     // the mesh: groundY on a 2 m grid, cut along groundY's own diagonal; smooth normals from its slope
     const n = PAGE / GRID, vn = n + 1, pos = new Float32Array(vn * vn * 3), nrm = new Int8Array(vn * vn * 4);
+    // C03: each height is shared by the vertex and its neighbours' normals.
+    // Keep full precision until the original position and normal conversions.
+    const stride = vn + 2, heights = new Float64Array(stride * stride);
+    for (let j = -1; j <= vn; j++) for (let i = -1; i <= vn; i++) {
+      if ((j < 0 || j === vn) && (i < 0 || i === vn)) continue;
+      heights[(j + 1) * stride + i + 1] = groundY(page.x0 + i * GRID, page.z0 + j * GRID);
+    }
     for (let j = 0; j < vn; j++) for (let i = 0; i < vn; i++) {
-      const x = page.x0 + i * GRID, z = page.z0 + j * GRID, k = j * vn + i;
-      pos[k * 3] = x; pos[k * 3 + 1] = groundY(x, z) + LIFT; pos[k * 3 + 2] = z;
-      const sx = (groundY(x + GRID, z) - groundY(x - GRID, z)) / (2 * GRID), sz = (groundY(x, z + GRID) - groundY(x, z - GRID)) / (2 * GRID), l = 127 / Math.hypot(sx, 1, sz);
+      const x = page.x0 + i * GRID, z = page.z0 + j * GRID, k = j * vn + i, h = (j + 1) * stride + i + 1;
+      pos[k * 3] = x; pos[k * 3 + 1] = heights[h] + LIFT; pos[k * 3 + 2] = z;
+      const sx = (heights[h + 1] - heights[h - 1]) / (2 * GRID), sz = (heights[h + stride] - heights[h - stride]) / (2 * GRID), l = 127 / Math.hypot(sx, 1, sz);
       nrm[k * 4] = Math.round(-sx * l); nrm[k * 4 + 1] = Math.round(l); nrm[k * 4 + 2] = Math.round(-sz * l); nrm[k * 4 + 3] = 64;      // w: tint 1, as the old ground
     }
     const idx = [], alpha = maps.B;
@@ -5155,12 +8112,35 @@ const DF_ASSETS = (() => {
     let lo = Infinity, hi = -Infinity; for (let k = 1; k < pos.length; k += 3) { lo = Math.min(lo, pos[k]); hi = Math.max(hi, pos[k]); }
     page.center = [page.x0 + PAGE / 2, (lo + hi) / 2, page.z0 + PAGE / 2]; page.extent = [PAGE / 2, (hi - lo) / 2 + 0.1, PAGE / 2];
     T.group.add(mesh);
-    if (T.decals) T.decals.build(page);                                     // ruts, litter, moss, tongues: src/next/88-terrain-decals.js
+    if (T.decals) {
+      // Charge decal creation against the same budget as the maps, excluding
+      // the time the generator spent waiting for the next frame.
+      const steps = T.decals.buildSteps(page);
+      while (!steps.next().done) {
+        const start = performance.now();
+        yield;
+        t0 += performance.now() - start;
+      }
+    }
+    page.residentBytes = pageBytes(page, size);
     if (!N.flag('terraindebug')) page.info = null;                          // the painter's work fields are large; only the maps stay
     page.ms = performance.now() - t0; T.stats.paintMs += page.ms; T.stats.built++;
     page.mb = 3 * size * size * 4 * 1.34 / 1048576; T.stats.megabytes += page.mb;
     page.maps = { blend: maps.blend, debug: N.flag('terraindebug') ? maps : null };
   }
+  // C04: count the arrays kept when an invisible page is parked.
+  // All GPU resources specific to the page are released while parked.
+  function pageBytes(page, size) {
+    let bytes = size * size * 4 * 3;
+    for (const mesh of [page.mesh, page.decals]) {
+      if (!mesh) continue;
+      const g = mesh.geometry;
+      bytes += g.index.array.byteLength;
+      for (const a of Object.values(g.attributes)) bytes += a.array.byteLength;
+    }
+    return Math.ceil(bytes);
+  }
+
   // M029: a page far out of view gives its mesh, maps and decals back; it is painted again (the same) when it comes near.
   function dropPage(page) {
     if (page.mesh) {
@@ -5169,7 +8149,7 @@ const DF_ASSETS = (() => {
       page.mesh = page.material = page.texA = page.texB = page.texT = null; T.stats.megabytes -= page.mb || 0;
     }
     if (page.decals) { T.group.remove(page.decals); page.decals.geometry.dispose(); page.decals = null; }
-    page.built = false; page.empty = false; page.maps = null; T.stats.dropped++;
+    page.built = false; page.seen = false; page.empty = false; page.maps = null; T.stats.dropped++;
   }
 
   // Called from 90-renderer.js after the assets are set up and BEFORE the world is packed.
@@ -5189,54 +8169,152 @@ const DF_ASSETS = (() => {
     // frame never shows it missing), or a little before: the view box widened by AHEAD metres, one page per frame;
     // it is dropped again when it lies DROP metres outside the view. The painter's world data (roads, things, water,
     // rock) is gathered NOW, once, so a page painted later is painted exactly as it would have been at start-up.
-    T.worldData();
-    for (const p of T.list) {
-      const cx = p.x0 + PAGE / 2, cz = p.z0 + PAGE / 2, y = groundY(cx, cz);
-      p.center = [cx, y, cz]; p.extent = [PAGE / 2, 40, PAGE / 2];             // before painting: a generous box (heights are not known yet)
-    }
+    T.worldData(); T.indexGround();
+    // C04: use the same height range as the finished mesh from the outset.
+    // A flat street used to trigger a synchronous build as if it were 80 m tall.
+    for (const p of T.list) setGroundBounds(p);
     if (N.flag('terrainall') === '1') for (const p of T.list) { buildPage(p); p.built = true; }   // the M028 way, for comparison
   }
-  const AHEAD = 70, DROP = 170;
-  // M061: pages not on screen yet are painted in the background, BUDGET ms a frame (T.paintSteps), nearest first: those
-  // in the view box widened by AHEAD, then every page within RING m of the camera's centre whatever way it faces — so
-  // turning the camera finds the pages round the party already painted. A page that comes into view half painted is
-  // finished at once. (M029–M060 painted one whole page a frame ahead: 0.2–0.5 s each, a freeze, and since M060 every
-  // 64 m of the plains has a page.)
-  const BUDGET = 5, RING = 150, NOW = 10;                               // (NOW: the view box's own test misses a page at a corner by a few metres)
-  let job = null;                                                          // { page, steps }
+  function setGroundBounds(p) {
+    let lo = Infinity, hi = -Infinity;
+    for (let z = 0; z <= PAGE; z += GRID) for (let x = 0; x <= PAGE; x += GRID) {
+      const y = Math.fround(groundY(p.x0 + x, p.z0 + z) + LIFT);
+      lo = Math.min(lo, y); hi = Math.max(hi, y);
+    }
+    p.center = [p.x0 + PAGE / 2, (lo + hi) / 2, p.z0 + PAGE / 2];
+    p.extent = [PAGE / 2, (hi - lo) / 2 + .1, PAGE / 2];
 
-  // Once per frame: which pages are in view.
+    // The automatic ground marks extend <3 m from their centres. Allow 8 m
+    // and include any larger hand-placed mark in this page's apron too.
+    let apron = 8;
+    if (T.decals) for (const m of T.decals.manual) {
+      if (m.x < p.x0 || m.x >= p.x0 + PAGE || m.z < p.z0 || m.z >= p.z0 + PAGE) continue;
+      const c = T.decals.CELLS[m.name];
+      apron = Math.max(apron, .5 * c[4] * Math.abs(m.scale) * Math.hypot(1, c[3]/c[2]));
+    }
+    apron = Math.ceil(apron / RIDGE_GRID) * RIDGE_GRID;
+    // groundY is either flat or interpolated from this lattice. Its extrema
+    // over a cell cannot exceed the extrema of that cell's four corners.
+    let height = Math.max(Math.abs(lo), Math.abs(hi));
+    for (let z = -apron; z <= PAGE+apron; z += RIDGE_GRID)
+      for (let x = -apron; x <= PAGE+apron; x += RIDGE_GRID)
+        height = Math.max(height, Math.abs(ridgeVertexHeight(p.x0+x, p.z0+z)));
+    p.clipHeight = height + .15;
+    p.clipHalf = PAGE / 2 + apron;
+  }
+
+  // inViewBox tests the camera's axes. In a diagonal orthographic view an
+  // offscreen corner can pass both. Also test X and Z, allowing all ground
+  // and decal heights in the page. Keep the original perspective test.
+  function groundVisible(p) {
+    if (!inViewBox(p, VISIBLE)) return false;
+    if (DF_VIEW.g > 0 || !(camera.back[1] > .01)) return true;
+    const rx = Math.abs(camera.right[0]), rz = Math.abs(camera.right[2]);
+    const w = camera.halfWidth + VISIBLE;
+    const d = (camera.halfHeight + VISIBLE +
+      (p.clipHeight + Math.abs(camera.y)) * Math.abs(camera.up[1])) / camera.back[1];
+    return Math.abs(p.center[0]-camera.x) <= p.clipHalf + rx*w + rz*d &&
+      Math.abs(p.center[2]-camera.z) <= p.clipHalf + rz*w + rx*d;
+  }
+
+  const AHEAD = 70, DROP = 170, RING = 150, VISIBLE = 1.5;
+  // A turn at low pitch can bring a discarded page back seconds later.
+  // Retain only its immutable CPU arrays within a hard shared limit. In r170
+  // dispose() releases GPU allocations, while the geometry and DataTexture
+  // keep their original JS arrays. Returning pages upload on their next draw.
+  const orbitLimit = 16 * 1048576, retiring = [];
+  function parkPage(p) {
+    if (p.parked) return;
+    for (const m of [p.mesh,p.decals]) if (m) {
+      m.visible=false;
+      m.geometry.dispose();
+    }
+    for (const t of [p.texA,p.texB,p.texT]) t.dispose();
+    p.parked=true;
+    T.stats.megabytes-=p.mb;
+  }
+  function resumePage(p) {
+    if (!p.parked) return;
+    for (const t of [p.texA,p.texB,p.texT]) t.needsUpdate=true;
+    p.parked=false;
+    T.stats.megabytes+=p.mb;
+  }
+  function discardPage(p) {
+    // dropPage handles texture accounting for a resident page.
+    if (p.parked) { p.parked=false; T.stats.megabytes+=p.mb; }
+    dropPage(p);
+  }
+  let job = null;
+  function* preparePage(p) {
+    const maps = yield* T.paintSteps(p);
+    yield;
+    yield* buildPageSteps(p, maps);
+  }
+  function finish(p) {
+    if (job && job.page === p) {
+      while (!job.steps.next().done) {}
+      job = null;
+    } else buildPage(p);
+    p.built = true;
+  }
   function update(scene, below) {
     const st = T.stats; st.pagesDrawn = st.calls = st.triangles = 0;
+    st.forced = 0; st.keptBytes = 0;
     if (!T.group) return;
-    const show = scene === 0 && !below;
-    let next = null, nextD = Infinity;
-    const finish = p => { if (job && job.page === p) { let r; while (!(r = job.steps.next()).done); job = null; buildPage(p, r.value); } else buildPage(p); p.built = true; };
+    const show = scene === 0 && !below, low = show && DF_VIEW.g > 0;
+    const turning = show && DF_TOUCH.turning;
+    let next = null, nextD = Infinity, currentD = Infinity;
+    retiring.length = 0;
     for (const p of T.list) {
       if (!p.built) {
-        if (show && inViewBox(p, NOW)) finish(p);                          // in view (or at its very edge): now (the rest of it, if begun)
+        // The exact same visibility test drives construction and drawing.
+        // A partial job that enters the picture must finish this frame.
+        if (show && groundVisible(p)) { finish(p); st.forced++; }
         else {
           const d = Math.hypot(p.center[0] - camera.x, p.center[2] - camera.z);
-          const k = inViewBox(p, 24) ? d : inViewBox(p, AHEAD) ? d + 500 : d < RING ? d + 1000 : Infinity;   // nearest the view's edge first
+          const k = inViewBox(p, 10) ? d : inViewBox(p, 24) ? d + 1000 :
+            inViewBox(p, AHEAD) ? d + 2000 : d < RING ? d + 3000 : Infinity;
+          if (job && p === job.page) currentD = k;
           if (k < nextD) { nextD = k; next = p; }
         }
-      } else if (!inViewBox(p, DROP) && Math.hypot(p.center[0] - camera.x, p.center[2] - camera.z) > RING + 60 && (p.mesh || p.decals)) dropPage(p);
+      } else if (p.mesh || p.decals) {
+        const dx = p.center[0] - camera.x, dz = p.center[2] - camera.z;
+        const d2 = dx*dx + dz*dz;
+        if (d2 > (RING + 60)**2 && !inViewBox(p, DROP)) {
+          // At low pitch the far corners sweep past the usual drop radius.
+          // Only keep pages actually seen, close enough for the next turn.
+          if (low && p.seen && d2 < 355*355 && p.residentBytes) {
+            p.orbitD2 = d2; retiring.push(p);
+          } else discardPage(p);
+        } else if (p.parked) resumePage(p);
+      }
     }
-    if (job && job.page.built) job = null;
-    if (next && (!job || (job.page !== next && nextD < 1000 && job.k >= 1000))) job = { page: next, steps: T.paintSteps(next), k: nextD };   // a page ahead goes before one of the ring
-    if (job) {                                                             // the background: a few milliseconds of one page
+    if (retiring.length > 1) retiring.sort((a,b) => a.orbitD2 - b.orbitD2);
+    for (const p of retiring) {
+      if (st.keptBytes + p.residentBytes > orbitLimit) discardPage(p);
+      else { parkPage(p); st.keptBytes += p.residentBytes; }
+    }
+    // A nearer job may take precedence before any mesh/textures have been
+    // created. Never orphan a partially assembled page, or restart on a tie.
+    if (next && (!job || (!job.page.mesh && !job.page.info && currentD >= 2000 && nextD < 2000))) {
+      job = { page: next, steps: preparePage(next) }; currentD = nextD;
+    }
+    const rush = (typeof window !== 'undefined' && window.__qa && window.__qa.frozen) || T.rush;
+    if (job && (rush || !st.forced)) {
       const t = performance.now(); let r;
-      const budget = (typeof window !== 'undefined' && window.__qa && window.__qa.frozen) || T.rush ? Infinity : BUDGET;   // the QA tools' stepped frames: a whole page, as before, so their pictures stay comparable (M086: and the benchmark's settle, T.rush)
+      const budget = rush ? Infinity : turning ? (currentD < 1000 ? 2 : 1) : 5;
       do r = job.steps.next(); while (!r.done && performance.now() - t < budget);
-      if (r.done) { const p = job.page; job = null; buildPage(p, r.value); p.built = true; }
+      if (r.done) { job.page.built = true; job = null; }
     }
-    st.busy = !!job || !!next;                                             // M086: still painting pages near the party (the benchmark waits for this)
-    st.pages = 0; for (const p of T.list) if (p.built && !p.empty) st.pages++;
+    st.busy = !!job || !!next;
+    st.pages = 0;
     for (const p of T.list) {
+      if (!p.built || p.empty) continue;
+      st.pages++;
       if (!p.mesh) continue;
-      const on = show && inViewBox(p, 1.5);
+      const on = show && !p.parked && groundVisible(p);
       p.mesh.visible = on;
-      if (on) { st.pagesDrawn++; st.calls++; st.triangles += p.triangles; }
+      if (on) { p.seen = true; st.pagesDrawn++; st.calls++; st.triangles += p.triangles; }
     }
     if (T.decals) T.decals.update(show, st);
   }
@@ -5245,7 +8323,7 @@ const DF_ASSETS = (() => {
   function report() {
     return { active: active(), ready: T.ready, sections: T.sections.map(s => ({ zone: s.zone, note: s.note, rect: s.rect, feather: s.feather, oldTerrain: s.counts.terrain, oldArt: s.counts.art })),
       pages: T.stats.pages, pagesKnown: T.list.length, pagesPainted: T.stats.built, pagesDropped: T.stats.dropped, pagesDrawn: T.stats.pagesDrawn, calls: T.stats.calls, triangles: T.stats.triangles, paintMs: Math.round(T.stats.paintMs),
-      megabytes: +(T.stats.megabytes + (T.shared ? LAYERS.length * LAYER_SIZE * LAYER_SIZE * 4 * 1.34 / 1048576 : 0)).toFixed(1),
+      megabytes: +(T.stats.megabytes + (T.shared ? (LAYERS.length + (T.shared.detail.value ? 1 : 0)) * LAYER_SIZE * LAYER_SIZE * 4 * 1.34 / 1048576 : 0)).toFixed(1),
       coveredTerrainTriangles: T.stats.coveredTerrain, coveredArtTriangles: T.stats.coveredArt, holes: (T.holes || []).length, hiddenUnnamed: T.stats.hidden,
       decals: T.decals ? T.decals.report() : null };
   }
@@ -5286,7 +8364,9 @@ const DF_ASSETS = (() => {
   const N = DF_NEXT, A = N.assets, T = N.terrain;
   const PAGE = T.PAGE, TPM = T.TPM, RES = T.RES, MG = 8, W = (PAGE + 2 * MG) * TPM, CELL = 1 / TPM;
 
+  const verges = N.flag('verges') !== '0';
   const grounding = N.flag('grounding') !== '0';
+  const banks = N.flag('banks') !== '0';
 
   // --- noise (value noise on an integer lattice; the same everywhere, so pages meet without a seam) ---
   const hash = (i, j, s) => { let a = Math.imul(i + 7919, 374761393) ^ Math.imul(j + 104729, 668265263) ^ Math.imul(s + 1013, 2246822519); a = Math.imul(a ^ (a >>> 13), 1274126177); return ((a ^ (a >>> 16)) >>> 0) / 4294967296; };
@@ -5334,36 +8414,43 @@ const DF_ASSETS = (() => {
   // --- small array tools ---------------------------------------------------------------------------
   const F = () => new Float32Array(W * W);
   // A slow field: fn(x, z) evaluated every `step` cells and filled in between (cheap for anything wider than 2 m).
-  function field(ox, oz, step, fn) {
-    const n = Math.ceil((W - 1) / step) + 1, coarse = new Float32Array(n * n), out = F();
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) coarse[j * n + i] = fn(ox + (i * step + 0.5) * CELL, oz + (j * step + 0.5) * CELL);
+  // C03: let the background painter check its deadline during a field, too.
+  function* field(ox, oz, step, fn) {
+    const n = Math.ceil((W - 1) / step) + 1, coarse = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) {
+      if (j && (j & 7) === 0) yield;
+      for (let i = 0; i < n; i++) coarse[j * n + i] = fn(ox + (i * step + 0.5) * CELL, oz + (j * step + 0.5) * CELL);
+    }
     if (step === 1) return coarse;
-    for (let j = 0; j < W; j++) { const fj = j / step, j0 = Math.min(n - 2, Math.floor(fj)), v = fj - j0;
+    const out = F();
+    for (let j = 0; j < W; j++) {
+      if ((j & 31) === 0) yield;
+      const fj = j / step, j0 = Math.min(n - 2, Math.floor(fj)), v = fj - j0;
       for (let i = 0; i < W; i++) { const fi = i / step, i0 = Math.min(n - 2, Math.floor(fi)), u = fi - i0, k = j0 * n + i0;
         out[j * W + i] = (coarse[k] * (1 - u) + coarse[k + 1] * u) * (1 - v) + (coarse[k + n] * (1 - u) + coarse[k + n + 1] * u) * v; } }
     return out;
   }
-  function blur(a, r) {                                                    // box blur, twice (close to a Gaussian), radius in cells
+  function* blur(a, r) {                                                    // box blur, twice (close to a Gaussian), radius in cells
     if (r < 1) return a;
     const tmp = F();
     for (let pass = 0; pass < 2; pass++) {
-      for (let j = 0; j < W; j++) { let s = 0; const row = j * W;
+      for (let j = 0; j < W; j++) { if ((j & 31) === 31) yield; let s = 0; const row = j * W;
         for (let i = -r; i <= r; i++) s += a[row + Math.min(W - 1, Math.max(0, i))];
         for (let i = 0; i < W; i++) { tmp[row + i] = s / (2 * r + 1); s += a[row + Math.min(W - 1, i + r + 1)] - a[row + Math.max(0, i - r)]; } }
-      for (let i = 0; i < W; i++) { let s = 0;
+      for (let i = 0; i < W; i++) { if ((i & 31) === 31) yield; let s = 0;
         for (let j = -r; j <= r; j++) s += tmp[Math.min(W - 1, Math.max(0, j)) * W + i];
         for (let j = 0; j < W; j++) { a[j * W + i] = s / (2 * r + 1); s += tmp[Math.min(W - 1, j + r + 1) * W + i] - tmp[Math.max(0, j - r) * W + i]; } }
     }
     return a;
   }
   // Distance (metres) from every cell to the nearest cell where mask > 0.5; capped at `cap`.
-  function distance(mask, cap) {
+  function* distance(mask, cap) {
     const d = F(), big = cap * TPM, R2 = Math.SQRT2;
     for (let k = 0; k < W * W; k++) d[k] = mask[k] > 0.5 ? 0 : big;
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i; let v = d[k]; if (v === 0) continue;
-      if (i > 0) v = Math.min(v, d[k - 1] + 1); if (j > 0) { v = Math.min(v, d[k - W] + 1); if (i > 0) v = Math.min(v, d[k - W - 1] + R2); if (i < W - 1) v = Math.min(v, d[k - W + 1] + R2); } d[k] = v; }
-    for (let j = W - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const k = j * W + i; let v = d[k]; if (v === 0) continue;
-      if (i < W - 1) v = Math.min(v, d[k + 1] + 1); if (j < W - 1) { v = Math.min(v, d[k + W] + 1); if (i < W - 1) v = Math.min(v, d[k + W + 1] + R2); if (i > 0) v = Math.min(v, d[k + W - 1] + R2); } d[k] = v; }
+    for (let j = 0; j < W; j++) { if ((j & 31) === 15) yield; for (let i = 0; i < W; i++) { const k = j * W + i; let v = d[k]; if (v === 0) continue;
+      if (i > 0) v = Math.min(v, d[k - 1] + 1); if (j > 0) { v = Math.min(v, d[k - W] + 1); if (i > 0) v = Math.min(v, d[k - W - 1] + R2); if (i < W - 1) v = Math.min(v, d[k - W + 1] + R2); } d[k] = v; } }
+    for (let j = W - 1; j >= 0; j--) { if ((j & 31) === 15) yield; for (let i = W - 1; i >= 0; i--) { const k = j * W + i; let v = d[k]; if (v === 0) continue;
+      if (i < W - 1) v = Math.min(v, d[k + 1] + 1); if (j < W - 1) { v = Math.min(v, d[k + W] + 1); if (i < W - 1) v = Math.min(v, d[k + W + 1] + R2); if (i > 0) v = Math.min(v, d[k + W - 1] + R2); } d[k] = v; } }
     for (let k = 0; k < W * W; k++) d[k] *= CELL;
     return d;
   }
@@ -5406,10 +8493,17 @@ const DF_ASSETS = (() => {
   const WATER = T.WATER;
   function gather() {
     const C = T.cover, near = (x, z, m) => x > C.x0 - m && x < C.x0 + C.w + m && z > C.z0 - m && z < C.z0 + C.h + m;
-    const rock = [], water = [];
+    const rock = [], water = [], tracks = [];
     for (const t of geometry) {
       const v = t.v, cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cz = (v[0][2] + v[1][2] + v[2][2]) / 3;
       if (!near(cx, cz, 12)) continue;
+      // One soft scuff for each existing broken patch. Use its original
+      // centre, width and heading. No marks between patches or on stones.
+      if (verges && t.m050Track && t.fallbackV) {
+        const [a,b,c,d] = t.m050Track.v, dx = b[0]-a[0], dz = b[2]-a[2], len = Math.hypot(dx,dz);
+        if (len > .01) tracks.push({x:(a[0]+c[0])*.5, z:(a[2]+c[2])*.5, cs:dx/len, sn:-dz/len,
+          rx:.67*len+.12, rz:.54*Math.hypot(d[0]-a[0],d[2]-a[2])});
+      }
       if (t.ridgeGround && t.mat !== 'terrain') rock.push([[v[0][0], v[0][2]], [v[1][0], v[1][2]], [v[2][0], v[2][2]]]);        // the cut-away mountain keeps its own rock
       else if (WATER.test(t.mat) && t.n[1] > 0.9) {
         if (t.waterCourse !== undefined && N.water && N.water.enabled) continue;     // M069: a river's M015 ribbon — its real banks come from its course, below
@@ -5422,11 +8516,13 @@ const DF_ASSETS = (() => {
     // test further down (the ground under the level) finds the real waterline, so the wet band follows the real banks
     if (N.water && N.water.enabled) for (const q of N.water.shore(near)) water.push(q);
     // roads: every stretch of a trail or street as a segment with its half width
-    const roads = [];
+    const roads = [], lanes = new Set();
     for (const [ti, t] of TRAILS.entries()) { let s = 0;
+      const id = ti * 7 + 1;
+      if (!t.hidden && (!t.mat || t.mat === 'dirt')) lanes.add(id);
       for (let i = 1; i < t.points.length; i++) { const a = t.points[i - 1], b = t.points[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (l > 0.01 && (near(a[0], a[1], 20) || near(b[0], b[1], 20) || (Math.min(a[0], b[0]) < C.x0 + C.w && Math.max(a[0], b[0]) > C.x0 && Math.min(a[1], b[1]) < C.z0 + C.h && Math.max(a[1], b[1]) > C.z0)))
-          roads.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], len: l, half: (t.width || 2) / 2, s0: s, id: ti * 7 + 1, street: 0, mat: t.mat || 'dirt' });
+          roads.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], len: l, half: (t.width || 2) / 2, s0: s, id, street: 0, mat: t.mat || 'dirt' });
         s += l; } }
     for (const [si, r] of STREET_RECTS.entries()) { if (!near(r.x, r.z, Math.max(r.w, r.d) / 2 + 8)) continue;
       const along = r.w >= r.d, h = (along ? r.w : r.d) / 2, half = (along ? r.d : r.w) / 2;
@@ -5461,7 +8557,9 @@ const DF_ASSETS = (() => {
       const rooted = outside && type === 'tree' && def.floor !== 'dead' && q.scale > .38;
       if (rooted) {
         const r = Math.min(3.1, (def.canopy ? def.canopy.r * .55 : 2.45) * q.scale);
-        things.push({kind:'root', x:q.x, z:q.z, rx:r, rz:r*.74, cs, sn, strength:1});
+        const form = A.rootForms && A.rootForms[q.name];
+        things.push({kind:'root', x:q.x, z:q.z, rx:r, rz:r*.74, cs, sn, strength:1,
+                     form, sx:q.sx, sz:q.sz, wear:q.wear});
       }
       const boxes = (def.collision || []).map(b => ({ poly: boxCorners(...at(b.x, b.z), b.w * q.sx, b.d * q.sz, q.rot + (b.angle || 0)), h: Math.min(top, (b.h || top) * q.sy) }));
       if (!boxes.length) { if (q.scale < 0.3) continue; const f = def.footprint || { w: 0.4, d: 0.4 }; boxes.push({ poly: boxCorners(q.x, q.z, f.w * q.sx * 0.7, f.d * q.sz * 0.7, q.rot), h: top }); }
@@ -5478,7 +8576,7 @@ const DF_ASSETS = (() => {
         things.push({skirt:[p[0], p[1], sk.r * q.scale, layer, strength], kind:'skirt'});
       }
     }
-    world = { rock, water, roads, things };
+    world = { rock, water, roads, lanes, tracks, things };
   }
 
   // Where the traffic of a cart road runs (shared with the decals, so painted ruts and rut decals agree):
@@ -5487,12 +8585,60 @@ const DF_ASSETS = (() => {
   //   pond     does the rut hold a puddle there? (0..1)
   const along = (s, id, f, seed) => vnoise(s * f + id * 3.71, id * 0.37, seed);
   const R = T.road = {
+    // A sharp wheel decal reads as a straight black scratch on a narrow
+    // woodland footpath. Let the paint carry the wear on smaller ways.
+    wheels: (r,x) => verges && x > TOWN.maxX+12 && x < CASTLE_GROUNDS.moatWest-46 &&
+      (r.mat === 'dirt' || r.mat === 'trace') ? sstep(1.42, 1.99, r.half) : 1,
     offset: (s, id, half) => 0.55 * (along(s, id, 1 / 13, 101) - 0.5) * Math.min(2, half),
     track: (s, id) => 0.82 + 0.3 * (along(s, id, 1 / 9, 107) - 0.5),
     on: (side, s, id) => side > 0 ? sstep(0.30, 0.50, along(s, id, 1 / 10, 109)) : sstep(0.28, 0.48, along(s, id + 3, 1 / 12, 113)),
     pond: (s, id) => sstep(0.70, 0.84, along(s, id + 7, 1 / 4.6, 131)),
   };
   T.worldData = () => { if (!world) gather(); return world; };
+  // C04: distribute the immutable paint inputs once. Each list preserves
+  // world order (including ties). Keep the apron and the rasteriser's outer
+  // cells, then run the original exact shape tests on nearby candidates.
+  T.indexGround = function () {
+    for (const page of T.list) page.paintInput = { ground:[], rock:[], water:[], roads:[], things:[], tracks:[], lanes:world.lanes };
+    const pad = MG + 1;
+    function insert(key, obj, x0, z0, x1, z1, reach) {
+      const r = pad + reach;
+      const l = Math.floor((x0-r)/PAGE), b = Math.floor((z0-r)/PAGE);
+      const h = Math.floor((x1+r)/PAGE), t = Math.floor((z1+r)/PAGE);
+      for (let ix=l; ix<=h; ix++) for (let iz=b; iz<=t; iz++) {
+        const page=T.pages.get(ix+','+iz);
+        if (page) page.paintInput[key].push(obj);
+      }
+    }
+    function polygon(key, obj, pts, r) {
+      let x0=Infinity, x1=-Infinity, z0=Infinity, z1=-Infinity;
+      for (const p of pts) {
+        x0=Math.min(x0,p[0]); x1=Math.max(x1,p[0]); z0=Math.min(z0,p[1]); z1=Math.max(z1,p[1]);
+      }
+      insert(key,obj,x0,z0,x1,z1,r);
+    }
+    for (const g of T.ground) polygon('ground',g,g.v,0);
+    for (const t of world.rock) polygon('rock',t,t,0);
+    for (const t of world.water) polygon('water',t,t.poly,0);
+    for (const t of world.tracks) insert('tracks', t, t.x, t.z, t.x, t.z, Math.max(2,t.rx,t.rz));
+    for (const r of world.roads) insert('roads',r,Math.min(r.ax,r.bx),Math.min(r.az,r.bz),Math.max(r.ax,r.bx),Math.max(r.az,r.bz),r.half+5);
+    const sun = N.look.ZONE_LOOK.plains.sun;
+    const shadowScale = Math.max(Math.abs(sun[0]/sun[1]),Math.abs(sun[2]/sun[1]));
+    for (const t of world.things) {
+      const circle = t.lush || t.crown || t.skirt;
+      if (t.kind==='field'||t.kind==='root') {
+        const r = Math.max(t.rx,t.rz,t.form ? 2.75*t.form.radius*Math.max(t.sx,t.sz)+.18 : 0);
+        insert('things',t,t.x,t.z,t.x,t.z,r);
+      } else if (circle) {
+        const r = circle[2] + (t.crown ? shadowScale * Math.abs(circle[3]) : 0);
+        insert('things',t,circle[0],circle[1],circle[0],circle[1],r);
+      } else polygon('things',t,t.poly,Math.abs(t.h||0)*1.1+3);
+    }
+  };
+  function pageInput(page) {
+    if (!world) gather();
+    return page.paintInput || world;
+  }
 
   // --- one page -----------------------------------------------------------------------------------
   // M061: painting a page is a generator that yields between stages and every few rows, so a page not yet on screen can
@@ -5500,28 +8646,35 @@ const DF_ASSETS = (() => {
   // result is the same, byte for byte: paint(page) runs the steps straight through.
   function paint(page) { const g = paintSteps(page); let r; while (!(r = g.next()).done); return r.value; }
   function* paintSteps(page) {
-    if (!world) gather();
+    const world = pageInput(page);
     const ox = page.x0 - MG, oz = page.z0 - MG, size = RES + 2, off = MG * TPM - 1;      // work grid -> map: map texel (a, b) = work cell (a + off, b + off)
     // 0. coverage first: a page that the sections hardly touch is not painted at all
-    const cov = field(ox, oz, 1, (x, z) => { const f = T.featherAt(x, z); return f ? T.coverage(x, z, f) : 0; });
+    const cov = yield* field(ox, oz, 1, (x, z) => { const f = T.featherAt(x, z); return f ? T.coverage(x, z, f) : 0; });
     let any = false; for (let k = 0; k < W * W && !any; k++) if (cov[k] > 0) any = true;
     if (!any) return { empty: true };
     const hole = F(), rockM = F();
     for (const h of T.holes) fillPoly(hole, ox, oz, [[h.x0, h.z0], [h.x1, h.z0], [h.x1, h.z1], [h.x0, h.z1]], 1);
-    for (const t of world.rock) fillPoly(rockM, ox, oz, t, 1);
-    const rockD = distance(rockM, 6);
+    let rockCount = 0;
+    for (const t of world.rock) {
+      if ((++rockCount & 127) === 0) yield;
+      fillPoly(rockM, ox, oz, t, 1);
+    }
+    yield;
+    const rockD = yield* distance(rockM, 6);
     yield;
 
     // 1. what the ground is made of: the game's flat shapes, lowest first -> one class per cell
-    const cls = new Uint8Array(W * W), tmp = F();                           // 0 grass, 2 earth, 3 cobble, 4 paver (layer numbers)
-    for (const g of T.ground) {
+    const cls = new Uint8Array(W * W);                           // 0 grass, 2 earth, 3 cobble, 4 paver (layer numbers)
+    let groundCount = 0;
+    for (const g of (world.ground || T.ground)) {
+      if ((++groundCount & 511) === 0) yield;
       if (Math.max(g.v[0][0], g.v[1][0], g.v[2][0]) < ox || Math.min(g.v[0][0], g.v[1][0], g.v[2][0]) > ox + W * CELL || Math.max(g.v[0][1], g.v[1][1], g.v[2][1]) < oz || Math.min(g.v[0][1], g.v[1][1], g.v[2][1]) > oz + W * CELL) continue;
-      tmp.fill(-1); fillPoly(tmp, ox, oz, g.v, g.layer);
-      for (let k = 0; k < W * W; k++) if (tmp[k] >= 0) cls[k] = tmp[k];
+      // fillPoly only touches covered cells. Zero is grass and must overwrite earlier layers.
+      if (g.layer >= 0) fillPoly(cls, ox, oz, g.v, g.layer);
       yield;
     }
     // 2. slow fields
-    const zoneOf = field(ox, oz, 8, (x, z) => country(x, z).town);          // 1 inside the town wall
+    const zoneOf = yield* field(ox, oz, 8, (x, z) => country(x, z).town);          // 1 inside the town wall
     // Keep the page centre for decal budgets. Across the gate and on into
     // deep wood, blend the paint by world column, including both aprons.
     const P = country(Math.max(page.x0 + PAGE / 2, TOWN.maxX + 30), page.z0 + PAGE / 2), H = ZONES.haven;
@@ -5529,33 +8682,59 @@ const DF_ASSETS = (() => {
     const across = grounding && page.x0 + PAGE >= gate - 30 && page.x0 < (gate + CASTLE_GROUNDS.moatWest) * .5;
     const strip = across ? Array.from({length:W}, (_,i) => country(ox + (i+.5)*CELL, page.z0 + PAGE/2)) : null;
     const lerp = (a, b, k) => a + (b - a) * k;
-    const wx = field(ox, oz, 4, (x, z) => (fbm(x / 13, z / 13, 11, 3) - 0.5) * 2.4), wz = field(ox, oz, 4, (x, z) => (fbm(x / 13 + 40, z / 13 + 7, 23, 3) - 0.5) * 2.4);
+    const wx = yield* field(ox, oz, 4, (x, z) => (fbm(x / 13, z / 13, 11, 3) - 0.5) * 2.4), wz = yield* field(ox, oz, 4, (x, z) => (fbm(x / 13 + 40, z / 13 + 7, 23, 3) - 0.5) * 2.4);
     yield;
-    const fine = field(ox, oz, 1, (x, z) => fbm(x / 1.45, z / 1.45, 37, 2));
+    const fine = yield* field(ox, oz, 1, (x, z) => fbm(x / 1.45, z / 1.45, 37, 2));
     yield;
-    const mid = field(ox, oz, 2, (x, z) => fbm(x / 3.4, z / 3.4, 41, 3));
-    const big = field(ox, oz, 8, (x, z) => fbm(x / 38, z / 38, 53, 2)), med = field(ox, oz, 4, (x, z) => fbm(x / 12.5, z / 12.5, 59, 3));
-    const hue = field(ox, oz, 4, (x, z) => fbm(x / 17, z / 17, 67, 3)), dryN = field(ox, oz, 2, (x, z) => fbm((x * 0.78 + z * 0.62) / 24, (z * 0.78 - x * 0.62) / 6.5, 71, 3));   // dry grass lies in long locks across the wind
+    const mid = yield* field(ox, oz, 2, (x, z) => fbm(x / 3.4, z / 3.4, 41, 3));
+    const big = yield* field(ox, oz, 8, (x, z) => fbm(x / 38, z / 38, 53, 2)), med = yield* field(ox, oz, 4, (x, z) => fbm(x / 12.5, z / 12.5, 59, 3));
+    const hue = yield* field(ox, oz, 4, (x, z) => fbm(x / 17, z / 17, 67, 3)), dryN = yield* field(ox, oz, 2, (x, z) => fbm((x * 0.78 + z * 0.62) / 24, (z * 0.78 - x * 0.62) / 6.5, 71, 3));   // dry grass lies in long locks across the wind
     yield;
-    const tongue = field(ox, oz, 1, (x, z) => ridged(x / 2.3 + 0.35 * Math.sin(z * 0.9), z / 2.3, 83) * 0.6 + 0.4 * vnoise(x / 0.9, z / 0.9, 89));
+    const tongue = yield* field(ox, oz, 1, (x, z) => ridged(x / 2.3 + 0.35 * Math.sin(z * 0.9), z / 2.3, 83) * 0.6 + 0.4 * vnoise(x / 0.9, z / 0.9, 89));
     yield;
     const turfs = (T.turfs || []).filter(t => t.x + t.r > ox && t.x - t.r < ox + W * CELL && t.z + t.r > oz && t.z - t.r < oz + W * CELL);   // (M060) a.turf()
     const holdAt = (x, z) => { let h = 1; for (const t of turfs) { const d = Math.hypot(x - t.x, z - t.z) / t.r; if (d < 1) h = Math.min(h, 1 - t.hold * sstep(1, 0.66, d)); } return h; };
-    const slope = field(ox, oz, 4, (x, z) => ridgeGrade(x, z) * (turfs.length ? holdAt(x, z) : 1)), wood = field(ox, oz, 8, (x, z) => forestDensity(x, z));
+    const slope = yield* field(ox, oz, 4, (x, z) => ridgeGrade(x, z) * (turfs.length ? holdAt(x, z) : 1)), wood = yield* field(ox, oz, 8, (x, z) => forestDensity(x, z));
 
     yield;
     // 3. joins that wander: every class is read where a slow noise has pushed it
-    const mask = l => { const m = F();
-      for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i, town = zoneOf[k], amp = lerp(strip ? strip[i].wander : P.wander, H.wander, town) * TPM;
+    // All three masks sample the same displaced cell, including the apron.
+    const earthM = F(), cobbleM = F(), paverM = F();
+    for (let j = 0; j < W; j++) {
+      if (j && (j & 7) === 0) yield;
+      for (let i = 0; i < W; i++) {
+        const k = j * W + i, town = zoneOf[k], amp = lerp(strip ? strip[i].wander : P.wander, H.wander, town) * TPM;
         const a = Math.min(W - 1, Math.max(0, Math.round(i + wx[k] * amp))), b = Math.min(W - 1, Math.max(0, Math.round(j + wz[k] * amp)));
-        m[k] = cls[b * W + a] === l ? 1 : 0; }
-      return m; };
-    const earthM = mask(2); yield; const cobbleM = mask(3), paverM = mask(4); yield;
+        const layer = cls[b * W + a];
+        if (layer === 2) earthM[k] = 1;
+        else if (layer === 3) cobbleM[k] = 1;
+        else if (layer === 4) paverM[k] = 1;
+      }
+    }
+    yield;
     const hasCobble = cobbleM.some(v => v > 0), hasPaver = paverM.some(v => v > 0);
     // paving that thins out: how deep inside / how far outside its own area a cell is
-    const thin = (m, has) => { if (!has) return m; const din = distance(m.map(v => 1 - v), 4), dout = distance(m, 4), o = F(); for (let k = 0; k < W * W; k++) o[k] = m[k] > 0.5 ? din[k] : -dout[k]; return o; };
-    const cobbleS = thin(cobbleM, hasCobble), paverS = thin(paverM, hasPaver);
-    blur(earthM, 3);
+    function* thin(m, has) {
+      if (!has) return m;
+      const inverse = F();
+      for (let k = 0; k < W * W; k++) inverse[k] = 1 - m[k];
+      yield;
+      const din = yield* distance(inverse, 4);
+      yield;
+      const dout = yield* distance(m, 4);
+      yield;
+      for (let k = 0; k < W * W; k++) inverse[k] = m[k] > 0.5 ? din[k] : -dout[k];
+      return inverse;
+    }
+    const cobbleS = yield* thin(cobbleM, hasCobble), paverS = yield* thin(paverM, hasPaver);
+    yield;
+    yield* blur(earthM, 3);
+    let scuffs = null;
+    for (const t of world.tracks) {
+      if (t.x+2 < ox || t.z+2 < oz || t.x-2 > ox+W*CELL || t.z-2 > oz+W*CELL) continue;
+      if (!scuffs) scuffs = F();
+      contact(scuffs,ox,oz,t.x,t.z,t.rx,t.rz,t.cs,t.sn,1);
+    }
     yield;
 
     // 4. roads: for every cell the nearest stretch of road — how far off its (wandering) middle, how far along
@@ -5566,29 +8745,31 @@ const DF_ASSETS = (() => {
       const reach = r.half + 5, tx = (r.bx - r.ax) / r.len, tz = (r.bz - r.az) / r.len;
       const i0 = Math.max(0, Math.floor((Math.min(r.ax, r.bx) - reach - ox) * TPM)), i1 = Math.min(W - 1, Math.ceil((Math.max(r.ax, r.bx) + reach - ox) * TPM));
       const j0 = Math.max(0, Math.floor((Math.min(r.az, r.bz) - reach - oz) * TPM)), j1 = Math.min(W - 1, Math.ceil((Math.max(r.az, r.bz) + reach - oz) * TPM));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) { if (((j-j0) & 15) === 15) yield; for (let i = i0; i <= i1; i++) {
         const x = ox + (i + 0.5) * CELL, z = oz + (j + 0.5) * CELL, t = Math.min(r.len, Math.max(0, (x - r.ax) * tx + (z - r.az) * tz));
         const px = r.ax + tx * t, pz = r.az + tz * t, d = Math.hypot(x - px, z - pz), k = j * W + i;
-        if (d - r.half < Math.abs(rdD[k]) - rdH[k]) { rdD[k] = ((x - px) * -tz + (z - pz) * tx) >= 0 ? d : -d; rdS[k] = r.s0 + t; rdH[k] = r.half; rdK[k] = r.id; rdTx[k] = tx; rdTz[k] = tz; rdStreet[k] = r.street; }
+        if (d - r.half < Math.abs(rdD[k]) - rdH[k]) { rdD[k] = ((x - px) * -tz + (z - pz) * tx) >= 0 ? d : -d; rdS[k] = r.s0 + t; rdH[k] = r.half; rdK[k] = r.id; rdTx[k] = tx; rdTz[k] = tz; rdStreet[k] = r.street; } }
       }
     }
     yield;
     // 5. what stands on the ground: its foot, its shade, its crown
     const foot = F(), stone = F(), shade = F(), crown = F(), built = F(), askEarth = F(), askScree = F(), lush = F();
-    // Reuse the class scratch grid and the old cliff mask, whose distances
-    // have already been computed. No new page textures or persistent grids.
-    const bed = tmp, root = rockM;
-    if (grounding) { bed.fill(0); root.fill(0); }
+    const bed = F(), root = rockM, flares = [];   // rockD has finished reading the cliff mask
+    if (grounding) root.fill(0);
     const wooded = strip ? strip.some(q => q.forest > 0) : P.forest > 0;
     let needle = null, beech = null, yew = null;      // M088: what the trees above drop
     const sun = N.look.ZONE_LOOK.plains.sun, sdx = -sun[0] / sun[1], sdz = -sun[2] / sun[1];      // where a shadow falls, per metre of height
+    let thingCount = 0;
     for (const t of world.things) {
+      if ((++thingCount & 127) === 0) yield;
       // Avoid constructing thousands of off-page polygons per page.
       if (t.kind === 'field' || t.kind === 'root') {
-        const r = Math.max(t.rx, t.rz);
+        const r = Math.max(t.rx, t.rz, t.form ? 2.75*t.form.radius*Math.max(t.sx,t.sz)+.18 : 0);
         if (t.x+r >= ox && t.x-r <= ox+W*CELL && t.z+r >= oz && t.z-r <= oz+W*CELL) {
           contact(t.kind === 'field' ? bed : root, ox, oz, t.x, t.z, t.rx, t.rz, t.cs, t.sn, t.strength);
           if (t.kind === 'root') {
+            if (t.form) flares.push(t);
+            const r = Math.max(t.rx, t.rz);
             // An uneven fork on the tree's own bearing. The two lobes
             // stay inside the same search radius as the main root.
             contact(root, ox, oz, t.x+.42*r*t.sn, t.z+.42*r*t.cs, .55*r, .29*r, t.sn, -t.cs, .79);
@@ -5620,15 +8801,44 @@ const DF_ASSETS = (() => {
       if (t.h > 0.6 && !t.small) fillPoly(shade, ox, oz, hull(t.poly.concat(t.poly.map(p => [p[0] + sdx * t.h, p[1] + sdz * t.h]))), 1, true);
     }
     yield;
-    const footD = distance(foot, 5), stoneD = distance(stone, 5), builtD = distance(built, 6);
+    const footD = yield* distance(foot, 5); yield;
+    const stoneD = yield* distance(stone, 5); yield;
+    const builtD = yield* distance(built, 6); yield;
+    // The distance transform has finished reading the footprint grid.
+    // Reuse it to carry the direction of the exposed bark into the turf.
+    // The wood and these strokes share a profile and a local XZ frame.
+    const ridges = flares.length ? foot : null;
+    if (ridges) {
+      ridges.fill(0);
+      for (const t of flares) {
+        for (const ray of t.form.rays) {
+          const dx = ray.x*t.sx, dz = ray.z*t.sz, scale = Math.hypot(dx,dz);
+          const c = (dx*t.cs+dz*t.sn)/scale, s = (dx*t.sn-dz*t.cs)/scale;
+          const base = t.form.radius*scale, reach = base*(.94+.48*ray.length);
+          const strength = (.75+.25*ray.length)*(.80+.20*(t.wear ?? .5));
+          contact(ridges,ox,oz,t.x+c*reach,t.z-s*reach,base*(.73+.42*ray.length)+.1,
+                  .37*base+.11,c,s,strength);
+        }
+      }
+    }
     yield;
-    blur(shade, 3); blur(crown, 4); blur(askEarth, 2); blur(askScree, 2); blur(lush, 3);
+    yield* blur(shade, 3); yield;
+    yield* blur(crown, 4); yield;
+    yield* blur(askEarth, 2); yield;
+    yield* blur(askScree, 2); yield;
+    yield* blur(lush, 3); yield;
     // M088: the canopy as the forest floor reads it — soft (2.5 m), so what a tree drops lies in a ragged sweep round it, never
     // in the outline of its crown
     // and the WOOD (6 m): a gap between two crowns is still the wood's floor — moss and low green, no pale lawn; only a real
     // glade is grass
     let canopy = null, inWoodF = null;
-    if (wooded) { canopy = crown.slice(); blur(canopy, 9); inWoodF = crown.slice(); blur(inWoodF, 24); if (needle) blur(needle, 8); if (beech) blur(beech, 8); if (yew) blur(yew, 8); }
+    if (wooded) {
+      canopy = crown.slice(); yield* blur(canopy, 9); yield;
+      inWoodF = crown.slice(); yield* blur(inWoodF, 24); yield;
+      if (needle) { yield* blur(needle, 8); yield; }
+      if (beech) { yield* blur(beech, 8); yield; }
+      if (yew) { yield* blur(yew, 8); yield; }
+    }
     // water is where the sheet lies above the ground (the old ponds are flat sheets run into the hillside: the shore
     // is where the ground comes up through them, not the sheet's outline)
     let hasWater = false; const waterM = F();
@@ -5642,15 +8852,15 @@ const DF_ASSETS = (() => {
         if (i0 > i1 || j0 > j1) continue;
         if ((++wn & 31) === 0) yield;
         fillPoly(tmp, ox, oz, t.poly, 1);
-        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * W + i; if (tmp[k] > 0) { if (groundY(ox + (i + 0.5) * CELL, oz + (j + 0.5) * CELL) < t.y + 0.06) waterM[k] = 1; tmp[k] = 0; } } } }
+        for (let j = j0; j <= j1; j++) { if (((j-j0) & 15) === 15) yield; for (let i = i0; i <= i1; i++) { const k = j * W + i; if (tmp[k] > 0) { if (groundY(ox + (i + 0.5) * CELL, oz + (j + 0.5) * CELL) < t.y + 0.06) waterM[k] = 1; tmp[k] = 0; } } } } }
     for (let k = 0; k < W * W && !hasWater; k++) if (waterM[k] > 0) hasWater = true;
-    const waterD = hasWater ? distance(waterM, 5) : null;
+    const waterD = hasWater ? yield* distance(waterM, 5) : null;
 
     yield;
     // 6. cell by cell: the seven weights, the tint, the hollow
     const outA = new Uint8Array(size * size * 4), outB = new Uint8Array(size * size * 4), outT = new Uint8Array(size * size * 4);
     let blend = false;
-    for (let b = 0; b < size; b++) { if (b % 3 === 2) yield; for (let a = 0; a < size; a++) {
+    for (let b = 0; b < size; b++) { if (b) yield; for (let a = 0; a < size; a++) {
       const i = a + off, j = b + off, k = j * W + i, x = ox + (i + 0.5) * CELL, z = oz + (j + 0.5) * CELL, o = (b * size + a) * 4;
       const local = strip ? strip[i] : P, FK = local.forest || 0;
       const town = zoneOf[k], wear = lerp(local.wear, H.wear, town), fray = lerp(local.fray, H.fray, town);
@@ -5666,12 +8876,16 @@ const DF_ASSETS = (() => {
       let paver = hasPaver ? sstep(-0.55, 0.45, paverS[k] + (m * 0.9 + f * 0.8) * fray) : 0;
       // -- earth: the road, frayed; grass reaches in from the sides in tongues
       let earth = Math.max(sstep(0.30, 0.70, earthM[k] + (m * 0.85 + f * 0.45) * fray), lostSetts);      // where the setts gave out, the road's earth
-      let dry = 0, mud = 0, litter = 0, scree = 0, hollow = 0, value = 1, warm = 0;
+      let footWear = 0, dry = 0, mud = 0, litter = 0, scree = 0, hollow = 0, value = 1, warm = 0;
       const dRoad = Math.abs(rdD[k]) - rdH[k];                              // < 0 on the road
       if (rdK[k] && dRoad < 3.2) {
         const id = rdK[k], s = rdS[k], half = rdH[k], lat = rdD[k] + R.offset(s, id, half);        // the middle of the traffic wanders
         const inside = clamp01(-dRoad / 1.3);
         if (!rdStreet[k]) {
+          // An ordinary dirt road, clear of the wet bank, the gates and
+          // built ground. Keep faint traces and stone crossings as they are.
+          const lane = verges && world.lanes.has(id) && !town && !paver && !cobble && !built[k] &&
+            x > TOWN.maxX + 12 && x < CASTLE_GROUNDS.moatWest - 46 && (!waterD || waterD[k] > 2.4);
           // a cart road: grass tongues from the verges, a pale worn middle, two ruts, dry trampled grass beside it
           // the road itself is worn earth across its width, whatever the old world drew there (a wide cart road fully, a footpath faintly)
           earth = Math.max(earth, (1 - town) * (1 - cobble) * (1 - paver) * sstep(0.45, -0.9, dRoad + (m * 1.6 + f * 0.9) * fray) * Math.max(0.35 + 0.57 * sstep(1.0, 3.0, half), 0.80 * FK));   // (M088: a forest's footpath is bare earth too)
@@ -5689,7 +8903,8 @@ const DF_ASSETS = (() => {
             value *= 1 + 0.075 * rk * lip * inside * earth * (1 - hump);                              // earth the wheels pushed up beside each rut: a pale lip
             value *= 1 - 0.13 * rk * rut;                                                             // the rut itself a step darker
             scree = Math.max(scree, rk * 0.55 * inside * earth * (1 - rut) * (1 - hump) * sstep(0.60, 0.80, fine[k] * 0.8 + med[k] * 0.5 + m * 0.3));   // gravel in patches
-            if (dRoad > -0.6) earth = Math.max(earth, rk * 0.42 * sstep(1.7, 0.1, dRoad + m * 0.9 + f * 0.5) * sstep(0.42, 0.66, fine[k] + 0.45 * m));   // the verge worn thin: earth showing through
+            const thin = lane ? sstep(-.94, -.26, dRoad) : (dRoad > -.6 ? 1 : 0);
+            if (thin) earth = Math.max(earth, thin * rk * .42 * sstep(1.7, .1, dRoad + m*.9 + f*.5) * sstep(.42, .66, fine[k] + .45*m));
           }
           const pond = R.pond(s, id) * rut, dark = local.road * (1 - town);                                   // dark: M025, a dark worn track (Royal Plains)
           mud += 0.7 * pond * (1 - dark); hollow = Math.max(hollow, 0.45 * rut + 0.55 * pond);         // (a dry plains road: no mud pocks; rain still fills the hollows)
@@ -5697,6 +8912,35 @@ const DF_ASSETS = (() => {
           value *= 1 + 0.10 * (1 - dark) * inside * earth * (1 - rut) * sstep(half * 0.9, half * 0.2, Math.abs(lat));       // the middle is trodden pale
           value *= 1 - dark * earth * (0.17 * sstep(-0.2, -1.6, dRoad + m * 0.8) + 0.08 * rut + 0.05 * sstep(0.45, 0.75, med[k] + f * 0.4));
           dry += 0.70 * sstep(2.6, 0.2, dRoad) * sstep(-0.9, 0.3, dRoad) * sstep(0.38, 0.62, dryN[k] + m * 0.6) * (1 - earth);      // trampled verge
+          // The Old Roads. Wear a continuous foot track on narrow ways.
+          // On cart roads keep the existing grassy ridge between the ruts.
+          // Work after the ruts so rain still collects in the same hollows.
+          if (lane && dRoad < 1.55) {
+            const free = sstep(2.4, 3.9, waterD ? waterD[k] : 5) * sstep(.12, .85, fd) *
+              sstep(TOWN.maxX+12, TOWN.maxX+20, x) * sstep(CASTLE_GROUNDS.moatWest-46, CASTLE_GROUNDS.moatWest-54, x);
+            const cart = sstep(1.25, 1.95, half);
+            const tread = sstep(.72, .26, Math.abs(lat) / half) * (1 - cart);
+            footWear = tread * free;
+            // The two shoulders erode independently. A tuft grips the
+            // bank over a few metres. Finer grass cuts back into that lip.
+            const side = rdD[k] > 0 ? 1 : -1;
+            const sweep = along(s, id + side, 1/5.7, 149) - .5;
+            const lip = dRoad + (1.06*sweep + .82*m + .46*f + .51*(tongue[k]-.5)) * Math.min(1, half*.78);
+            const shoulder = sstep(-1.22, -.32, dRoad) * sstep(1.55, .43, dRoad);
+            const scuff = sstep(.82, -.45, lip) * (.70 + .19*f);
+            const regrow = sstep(.37, .77, tongue[k] + .42*m - .35*sweep) * sstep(-.87, .08, lip);
+            const worn = Math.max(earth, scuff) * (1 - .86*regrow);
+            const path = Math.max(lerp(earth, worn, shoulder), tread*(.89+.11*f));
+            earth = lerp(earth, path, free);
+            // Grit where the wheels pushed out, then crushed straw. The
+            // wood keeps a cooler fringe of old leaves in the same shelter.
+            const verge = free * shoulder * sstep(.99, .10, lip);
+            const chip = sstep(.53, .76, fine[k]+.51*m-.28*sweep) * cart * (1-regrow);
+            scree = Math.max(scree, .47*chip*verge*(1-.7*FK));
+            dry += .48*verge*(1-FK)*(.6+m);
+            litter = .37*FK*verge*sstep(.32,.68,med[k]+m+.38*f);
+            value *= 1 + free*tread*(.055+.046*f) - .068*verge*regrow;
+          }
         } else {
           // a town street: worn light along the middle, dirt and moss gathering at its edges
           const mid01 = sstep(half * 0.95, half * 0.25, Math.abs(lat));
@@ -5704,6 +8948,11 @@ const DF_ASSETS = (() => {
           const gutter = sstep(-1.1, -0.1, dRoad) * (cobble + paver) * sstep(0.45, 0.70, mid[k] + 0.5 * fine[k] - 0.2);
           earth = Math.max(earth, 0.6 * gutter); hollow = Math.max(hollow, 0.35 * gutter + 0.25 * (cobble + paver) * sstep(0.62, 0.8, mid[k]));
         }
+      }
+      if (scuffs && scuffs[k] && !town && !paver && !cobble && !built[k] && (!waterD || waterD[k] > 2.4)) {
+        const scuff = clamp01(scuffs[k]*(1+.84*f-.48*m));
+        earth = Math.max(earth, .72*scuff);
+        value *= 1 - .13*scuff;
       }
       // -- the foot of things: bare damp earth, rubble by stone, moss in their shade
       const skirt = sstep(0.75, 0.05, fd + m * 0.5 + f * 0.25);
@@ -5731,9 +8980,34 @@ const DF_ASSETS = (() => {
       // -- slope: turf thins, earth and broken stone show; and at the old rock of a mountain the scree comes down to meet it
       const steep = sstep(0.16, 0.42, slope[k] + m * 0.12), nearRock = sstep(4.5, 0.4, rockD[k] + m * 2.2);
       scree = Math.max(scree, 0.9 * steep * sstep(0.35, 0.6, mid[k] + fine[k] * 0.4), 0.85 * nearRock * sstep(0.3, 0.62, mid[k] + fine[k] * 0.5 + 0.3 * nearRock));
+      // Keep a worn line visible where the Tor Path winds up loose scree.
+      if (footWear) scree *= 1 - .78*footWear;
       earth = Math.max(earth, 0.6 * sstep(0.10, 0.30, slope[k]) * sstep(0.40, 0.65, fine[k] + m), 0.5 * nearRock * sstep(0.5, 0.75, fine[k] + 0.5));
-      // -- water: a wet dark band, mud at the edge
-      if (waterD) { const wd = waterD[k] + m * 0.7, bank = sstep(1.9, 0.15, wd); mud = Math.max(mud, bank * 0.95); value *= 1 - 0.30 * sstep(3.2, 0.3, wd); hollow = Math.max(hollow, bank * 0.8); }
+      // Water keeps its own shoreline and rain response. Above it, break
+      // the uniform strip of mud into damp grass and exposed silt.
+      let seep = 0;
+      if (waterD) {
+        const dist = waterD[k], wd = dist + m*.7, bank = sstep(1.9, .15, wd);
+        hollow = Math.max(hollow, bank*.8);
+        let silt = bank, shadeK = .30;
+        if (banks && dist > 0 && dist < 4.5 && x > TOWN.maxX && x < CASTLE_GROUNDS.moatWest-46 &&
+            dRoad > .35 && !town && !cobble && !paver && !built[k]) {
+          // Moisture travels farther across a flat meadow. Firmer slopes
+          // have a thinner wet lip. The same slow fields feed both banks.
+          const free = sstep(.35, 1.65, dRoad) * sstep(4.5, 2.65, dist);
+          const reach = 3.2 + 1.9*(med[k]-.5) - 1.35*steep + .6*sh;
+          seep = free * sstep(reach, .15, wd + .48*f);
+          const tuft = sstep(.24, .75, med[k] + .77*m + .44*f + .24*lush[k]);
+          const lip = sstep(1.72 - .68*steep - .83*tuft, .04, wd + .60*f);
+          silt = lerp(bank, lip*(.88-.50*tuft), free);
+          shadeK -= free*(.07 + .08*tuft);
+          // Give silt a few distinct pockets. Weak traces would cost
+          // another layer sample even where the grass hides them.
+          earth = Math.max(earth, .73*sstep(.33, .82, (1-tuft)*seep));
+        }
+        mud = Math.max(mud, .95*silt);
+        value *= 1 - shadeK*sstep(3.2, .3, wd);
+      }
       // -- dry grass: pale patches where it is open and sunny, none where it is damp or shaded
       const open = (1 - sh) * (1 - clamp01(damp * 1.4)) * (1 - crown[k]);
       // (a broad, gentle amount: the layers' own heights then mix pale and green blade by blade — never a patch with an outline)
@@ -5741,6 +9015,7 @@ const DF_ASSETS = (() => {
       dry = Math.max(dry, clamp01(0.5 + (dryN[k] - 0.5) * 2.6 + m * 0.45 + (big[k] - 0.5) * 0.8) * open * (0.25 + dryK));
       dry *= 1 - steep * 0.5;
       dry *= 1 - 0.85 * lush[k];                                            // M026: deep green turf under the drifts (the Classic meadow's dark underlayer)
+      dry *= 1 - .94*seep;
       // Sunlit flints shed pale grit. In shelter the same edges trap leaf
       // mould and green grass. The existing wet edge and paths take priority.
       if (grounding && (bed[k] > 0 || root[k] > 0) && dRoad > .12 && !town && !paver && !cobble) {
@@ -5759,6 +9034,24 @@ const DF_ASSETS = (() => {
           sstep(0, .17, root[k]) * sstep(.05, .95, fd + .93*m + .73*f);
         litter = Math.max(litter, (.16 + .29*green)*roots, .54*green*seam);
         value *= 1 - .18*seam - .09*roots;
+      }
+      // Thin streaks of darker soil along the roots, moss on the
+      // sheltered lip, and windblown litter where the stroke breaks up.
+      // Keep paving, stones, stream margins and the bare track clear.
+      let moss = 0;
+      if (ridges && ridges[k]>0 && dRoad>1.1 && !town && !paver && !cobble &&
+          !built[k] && !bed[k] && !mud && (!waterD || waterD[k]>3)) {
+        const clear = sstep(1.1,2.35,dRoad)*sstep(.08,.58,stoneD[k])*
+          (waterD ? sstep(3,4.5,waterD[k]) : 1);
+        const ridge = clear*sstep(.05,.84,ridges[k]*(1+.8*f-.42*m));
+        const lip = 4*ridge*(1-ridge);
+        const shadeK = clamp01(.28+.38*sh+.28*crown[k]+.18*FK+.24*lush[k]);
+        moss = (ridge*.52 + lip*.62)*shadeK*sstep(.22,.73,mid[k]+.86*f+.18*FK);
+        const leaves = lip*(.66+.34*sh)*(1-.72*moss);
+        dry *= 1-.86*ridge;
+        earth = Math.max(earth, .68*ridge*(1-.72*moss));
+        litter = Math.max(litter, .50*leaves);
+        value *= 1-.22*ridge-.08*lip;
       }
       // -- order of rights: paving over earth, earth over growth
       paver = clamp01(paver); cobble = clamp01(cobble) * (1 - paver);
@@ -5798,9 +9091,16 @@ const DF_ASSETS = (() => {
         const q = sstep(0, g.ramp, d); zt[0] *= lerp(1, g.tint[0], q); zt[1] *= lerp(1, g.tint[1], q); zt[2] *= lerp(1, g.tint[2], q);
       }
       let tr = value * zt[0] * (1 + 0.085 * warm), tg = value * zt[1] * (1 + 0.012 * warm), tb = value * zt[2] * (1 - 0.115 * warm);
+      if (seep > 0) {
+        const grass = seep*(1 - mud)*(1 - earth);
+        tr *= 1 - .14*grass; tg *= 1 + .055*grass; tb *= 1 + .11*grass;
+      }
       if (FK > 0 && fFloor > 0) {                                           // (M088) leaf mould brown, needles rust, beech mast copper, under yew a cold dark earth
         const q = fFloor / Math.max(0.2, fLeaf + fNd + fBc + fYw);
         tr *= 1 + q * (0.05 * fLeaf + 0.10 * fNd + 0.19 * fBc - 0.12 * fYw); tg *= 1 + q * (-0.05 * fLeaf - 0.07 * fNd - 0.13 * fBc - 0.12 * fYw); tb *= 1 + q * (-0.18 * fLeaf - 0.22 * fNd - 0.30 * fBc - 0.10 * fYw);
+      }
+      if (moss > 0) {
+        tr *= 1-.33*moss; tg *= 1+.22*moss; tb *= 1-.11*moss;
       }
       // -- coverage: the feather, holes over kept floors, and nothing over the cut-away rock
       let al = cov[k] * (1 - hole[k]) * sstep(0.0, 1.6, rockD[k] + m * 0.9);
@@ -5843,6 +9143,7 @@ const DF_ASSETS = (() => {
 (() => {
   'use strict';
   const N = DF_NEXT, A = N.assets, T = N.terrain;
+  const banks = N.flag('banks') !== '0';
   // cell: u, v, w, h in the sheet (v from the top), metres its width covers. Printed by art/terrain_decals/build_terrain_decals.py.
   const CELLS = {"rut_a": [0.0, 0.0, 0.5, 0.075, 4.2], "rut_b": [0.5, 0.0, 0.5, 0.075, 4.2], "rut_c": [0.0, 0.075, 0.5, 0.075, 4.2], "foam_a": [0.5, 0.075, 0.5, 0.075, 4.0], "tongue_a": [0.0, 0.15, 0.25, 0.15, 2.1], "tongue_b": [0.25, 0.15, 0.25, 0.15, 2.1], "tongue_c": [0.5, 0.15, 0.25, 0.15, 2.1], "tongue_d": [0.75, 0.15, 0.25, 0.15, 2.1], "litter_a": [0.0, 0.3, 0.25, 0.2, 2.3], "litter_b": [0.25, 0.3, 0.25, 0.2, 2.3], "litter_c": [0.5, 0.3, 0.25, 0.2, 2.3], "moss_a": [0.75, 0.3, 0.25, 0.2, 1.9], "moss_b": [0.0, 0.5, 0.25, 0.2, 1.9], "pebble_a": [0.25, 0.5, 0.25, 0.2, 1.7], "pebble_b": [0.5, 0.5, 0.25, 0.2, 1.7], "wear_a": [0.75, 0.5, 0.25, 0.2, 3.0], "puddle_a": [0.0, 0.7, 0.25, 0.1, 1.7], "puddle_b": [0.25, 0.7, 0.25, 0.1, 1.7], "puddle_c": [0.5, 0.7, 0.25, 0.1, 1.7], "foam_b": [0.75, 0.7, 0.25, 0.1, 2.0], "clover_a": [0.0, 0.8, 0.25, 0.2, 1.5], "clover_b": [0.25, 0.8, 0.25, 0.2, 1.5], "bare_a": [0.5, 0.8, 0.25, 0.2, 1.8], "bare_b": [0.75, 0.8, 0.25, 0.2, 1.8]};
   const img = new Image(); img.decoding = 'async'; img.src = "assets/textures/terrain/decals.webp";
@@ -5870,6 +9171,10 @@ const DF_ASSETS = (() => {
 
   // The decals of one page. page.info = the painter's work fields; page.maps = the finished maps.
   function build(page) {
+    const steps = buildSteps(page);
+    while (!steps.next().done) {}
+  }
+  function* buildSteps(page) {
     const info = page.info, maps = page.maps; if (!info || !maps || maps.empty) return;
     const W = info.W, TPM = T.TPM, ox = info.ox, oz = info.oz, size = T.RES + 2, list = [];
     const at = (f, x, z) => { const i = Math.floor((x - ox) * TPM), j = Math.floor((z - oz) * TPM); return i < 0 || j < 0 || i >= W || j >= W ? 0 : f[j * W + i]; };
@@ -5878,18 +9183,36 @@ const DF_ASSETS = (() => {
     const inPage = (x, z) => x >= page.x0 && x < page.x0 + T.PAGE && z >= page.z0 && z < page.z0 + T.PAGE;
     const add = (name, x, z, rot, scale, o) => {
       if (!inPage(x, z)) return;
+      // I09. Outdoor ground decals sit above fitted floors. Keep the whole
+      // soft patch outside the room, including its fringes at irregular walls.
+      if (x > -88 && x < 123 && z > -55 && (z < 62 || (z < 85 && x < -7 && x > -45)) && /^(moss|litter|bare|tongue|pebble)_/.test(name) && typeof insideBuilding === 'function') {
+        const radius = CELLS[name][4] * scale * .493;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+          const b = insideBuilding(x + i * radius, z + j * radius);
+          if (b && (b.category === 'home' || b.category === 'trade' || b.id === 'tavern' || b.id === 'copper-stag')) return;
+        }
+      }
       const cov = map(maps.B, 3, x, z); if (cov < 0.55) return;                                       // not in the feather, not in a house
       list.push(Object.assign({ name, x, z, rot, scale, alpha: 1, tint: 1, hollow: 0, flip: false, fade: 0 }, o, { alpha: (o && o.alpha !== undefined ? o.alpha : 1) * cov }));
     };
     // every `step` metres one candidate place, jittered: (x, z) and four random numbers of its own
-    const cells = (step, seed, fn) => {
+    function* cells(step, seed, fn) {
       const i0 = Math.floor(page.x0 / step), i1 = Math.ceil((page.x0 + T.PAGE) / step), j0 = Math.floor(page.z0 / step), j1 = Math.ceil((page.z0 + T.PAGE) / step);
-      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) fn((i + hash(i, j, seed)) * step, (j + hash(i, j, seed + 1)) * step, hash(i, j, seed + 2), hash(i, j, seed + 3), hash(i, j, seed + 4), hash(i, j, seed + 5));
-    };
+      for (let j = j0; j < j1; j++) {
+        if (((j - j0) & 7) === 0) yield;
+        for (let i = i0; i < i1; i++) fn((i + hash(i, j, seed)) * step, (j + hash(i, j, seed + 1)) * step, hash(i, j, seed + 2), hash(i, j, seed + 3), hash(i, j, seed + 4), hash(i, j, seed + 5));
+      }
+    }
     // 1. ruts and puddles, where the painter drew them
     const R = T.road;
-    for (const r of T.worldData().roads) {
-      if (r.street) continue;
+    // The rut candidate is at most 40 m from the page centre on either
+    // axis plus <2 m lateral offset. A crossing must be within half + 2.5 m.
+    const roads = T.worldData().roads.filter(r => !r.street &&
+      Math.min(r.ax,r.bx) <= page.x0+80+r.half && Math.max(r.ax,r.bx) >= page.x0-16-r.half &&
+      Math.min(r.az,r.bz) <= page.z0+80+r.half && Math.max(r.az,r.bz) >= page.z0-16-r.half);
+    let roadCount = 0;
+    for (const r of roads) {
+      if ((++roadCount & 7) === 0) yield;
       const tx = (r.bx - r.ax) / r.len, tz = (r.bz - r.az) / r.len, nx = -tz, nz = tx, ang = Math.atan2(tz, tx);
       for (let t = 1.2; t < r.len; t += 3.5) {
         const s = r.s0 + t, px = r.ax + tx * t, pz = r.az + tz * t; if (Math.abs(px - page.x0 - 32) > 40 || Math.abs(pz - page.z0 - 32) > 40) continue;
@@ -5900,18 +9223,18 @@ const DF_ASSETS = (() => {
           const d = side * R.track(s, r.id) - R.offset(s, r.id, r.half), x = px + nx * d, z = pz + nz * d;
           if (at(info.earthM, x, z) < 0.55) continue;
           // M026: no rut where another road meets this one (two rut decals crossed as an X at a junction)
-          if (T.worldData().roads.some(o => o !== r && !o.street && (() => { const ox = o.bx - o.ax, oz = o.bz - o.az, l = ox * ox + oz * oz, t = l ? Math.min(1, Math.max(0, ((x - o.ax) * ox + (z - o.az) * oz) / l)) : 0;
+          if (roads.some(o => o !== r && !o.street && (() => { const ox = o.bx - o.ax, oz = o.bz - o.az, l = ox * ox + oz * oz, t = l ? Math.min(1, Math.max(0, ((x - o.ax) * ox + (z - o.az) * oz) / l)) : 0;
             return Math.hypot(x - o.ax - ox * t, z - o.az - oz * t) < o.half + 2.5 && Math.abs((o.bx - o.ax) * tz - (o.bz - o.az) * tx) / Math.max(1e-6, o.len) > 0.25; })())) continue;
           // M032 (Plains, `ruts`): the painted ruts carry the lip and the dark (M031), so the decal is wider and fainter — at
           // full strength its thin dark core read as a scratch; and a dry road's puddle hollows show only when it rains
-          const soft = info.ruts > 0.5;
-          add(pick(['rut_a', 'rut_b', 'rut_c'], h2), x, z, ang + (h1 - 0.6) * 0.14 + (h2 > 0.5 ? Math.PI : 0), 0.85 + 0.4 * h2, { alpha: (0.55 + 0.35 * h1) * (soft ? 0.5 : 1), tint: 0.92 + 0.14 * h2, flip: h1 > 0.6, wide: soft ? 1.6 : 1 });
+          const soft = info.ruts > 0.5, wheels = R.wheels(r, px);
+          if (wheels > 0) add(pick(['rut_a', 'rut_b', 'rut_c'], h2), x, z, ang + (h1 - 0.6) * 0.14 + (h2 > 0.5 ? Math.PI : 0), 0.85 + 0.4 * h2, { alpha: wheels * (0.55 + 0.35 * h1) * (soft ? 0.5 : 1), tint: 0.92 + 0.14 * h2, flip: h1 > 0.6, wide: soft ? 1.6 : 1 });
           if (R.pond(s, r.id) > 0.5) add(pick(['puddle_a', 'puddle_b', 'puddle_c'], h1), x, z, ang + (h2 - 0.5) * 0.5, 0.8 + 0.5 * h1, { alpha: 0.8, hollow: 1, flip: h2 > 0.5, fade: soft ? -1 : 0 });
         }
       }
     }
     // 2. grass tongues: wherever the painted maps go from grass to road / paving
-    cells(1.45, 311, (x, z, a, b, c, e) => {
+    yield* cells(1.45, 311, (x, z, a, b, c, e) => {
       const hd = hard(x, z); if (hd < 0.30 || hd > 0.72 || a < 0.30) return;
       const gx = hard(x + 0.75, z) - hard(x - 0.75, z), gz = hard(x, z + 0.75) - hard(x, z - 0.75), g = Math.hypot(gx, gz); if (g < 0.25) return;
       const dx = gx / g, dz = gz / g, sc = 0.75 + 0.85 * b * b;                                       // (dx, dz) points from the grass into the road
@@ -5921,16 +9244,16 @@ const DF_ASSETS = (() => {
       add(pick(['tongue_a', 'tongue_b', 'tongue_c', 'tongue_d'], c), x - dx * 0.30 * sc, z - dz * 0.30 * sc, Math.atan2(-dx, dz) + (e - 0.5) * 0.5, sc, { tint: 0.86 + 0.26 * e, flip: c > 0.5, alpha: 0.95, base: 0.25 });
     });
     // 3. litter under crowns, moss in standing shade, loose stones at the foot of things and along borders
-    cells(2.1, 331, (x, z, a, b, c, e) => {
+    yield* cells(2.1, 331, (x, z, a, b, c, e) => {
       const cr = at(info.crown, x, z); if (cr < 0.30 || a > 0.35 + 0.6 * cr || hard(x, z) > 0.6) return;
       if (info.meadow > 0.5 && at(info.zoneOf, x, z) < 0.2 && (cr < 0.7 || a > 0.12 + 0.3 * cr)) return;   // M030: meadow trees stand in grass; a little litter near the trunk only
       add(pick(['litter_a', 'litter_b', 'litter_c'], b), x, z, c * 6.283, 0.75 + 0.6 * e, { alpha: 0.55 + 0.45 * cr, tint: 0.85 + 0.3 * c, flip: e > 0.5 });
     });
-    cells(1.75, 351, (x, z, a, b, c, e) => {
+    yield* cells(1.75, 351, (x, z, a, b, c, e) => {
       const sh = at(info.shade, x, z), fd = at(info.footD, x, z); if (sh < 0.55 || fd > 2.6 || fd < 0.15 || a > 0.42) return;
       add(pick(['moss_a', 'moss_b'], b), x, z, c * 6.283, 0.6 + 0.8 * e, { alpha: 0.85, tint: 0.85 + 0.3 * c, flip: e > 0.5 });
     });
-    cells(1.9, 371, (x, z, a, b, c, e) => {
+    yield* cells(1.9, 371, (x, z, a, b, c, e) => {
       const fd = at(info.footD, x, z), hd = hard(x, z), border = hd > 0.3 && hd < 0.7;
       if (!((fd > 0.2 && fd < 1.3 && a < 0.30) || (border && a < 0.14))) return;
       add(pick(['pebble_a', 'pebble_b'], b), x, z, c * 6.283, 0.6 + 0.7 * e, { tint: 0.88 + 0.24 * c, flip: e > 0.5 });
@@ -5938,19 +9261,21 @@ const DF_ASSETS = (() => {
     // 3b. (M028) the open meadow's fine detail (Plains): clover in the sward and small worn bare patches with grit —
     //     the crisp, small things the 4-texel-per-metre ground cannot carry; never on roads, under crowns or at the
     //     foot of things, never inside the town wall
-    if (info.meadow > 0.5) cells(2.4, 411, (x, z, a, b, c, e) => {
+    if (info.meadow > 0.5) yield* cells(2.4, 411, (x, z, a, b, c, e) => {
+      // Keep dry clover and grit off the wet lip, including shallow water.
+      if (banks && info.waterD && at(info.waterD, x, z) < 1.2) return;
       if (at(info.zoneOf, x, z) > 0.2 || hard(x, z) > 0.12 || at(info.crown, x, z) > 0.25 || at(info.footD, x, z) < 1.2 || at(info.shade, x, z) > 0.6) return;
       if (a < 0.20) add(pick(['clover_a', 'clover_b'], b), x, z, c * 6.283, 0.7 + 0.7 * e, { alpha: 0.80, tint: 0.88 + 0.22 * c, flip: e > 0.5 });
       else if (a > 0.955) add(pick(['bare_a', 'bare_b'], b), x, z, c * 6.283, 0.6 + 0.6 * e, { alpha: 0.70, tint: 0.9 + 0.2 * c, flip: e > 0.5 });
     });
     // 3c. (M031) small stones on a cart road (Plains): loose over the road, never
     //     inside the town wall — what the wheels threw aside (the painted road alone read as a plain brown carpet)
-    if (info.ruts > 0.5) cells(1.7, 431, (x, z, a, b, c, e) => {
+    if (info.ruts > 0.5) yield* cells(1.7, 431, (x, z, a, b, c, e) => {
       if (a > 0.24 || at(info.zoneOf, x, z) > 0.2 || at(info.earthM, x, z) < 0.6 || hard(x, z) < 0.7) return;
       add(pick(['pebble_a', 'pebble_b'], b), x, z, c * 6.283, 0.45 + 0.45 * e, { alpha: 0.85, tint: 0.86 + 0.24 * c, flip: e > 0.5 });
     });
     // 4. foam along water
-    if (info.waterD) cells(1.25, 391, (x, z, a, b, c, e) => {
+    if (info.waterD) yield* cells(1.25, 391, (x, z, a, b, c, e) => {
       const wd = at(info.waterD, x, z); if (wd < 0.04 || wd > 0.5) return;
       const gx = at(info.waterD, x + 0.5, z) - at(info.waterD, x - 0.5, z), gz = at(info.waterD, x, z + 0.5) - at(info.waterD, x, z - 0.5), g = Math.hypot(gx, gz); if (g < 0.05) return;
       add('foam_b', x - gx / g * wd, z - gz / g * wd, Math.atan2(-gx, gz) + (a - 0.5) * 0.3, 0.8 + 0.5 * b, { alpha: 0.75, flip: c > 0.5, fade: 0.0 });
@@ -5959,7 +9284,9 @@ const DF_ASSETS = (() => {
     if (!list.length) return;
     // -- one mesh for the page: every decal a small grid that lies on the ground
     const TH = N.THREE, P = [], UV = [], NR = [], DC = [], IX = []; let v0 = 0;
+    let decals = 0;
     for (const d of list) {
+      if ((decals++ & 15) === 0) yield;
       const c = CELLS[d.name], w = c[4] * d.scale, h = w * (c[3] / c[2]) * (d.wide || 1), nx = Math.max(1, Math.ceil(w / 1.05)), nz = Math.max(d.base ? 4 : 1, Math.ceil(h / 1.05));
       const cs = Math.cos(d.rot), sn = Math.sin(d.rot);
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
@@ -5993,7 +9320,7 @@ const DF_ASSETS = (() => {
       if (on) { D.stats.calls++; D.stats.triangles += p.decalTris; }
     }
   }
-  D.build = build; D.update = update; D.report = () => ({ ready: D.ready, decals: D.stats.decals, calls: D.stats.calls, triangles: D.stats.triangles, kinds: D.stats.kinds, placedByZones: D.manual.length });
+  D.build = build; D.buildSteps = buildSteps; D.update = update; D.report = () => ({ ready: D.ready, decals: D.stats.decals, calls: D.stats.calls, triangles: D.stats.triangles, kinds: D.stats.kinds, placedByZones: D.manual.length });
   T.decals = D;
 })();
 // Dark Fall 3D — next renderer, start-up and the frame (N100, M017).
@@ -6168,11 +9495,18 @@ const DF_ASSETS = (() => {
     U.dfMossDir.value.set(-sd[0] / ml * 0.55, 0.62, -sd[2] / ml * 0.55).normalize();
   }
 
+  // C04: Three.js setSize already writes both canvas dimensions. Record
+  // them here so draw() doesn't resize the same drawing buffer a second time.
+  N.resizeView = function(w, h) {
+    N.renderer.setSize(w, h, false);
+    width = w; height = h;
+  };
+
   function draw() {
     const t0 = performance.now(), r = N.renderer;
     const qualityName = N.options.quality || perfMode();
     if (qualityName !== N.qualityName) setQuality(qualityName);
-    if (canvas.width !== width || canvas.height !== height) { width = canvas.width; height = canvas.height; r.setSize(width, height, false); }
+    if (canvas.width !== width || canvas.height !== height) N.resizeView(canvas.width, canvas.height);
     const scene = keepActive() ? 1 : 0, world = N.world.build(scene);          // the keep is packed on first entry, as in M015
     for (const s of [0, 1]) { const w = N.world.get(s); if (w) { w.view.visible = w === world && !debug.spritesOnly; w.casters.visible = w === world; } }
     syncCamera();
@@ -6182,9 +9516,12 @@ const DF_ASSETS = (() => {
     N.sky.update(look, sky, scene, below);            // M038: the sky behind the world and the far haze (low camera only)
     N.world.selectView(world, visibleChunks(), hidden, below, skipFineDetail());
     N.assets.update(scene, below, hidden);            // new art: which cells, which level of detail, which crowns fade (M025: and which roofs follow the game's cut-away)
-    N.terrain.update(scene, below || debug.spritesOnly);   // M019: which pages of painted ground are in view
+    const measureGround = DF_PERF.on, groundStart = measureGround ? performance.now() : 0;
+    N.terrain.update(scene, below || debug.spritesOnly);
+    if (measureGround) perf.groundMs = performance.now() - groundStart;
     N.water.update(scene, below, hidden, look);       // M069: which water is in view; the sky it mirrors, rain, rings
     N.lights.update(scene, look, hidden);
+    N.fire.update(scene, hidden, below, debug.spritesOnly);
     N.spells.update(scene, look, below);            // M078: the Caster's fireballs and their flames (and their light, in the lamp slots)
     N.shadow.update(world, look, hidden, hiddenKeyOf(hidden), scene === 0 && !below && !camera.plan);
     N.sprites.updateContact(hidden, below, look);
@@ -6200,6 +9537,10 @@ const DF_ASSETS = (() => {
     if (debug.spritesOnly) clear.setRGB(debug.clear[0], debug.clear[1], debug.clear[2]); else clear.setRGB(look.clear[0], look.clear[1], look.clear[2]);
     r.setClearColor(clear, 1); r.clear(true, true, false);
     r.render(N.scene, N.camera);
+    // r170 leaves the offscreen draw framebuffer bound after the colour resolve.
+    // Its depth is cleared on the next draw. No readback or change of binding.
+    if (post && r.getRenderTarget?.() === post && gl.invalidateFramebuffer)
+      gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
     perf.viewCalls = r.info.render.calls; perf.viewTriangles = r.info.render.triangles;
     if (post) N.lookPost.end(r, look, { flat: !!camera.plan || !!below || scene === 1, indoor: scene === 1 || !!below });
     perf.cpuMs = perf.cpuMs * 0.9 + (performance.now() - t0) * 0.1;
@@ -6226,7 +9567,7 @@ const DF_ASSETS = (() => {
     if (!r || !N.active) return out;
     const worlds = [0, 1].map(s => N.world.get(s)).filter(Boolean);
     return Object.assign(out, {
-      quality: N.qualityName, settings: N.quality, msaa: N.msaa, multiDraw: N.multiDraw,
+      fire: { ...N.fire.stats }, quality: N.qualityName, settings: N.quality, msaa: N.msaa, multiDraw: N.multiDraw,
       look: perf.look ? perf.look.name : null, weights: perf.look && perf.look.weights ? perf.look.weights.map(v => +v.toFixed(3)) : null,
       // M015-style counts (ranges and vertices drawn) are in DarkFall3D047.performance.render, unchanged in meaning.
       calls: perf.viewCalls, triangles: perf.viewTriangles, shadowCalls: N.shadow.state.on ? N.shadow.state.calls : 0,
@@ -6258,20 +9599,30 @@ const DF_ASSETS = (() => {
   'use strict';
   const N = DF_NEXT, KEY = 'df-look-v1', TILT_SHIFT = false, BRUSH = false;   // M067: both off (Mark: no blur, no brush strokes)
   const state = { diorama: true, brush: false, on: false, passes: 0, ms: 0, w: 0, h: 0, partyY: .5, tilt: 0, night: 0 };
+  const heatEnabled=N.flag('heat')!=='0';
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof s.diorama === 'boolean') state.diorama = s.diorama; if (BRUSH && typeof s.brush === 'boolean') state.brush = s.brush } catch (_) { /* defaults */ }
   const forced = N.flag('look'); if (forced === 'plain') state.diorama = state.brush = false; else if (forced === 'diorama') { state.diorama = true; state.brush = false } else if (forced === 'brush') state.diorama = state.brush = true;   // (QA only since M067)
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ diorama: state.diorama, brush: state.brush })) } catch (_) { /* private mode */ } };
 
   let T, full = null, q1, q2, t1, t2, e1, e2, quad, scene, cam, M = {};
   const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-  const BRIGHT = `uniform sampler2D tSrc; uniform vec2 dfTexel; uniform vec4 dfB; varying vec2 vUv;   // dfB: threshold, night, warm weight, gain
+  const BRIGHT = `uniform vec4 dfSpill[2];
+    float localPlume(vec2 uv,vec4 s){vec2 d=(uv-s.xy)*s.zw;return s.z>0.?1.-smoothstep(.39,1.21,dot(d,d)):0.;}
+    uniform sampler2D tSrc; uniform vec2 dfTexel; uniform vec4 dfB; varying vec2 vUv;   // dfB: threshold, night, warm weight, gain
     vec3 tap(vec2 o){ return texture2D(tSrc, vUv + o * dfTexel).rgb; }
     float warmOf(vec3 c){ float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = mx > .001 ? (mx - mn) / mx : 0.;
       return smoothstep(.02, .12, c.r - c.b) * smoothstep(.25, .55, sat) * smoothstep(.22, .5, mx); }   // lamp, window, flame colours
     void main(){ vec3 c = (tap(vec2(-1.,-1.)) + tap(vec2(1.,-1.)) + tap(vec2(-1.,1.)) + tap(vec2(1.,1.))) * .25;
       float l = dot(c, vec3(.299,.587,.114));
       vec3 o = c * min(smoothstep(dfB.x, dfB.x + .25, l) + dfB.z * dfB.y * warmOf(c), 1.5);
-      gl_FragColor = vec4(min(o, vec3(1.5)) * dfB.w, 1.); }`;
+      // Limit night bloom at the fireball and impact only. Existing windows,
+      // lampposts and other bright areas keep the normal grade.
+      float gain=1.;
+      if(dfSpill[0].z>.0){
+        float hot=max(localPlume(vUv,dfSpill[0]),localPlume(vUv,dfSpill[1]));
+        gain-=hot*dfB.y*.842;
+      }
+      gl_FragColor = vec4(min(o, vec3(1.5)) * (dfB.w*gain), 1.); }`;
   const DOWN = `uniform sampler2D tSrc; uniform vec2 dfTexel; varying vec2 vUv;
     void main(){ gl_FragColor = vec4((texture2D(tSrc, vUv + vec2(-1.,-1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(1.,-1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(-1.,1.)*dfTexel).rgb + texture2D(tSrc, vUv + vec2(1.,1.)*dfTexel).rgb) * .25, 1.); }`;
   const BLUR = `uniform sampler2D tSrc; uniform vec2 dfDir; varying vec2 vUv;
@@ -6282,6 +9633,27 @@ const DF_ASSETS = (() => {
   const COMPOSE = `uniform sampler2D tScene, tGlow, tWide, tSoft; uniform vec2 dfTexel, dfRes;
     uniform vec4 dfA;      // diorama on, brush on, night, tilt-shift strength
     uniform vec4 dfP;      // party: screen x, y (0..1), keep radius (uv of height), time
+    // F02. Use the existing glow tap under the crest to fade out heat when the fire is occluded.
+    uniform vec4 dfHeat[4];
+    vec2 dfRefraction(vec2 uv){
+      for(int i=0;i<4;i+=2){
+        vec4 stem=dfHeat[i+1];
+        if(stem.z<=0.)break;
+        vec4 crest=dfHeat[i];
+        vec2 p=(uv-crest.xy)*crest.zw;
+        float rr=dot(p,p);
+        if(rr>=1.)continue;
+        vec3 pool=textureLod(tGlow,stem.xy,0.).rgb;
+        float k=stem.z*smoothstep(.032,.22,pool.r-.75*pool.b)*(1.-rr)*(1.-rr);
+        // Preserve the area occupied by the player.
+        k*=smoothstep(.045,.12,length((uv-dfP.xy)*vec2(dfRes.x/dfRes.y,1.)));
+        float t=dfP.w+stem.w, y=p.y*15.-t*10.;
+        float x=p.x*5.4+sin(p.y*8.-t*4.9);
+        vec2 ripple=vec2(.68*sin(y+1.7*sin(x))+.32*sin(1.83*y-.75*x),.37*sin(1.32*y+1.6*x));
+        return uv+dfTexel*k*ripple;
+      }
+      return uv;
+    }
     uniform vec4 dfG;      // glow gain, wide (warm pool) gain, vignette, contrast
     uniform vec4 dfMlo, dfMhi, dfMlift;   // M075: the zone's colour mood — shadow tint (w: cloud cover), light tint (w: saturation), a lift of the darks toward its air (w: strength)
     varying vec2 vUv;
@@ -6296,7 +9668,7 @@ const DF_ASSETS = (() => {
         if (vv < bv){ bv = vv; best = m; } }
       return best; }
     void main(){
-      vec3 c = texture2D(tScene, vUv).rgb;
+      vec3 c = texture2D(tScene, dfRefraction(vUv)).rgb;
       float aspect = dfRes.x / dfRes.y;
       float dParty = length(vec2((vUv.x - dfP.x) * aspect, vUv.y - dfP.y));
       if (dfA.y > .5){ float keep = smoothstep(dfP.z, dfP.z * 1.6, dParty); vec3 k = kuwahara(vUv); c = mix(c, mix(c, k, .85), keep);
@@ -6366,16 +9738,18 @@ const DF_ASSETS = (() => {
     scene = new T.Scene(); cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
     quad = new T.Mesh(g, null); quad.frustumCulled = false; scene.add(quad);
-    M.bright = mat(BRIGHT, { tSrc: { value: null }, dfTexel: { value: new T.Vector2() }, dfB: { value: new T.Vector4() } });
+    M.bright = mat(BRIGHT, { dfSpill: {value:new Float32Array(8)}, tSrc: { value: null }, dfTexel: { value: new T.Vector2() }, dfB: { value: new T.Vector4() } });
     M.down = mat(DOWN, { tSrc: { value: null }, dfTexel: { value: new T.Vector2() } });
     M.blur = mat(BLUR, { tSrc: { value: null }, dfDir: { value: new T.Vector2() } });
     M.compose = mat(COMPOSE, { tScene: { value: null }, tGlow: { value: null }, tWide: { value: null }, tSoft: { value: null }, dfTexel: { value: new T.Vector2() }, dfRes: { value: new T.Vector2() },
+      dfHeat: { value: new Float32Array(16) },
       dfA: { value: new T.Vector4() }, dfP: { value: new T.Vector4() }, dfG: { value: new T.Vector4() }, dfMlo: { value: new T.Vector4(1, 1, 1, 0) }, dfMhi: { value: new T.Vector4(1, 1, 1, 1) }, dfMlift: { value: new T.Vector4() } });
   }
   function size(w, h) {
     if (full && state.w === w && state.h === h && full.samples === (N.msaa ? 4 : 0)) return;
     for (const t of [full, q1, q2, t1, t2, e1, e2]) if (t) t.dispose();
-    full = target(w, h, { depthBuffer: true, samples: N.msaa ? 4 : 0 });
+    // C04: scene depth is tested while drawing, only colour is sampled by the post passes.
+    full = target(w, h, { depthBuffer: true, resolveDepthBuffer: false, samples: N.msaa ? 4 : 0 });
     const qw = Math.ceil(w / 4), qh = Math.ceil(h / 4), ew = Math.ceil(w / 8), eh = Math.ceil(h / 8);
     q1 = target(qw, qh); q2 = target(qw, qh); t1 = TILT_SHIFT ? target(qw, qh) : null; t2 = TILT_SHIFT ? target(qw, qh) : null; e1 = target(ew, eh); e2 = target(ew, eh);
     state.w = w; state.h = h;
@@ -6404,7 +9778,23 @@ const DF_ASSETS = (() => {
     const wide = night > .001;
     if (state.diorama) {
       const B = M.bright.uniforms; B.tSrc.value = full.texture; B.dfTexel.value.set(1.5 / w, 1.5 / h);
-      B.dfB.value.set(.80 - night * .22, night, 2.6, 1);
+      const hearth13=N.material.uniforms().dfBank13.value.w>0 ? 1.-skySmooth(3.,11.,camera.zoom) : 0.;
+      B.dfB.value.set(.80 - night * (.22-.094*hearth13), night, 2.6, 1.-.552*hearth13);
+      const S=B.dfSpill.value;S[2]=S[6]=0;
+      if(night>.001 && N.spells.state.on && N.spells.state.lights && !camera.plan){
+        const pos=state.spellCenter || (state.spellCenter=new T.Vector3());
+        let j=0;
+        for(const light of N.spells.spill){
+          if(j===8)break;
+          pos.set(light.x,light.y,light.z).project(N.camera);
+          if(Math.abs(pos.z)>1 || Math.abs(pos.x)>1.5 || Math.abs(pos.y)>1.5)continue;
+          const cx=pos.x,cy=pos.y,R=camera.right;
+          const size=light.spread || 1.28;
+          pos.set(light.x+R[0]*size,light.y+R[1]*size,light.z+R[2]*size).project(N.camera);
+          const reach=Math.max(5.,Math.abs(pos.x-cx)*.5*w);
+          S[j++]=.5+.5*cx; S[j++]=.5+.5*cy; S[j++]=w/reach; S[j++]=h/reach;
+        }
+      }
       pass(r, M.bright, q1); blur2(r, q1, q2, q1.width, q1.height, 1.4);
       if (wide) {
         M.down.uniforms.tSrc.value = q1.texture; M.down.uniforms.dfTexel.value.set(.5 / q1.width, .5 / q1.height);
@@ -6417,6 +9807,29 @@ const DF_ASSETS = (() => {
     C.dfTexel.value.set(1 / w, 1 / h); C.dfRes.value.set(w, h);
     C.dfA.value.set(state.diorama ? 1 : 0, state.brush ? 1 : 0, night, tilt);
     C.dfP.value.set(px, state.partyY, .075, now);
+    // Two close fires at most. Project only after the scene has updated the camera's inverse.
+    const heat=C.dfHeat.value; state.heatCount=0;
+    heat[6]=heat[14]=0;
+    if (N.qualityName==='high' && state.diorama && heatEnabled && N.fire.stats.active) {
+      const v=state.heatPoint || (state.heatPoint=new T.Vector3());
+      let j=0;
+      for(let i=N.fire.visible.length-1;i>=0 && j<16;i--) {
+        const f=N.fire.visible[i];
+        if(f.px<58 || f.weight<=.02)continue;
+        v.set(f.x,f.y+.33*f.h,f.z).project(N.camera);
+        if(!(Math.abs(v.x)<1 && Math.abs(v.y)<1 && Math.abs(v.z)<1)) continue;
+        const x=.5+.5*v.x,y=.5+.5*v.y;
+        v.set(f.x,f.y+1.04*f.h,f.z).project(N.camera);
+        const cy=.5+.5*v.y,dy=cy-y;
+        if(!(dy*h>38 && cy<1+.76*dy && Math.abs(v.x)<1.1))continue;
+        const u=Math.min(1,(dy*h-38)/72);
+        heat[j++]=.5+.5*v.x; heat[j++]=cy;
+        heat[j++]=w/(f.px*(.28*f.w/f.h+.063)); heat[j++]=1/(.76*dy);
+        heat[j++]=x; heat[j++]=y;
+        heat[j++]=f.weight*u*u*(3-2*u)*Math.min(1.5,.65+.0024*f.px); heat[j++]=f.seed*47;
+      }
+      state.heatCount=j/8;
+    }
     C.dfG.value.set(.55 + night * .1, wide ? night * 1.68 : 0, flags.indoor ? .2 : .32, 1.06 + night * .03);
     const mood = flags.flat ? null : moodOf(look), mk = mood ? (flags.indoor ? .3 : 1) * (1 - .6 * night) : 0;
     const cloud = mood ? Math.min(1, Math.max(0, (SKY_PRESETS.highland.diffuse - SKY.visual.diffuse) / .26)) * (1 - night) : 0;
@@ -6817,6 +10230,33 @@ const DF_ASSETS = (() => {
   const MAX = 512;
   const state = { on: false, particles: 0, fireballs: 0, flames: 0, lights: 0, peak: 0, emitted: 0, front: 0 };   // front: frames a ball was drawn in front of a body it crossed
   let T = null, mesh = null, geo = null, mat = null, iPos = null, iA = null, iV = null, ok = false, last = null;
+  const spill=[];
+  // Wind is sampled where a target or fire stands. A crossing may happen
+  // while the camera and the caster are still on opposite sides of a doorway.
+  let draftX=0,draftZ=0;
+  function outside(x,z){
+    if(typeof insideBuilding==='function'&&insideBuilding(x,z))return false;
+    if(typeof insideHamlet==='function'&&insideHamlet(x,z))return false;
+    if(typeof insideStall==='function'&&insideStall(x,z))return false;
+    return true;
+  }
+  function airAt(b,x,z){
+    if(!draftX&&!draftZ)return 0;
+    if(b.shelterX===undefined||Math.abs(x-b.shelterX)+Math.abs(z-b.shelterZ)>.24){
+      b.shelterX=x;b.shelterZ=z;b.open=outside(x,z);
+    }
+    return b.open?1:0;
+  }
+  function breeze(scene,below){
+    const w=N.weather.wind,length=Math.hypot(w.x,w.z);
+    if(scene||below||camera.plan||N.options?.wind===false||length<.0001){
+      draftX=draftZ=0;return;
+    }
+    const gust=.98+.208*Math.sin(2.21*now)+.139*Math.sin(4.84*now+1.38);
+    const speed=Math.min(.94,Math.max(0,w.strength))*gust/length;
+    draftX=w.x*speed;draftZ=w.z*speed;
+  }
+
   const P = [];                                   // live particles
   // M081: how much bigger fire is drawn as the camera pulls back (1 up close, 1.45 at the default zoom of 13.4): at the
   // default zoom a phone shows a metre as ~19 px, and a fire made for the close-up was a flicker there
@@ -6825,94 +10265,224 @@ const DF_ASSETS = (() => {
   let seed = 0x2f6b7a31;
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const range = (a, b) => a + (b - a) * rnd();
-  const FIRE = [1.0, 0.56, 0.24];
+  const FIRE = [1.0, 0.467, 0.158];
+  // F07. Type 6 draws the flame at the palm during the wind-up.
   // types (the shader's): 0 the fireball, 1 a flame (a lick: round foot, tip streaming up), 2 a spark, 3 smoke, 4 a flash,
-  // 5 (M084) a scorch: flat on the ground, dark, with embers in it while it burns
+  // 5 (F05) a terrain cell of the glowing bed. iPos.y is its index, iV holds corner heights.
   const LAYER = [2, 1, 3, 0, 3, -1];
 
   const VERT = `
+    flat varying vec4 cA,cB,cC,cD;
+    attribute vec4 coalA,coalB,coalC,coalD;
     attribute vec4 iPos;      // centre (m), size: the radius of the round part (m)
     attribute vec4 iA;        // type, age 0..1, seed, opacity
     attribute vec4 iV;        // the way the round part leads (world, any length), tail length (m)
     uniform vec3 uRight, uUp;
     varying vec2 vP; varying vec4 vA; varying float vTail;
     void main(){
+      cA=coalA;cB=coalB;cC=coalC;cD=coalD;
       float s = max(iPos.w, 1e-4);
+      // Each ground instance reuses the two triangles of a 2 m terrain cell.
+      // Invert Z to follow the same diagonal as the painted ground. All cells
+      // sample one footprint in world units, even while the wave is growing.
+      if(iA.x>5.5){
+        vP=position.xy;vA=iA;vTail=0.;
+        vec2 p=vec2(position.x,position.y*1.278+.32);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(iPos.xyz+s*(p.x*uRight+p.y*uUp),1.);
+        return;
+      }
+      if(iA.x>4.5){
+        vec2 corner=vec2(.5+.5*position.x,.5-.5*position.y);
+        vec2 cell=mod(vec2(iPos.y,floor(iPos.y/3.)),3.);
+        vec2 xz=2.*(floor(iPos.xz*.5)-1.+cell+corner);
+        float y=mix(mix(iV.x,iV.y,corner.x),mix(iV.z,iV.w,corner.x),corner.y);
+        vP=(xz-iPos.xz)/s; vA=iA; vTail=0.;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(xz.x,y,xz.y,1.);
+        return;
+      }
       vec2 d = vec2(dot(iV.xyz, uRight), dot(iV.xyz, uUp)); float dl = length(d);
       vec2 ax = dl > 1e-5 ? d / dl : vec2(0., 1.), ac = vec2(ax.y, -ax.x);
-      float tail = iV.w / s, m = iA.x < .5 ? 1.75 : (iA.x > 3.5 ? 1.0 : 1.3);
-      bool onGround = iA.x > 4.5;                              // a scorch lies on the ground
-      vec3 RX = onGround ? vec3(1., 0., 0.) : uRight, RY = onGround ? vec3(0., 0., 1.) : uUp;
+      float tail = iV.w / s * (iA.x < .5 ? clamp(dl,.16,1.) : 1.), m = iA.x < .5 ? 1.75 : (iA.x > 3.5 ? 1.0 : 1.3);
       float u = position.x * m, v = mix(-(tail + m), m, position.y * .5 + .5);
       vP = vec2(u, v); vA = iA; vTail = tail;
       vec2 o = (ac * u + ax * v) * s;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos.xyz + RX * o.x + RY * o.y, 1.);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(iPos.xyz + uRight * o.x + uUp * o.y, 1.);
     }`;
+  // F04. Flight, wake, impact and ground share the turbulence field with the local fires.
   const FRAG = `
-    uniform float uTime; uniform vec3 uSmoke;
+    flat varying vec4 cA,cB,cC,cD;
+    uniform float uTime;uniform vec3 uSmoke;
+    uniform highp sampler3D turbulence;
     varying vec2 vP; varying vec4 vA; varying float vTail;
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-      return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
-    float fbm(vec2 p){ return vnoise(p) * .55 + vnoise(p * 2.03 + 7.1) * .3 + vnoise(p * 4.07 + 3.3) * .15; }
-    vec3 fire(float h){                                     // 0 the cool edge .. 1 the white heart
-      vec3 c = mix(vec3(.42, .04, .01), vec3(.95, .26, .03), smoothstep(0., .3, h));
-      c = mix(c, vec3(1., .58, .12), smoothstep(.28, .6, h));
-      return mix(c, vec3(1., .93, .7), smoothstep(.62, .95, h)); }
-    // a flame body: round part of radius 1 at the origin, a tail tapering to vTail behind it (-y); turbulence streams back
-    float flame(vec2 p, float sd, float rough, float flow){
-      float along = clamp(-p.y / max(vTail, .01), 0., 1.);
-      p.x += sin(p.y * 2.3 - uTime * 9. + sd * 6.) * .16 * along;          // the tail sways
-      float n = fbm(vec2(p.x * 1.6 + sd * 13., p.y * 1.15 + uTime * flow + sd * 5.));
-      float w = pow(max(1. - along, 0.), .8);
-      float r = p.y >= 0. ? length(p) : abs(p.x) / max(w, .03) + smoothstep(.85, 1., along);
-      r += (n - .5) * rough * (.55 + 1.2 * along);
-      return 1. - r - along * .38;                          // heat: 1 at the heart, 0 at the edge
+    vec4 flow(vec3 q,float band){return (textureLod(turbulence,q,band)-.5)*3.72;}
+    vec3 ramp(float a){
+      float h=max(0.,a);
+      return 1.-exp2(-vec3(7.4*h,1.37*h*h+.78*h,.28*h*h*h+.076*h));
     }
+    float sq(float x){return x*x;}
     void main(){
-      float type = vA.x, t = vA.y, sd = vA.z, op = vA.w; vec2 p = vP;
-      vec3 col = vec3(0.); float a = 0., add = 0.;
-      if (type < .5) {                                      // the fireball
-        float h = flame(p, sd, .55, 7.5);
-        float heart = smoothstep(.62, .12, length(p + vec2(0., .08)));
-        h = clamp(h * 1.25 + heart * .45, 0., 1.);
-        a = smoothstep(0., .22, h);
-        col = fire(h) * (1.15 + heart * .6);
-        float glow = exp(-dot(p, p) * .9) * .55;
-        col = col * a + vec3(1., .42, .1) * glow * (1. - a); a = max(a * .85, glow * .25); add = 1.;
-      } else if (type < 1.5) {                              // a flame lick
-        float h = flame(p, sd, .7, 5.5) * mix(1.25, .55, t);
-        a = smoothstep(0., .25, h) * op * smoothstep(1.05, .05, p.y);      // the foot melts into what burns (no hard edge below)
-        col = fire(clamp(h, 0., 1.)) * a * 1.1 + vec3(1., .4, .08) * exp(-dot(p, p) * 1.3) * .22 * op; a *= .8; add = 1.;
-      } else if (type < 2.5) {                              // a spark
-        float along = clamp(-p.y / max(vTail, .01), 0., 1.);
-        float r = p.y >= 0. ? length(p) : abs(p.x) / max(1. - along, .05) + along * .6;
-        float h = 1. - r;
-        a = smoothstep(0., .5, h) * op * (1. - t * .6);
-        col = mix(vec3(1., .35, .05), vec3(1., .9, .55), smoothstep(.2, .8, h) * (1. - t)) * a * 1.4; a *= .5; add = 1.;
-      } else if (type < 3.5) {                              // smoke
-        float n = fbm(p * 1.1 + vec2(sd * 9., -uTime * .5 + sd * 3.));
-        float r = length(p) + (n - .5) * .8;
-        a = smoothstep(1., .15, r) * op * smoothstep(0., .18, t) * (1. - t);
-        col = uSmoke * a;
-      } else if (type < 4.5) {                              // a flash
-        float r2 = dot(p, p);
-        a = exp(-r2 * 3.) * op;
-        col = mix(vec3(1., .45, .12), vec3(1., .95, .8), exp(-r2 * 9.)) * a * 1.5; a *= .35; add = 1.;
-      } else {                                              // a scorch on the ground, embers glowing in it while it burns (t)
-        float n = fbm(p * 1.3 + sd * 11.);
-        float r = length(p) + (n - .5) * .55;
-        a = smoothstep(1., .45, r) * op;
-        float bed = smoothstep(.95, .2, r) * t;                                   // the glow of the burning bed
-        float ember = smoothstep(.5, .75, fbm(p * 3.1 + vec2(sd * 7., uTime * .3))) * smoothstep(.9, .2, r) * t;
-        float flick = .8 + .2 * sin(uTime * 7. + sd * 20.) * sin(uTime * 4.3 + p.x * 3.);
-        col = vec3(.03, .02, .015) * a + (vec3(.9, .28, .04) * bed * .45 * flick + vec3(1., .55, .15) * ember * 1.4) * op;
-        a *= .7;
+      float type=vA.x,t=vA.y,sd=vA.z,op=vA.w;vec2 p=vP;
+      vec3 col=vec3(0.);float a=0.;
+      float px=max(1.e-4,length(fwidth(p)));
+      float along=clamp(-p.y/max(vTail,.02),0.,1.);
+      float lod=clamp(log2(5.6*px),0.,2.2);
+      if(type>5.5){
+        // A twisting curl fed by the palm, with two short-lived lifted tips.
+        float intensity=t;
+        vec2 ray=vec2(p.x,p.y*1.28);
+        float lift=smoothstep(-.15,.95,p.y);
+        float time=uTime*.86;
+        vec3 at=vec3(p*.392+vec2(sd,-time*.98),sd*10.+time*.37);
+        vec4 n=flow(at,lod),m=flow(2.31*at+.058*n.wzy,lod+.17);
+        float dx=ray.x+.08*n.x+.043*m.y+lift*(.153*n.z+.096*sin(time*15.-p.y*5.));
+        float core=length(vec2(dx,ray.y+.07));
+        float fire=.414+.078*intensity-core+.103*n.w+.055*m.x;
+        float curl=.235-abs(dx+.097*n.x)-.187*lift+.082*m.z+.097*n.y;
+        float front=max(fire,min(p.y+.03,curl+.108-.095*lift));
+        float taper=1.-smoothstep(.58,.98,abs(p.y));
+        float heel=length(vec2(ray.x*1.24,ray.y+.293));
+        float wick=1.-smoothstep(.11,.468+.034*n.z,heel);
+        float coverage=max(smoothstep(-.06-.17*px,.139,front)*taper,.84*wick);
+        float fall=1.-smoothstep(.67,.998,length(p));
+        float temp=(.51+max(.0,front)*2.4+.156*n.x+.19*m.w)*(.84+.32*intensity-.37*lift);
+        vec3 amber=ramp(.18+1.11*temp);
+        float halo=exp(-dot(p,p)*4.9)*(.353+.133*t);
+        col=(amber*coverage+vec3(.93,.19,.011)*halo)*op*fall;
+        a=coverage*op*fall*.932;
+      }else if(type<.5){
+        // A white-hot advancing core. Two streams curl around its wake and cool
+        // at different rates. Travel, rather than the vertical, is the tail axis.
+        float large=t, clock=uTime*(1.26-.24*large);
+        float wake=1.-smoothstep(-.9,.5,p.y);
+        float d=clamp(-p.y/(vTail+.18),0.,1.);
+        float twist=clock*13.+p.y*1.53+sd*38.;
+        vec2 pos=vec2(p.x,p.y);
+        pos.x-=d*(.23*sin(twist*.61)+.10*cos(13.*clock+p.y*3.1));
+        vec3 uv=vec3(pos*vec2(.159,.068),sd+clock*.16)+vec3(sd*7.,clock*.71,0.);
+        vec4 n=flow(uv,lod);
+        vec4 m=flow(uv*2.69+.053*n.zxy,lod+.25);
+        vec4 f=flow(uv*5.2+.066*m.wxy,lod+.55);
+        float air=(.16+.16*wake)*n.x+.137*m.y+.083*f.x;
+        float x=pos.x+(.092+.184*d)*n.z+.076*m.z;
+        float skin=length(vec2(x,max(0.,p.y)))-.90+air*.92;
+        float leading=length(vec2(x,p.y+.11))+.117*n.z+.067*m.x;
+        float core=max(0.,1.-leading*1.03);
+        float cutoff=1.-smoothstep(.67,1.,d+.07*n.x);
+        float radius=(1.-d)*(.88+.25*large);
+        float fil=abs(x-(.45+.24*large)*sin(twist+.38*m.x)*(.86-.51*d));
+        float fil2=abs(x+.52*cos(twist*.78+1.88)*(.95-.35*d));
+        float roll= (.44*exp(-11.*fil*fil)+.37*exp(-17.*fil2*fil2));
+        float clear=max(0.,radius-abs(x)-air);
+        float sheet=1.-smoothstep(.06,.58,abs(.96*n.w+.42*m.y+.24*f.x));
+        float heat=core*core*1.56+.62*max(.0,1.-leading);
+        heat+=cutoff*wake*(.26+.74*(1.-d))*(.93*clear+roll*(.52+.91*sheet)+.49*sheet*clear);
+        heat+=.44*exp(-8.*abs(skin))*smoothstep(-1.8,-.35,p.y);
+        heat+=.11*exp(-1.6*dot(p,p));
+        float bloom=.19*exp(-.96*dot(p,p))+.086*cutoff*wake*exp(-1.9*x*x);
+        float edge=(1.-smoothstep(1.36,1.74,abs(p.x)))*(1.-smoothstep(1.4,1.73,p.y))*(1.-smoothstep(.83,1.,d));
+        a=(1.-exp2(-4.84*heat))*.955*edge;
+        col=(ramp(heat*1.095)*(.92+.20*min(1.,heat))+vec3(1.,.34,.045)*bloom)*edge;
+      }else if(type<1.5){
+        // Split a tongue into shear layers. Leave gaps for stone and the target to show through.
+        vec3 uv=vec3(p.x*.161+sd*7.15,p.y*.083+uTime*.55,sd+uTime*.141);
+        vec4 n=flow(uv,lod),m=flow(uv*2.73+.041*n.zyx,lod+.32);
+        float w=1.-along;
+        float x=p.x+(.125+.37*along)*n.x+.117*m.y+.15*along*sin(3.68*p.y+uTime*11.+sd*26.);
+        float r=length(vec2(x,max(.0,p.y)));
+        float channel=.086+.36*along;
+        float cut=1.-smoothstep(.022,.23,abs(x+.19*n.w+.12*m.x));
+        float h=.875*pow(w,.74)-r+(.26+.21*along)*n.y+.163*m.z-channel*cut-.14*along;
+        float aa=.055+min(.24,.48*px);
+        float density=smoothstep(-aa,.20+aa,h)*(1.-smoothstep(.19,1.,p.y))*(1.-smoothstep(.76,1.,along));
+        float temp=clamp(h+.27+.29*n.z+.16*m.y,.04,1.38)*(1.25-.73*t)*(1.-.40*along);
+        float glint=.104*exp(-dot(p,p)*2.9);
+        float life=op*(1.-smoothstep(.61,1.,t));
+        col=(ramp(temp)*(.99-.18*t)*density+vec3(1.,.27,.06)*glint)*life;
+        a=density*life*.86;
+      }else if(type<2.5){
+        float r=length(vec2(p.x,max(0.,p.y)))+along*.91;
+        float spark=exp(-r*r*4.3)*(1.-smoothstep(.1,1.,t))*op;
+        col=mix(vec3(1.,.185,.024),vec3(1.13,.84,.43),(1.-t)*(1.-smoothstep(.0,.91,r)))*spark*1.26;
+        a=spark*.47;
+      }else if(type<3.5){
+        vec3 uv=vec3(p*.157+vec2(sd,-uTime*.114),sd*5.5+uTime*.061);
+        vec4 n=flow(uv,lod),m=flow(uv*2.29+.07*n.xyz,lod);
+        float r=length(p+.19*n.xy)+.21*n.y+.142*m.x;
+        a=(1.-smoothstep(.10,1.,r))*op*smoothstep(.0,.125,t)*(1.-t)*(1.-smoothstep(.75,1.18,length(p)));
+        col=(uSmoke*vec3(1.05,1.02,.98)+vec3(.21,.064,.018)*(1.-t))*a;
+      }else if(type<4.5){
+        // Frayed flash extinguishes quickly so the landing point stays readable.
+        vec4 n=flow(vec3(p*.23+sd,sd+.105*uTime),lod);
+        float r=length(p+.115*n.xy);
+        float hot=exp(-r*r*5.6)*(1.-t);
+        float shock=(1.-smoothstep(.04,.183,abs(r-.24-.55*t+.107*n.z)))*(1.-t)*.38;
+        float flash=op*(hot+shock)*(1.-smoothstep(.72,1.,length(p)));
+        col=ramp(.35+hot*2.)*flash*1.36;a=flash*.55;
+      }else{
+        // Irregular connected patches of char. The same angular bias is used
+        // for the CPU root positions. Patch dimensions stay inside the old bed.
+        float d=length(p);
+        if(d>=1.)discard;
+        float age=op,left=t;
+        float l=clamp(log2(15.*px),.0,2.55);
+        float th=atan(p.y,p.x+.00001);
+        float local=.812+.084*sin(3.*th+sd*19.)+.069*sin(5.*th-9.*sd)+.042*cos(8.*th+3.8*sd);
+        vec3 uv=vec3(p*.537+sd*2.17,sd);
+        vec4 n=flow(uv,l),m=flow(uv*3.16+.061*n.xyz,l+.23);
+        vec4 grain=flow(uv*9.41+.06*m.zxy,l+.63);
+        float rough=.12*n.x+.076*m.z+.048*grain.y;
+        float r=d/max(.52,local)+rough;
+        float front=1.18*(1.-exp(-9.55*age));
+        float ignite=1.-smoothstep(front-.15,front+.058,r);
+        float wave=1.-smoothstep(.035,.207,abs(r-front+.097));
+        float fringe=smoothstep(-.21,.48,n.w+.39*m.y+.36*grain.w);
+        float rim=1.-smoothstep(.678+.106*fringe,1.048,r);
+        float extent=(.62+.38*fringe)*rim*(1.-smoothstep(.87,1.,d));
+        float ash=ignite*extent*smoothstep(.0,.079,age)*smoothstep(-3.,-1.12,left);
+        float hot=smoothstep(-.17,.84,left-.742*max(.0,r-.14)+.31*n.w);
+        float air=.196*sin(sd*15.+uTime*3.66+5.3*n.y)+.108*sin(6.27*uTime+3.2*m.x);
+        float pocket=smoothstep(-.26,.70,n.w+.42*m.z+.18*grain.w+air+.064-.263*r);
+        // Crumbling charcoal and very small garnet deeps. A few live centres
+        // open with a breath and darken before the scattered flakes go cold.
+        float fleck=smoothstep(.13,.64,grain.z+.24*m.y)*smoothstep(-.18,.62,n.w+.63*m.x);
+        float chips=smoothstep(.12,.77,m.w+.32*m.x+.31*grain.z+.44*n.z);
+        float gleam=smoothstep(.25,.84,m.z+.39*grain.y+.18*m.x-.39*n.y);
+        float coal=.078+.29*chips+.52*fleck+.224*gleam+.117*grain.w;
+        float temp=max(0.,coal)*(.13+.94*pocket)*hot*smoothstep(0.,.42,left);
+        float clinker=.055+.015*m.z+.012*n.z+.016*grain.x;
+        float live=.41*smoothstep(-1.06,.23,left)*smoothstep(.19,.81,grain.z+.26*m.x)*smoothstep(.08,.89,n.w+.46*m.w+.34*air);
+        float flash=wave*.687*(.77+.23*fringe);
+        vec3 charred=vec3(1.,.757,.629)*max(.017,clinker);
+        // The seven world-space sources are carried in the same draw as the
+        // bed. Uneven minerals in each seam keep the glow from forming dots.
+        vec2 grit=p+.015*grain.wy+.021*m.xz;
+        float heartD=dot(grit-cA.xy,grit-cA.xy);
+        vec3 d0=vec3(sq(grit.x-cA.z)+sq(grit.y-cA.w),sq(grit.x-cB.x)+sq(grit.y-cB.y),sq(grit.x-cB.z)+sq(grit.y-cB.w));
+        vec3 d1=vec3(sq(grit.x-cC.x)+sq(grit.y-cC.y),sq(grit.x-cC.z)+sq(grit.y-cC.w),sq(grit.x-cD.x)+sq(grit.y-cD.y));
+        vec3 dd=min(d0,d1);
+        float distance2=min(heartD,min(dd.x,min(dd.y,dd.z)));
+        float centre=1.-smoothstep(.001,.024,heartD);
+        float nest=1.-smoothstep(.0017,.039+clamp(.009*m.w,-.011,.016),distance2);
+        float seam=smoothstep(.069,.817,.23+.37*m.x+.51*grain.z+.41*grain.y+.13*air);
+        float base=1.-smoothstep(.004,.022,distance2);
+        float flare=(nest*(.27+.16*grain.x+.157*m.w+.14*chips+.12*air+.54*seam)
+          +base*.39)*smoothstep(-.12,.81,left);
+        float keep=centre*cD.w*(.50+.72*cD.z);
+        float bank=clamp(max(flare,keep),.0,1.);
+        ash=max(ash,ignite*nest*.86*smoothstep(-1.21,.09,left));
+        float around=1.-smoothstep(.012,.086,distance2);
+        float liveFuel=1.-smoothstep(-.04,.85,left);
+        temp=temp*(.59+.31*around+.11*liveFuel)+bank*(.531+.24*seam+.119*grain.w);
+        live*=.63+.368*around+.37*liveFuel;
+        float crust=(.18+.31*pocket+.274*chips+.238*fleck)*(.64+.292*around+.29*liveFuel);
+        float flareGain=crust+.78*flash+bank*(.652+.17*seam);
+        col=(charred+ramp(temp+live+flash)*flareGain)*ash;
+        a=ash*(.766+.114*hot);
       }
-      if (a < .003 && max(col.r, max(col.g, col.b)) < .003) discard;
-      gl_FragColor = vec4(col, a);
+      if(a<.003 && max(col.r,max(col.g,col.b))<.003)discard;
+      gl_FragColor=vec4(col,a);
     }`;
-
+  const banks=[];
   function setup() {
     T = N.THREE;
     geo = new T.InstancedBufferGeometry();
@@ -6921,11 +10491,16 @@ const DF_ASSETS = (() => {
     iPos = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); iPos.setUsage(T.DynamicDrawUsage);
     iA = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); iA.setUsage(T.DynamicDrawUsage);
     iV = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); iV.setUsage(T.DynamicDrawUsage);
+    for(const name of ['coalA','coalB','coalC','coalD']){
+      const attr=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);
+      attr.setUsage(T.DynamicDrawUsage);
+      geo.setAttribute(name,attr);banks.push(attr);
+    }
     geo.setAttribute('iPos', iPos); geo.setAttribute('iA', iA); geo.setAttribute('iV', iV);
     geo.instanceCount = 0;
-    mat = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide, toneMapped: false,
+    mat = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, forceSinglePass: true, depthWrite: false, depthTest: true, side: T.DoubleSide, toneMapped: false,
       blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
-      uniforms: { uRight: { value: new T.Vector3(1, 0, 0) }, uUp: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uSmoke: { value: new T.Vector3(.2, .19, .18) } } });
+      uniforms: { turbulence: {value:null}, uRight: { value: new T.Vector3(1, 0, 0) }, uUp: { value: new T.Vector3(0, 1, 0) }, uTime: { value: 0 }, uSmoke: { value: new T.Vector3(.2, .19, .18) } } });
     mesh = new T.Mesh(geo, mat);
     mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 6400; mesh.visible = false;   // after the sprites, before the rain
     N.scene.add(mesh);
@@ -7007,16 +10582,20 @@ const DF_ASSETS = (() => {
     const run = Math.hypot(at.x - f.x, at.z - f.z), kL = Math.max(.45, Math.min(1, 9 / sp));
     const emit = (rate, key, fn) => { f[key] += Math.max(rate * dt, rate / 6.8 * run); while (f[key] >= 1) { f[key] -= 1; const u = rnd(); fn(f.x + (at.x - f.x) * u, f.y + (at.y - f.y) * u, f.z + (at.z - f.z) * u); } };
     const B = s.fx.big ? 1.6 : 1;                     // M084: the Big Fireball
-    emit(60 * B, 'ef', (x, y, z) => puff(1, x + range(-.05, .05), y + range(-.04, .04), z + range(-.05, .05), -ux * range(.3, .9) + range(-.25, .25), range(.2, .7), -uz * range(.3, .9) + range(-.25, .25),
-      range(.18, .34) * (B > 1 ? 1.3 : 1) * kL, range(.1, .15) * B, .04, { drag: 2.2, lift: 1.2, tail: range(.12, .22) * B }));
-    emit(26 * B, 'ee', (x, y, z) => puff(2, x, y, z, -ux * range(.6, 1.6) + range(-.7, .7), range(.1, 1.1), -uz * range(.6, 1.6) + range(-.7, .7),
-      range(.35, .75) * kL, range(.02, .03), .01, { drag: 1.4, lift: -2.2, streak: .05 }));
-    emit(11 * B * kL, 'es', (x, y, z) => smoke(x, y + .05, z, range(.09, .13) * B, range(.6, .95) * kL, .28));
+    const size = B > 1 ? .19 : .103;
+    emit(46 * B, 'ef', (x, y, z) => {
+     const an = (x+z*.78)*2.65 + s.fx.seed*31.7 + range(-1.27,1.27), rad = size*range(.54,1.65);
+     const side = rad*Math.sin(an);
+     puff(1, x - uz*side, y+rad*Math.cos(an), z+ux*side, -ux * range(.3, .9) + range(-.25, .25), range(.2, .7), -uz * range(.3, .9) + range(-.25, .25),
+      range(.145, .278) * (B > 1 ? 1.3 : 1) * kL, range(.068, .147) * B, .022, { drag: 2.2, lift: 1.2, tail: range(.24, .58) * B, ld:[ux+range(-.08,.08),uy+range(-.19,.16),uz+range(-.08,.08)], op:range(.47,.85) }); });
+    emit(26 * B, 'ee', (x, y, z) => puff(2, x, y, z, -ux * range(.6, 1.6) + range(-.7, .7), range(-1.02, 1.66), -uz * range(.6, 1.6) + range(-.7, .7),
+      range(.35, .75) * kL, range(.02, .03), .01, { drag: 1.4, lift: -2.2, streak: .091 }));
+    emit(11 * B * kL, 'es', (x, y, z) => smoke(x, y + .05, z, range(.13, .21) * B, range(.68, 1.08) * kL, .235));
     f.x = at.x; f.y = at.y; f.z = at.z;
-    const wob = 1 + .08 * Math.sin(now * 31 + s.fx.seed * 40);
+    const wob = 1.042 + .044 * Math.sin(now * 21 + s.fx.seed * 40)+.036*Math.sin(now*35+s.fx.seed*22);
     const big = 1 + .5 * (vis - 1);
-    cores.push({ x: at.x, y: at.y, z: at.z, s: .2 * B * big * wob * Math.min(1, (now - f.born) * 14 + .35), vx: ux, vy: uy, vz: uz, tail: (.55 + .25 * Math.min(1, sp / 7) + Math.min(.9, Math.max(0, sp - 7) * .035)) * big * (B > 1 ? 1.35 : 1), seed: s.fx.seed });   // M085: a longer streak at speed
-    return { x: at.x, y: at.y, z: at.z, r: B > 1 ? 4.6 : 3.6, k: B > 1 ? 1.3 : 1.0, seed: s.fx.seed, age: now - f.born };
+    cores.push({ big: s.fx.big?1:0, x: at.x, y: at.y, z: at.z, s: .2 * B * big * wob * Math.min(1, (now - f.born) * 14 + .35), vx: ux, vy: uy, vz: uz, tail: Math.min(.08 + Math.max(0, now - f.born) * s.speed * .87, (.55 + .25 * Math.min(1, sp / 7) + Math.min(.9, Math.max(0, sp - 7) * .035)) * big * (B > 1 ? 1.35 : 1)), seed: s.fx.seed });   // M085: a longer streak at speed
+    return { x: at.x, y: at.y, z: at.z, r: B > 1 ? 4.6 : 3.6, k: B > 1 ? 1.3 : 1.0, seed: s.fx.seed, spread: B>1?1.72:1.23, age: now - f.born };
   }
 
   // ---- where one ended
@@ -7031,32 +10610,149 @@ const DF_ASSETS = (() => {
     const B = camera.back; out.x += B[0] * .42; out.y += B[1] * .42; out.z += B[2] * .42;
     return out;
   }
-  function tongue(b, main) {
+  function tongueAt(b, main) {
     return { main, ox: (rnd() * 2 - 1) * b.spread + b.lean * .03, oy: range(-.06, .04) - (main ? 0 : .03), s: main ? range(.09, .11) : range(.06, .085),
       tail: main ? range(.26, .36) : range(.14, .26), born: now, life: range(.26, .55), seed: rnd(), rate: range(9, 16) };
   }
+  // Carry momentum into the ground. The bright leading fingers brake against
+  // the surface before the vertical flames take over. Loose sparks arc further.
+  function burst(m, x, y, z, vf){
+    const len=Math.hypot(m.dx,m.dz)||1, wall=m.kind==='wall';
+    const dx=m.dx/len*(wall?-1:1),dz=m.dz/len*(wall?-1:1);
+    const dir=Math.atan2(dz,dx), foot=m.foot??(groundY(m.x,m.z)+.06);
+    const hit=m.kind==='ground', low=hit?foot+.075:y;
+    const px=hit?m.x:x, pz=hit?m.z:z;
+    puff(4,px,low+.056,pz,0,0,0,.114,.44*vf,.91*vf,{drag:0,op:.63});
+    flames(px,low,pz,5,.49,.148*vf,.29);
+    // Two fans with gaps. The hotter side points along the throw, or
+    // rebounds toward the caster if the spell hit a wall.
+    for(let j=0;j<15;j++){
+      const forward=j<6;
+      const angle=dir+(forward?(j-2.5)*.317+range(-.134,.134):j*2.399963+m.seed*6.28);
+      const vx=Math.cos(angle), vz=Math.sin(angle);
+      const flow=Math.max(0,dx*vx+dz*vz), v=range(5.1,7.1)*(1+.44*flow);
+      const size=range(.106,.185)*vf;
+      const rise=forward?range(.48,1.58):range(1.04,3.55);
+      puff(1,px+vx*.057,low,pz+vz*.057,vx*v,rise,vz*v,range(.243,.405),size,.036,
+        {ld:[vx,rise/v,vz],tail:range(.39,.79),op:range(.72,.95),lift:1.6,drag:4.75,skim:hit});
+    }
+    for(let j=0;j<28;j++){
+      const angle=dir+(j<13?range(-1.17,1.17):j*2.399963+m.seed*6.28);
+      const vx=Math.cos(angle),vz=Math.sin(angle),sp=range(2.25,6.6);
+      const rise=j%4===0?range(3.2,5.5):range(1.1,3.2);
+      puff(2,px,low+.044,pz,vx*sp+dx*1.38,rise,vz*sp+dz*1.38,range(.39,.885),range(.019,.037)*vf,.008,
+        {drag:1.92,lift:-8.7,streak:range(.037,.078)});
+    }
+  }
   function begin(m) {
-    const b = { side: m.target ? .22 : 0, tongues: [], ef: 0, ee: 0, es: 0, p: { x: 0, y: 0, z: 0 }, vx: 0, vz: 0, px: null, pz: null };
+    const b = { side: m.target ? .103 : 0, tongues: [], ef: 0, ee: 0, es: 0, p: { x: 0, y: 0, z: 0 }, vx: 0, vz: 0, px: null, pz: null };
     burnPos(m, b, b.p); const { x, y, z } = b.p;
-    const vf = Math.sqrt(vis), G = m.big ? 1.7 : 1;
-    puff(4, x, y, z, 0, 0, 0, m.big ? .16 : .11, (m.kind === 'fizzle' ? .3 : .4) * vf * G, (m.kind === 'fizzle' ? .45 : .62) * vf * G, { drag: 0, op: .8 });     // a quick flash, not a sun
-    sparks(x, y, z, m.big ? 26 : m.kind === 'fizzle' ? 8 : 14, m.dx, m.dz, (m.kind === 'fizzle' ? 2.6 : 3.8) * (m.big ? 1.3 : 1));
-    flames(x, y, z, m.big ? 14 : m.kind === 'fizzle' ? 4 : 7, .35 * G, .15 * vis * (m.big ? 1.25 : 1), .32 * (m.big ? 1.3 : 1));
-    smoke(x, y + .1, z, .14 * G, .9, .3);
+    const first=P.length, vf = Math.sqrt(vis), G = m.big ? 1.7 : 1;
+    if (m.big && m.kind!=='fizzle') burst(m,x,y,z,vf);
+    else {
+      puff(4, x, y, z, 0, 0, 0, m.big ? .16 : .11, (m.kind === 'fizzle' ? .3 : .4) * vf * G, (m.kind === 'fizzle' ? .45 : .62) * vf * G, { drag: 0, op: .8 });     // a quick flash, not a sun
+      sparks(x, y, z, m.big ? 26 : m.kind === 'fizzle' ? 8 : 14, m.dx, m.dz, (m.kind === 'fizzle' ? 2.6 : 3.8) * (m.big ? 1.3 : 1));
+      flames(x, y, z, m.big ? 14 : m.kind === 'fizzle' ? 4 : 7, .35 * G, .15 * vis * (m.big ? 1.25 : 1), .32 * (m.big ? 1.3 : 1));
+    }
+    // Keep the first flash and hot core on the moving impact point too.
+    // Ground and masonry retain the full outward sweep of the impact.
+    if(m.kind==='hit' && m.target){
+      for(let i=first;i<P.length;i++){
+        const q=P[i];
+        if(q.type===2)q.s0=Math.min(q.s0,.037);
+        else if(q.type===1 && q.ld){
+          q.type=2;q.streak=.038;q.s0=Math.min(.037,.19*q.s0);q.s1=.005;
+          q.lift=-4.6;q.loose=true;
+        }else if(q.type===1||q.type===4){
+          q.follow=b.p;q.anchor=m.id;
+          q.x=(q.x-x)*.39;q.y-=y;q.z=(q.z-z)*.39;
+          if(q.type===1){
+            q.vx*=.27;q.vz*=.27;q.life*=.676;
+            q.s0*=.926;q.s1*=.54;q.tail*=.81;
+          }
+        }
+      }
+    }
+    smoke(x,y+.1,z,.14*G,.9,.3);
     if (m.big) { smoke(x + .2, y + .2, z, .2, 1.3, .3); smoke(x - .2, y + .3, z, .2, 1.4, .28); }
     if (m.kind === 'wall') for (let i = 0; i < 4; i++) puff(1, x + range(-.12, .12), y - range(0, .2), z + range(-.12, .12), range(-.2, .2), -range(1.5, 3), range(-.2, .2), range(.25, .4), range(.06, .09), .04, { drag: .5, lift: -4, tail: .12 });
     if (m.kind !== 'fizzle' && m.kind !== 'ground') {
       // M079: a living fire, not three fixed tongues — a few small tongues of flame, each licking up for a fraction of a
       // second, letting its tip go and giving way to another a little to one side (uneven, never two alike)
       b.spread = m.kind === 'hit' ? .13 : .11; b.lean = rnd() < .5 ? -1 : 1;
-      const n = m.kind === 'hit' ? 4 : 3;
-      for (let i = 0; i < n; i++) { const q = tongue(b, i === 0); q.born = now - rnd() * q.life * .6; b.tongues.push(q); }
+      const n = m.kind === 'hit' ? 5 : 3;
+      for (let i = 0; i < n; i++) { const q = tongueAt(b, i === 0); q.born = now - rnd() * q.life * .6; b.tongues.push(q); }
     }
     burns.set(m.id, b);
     return b;
   }
+  // Follow the struck flank, then climb the body. Small and flying targets
+  // have shorter paths. Released sparks retain some of the body's velocity.
+  function bodyFire(m,b,dt,out,t,fade,lx,lz){
+    const e=m.target, R=camera.right, {x,y,z}=b.p;
+    const dead=!alive(e), settle=dead?ease((now-(e.deathAt??now))/.43):0;
+    const h=e.def&&typeof spellBodyHeight==='function'?spellBodyHeight(e):1.72;
+    const scale=Math.max(.42,Math.min(1.34,(h||1.72)/1.74));
+    const s=scale*(1-.38*settle);
+    const transverse=(m.dx*R[0]+m.dz*R[2]);
+    const cross=Math.min(.99,Math.max(-.99,transverse));
+    // A continuous blend avoids a side swap when the camera crosses the impact axis.
+    const sign=.85*b.lean+.15*cross;
+    const narrow=e.def?.flight ? .73 : 1;
+    const sideSpan=.105*narrow;
+    const breathe=.013*Math.sin(now*8.8+3*m.seed);
+    const speed=Math.min(5,Math.hypot(b.vx,b.vz)),rush=ease(speed/3.5);
+    const age=now-m.at,fill=ease(age/.35),cool=ease((1-t)*2.5);
+    const arrive=ease(age/.084),time=8.3*now+9.4*m.seed;
+    let hot=0;
+    for(let i=0;i<b.tongues.length;i++){
+      let q=b.tongues[i],a=(now-q.born)/q.life;
+      const tongue=i===0?0:i===1?-.74:i===2?.61:i===3?.93:-.32;
+      const wrap=ease((age-i*.045)/.297);
+      const outer=i===0?1:ease((age-.038*i)/.129);
+      const sweep=sideSpan*(.11*cross+sign*tongue)*wrap;
+      const ox=s*(sweep+.011*Math.sin(time+i*3.54)+breathe*wrap);
+      const oy=s*((i===0?-.027:i===1?.118:i===2?.031:i===3?.175:-.133)*wrap
+                    +.022*Math.sin(time+2.8*i)+.042*fill)*(1-settle);
+      const px=x+R[0]*ox,py=y+oy,pz=z+R[2]*ox;
+      if(a>=1){
+        // Once a bright tip leaves the body, it can only survive as a cinder.
+        if(q.hot>.32&&fade>.12&&rnd()<.48)
+          puff(2,px,py+q.tail*s*q.hot*.42,pz,lx*.43+.32*b.vx,range(.78,1.38),lz*.43+.32*b.vz,
+            range(.162,.256),.022*s,.004,{drag:2.2,lift:-1.82,streak:.032,op:.86,loose:true});
+        q=b.tongues[i]=tongueAt(b,q.main);a=0;
+      }
+      const wave=ease(a/.231)*(1-ease((a-.493)/.507));
+      const fuel=(.23+.77*wave)*arrive*outer*ease((1-t)*3.65-.094*i);
+      q.hot=fuel;hot+=fuel;
+      if(fuel<.015)continue;
+      const gust=.129*Math.sin(time*1.54+i*1.56);
+      const dx=lx*.72+R[0]*gust,dz=lz*.72+R[2]*gust,inv=1/Math.hypot(1,dx,dz);
+      const width=q.s*vis*(.879+.227*Math.sin(now*q.rate+q.seed*9.1))*s;
+      out.push({type:1,x:px,y:py,z:pz,s:width*(.621+.467*fuel),vx:-dx*inv,vy:-inv,vz:-dz*inv,
+        tail:q.tail*vis*s*fuel*(1.14+.26*rush+.16*Math.sin(now*19+q.seed*14)),age:.1+.29*t+.17*a,
+        seed:q.seed,op:Math.min(1,.18*outer*cool+fuel*1.21)});
+    }
+    if(dt>0&&hot>.13){
+      const key=fade*fade*Math.min(1,hot*.75);
+      b.ee+=dt*(9+17*rush)*key;
+      while(b.ee>=1){
+        b.ee--;
+        const v=range(.18,.58),p=range(-.17,.17)*s;
+        puff(2,x+p*.68*R[0],y+range(.013,.31)*s,z+p*.68*R[2],
+          Math.max(-2,Math.min(2,b.vx*v))+range(-.45,.45),range(.88,2.57),Math.max(-2,Math.min(2,b.vz*v))+range(-.45,.45),
+          range(.34,.78),range(.018,.033),.006,{drag:2.44,lift:-1.76,streak:.043+.034*rush,loose:true});
+      }
+      b.es+=dt*6*key;
+      while(b.es>=1){b.es--;smoke(x,y+.29*s,z,range(.107,.178)*s,range(.73,1.32),.255)}
+    }
+    const flash=1-unit(age/(m.big?.23:.16));
+    const k=1.14*flash+.79*fade*(.45+.17*hot);
+    return k>.02?{x,y:y+.14*s,z,r:2.45+.54*s,k,seed:m.seed,age:1}:null;
+  }
   function burn(m, b, dt, out) {
     const life = m.until - m.at, t = Math.min(1, Math.max(0, (now - m.at) / life));
+    if(m.target)b.side=(.098-.073*ease((now-m.at)/.185))*Math.min(1,Math.max(.28,(m.target.def?.height||1.75)/1.75));
     burnPos(m, b, b.p, true); const { x, y, z } = b.p;
     const grow = Math.min(1, (now - m.at) / .12), fade = Math.max(0, Math.min(1, (m.until - now) / .6));   // dies down over its last 0.6 s
     const R = camera.right;
@@ -7066,9 +10762,10 @@ const DF_ASSETS = (() => {
       if (b.px !== null && dt > 0) { const k = 1 - Math.exp(-dt * 8); b.vx += ((e.x - b.px) / dt - b.vx) * k; b.vz += ((e.z - b.pz) / dt - b.vz) * k; }
       b.px = e.x; b.pz = e.z;
     }
-    const W = N.weather.wind, wl = Math.hypot(W.x, W.z) || 1;
-    let lx = -b.vx * .14 + W.x / wl * W.strength * .6, lz = -b.vz * .14 + W.z / wl * W.strength * .6;
+    const open=airAt(b,m.target?.x??m.x,m.target?.z??m.z);
+    let lx = -b.vx*.167+draftX*.91*open, lz=-b.vz*.167+draftZ*.91*open;
     const ll = Math.hypot(lx, lz); if (ll > .9) { lx *= .9 / ll; lz *= .9 / ll; }
+    if(m.target&&m.kind==='hit')return bodyFire(m,b,dt,out,t,fade,lx,lz);
     const tl = Math.hypot(lx, 1, lz), ux = lx / tl, uy = 1 / tl, uz = lz / tl;          // the way the tongues stream
     for (let i = 0; i < b.tongues.length; i++) {
       let q = b.tongues[i], a = (now - q.born) / q.life;
@@ -7076,7 +10773,7 @@ const DF_ASSETS = (() => {
         // its tip goes up on its own and dies; a new tongue takes its place
         const tx = x + R[0] * q.ox + ux * q.tail * .8, ty = y + q.oy + uy * q.tail * .8, tz = z + R[2] * q.ox + uz * q.tail * .8;
         if (fade > .15 && rnd() < .7) puff(1, tx, ty, tz, ux * .6 + range(-.15, .15), range(.6, 1.1), uz * .6 + range(-.15, .15), range(.14, .24), q.s * .55, q.s * .2, { drag: 2, lift: 1, tail: q.tail * .35 });
-        q = b.tongues[i] = tongue(b, q.main); a = 0;
+        q = b.tongues[i] = tongueAt(b, q.main); a = 0;
       }
       const env = Math.min(1, a / .22) * (1 - Math.max(0, (a - .65) / .35) ** 2);    // licks up, holds, thins away
       const fl = .8 + .2 * Math.sin(now * q.rate + q.seed * 30) + .12 * Math.sin(now * q.rate * 2.7 + q.seed * 11);
@@ -7090,56 +10787,154 @@ const DF_ASSETS = (() => {
       b.es += 5 * k * dt; while (b.es >= 1) { b.es--; smoke(x, y + .25, z, range(.1, .14), range(.8, 1.2), .26); }
     }
     // its light: a flash, then the small fire's flicker, dying with it
-    const flash = Math.max(0, 1 - (now - m.at) / .16);
+    const flash = Math.max(0, 1 - (now - m.at) / (m.big?.23:.16));
     const k = m.kind === 'fizzle' ? flash * .9 : flash * 1.1 + .75 * fade * (b.tongues.length ? 1 : 0);
     return k > .02 ? { x, y: y + .2, z, r: m.kind === 'fizzle' ? 2.4 : 3.1, k, seed: m.seed, age: 1 } : null;
   }
 
-  // ---- M084: the burning ground the Big Fireball leaves (SPELL_FX.burns): a ring of living flames on the ground, embers,
-  // a smoke column, its own light, a scorch that glows while it burns and stays a little after
+  // Cache the four corners per touched terrain cell when the spell lands.
+  // The 1.6 m radius reaches at most 3 x 3 cells. Adjacent entries share
+  // vertices and a single set of UV coordinates. No per-frame mesh upload.
+  function coalBed(g) {
+    const s=g.r*1.15;
+    const x0=2*Math.floor(Math.fround(g.x)*.5-1);
+    const z0=2*Math.floor(Math.fround(g.z)*.5-1);
+    const cells=[], heights=[];
+    for(let j=0;j<=3;j++)for(let i=0;i<=3;i++)
+      heights.push(groundY(x0+2*i,z0+2*j)+.044);
+    for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+      const x=x0+2*i,z=z0+2*j,k=i+j*4;
+      const dx=Math.max(0,Math.abs(x+1-g.x)-1), dz=Math.max(0,Math.abs(z+1-g.z)-1);
+      if(dx*dx+dz*dz>s*s)continue;
+      cells.push({layer:-1,type:5,x:g.x,y:i+3*j,z:g.z,s,seed:g.seed,
+        vx:heights[k],vy:heights[k+1],vz:heights[k+4],tail:heights[k+5]});
+    }
+    return cells;
+  }
+  // Each pair of roots shares a pocket of fuel. A slower movement brings
+  // the two fronts together and draws them apart as their tips peel off.
   const grounds = new Map();
-  function groundFire(g, dt, out) {
-    let b = grounds.get(g.id);
-    const spot = () => {        // a spot of the patch (M084: not inside a wall — it burns on this side of it)
-      let x = g.x, z = g.z;
-      for (let k = 0; k < 5; k++) { const an = rnd() * Math.PI * 2, rr = Math.pow(rnd(), .7) * g.r * .8 * (1 - k * .18); x = g.x + Math.cos(an) * rr; z = g.z + Math.sin(an) * rr; if (typeof free !== 'function' || free(x, z, .05)) break; x = g.x; z = g.z }
-      return { x, z, y: groundY(x, z) + .04 };
-    };
-    const tongueAt = main => Object.assign(spot(), { main, s: main ? range(.17, .23) : range(.11, .16), tail: main ? range(.6, .9) : range(.32, .55), born: now, life: range(.3, .65), seed: rnd(), rate: range(8, 14) });
-    if (!b) { b = { t: [], ef: 0, ee: 0, es: 0 }; for (let i = 0; i < 14; i++) { const q = tongueAt(i < 5); q.born = now - rnd() * q.life; b.t.push(q) } grounds.set(g.id, b) }
-    const burning = now < g.until, fade = Math.max(0, Math.min(1, (g.until - now) / 1.2, (now - g.at) * 5));
-    // the scorch: darkens in, glows while it burns, fades out over the 3 s after
-    const sc = Math.min(1, (now - g.at) * 3) * Math.max(0, Math.min(1, (g.until + 3 - now) / 1.5));
-    out.push({ layer: -1, type: 5, x: g.x, y: g.y + .06, z: g.z, s: g.r * 1.15, t: fade, seed: g.seed, op: sc, vx: 0, vy: 0, vz: 0, tail: 0 });
-    if (fade <= 0) return null;
-    const W = N.weather.wind, wl = Math.hypot(W.x, W.z) || 1, lx = W.x / wl * W.strength * .5, lz = W.z / wl * W.strength * .5;
-    for (let i = 0; i < b.t.length; i++) {
-      let q = b.t[i], a = (now - q.born) / q.life;
-      if (a >= 1) { if (burning && rnd() < .6) puff(1, q.x, q.y + q.tail * .8, q.z, range(-.1, .1), range(.7, 1.2), range(-.1, .1), range(.15, .25), q.s * .5, q.s * .2, { drag: 2, lift: 1, tail: q.tail * .3 }); q = b.t[i] = tongueAt(q.main); a = 0 }
-      const env = Math.min(1, a / .22) * (1 - Math.max(0, (a - .65) / .35) ** 2), fl = .8 + .2 * Math.sin(now * q.rate + q.seed * 30);
-      out.push({ layer: 1, type: 1, x: q.x, y: q.y, z: q.z, s: q.s * vis * (.7 + .3 * env) * (.5 + .5 * fade), vx: -lx, vy: -1, vz: -lz, tail: q.tail * vis * fl * env * fade,
-        t: .15 + .3 * a, seed: q.seed, op: Math.min(1, fade * 1.3) * (.55 + .45 * env) });
+  const unit=x=>Math.min(1,Math.max(0,x));
+  function ease(x){x=unit(x);return x*x*(3-2*x)}
+  function rootPoint(g,angle,radius){
+    for(let j=0;j<6;j++){
+      const x=g.x+radius*Math.cos(angle),z=g.z+radius*Math.sin(angle);
+      if(typeof free!=='function'||free(x,z,.046))return {x,z,y:groundY(x,z)+.044};
+      angle+=.16;radius*=.69;
     }
-    if (dt > 0) {
-      const k = fade * fade;
-      b.ef += 18 * k * dt; while (b.ef >= 1) { b.ef--; const q = spot(); flames(q.x, q.y + .05, q.z, 1, .1, .09 * vis, .3) }
-      b.ee += 14 * k * dt; while (b.ee >= 1) { b.ee--; const q = spot(); puff(2, q.x, q.y + .1, q.z, range(-.4, .4), range(1, 2.2), range(-.4, .4), range(.6, 1.1), range(.018, .028), .01, { drag: 1.1, lift: -1, streak: .05 }) }
-      b.es += 6 * k * dt; while (b.es >= 1) { b.es--; const q = spot(); smoke(q.x, q.y + .5, q.z, range(.16, .24), range(1.2, 1.8), .3) }
+    return {x:g.x,z:g.z,y:g.y+.044};
+  }
+  function newTip(i,pocket){
+    const strong=i%2===0;
+    return {pocket,s:strong?range(.197,.264):range(.125,.195),tail:strong?range(.62,.977):range(.31,.68),
+      born:now,life:range(.352,.715),seed:rnd(),rate:range(8,14),heat:0};
+  }
+  // Each coal has two neighbouring flame roots. Cache its terrain sample and
+  // share it with every tile, including tiles straddling a terrain cell edge.
+  function makeGround(g){
+    const bed=coalBed(g),points=new Float32Array(16);
+    const b={t:[],cells:bed,ef:0,ee:0,es:0,active:[],points};
+    for(const tile of bed)tile.points=points;
+    for(let j=0;j<7;j++){
+      const a=g.seed*6.28+(j-1)*1.047198+range(-.357,.357);
+      const rad=j?g.r*range(.343,.707):g.r*.104;
+      const pocket={a,rad,spin:range(2.14,3.64),phase:range(0,6.28),
+        early:j?range(.105,.978):0,shift:range(.37,.56)};
+      const contour=.812+.084*Math.sin(3*a+g.seed*19)+.069*Math.sin(5*a-9*g.seed)+.042*Math.cos(8*a+3.8*g.seed);
+      const centre=pocket.root=rootPoint(g,a,rad*contour*1.107);
+      pocket.power=j===0?1.02:.86+.32*Math.sin(g.seed*28.7+2.4*j);
+      points[j*2]=(centre.x-g.x)/(g.r*1.15);
+      points[j*2+1]=(centre.z-g.z)/(g.r*1.15);
+      for(let k=0;k<2;k++){
+        const q=newTip(j*2+k,pocket);
+        q.born-=rnd()*q.life;
+        b.t.push(q);
+      }
     }
-    return { x: g.x, y: g.y + .5, z: g.z, r: 4.6, k: 1.05 * fade, seed: g.seed, age: 1 };
+    return b;
+  }
+  function groundFire(g,dt,out){
+    let b=grounds.get(g.id);
+    if(!b){b=makeGround(g);grounds.set(g.id,b)}
+    const age=Math.max(0,now-g.at),left=g.until-now;
+    for(const tile of b.cells){tile.t=left;tile.op=age;out.push(tile)}
+    b.points[14]=b.points[15]=0;
+    if(left<=0){
+      b.points[15]=.72*ease(1+left/.52);
+      return null;
+    }
+    const exposed=airAt(b,g.x,g.z),lx=draftX*exposed*.84,lz=draftZ*exposed*.84;
+    const fade=ease(left/.77)*ease(age/.209);
+    const active=b.active;active.length=0;
+    let flux=0;
+    for(let i=0;i<b.t.length;i++){
+      let q=b.t[i],a=(now-q.born)/q.life;
+      const p=q.pocket;
+      if(a>=1){
+        if(q.heat>.079&&left>.4&&rnd()<.59)
+          puff(1,q.x,q.y+q.tail*.57*q.heat,q.z,lx+range(-.18,.18),range(.58,1.24),lz+range(-.18,.18),
+            range(.13,.234),q.s*.42,q.s*.1,{drag:2,lift:1,tail:q.tail*.34,op:.65});
+        q=b.t[i]=newTip(i,p);a=0;
+      }
+      const phase=age*p.spin+p.phase, side=i%2?1:-1;
+      const split=.5+.5*Math.sin(phase+.43*Math.sin(phase*1.68));
+      const root=p.root,dr=side*(.009+.063*split),turn=p.a+1.37+.31*Math.sin(phase);
+      const x=root.x+dr*Math.cos(turn),z=root.z+dr*Math.sin(turn);
+      if(typeof free!=='function'||free(x,z,.046)){
+        q.x=x;q.z=z;q.y=groundY(x,z)+.044;
+      }else{q.x=root.x;q.z=root.z;q.y=root.y}
+      const dying=ease((left-p.early-(i%2)*.214)/(.52+.39*split));
+      const catchFire=ease((age-.035-.082*p.rad)/.128);
+      const air=.82+.18*Math.cos(phase*1.479+side*1.87);
+      const env=ease(a/.234)*(1-ease((a-.565)/.435));
+      const fl=.93+.15*Math.sin(now*q.rate+q.seed*30);
+      const intensity=dying*catchFire*air;
+      // One short flicker lasts until the last damaging tick. Only cooling
+      // ash survives that tick. The anchor is independent of tip lifetimes.
+      const last=i===0?(1-ease((left-.38)/.69))*ease(age/.22):0;
+      const heart=.447+.077*Math.sin(22*age+g.seed*3.7)+.044*Math.sin(36*age);
+      const h=Math.max(intensity*(.139+.91*env),last*heart);
+      q.heat=h;flux+=h;
+      if(i===0){b.points[14]=h;b.points[15]=last}
+      if(h<.024)continue;
+      if(h>.21)active.push(q);
+      const size=q.s*vis*(.53+.50*env)*(.58+.42*intensity);
+      const width=size*(1-last)+.133*vis*last;
+      const tug=side*(.065+.231*Math.cos(phase+.9)),crown=p.power*(.92+.19*Math.sin(phase*.781));
+      const dx=lx-tug*Math.sin(p.a)+.155*Math.cos(q.seed*44+now*6.);
+      const dz=lz+tug*Math.cos(p.a)+.136*Math.sin(q.seed*36+now*5.);
+      const height=q.tail*vis*fl*h*crown*(1-last)+.56*vis*heart*last;
+      out.push({layer:1,type:1,x:q.x,y:q.y+.156*width,z:q.z,s:width,vx:-dx,vy:-1,vz:-dz,
+        tail:height,t:(.082+.317*a+.19*(1-intensity))*(1-last)+.253*last,seed:q.seed,
+        op:Math.min(1,Math.max(h*1.22,.805*last)),coal:true,last:i===0});
+    }
+    if(dt>0&&active.length){
+      const k=fade*fade,hot=()=>active[Math.floor(rnd()*active.length)];
+      b.ef+=17*k*dt;
+      while(b.ef>=1){b.ef--;const q=hot();flames(q.x,q.y+.029,q.z,1,.055,.103*vis,.277)}
+      b.ee+=12*k*dt;
+      while(b.ee>=1){b.ee--;const q=hot();puff(2,q.x,q.y+.105,q.z,lx+range(-.34,.34),range(.95,2.1),lz+range(-.34,.34),range(.48,1.03),range(.017,.032),.006,{drag:1.6,lift:-1.37,streak:.044})}
+      b.es+=6*k*dt;
+      while(b.es>=1){b.es--;const q=hot();smoke(q.x,q.y+.37,q.z,range(.178,.313),range(1.25,2.03),.275)}
+    }
+    return {x:g.x,y:g.y+.45,z:g.z,r:4.6,spread:2.22,k:(.652+.038*flux)*Math.max(.112*b.points[15],fade),seed:g.seed,age:1};
   }
 
   // ---- the frame
   function update(scene, look, below) {
+    spill.length=0;
     if (!ok) return;
     let dt = last === null ? 0 : now - last; last = now;
     if (dt < 0 || dt > .5) { P.length = 0; burns.clear(); grounds.clear(); dt = 0; }          // the clock jumped (a new session, a test): start clean
     const fbs = typeof shots !== 'undefined' ? shots.filter(s => (s.kind === 'fireball' || s.kind === 'bigfire') && s.fx && s.target) : [];
     if (typeof SPELL_FX !== 'undefined') for (const s of SPELL_FX.free) if (!s.done) fbs.push(s);       // M084: thrown at nothing
     const ims = typeof SPELL_FX !== 'undefined' ? SPELL_FX.impacts : [], gfs = typeof SPELL_FX !== 'undefined' ? SPELL_FX.burns : [];
-    if (!fbs.length && !ims.length && !gfs.length && !P.length) { if (mesh.visible) { mesh.visible = false; geo.instanceCount = 0; } burns.clear(); grounds.clear(); state.on = false; state.particles = state.fireballs = state.flames = state.lights = 0; return; }
+    breeze(scene,below);
+    vis=Math.min(1.45, Math.max(1,(camera.zoom||13.4)/9.2));
+    const held=gather();state.charge=held?.q?1:0;
+    if (!held && !fbs.length && !ims.length && !gfs.length && !P.length) { if (mesh.visible) { mesh.visible = false; geo.instanceCount = 0; } burns.clear(); grounds.clear(); state.on = false; state.particles = state.fireballs = state.flames = state.lights = 0; return; }
     const cores = [], tongues = [], lights = [];
-    vis = Math.min(1.45, Math.max(1, (camera.zoom || 13.4) / 9.2));
+
     for (const s of fbs) lights.push(fly(s, dt, cores));
     const keep = new Set();
     for (const m of ims) { keep.add(m.id); const b = burns.get(m.id) || begin(m), L = burn(m, b, dt, tongues); if (L) lights.push(L); }
@@ -7147,32 +10942,56 @@ const DF_ASSETS = (() => {
     const keepG = new Set();
     for (const g of gfs) { keepG.add(g.id); const L = groundFire(g, dt, tongues); if (L) lights.push(L) }
     for (const id of grounds.keys()) if (!keepG.has(id)) grounds.delete(id);
+    // The charge is evaluated from the current pose, never from shot history.
+    if(held){
+      if(held.q)tongues.push(held.q);
+      lights.push(held.light);
+    }
     // move what is loose
     for (const q of P) {
+      if(q.follow&&!keep.has(q.anchor)){q.age=q.life;continue}
       q.age += dt;
+      if((q.type===3||q.loose)&&dt>0&&(draftX||draftZ)){
+        const open=airAt(q,q.x,q.z),factor=open*(q.type===3?2.87:1.38)*dt;
+        q.vx+=draftX*factor;q.vz+=draftZ*factor;
+      }
       const dr = Math.exp(-q.drag * dt); q.vx *= dr; q.vy = q.vy * dr + q.lift * dt; q.vz *= dr;
       q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      if (q.skim) q.y=Math.max(q.y,groundY(q.x,q.z)+.096);
       if (q.type === 2) { const g = groundY(q.x, q.z) + .02; if (q.y < g) { q.y = g; q.vy = Math.abs(q.vy) * .25; q.vx *= .5; q.vz *= .5; } }
     }
     for (let i = P.length - 1; i >= 0; i--) if (P[i].age >= P[i].life) P.splice(i, 1);
     // write: smoke, flames, the fireballs, sparks and flashes (so the fire sits over its smoke)
     const list = [];
-    for (const q of P) { const t = q.age / q.life; list.push({ layer: LAYER[q.type], type: q.type, x: q.x, y: q.y, z: q.z, s: q.s0 + (q.s1 - q.s0) * t, t, seed: q.seed, op: q.op,
+    for (const q of P) { const t = q.age / q.life; list.push({ layer: LAYER[q.type], type: q.type,
+      x:q.follow?q.follow.x+q.x:q.x, y:q.follow?q.follow.y+q.y:q.y, z:q.follow?q.follow.z+q.z:q.z,
+      s: q.s0 + (q.s1 - q.s0) * t, t, seed: q.seed, op: q.op,
       vx: q.type === 5 ? 0 : q.type === 2 ? q.vx : q.type === 1 ? (q.ld ? q.ld[0] : 0) : q.vx, vy: q.type === 2 ? q.vy : q.type === 1 ? (q.ld ? q.ld[1] : -1) : q.vy, vz: q.type === 2 ? q.vz : q.type === 1 && q.ld ? q.ld[2] : 0,
       tail: q.type === 2 ? Math.hypot(q.vx, q.vy, q.vz) * q.streak : q.type === 1 ? q.tail * (1 - t * .4) : 0 }); }
     for (const c of tongues) list.push(Object.assign({ layer: 1, t: c.age }, c));     // (a ground fire's scorch carries its own layer and t)
-    for (const c of cores) list.push({ layer: 2, type: 0, x: c.x, y: c.y, z: c.z, s: c.s, t: 0, seed: c.seed, op: 1, vx: c.vx, vy: c.vy, vz: c.vz, tail: c.tail });
+    for (const c of cores) list.push({ layer: 2, type: 0, x: c.x, y: c.y, z: c.z, s: c.s, t: c.big, seed: c.seed, op: 1, vx: c.vx, vy: c.vy, vz: c.vz, tail: c.tail });
+    if (list.length>MAX) {
+      const rank=q=>(q.type===0||q.type===6)?4:q.last?3:q.type===5?2:q.coal?1:0;
+      list.sort((a,b)=>rank(b)-rank(a)||a.t-b.t);
+      list.length=MAX;
+    }
     list.sort((a, b) => a.layer - b.layer);
     const n = Math.min(MAX, list.length), A = iPos.array, B = iA.array, C = iV.array;
     for (let i = 0; i < n; i++) {
       const q = list[i], o = i * 4;
+      if(q.points)for(let j=0;j<4;j++){
+        const src=q.points,tgt=banks[j].array,z=j*4;
+        tgt[o]=src[z];tgt[o+1]=src[z+1];tgt[o+2]=src[z+2];tgt[o+3]=src[z+3];
+      }
       A[o] = q.x; A[o + 1] = q.y; A[o + 2] = q.z; A[o + 3] = q.s;
       B[o] = q.type; B[o + 1] = q.t; B[o + 2] = q.seed; B[o + 3] = q.op;
       C[o] = q.vx; C[o + 1] = q.vy; C[o + 2] = q.vz; C[o + 3] = q.tail;
     }
+    if(gfs.length)for(const attr of banks)attr.needsUpdate=true;
     iPos.needsUpdate = iA.needsUpdate = iV.needsUpdate = true;
     geo.instanceCount = n;
     const U = mat.uniforms, R = camera.right, Up = camera.up, night = Math.min(1, Math.max(0, look.night || 0));
+    if(!U.turbulence.value) U.turbulence.value=N.fire.field();
     U.uRight.value.set(R[0], R[1], R[2]); U.uUp.value.set(Up[0], Up[1], Up[2]); U.uTime.value = now;
     const lv = .3 * (1 - .72 * night) * (below || scene === 1 ? .6 : 1);
     U.uSmoke.value.set(lv * 1.0, lv * .95, lv * .9);
@@ -7186,15 +11005,114 @@ const DF_ASSETS = (() => {
       for (let i = 0; i < Math.min(2, lights.length, L); i++) {
         const s = lights[i], slot = used + i < L ? used + i : L - 1 - i;
         const fl = 1 + .1 * Math.sin(now * 23 + s.seed * 50) + .06 * Math.sin(now * 37 + s.seed * 17);
-        const k = s.k * strength * fl * Math.min(1, s.age * 10 + .3);
+        const k = s.k * strength * fl * Math.min(1, s.age * 10 + .3) * (1-.163*night);
+        const contact=Un['dfHearth'+slot];
+        if(contact)contact.value.w=0;
+        Un.dfFireMask.value |= (1 << slot);
         Un['dfLampP' + slot].value.set(s.x, s.y, s.z, 1 / (s.r * s.r));
         Un['dfLampC' + slot].value.set(FIRE[0] * k, FIRE[1] * k, FIRE[2] * k);
-        state.lights++;
+        spill.push(s);state.lights++;
       }
     }
   }
 
-  N.spells = { setup, update, state, ok: () => ok, hide() { if (mesh) mesh.visible = false; } };
+  // Each entry marks the centre of the visible fuel in a stock wind-up pose,
+  // relative to the foot pivot. Radius 0 means the hand is behind her body.
+  // Last component scales the exposed plume at foreshortened camera angles.
+  const hands={
+    cast:[
+      [[25,-90,5,.74],[26,-95,10,.92],[12,-87,11,1]],
+      [[19,-95,2,.2],[23,-101,7,.43],[30,-94,11,.96]],
+      [[18,-96,0,0],[20,-101,6.9,.66],[30,-102,11,1]],
+      [[-8,-97,0,0],[2,-107,0,0],[16,-115,6,.32]],
+      [[-25,-90,5,.28],[-27,-89,7,.36],[-19,-116,0,0]],
+      [[-16,-85,0,0],[-20,-87,9,.52],[-31,-107,8,.6]],
+      [[-4,-81,5,.49],[2,-84,10,.74],[-31,-94,10,.82]],
+      [[16,-83,5,.7],[19,-87,10,.87],[-14,-86,11,.98]]
+    ],
+    run_cast:[
+      [[21,-86,5,.7],[23,-90,10,.92],[13,-92,11,1]],
+      [[21,-88,0,0],[25,-96,7,.47],[30,-100,11,.9]],
+      [[17,-94,0,0],[21,-99,6.8,.65],[30,-108,11,1]],
+      [[-13,-91,0,0],[-15,-101,5,.26],[11,-116,0,0]],
+      [[-21,-96,5,.29],[-25,-96,8,.47],[-17,-117,0,0]],
+      [[-25,-87,5,.43],[-23,-90,10,.66],[-33,-113,7,.43]],
+      [[-15,-80,5,.59],[-11,-85,10,.82],[-30,-99,10,.87]],
+      [[4,-82,5,.68],[8,-84,10,.91],[-13,-92,11,1]]
+    ]
+  };
+  function winding(s){
+    const ac=s.entity?.action;
+    return !s.litKey && ac && !ac.done && !ac.fury && s.index>=1 && s.index<=3 &&
+      now>=ac.at && now<ac.impact && ac.impact>ac.at && hands[s.clip]?.[s.row]?.[s.index-1];
+  }
+  function gather(){
+    if(camera.plan||typeof spriteList==='undefined')return null;
+    const s=spriteList.find(v=>v.entity?.role==='caster'&&!v.litKey);
+    if(!s)return null;
+    const hand=winding(s);
+    if(!hand)return null;
+    const [x,y,rd,share]=hand,ac=s.entity.action;
+    const heat=ease(((now-ac.at)/(ac.impact-ac.at)-.117)*1.21);
+    const scale=s.litScale||s.scale||.0133,R=camera.right,U=camera.up,B=camera.back;
+    const bx=s.x,by=s.litY??s.y??0,bz=s.z;
+    const dx=x*scale,dy=-y*scale;
+    const big=!!ac.big,k=(big?1.12:1)*heat;
+    // Record the position on the same tilted card that carries the sprite.
+    // Blend to a glimmer at foreshortened angles, never show the palm through hair.
+    const flicker=.942+.062*Math.sin(41*now)+.038*Math.sin(63*now+.9);
+    const light={x:bx+dx*R[0]+B[0]*.145,y:by+dy*1.044+.069,z:bz+dx*R[2]+B[2]*.145,
+      r:1.025+.347*heat,k:(.041+.112*share)*k*flicker,spread:.42,seed:.687,age:1};
+    const q=rd>0&&share>.05 ? {layer:2,type:6,
+      x:bx+dx*R[0]+dy*U[0]+B[0]*.039,y:by+dy*U[1]+B[1]*.039,z:bz+dx*R[2]+dy*U[2]+B[2]*.039,
+      s:scale*rd*(1.846+.279*heat)*(big?1.09:1)*(.65+.35*share)*(.85+.15*vis),
+      t:k,op:(.39+.59*share)*(.42+.58*heat),seed:s.row*.108+.043*(big?1:0),
+      vx:0,vy:0,vz:0,tail:0} : null;
+    return {q,light};
+  }
+  // Stock Caster v8. Centres of the painted flame, in frame-local pixels from
+  // the feet, on the three release poses. Back-facing flame is hidden by her.
+  const palmFrames = {
+    cast:[
+      [-2,-65,-8,-64,2,-65],[61,-74,53,-72,41,-72],[85,-99,81,-92,56,-87],
+      [63,-123,63,-115,39,-102],null,[-62,-123,-54,-119,-43,-101],
+      [-86,-100,-82,-99,-56,-85],[-62,-76,-63,-76,-39,-70]
+    ],
+    run_cast:[
+      [0,-70,-8,-68,1,-65],[56,-78,47,-74,35,-71],[78,-100,73,-93,49,-85],
+      [58,-122,56,-114,33,-98],null,[-57,-122,-48,-118,-37,-98],
+      [-79,-100,-74,-99,-49,-84],[-56,-78,-57,-78,-34,-71]
+    ]
+  };
+  function palm(s,entries){
+    const ac=s.entity.action, pose=s.index-4, pt=palmFrames[s.clip]?.[s.row];
+    const active=pt && ac && !ac.fury && ac.done && now>=ac.impact && pose>=0 && pose<3;
+    for (const e of entries) {
+      const m=e.mat;
+      if (!m.uniforms.dfPalm) {
+        m.uniforms.dfPalm={value:new N.THREE.Vector4()};
+        m.uniforms.dfPalmEdge={value:0};
+        m.defines.DF_PALM=1; m.needsUpdate=true;
+      }
+      const v=m.uniforms.dfPalm.value;
+      v.z=0;
+      const hand=winding(s);
+      if(hand){
+        const [x,y,,,dx,dy]=e.rect;
+        const [px,py,r,share]=hand;
+        const u=ease((now-ac.at)/(ac.impact-ac.at));
+        const amp=(ac.big?1.13:1.)*u*(.52+.48*share)*(.962+.061*Math.sin(now*47));
+        v.set(x-dx+px+.5,y-dy+py+.5,-Math.max(.01,r),amp);
+        continue;
+      }
+      if(!active)continue;
+      const [x,y,,,dx,dy]=e.rect;
+      const rad=([18.7,12.6,8.6][pose])*(s.row===0?.658:(s.row%2?.86:1));
+      m.uniforms.dfPalmEdge.value=s.row===0?0:Math.sign(pt[2*pose])*(s.row%2?[13.5,9.1,6.15]:[17.75,11.6,7.41])[pose];
+      v.set(x-dx+pt[2*pose]+.5,y-dy+pt[2*pose+1]+.5,rad,now-ac.impact);
+    }
+  }
+  N.spells = { setup, update, palm, state, spill, ok: () => ok, hide() { if (mesh) mesh.visible = false; } };
 })();
 // Visible equipment on the M089 E22 hero sheets, in pixels right and up from
 // the foot anchor. Eight facing rows S, SE, E, NE, N, NW, W, SW. Each row
@@ -7487,8 +11405,14 @@ DF_NEXT.furyAnchors = {
         alpha=.12*k;
       } else if (kind>.5) {
         // Smaller chips burn out to red. A few still have a white-hot tip.
-        float q=dot(uv,uv), k=max(0.,1.-q), core=k*k;
-        float temp=v.w*(.44+.75*core-.24*uv.y);
+        // F04. A flake of charcoal has a broad, hot end and a tail that
+        // curls as it cools. Keep a broad footprint when seen from a distance.
+        float closeUp=1.-smoothstep(.12,.62,fwidth(uv.x));
+        float roll=sin(v.w*18.+clockS*5.);
+        vec2 ember=uv;
+        ember.x=(uv.x+.14*roll*uv.y*uv.y*closeUp)/(1.-(.10+.21*uv.y)*closeUp);
+        float q=dot(ember,ember), k=max(0.,1.-q), core=k*k;
+        float temp=v.w*(.44+.75*core-.24*uv.y-.12*ember.x*roll*closeUp);
         vec3 c=mix(vec3(.83,.092,.01),vec3(1.22,.57,.08),smoothstep(.0,.83,temp));
         rgb=mix(c,vec3(1.28,1.07,.59),smoothstep(.84,1.28,temp))*k*op;
         alpha=.65*k*op;
@@ -7497,6 +11421,11 @@ DF_NEXT.furyAnchors = {
         // outer skin apart. Soft subpixel filaments keep their shape at a distance.
         float x=uv.x, y=uv.y, seed=v.w, t=kind<-.5 ? riseS : clockS;
         float f=x*12.8-t*(4.25+.74*fract(seed*2.7))+seed*17.;
+        // Filter thin or edge-on surfaces by the actual pixel footprint.
+        // Local up changes sign as a strand wraps behind the hero.
+        vec2 across=vec2(dFdx(y),dFdy(y));
+        float up=across.y*inversesqrt(max(.000001,dot(across,across)));
+        float soft=smoothstep(.12,.54,length(across)+.52*fwidth(f));
         float a=noise2(vec2(f*.65,t*1.4+seed));
         float b=noise2(vec2(f*1.43+t*.51,-1.32*y+t*1.83));
         float w=y-(a-.5)*.46-(b-.5)*.28;
@@ -7504,18 +11433,28 @@ DF_NEXT.furyAnchors = {
         float peel=noise2(p+vec2(b*1.6,a*1.8));
         float fold=noise2(p*vec2(1.86,1.42)+vec2(t*.51,peel*.94));
         float split=noise2(p*vec2(.85,2.26)+vec2(-t*1.53,b*1.93)+8.);
+        // Carry the fastest folds upward and out of the moving sheet.
+        // Reduce their contrast when the strand becomes thinner than a pixel.
+        fold=mix(fold,.5,.47*soft);
+        peel=mix(peel,.5,.32*soft);
+        split=mix(split,.5,.41*soft);
+        float lift=smoothstep(.21,.79,.68*peel+.32*b);
+        float curl=up*(.56+.44*abs(up))*(1.-soft);
         float tooth=.51*peel+.32*fold+.17*b;
         float edge=1.-smoothstep(.54,.98,abs(y));
         float fuel=smoothstep(.15,.77,.56*b+.44*a);
-        float ridge=w+.14*(peel-.5)+.065*(fold-.5);
+        float ridge=w+.096*(peel-.5)+.038*(fold-.5)-curl*.09*(lift-.50);
         float fire=smoothstep(.08,.43,tooth-abs(ridge)*1.015+.067*small);
-        float seam=1.-smoothstep(.02,.142+.06*small,abs(ridge+.071*b));
+        float seam=(1.-smoothstep(.02,.146+.06*small+.09*soft,abs(ridge+.071*b)))*(1.-.27*soft);
         float hot=smoothstep(.28,.68,.43*b+.57*peel-.97*abs(w));
         float spark=seam*smoothstep(.39,.79,.57*fold+.43*peel);
         float lace=smoothstep(.135,.56,.63*split+.37*peel-abs(w-.08-.52*b)*1.06);
-        float tatters=lace*(.40+.60*fold)*(1.-.80*fire);
+        float crest=abs(w-curl*(.24+.41*lift));
+        float tip=(1.-smoothstep(.014,.255-.13*lift,crest))*lift;
+        float ember=tip*smoothstep(.21,.76,.46*peel+.54*split)*(1.-soft);
+        float tatters=(lace*(.40+.60*fold)+.43*ember)*(1.-.80*fire);
         float coverage=fire*(.18+.82*fuel)*(.37+.63*smoothstep(.25,.64,fold));
-        float heat=clamp(.62*hot+.49*spark,0.,1.);
+        float heat=clamp(.62*hot+.49*spark+.08*ember,0.,1.);
         vec3 colour=mix(vec3(.57,.023,.022),vec3(1.05,.274,.046),smoothstep(.08,.56,tooth-.68*abs(w)));
         colour=mix(colour,vec3(1.28,.76,.21),heat);
         colour=mix(colour,vec3(1.38,1.11,.74),smoothstep(.69,1.,heat));
@@ -7528,20 +11467,20 @@ DF_NEXT.furyAnchors = {
       gl_FragColor=vec4(rgb,min(1.,alpha));
     }`;
 
-  // One dynamic mesh for the party. Per hero at most three 49-pair strips
-  // with five 7-pair forks each, 26 live coals, a contact patch, up to 104
-  // equipment vertices and 50 wisp vertices. 3 * 766 fits this allocation.
+  // F04. One mesh for the party. The previous 766-vertex bound per
+  // hero grows by at most 3 * 49 center samples and 3 * 48 * 6 indices.
+  // These subdivide only the main strips in a close view.
   // The inward grains end before any upper strip can open. The palm
   // releases before the gear transfer starts. The last cinders are
   // exclusive to the much smaller sustained pass after all strips end.
-  const limit = 2304;
+  const limit = 2752;
   let wind, healing;
   let mesh, geometry, buffer, indexes, v, ix, hero, size, t, low, night;
   function setup() {
     const T = N.THREE;
     if (mesh) mesh.removeFromParent();
     buffer = new T.InterleavedBuffer(new Float32Array(limit * 8), 8).setUsage(T.DynamicDrawUsage);
-    indexes = new T.BufferAttribute(new Uint16Array(limit * 3), 1).setUsage(T.DynamicDrawUsage);
+    indexes = new T.BufferAttribute(new Uint16Array(2304 * 3 + 3 * 3 * 48 * 6), 1).setUsage(T.DynamicDrawUsage);
     geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.InterleavedBufferAttribute(buffer, 3, 0));
     geometry.setAttribute('strand', new T.InterleavedBufferAttribute(buffer, 4, 3));
@@ -7715,8 +11654,25 @@ DF_NEXT.furyAnchors = {
       const gain = (1-.43*night)*fade*edge*(.59+.41*ramp((front+.68)/1.43))*transmission(x,y)*ramp((y+.16)/.23);
       const turn = .045+.955*ramp(Math.hypot(dx,dy)/4.05);
       const w = width*turn*(.16+.84*Math.sqrt(edge))*(.82+.21*sin(wave+.71)+.12*sin(2.7*bend));
-      pair(x,y,d,dx,dy,w,u,gain,sd+band*3.71,-1);
-      if (i) join();
+      // In a close view interpolate each side separately. A single diagonal
+      // across the hot core made pinched turns appear to have saw teeth.
+      if (!low && size < 1.42) {
+        const scale=w/Math.max(.001,Math.sqrt(dx*dx+dy*dy));
+        const ax=-dy*scale, ay=dx*scale, s=sd+band*3.71;
+        vertex(x-ax,y-ay,d,u,-1,gain,s,-1);
+        vertex(x,y,d,u,0,gain,s,-1);
+        vertex(x+ax,y+ay,d,u,1,gain,s,-1);
+        if(i) {
+          const a=indexes.array;
+          for(let j=v-6;j<v-4;j++) {
+            a[ix++]=j;   a[ix++]=j+1; a[ix++]=j+3;
+            a[ix++]=j+3; a[ix++]=j+1; a[ix++]=j+4;
+          }
+        }
+      } else {
+        pair(x,y,d,dx,dy,w,u,gain,sd+band*3.71,-1);
+        if (i) join();
+      }
     }
     // Give each fork a different lifetime, velocity and curl. The root comes
     // off the strip at the end of its life, cooling into a detached fragment.
@@ -7956,6 +11912,7 @@ DF_NEXT.furyAnchors = {
     if (k<=0) return;
     const lamps = N.lights.chosen.length, slot = lamps+used<L ? lamps+used : L-1-used;
     const U = N.material.uniforms(), R = camera.right;
+    U.dfFireMask.value &= ~(1 << slot);
     U['dfLampP'+slot].value.set(caster.x+R[0]*.42, caster.y+.51+t*.59, caster.z+R[2]*.42, 1/17);
     U['dfLampC'+slot].value.set(k,k*.44,k*.135);
     state.lights = 1;
