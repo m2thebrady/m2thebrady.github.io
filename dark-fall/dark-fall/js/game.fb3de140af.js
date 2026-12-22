@@ -106178,7 +106178,7 @@ function helpPanel(){
  <h3>Geomancer abilities</h3><p>Choose Geomancer abilities in the menu and press 3 to lead. Great Wind Heal (I) heals and protects the party for ten seconds. Light Wind Heal (O) gives an instant smaller heal. Swap in Stone Armor for shields, Piercing Earth for a spire attack, or Stone Spear for a projectile. Vine Snare cuts movement by 75% for ten seconds. Use K to mark a foe or let him choose the nearest one.</p>
  <h3>Druid</h3><p>Choose Druid abilities in the menu. Use I to give the party Regeneration or Thorns, or to summon and recall Bracken with Wolf Pet. Use L to pick an ally for Heal. Use K or tap an enemy to direct Bracken within 18 m. A new mark overrides Recall. Use O for Root or Fireball.</p>
  <h3>Shaman</h3><p>Choose Shaman abilities in the menu. Use I for Bear Pet, Sicken or Torpor. Use O for Inner Spirit, Spirit Mending or Frost Strike. Press L to choose a friendly target, K to mark a foe. Press I again with a bear to recall it.</p>
- <h3>Sorceress</h3><p>Open Sorceress abilities to select two spells. I casts Kindled Fury, Nova or Elemental Pet. O casts Giant Fireball, Shock or Ice Spear. K marks an enemy. Drag the Nova icon to aim at open ground within 20 m. Release to cast, or drag back to cancel. Tap or press I for a quick cast. Choose Fire, Ice or Storm for Nova and your elemental. Press I again to recall your guardian.</p>
+ <h3>Sorceress</h3><p>Open Sorceress abilities to select two spells. I casts Kindled Fury, Nova or Elemental Pet. O casts Giant Fireball, Shock or Ice Spear. K marks an enemy. Drag the Nova icon to aim at open ground within 20 m. Release to cast, or drag back to cancel. Tap or press I for a quick cast. Choose Fire, Ice or Storm for Nova and your elemental. Your guardian stays until you press I again to dismiss it.</p>
  <h3>Pick up</h3><p>Walk close to gold or a red flask and tap Pick up or press X. Any leader can gather nearby loot. XP goes straight to the party. Carry up to 5 potions. With Potion equipped, O or H heals the Knight for up to 45 HP.</p>
  <h3>Pull a patrol</h3><p>Watch the gold health bars. When a patrol separates, tap a foe within 20 m or press K to have your Caster fire. If you lead as the Caster, tap the foe or use K and Attack. Back up to draw it toward your party. Melee allies wait nearby. Red bars show who joined the fight. Getting close to another patrol or catching it in a blast can draw it in too.</p>
  <h3>Grow your party</h3><p>Use Pause or U for stats, gear, perks and mastery. Discoveries and battles reward the whole party. Level trials and zone previews stay separate from your adventure.</p>
@@ -108733,6 +108733,7 @@ async function start(){
   DF_SAVE.boot();
   if(DF_NEXT.active)await DF_REGIONS.ready(player());
   if(DF_DA01.enabled&&DF_DA01.one==='wolfPet')DF_BR24.preload();
+  if(DF_SC01.enabled&&DF_SC01.one==='elementalPet'&&DF_SC01.element==='fire')DF_CV03.preload();
   updateHUD();
   report72(97,'Opening the first view');
   if(DF_NEXT.active)await DF_NEXT.firstView01?.run?.();
@@ -141974,7 +141975,11 @@ const DF_SC_ART=(()=>{
      return [a[0]+a[2]*s.palm[0],a[1]+a[2]*(1.14+s.palm[1]),a[2]]
    }
    c.save();c.lineCap=c.lineJoin='round';c.globalCompositeOperation='source-over';
-   if(pet)local(pet,()=>{
+   if(pet&&DF_CV03.is(pet))local(pet,()=>{                 // CV03: he brings his own fire; only the health bar is drawn over him
+     if((pet.hp<pet.max||pet.enemy)&&!DF_CV03.waking(pet)){
+       c.globalAlpha=1;c.fillStyle='#120e13';c.fillRect(-.42,-2.32,.84,.071);c.fillStyle=palettes.fire[1];c.fillRect(-.4,-2.304,.8*clamp(pet.hp/pet.max),.039)
+     }
+   });else if(pet)local(pet,()=>{
      const p=palettes[pet.el],a=clamp((now-pet.born)*3),lift=.055*sin(now*3.05)+.021*sin(now*5.7);
      const cx=(flip?-1:1)*.13,cy=-.99-lift;
      halo(0,0,.54,.54*tilt,.08,3.04,.017,p[1],a*.78);
@@ -142111,6 +142116,136 @@ const DF_SC_ART=(()=>{
  return Object.assign(draw,{load,pose,materials,hand,reticle,novaTrace,novaSurge,shockPose,shockLeg,shockProgress,shockBend,shockSocket,shockLean,iceMaterial,iceGlass,iceRoll,iceFall})
 })();
 
+// CV03 — Cinderveil: the look of the Sorceress's fire elemental. Drawing, clocks and his own light only. Who he follows,
+// what he aims at, guarding, damage, health and saves stay in SC01 below. Menu -> Camera, "Fire elemental: Cinderveil /
+// IN18" shows the old figure again. Ice and Storm keep the figures they had.
+//   summon   a ring of rubble climbs a column of fire and locks together; he acts once he is whole
+//   idle, glide, cast (the bolt leaves his palm at REL), hit; vanish when he is dismissed, beaten, or she changes spell
+// His sheets are the lit kind (colour + normals and fire), asked for when he is called or loaded with a save and let go
+// again by the sheet budget (MD01) once he has been away for a while, like an enemy's.
+const DF_CV03=(()=>{
+ 'use strict';
+ const KEY='cinderveil',SCALE=.0133,PREF='df-cinderveil-v1';
+ const DATA={"kit":"Cinderveil \u00b7 CV03","finishes":["crisp"],"pxPerMetre":98.46153846153847,"flatLight":[0.84,0.77,0.705],"heights":[{"elev":22,"anchor":[128,204],"clips":{"idle":{"size":[1408,1580],"frames":20,"rects":[[102,1425,85,144,-41,-157],[195,1425,85,144,-41,-157],[287,1117,84,146,-40,-159],[716,1271,84,145,-39,-158],[1087,962,86,146,-39,-159],[427,172,86,151,-39,-163],[839,8,86,152,-39,-163],[1275,962,85,146,-39,-160],[289,962,84,147,-39,-162],[287,806,84,148,-39,-161],[800,172,83,151,-40,-161],[839,491,84,149,-41,-160],[931,491,84,149,-40,-159],[1023,491,84,149,-39,-159],[847,649,86,148,-39,-157],[237,172,87,151,-40,-160],[376,332,87,150,-40,-158],[249,1271,86,145,-40,-157],[437,1271,85,145,-40,-157],[639,1425,85,143,-40,-156],[474,1425,75,144,-40,-153],[1104,1425,74,142,-39,-154],[992,1271,72,145,-37,-156],[738,1117,72,146,-37,-156],[729,806,73,148,-38,-158],[1214,8,73,152,-37,-161],[685,8,72,153,-36,-160],[8,649,72,149,-37,-157],[845,332,74,150,-39,-157],[381,962,75,147,-40,-154],[891,172,75,151,-40,-154],[1090,332,72,150,-37,-154],[1055,172,70,151,-36,-154],[8,172,71,152,-37,-155],[1295,8,72,152,-38,-155],[83,8,71,155,-37,-157],[1170,332,71,150,-37,-155],[978,1117,71,146,-37,-152],[546,962,73,147,-39,-152],[557,1425,74,144,-40,-153],[1072,1271,65,145,-31,-149],[1145,1271,65,145,-31,-149],[1215,1117,65,146,-31,-151],[1288,1117,65,146,-31,-151],[82,491,65,150,-31,-155],[87,172,67,152,-33,-157],[765,8,66,153,-32,-156],[247,649,65,149,-31,-151],[320,649,65,149,-31,-151],[1108,806,64,148,-30,-149],[230,332,65,151,-31,-149],[1283,172,66,151,-32,-149],[1133,172,67,151,-33,-148],[303,332,65,151,-31,-148],[162,8,66,155,-32,-152],[8,8,67,156,-33,-153],[236,8,66,154,-32,-151],[889,806,65,148,-31,-148],[1180,806,64,148,-30,-148],[1218,1271,64,145,-30,-149],[1186,1425,86,141,-36,-143],[1280,1425,86,141,-36,-143],[918,1425,85,142,-35,-146],[8,1117,85,146,-35,-147],[560,491,85,149,-36,-151],[592,8,85,153,-36,-153],[933,8,86,152,-37,-152],[941,649,86,148,-37,-148],[8,962,86,147,-37,-147],[101,1117,85,146,-36,-145],[530,1271,85,145,-36,-143],[194,1117,85,146,-36,-144],[8,806,85,148,-36,-145],[1115,491,84,149,-35,-146],[1027,8,86,152,-36,-149],[310,8,86,153,-36,-149],[372,491,86,149,-36,-147],[154,1271,87,145,-37,-143],[1290,1271,86,144,-36,-142],[8,1425,86,144,-36,-143],[1011,1425,85,142,-44,-141],[732,1425,85,143,-44,-142],[288,1425,85,144,-44,-144],[623,1271,85,145,-45,-145],[471,332,86,150,-47,-150],[404,8,86,153,-47,-152],[1121,8,85,152,-46,-151],[659,332,85,150,-46,-149],[379,806,84,148,-45,-149],[471,806,84,148,-45,-147],[563,1117,83,146,-43,-144],[379,1117,84,146,-43,-144],[808,1271,84,145,-44,-144],[471,1117,84,146,-45,-144],[565,332,86,150,-47,-148],[332,172,87,151,-47,-148],[466,491,86,149,-46,-146],[1181,962,86,146,-46,-144],[825,1425,85,143,-45,-143],[381,1425,85,144,-45,-143],[654,1117,76,146,-35,-146],[818,1117,72,146,-35,-146],[708,962,72,147,-35,-148],[898,1117,72,146,-35,-148],[1207,491,73,149,-35,-151],[974,172,73,151,-36,-153],[1009,332,73,150,-36,-152],[88,649,72,149,-35,-154],[927,332,74,150,-35,-155],[563,806,75,148,-35,-153],[646,806,75,148,-35,-150],[1288,491,73,149,-35,-150],[1057,1117,71,146,-34,-149],[1136,1117,71,146,-34,-147],[168,649,71,149,-34,-149],[1249,332,70,150,-34,-150],[788,962,71,147,-34,-148],[810,806,71,148,-34,-149],[627,962,73,147,-34,-148],[464,962,74,147,-34,-149],[1252,806,64,148,-34,-153],[962,806,65,148,-34,-153],[941,962,65,147,-34,-153],[8,1271,65,146,-34,-154],[867,962,66,147,-34,-154],[1208,172,67,151,-34,-157],[8,332,66,151,-34,-157],[228,491,64,150,-34,-160],[155,491,65,150,-34,-161],[1035,806,65,148,-34,-158],[300,491,64,150,-34,-158],[82,332,66,151,-34,-158],[1014,962,65,147,-34,-155],[156,332,66,151,-34,-154],[1327,332,66,150,-34,-153],[162,172,67,152,-34,-155],[8,491,66,150,-34,-153],[393,649,65,149,-34,-154],[1324,806,64,148,-34,-154],[81,1271,65,146,-34,-153],[343,1271,86,145,-50,-156],[1035,649,86,148,-50,-158],[1129,649,86,148,-50,-159],[900,1271,84,145,-49,-157],[101,806,85,148,-49,-159],[615,172,85,151,-49,-161],[521,172,86,151,-49,-161],[562,649,87,148,-49,-163],[1223,649,86,148,-49,-164],[196,962,85,147,-49,-162],[653,491,85,149,-49,-160],[746,491,85,149,-49,-161],[194,806,85,148,-49,-160],[708,172,84,151,-49,-158],[752,332,85,150,-49,-157],[498,8,86,153,-50,-159],[657,649,87,148,-50,-157],[466,649,88,148,-50,-158],[752,649,87,148,-50,-158],[102,962,86,147,-50,-158]],"ne":"assets/bank/1ce059b2ddc4d57e09c8.webp","albedo":{"crisp":"assets/bank/882166bfe7f393f0c14a.webp"},"ms":[110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110],"loop":true},"glide":{"size":[1216,1256],"frames":12,"rects":[[872,1132,82,111,-35,-145],[516,1132,82,112,-35,-147],[552,1005,81,118,-35,-152],[323,876,80,121,-34,-156],[339,1132,81,114,-35,-149],[950,1005,82,117,-35,-151],[641,1005,81,118,-35,-151],[1040,1005,82,117,-35,-149],[696,1132,80,112,-35,-146],[784,1132,80,112,-34,-146],[428,1132,80,113,-34,-146],[606,1132,82,112,-35,-146],[1063,876,100,119,-58,-148],[521,876,99,120,-58,-150],[689,742,99,122,-58,-152],[735,876,98,120,-58,-151],[796,742,98,122,-58,-151],[8,876,97,121,-58,-149],[113,876,97,121,-58,-148],[218,876,97,121,-58,-147],[902,742,98,122,-58,-148],[628,876,99,120,-58,-146],[8,1005,99,119,-58,-147],[115,1005,99,119,-58,-148],[8,604,105,130,-67,-150],[234,604,104,130,-66,-151],[1024,460,105,131,-66,-152],[682,460,105,132,-66,-153],[795,460,105,132,-66,-151],[452,460,106,133,-66,-150],[337,460,107,133,-67,-148],[221,460,108,133,-68,-147],[566,460,108,132,-69,-147],[908,460,108,131,-69,-147],[460,604,108,128,-69,-148],[346,604,106,129,-68,-149],[422,163,102,140,-54,-148],[532,163,102,140,-54,-149],[96,163,102,141,-54,-150],[206,163,102,141,-54,-150],[876,8,103,143,-54,-149],[987,8,103,143,-54,-149],[765,8,103,144,-54,-147],[367,8,103,145,-54,-147],[478,8,103,145,-54,-146],[203,313,102,138,-54,-146],[313,313,102,138,-54,-146],[1015,163,102,139,-54,-147],[747,163,82,140,-47,-144],[837,163,82,140,-47,-145],[1098,8,81,142,-46,-146],[678,8,79,145,-45,-147],[589,8,81,145,-46,-146],[187,8,82,146,-47,-146],[277,8,82,146,-47,-145],[8,8,82,147,-47,-144],[98,8,81,147,-46,-143],[927,163,80,140,-46,-143],[8,163,80,142,-46,-143],[114,313,81,139,-47,-143],[1060,313,99,136,-41,-143],[634,313,99,137,-41,-144],[741,313,99,137,-41,-145],[8,313,98,139,-40,-145],[423,313,98,138,-40,-145],[955,313,97,137,-39,-145],[529,313,97,138,-39,-144],[642,163,97,140,-39,-144],[316,163,98,141,-40,-143],[115,460,98,134,-40,-143],[848,313,99,137,-41,-143],[8,460,99,136,-41,-143],[122,742,105,126,-38,-144],[121,604,105,130,-38,-145],[348,742,104,126,-38,-146],[235,742,105,126,-39,-147],[8,742,106,126,-40,-147],[923,604,106,127,-40,-147],[808,604,107,127,-40,-146],[692,604,108,127,-40,-145],[576,604,108,128,-39,-145],[1037,604,108,126,-39,-144],[460,742,107,125,-38,-144],[575,742,106,125,-38,-144],[730,1005,102,117,-48,-145],[411,876,102,120,-47,-148],[222,1005,102,118,-48,-148],[119,1132,102,116,-48,-146],[8,1132,103,116,-49,-146],[841,876,103,119,-49,-149],[1008,742,103,121,-49,-150],[952,876,103,119,-49,-147],[332,1005,102,118,-48,-146],[442,1005,102,118,-48,-146],[840,1005,102,117,-48,-145],[229,1132,102,116,-48,-144]],"ne":"assets/bank/4d90aa5604514e2a4ad4.webp","albedo":{"crisp":"assets/bank/c92c960c2535c9925e9f.webp"},"ms":[85,85,85,85,85,85,85,85,85,85,85,85],"loop":true},"cast":{"size":[1280,1152],"frames":12,"rects":[[8,1000,85,144,-41,-157],[903,688,86,146,-42,-159],[883,527,87,150,-42,-163],[287,363,85,155,-39,-166],[572,363,84,154,-38,-166],[1191,363,75,153,-32,-165],[1000,193,86,157,-41,-167],[614,527,85,151,-41,-161],[922,363,84,153,-40,-162],[1177,688,79,146,-35,-160],[8,846,79,146,-35,-160],[101,1000,81,144,-37,-158],[190,1000,75,144,-40,-153],[182,846,76,146,-39,-155],[84,688,82,149,-43,-159],[829,363,85,153,-46,-162],[430,527,79,152,-40,-161],[664,363,82,154,-36,-164],[854,8,86,163,-43,-171],[1094,193,86,157,-43,-164],[1014,363,82,153,-41,-160],[338,688,73,148,-36,-156],[830,688,65,147,-34,-156],[273,1000,72,144,-39,-153],[1097,846,65,145,-31,-149],[675,846,61,146,-33,-149],[434,846,75,146,-39,-150],[707,527,81,151,-42,-154],[8,688,68,150,-36,-154],[206,193,97,161,-37,-166],[196,8,100,170,-42,-174],[393,193,99,160,-42,-163],[587,193,97,158,-39,-159],[238,527,91,152,-35,-155],[662,688,78,147,-30,-150],[1021,846,68,145,-30,-149],[713,1000,86,141,-36,-143],[1087,1000,81,140,-36,-142],[629,1000,76,142,-38,-145],[597,846,70,146,-38,-148],[8,527,71,153,-35,-150],[483,8,84,167,-38,-167],[8,8,86,177,-43,-175],[575,8,86,166,-43,-164],[1039,8,87,162,-41,-159],[380,363,89,154,-39,-154],[567,688,87,147,-36,-148],[807,1000,85,141,-35,-143],[353,1000,85,142,-44,-141],[1170,846,86,144,-44,-142],[900,1000,87,140,-45,-142],[995,1000,84,140,-46,-143],[997,688,83,146,-46,-147],[398,8,77,168,-44,-165],[102,8,86,177,-45,-173],[669,8,85,165,-44,-161],[762,8,84,164,-44,-159],[500,193,79,159,-44,-156],[796,527,79,151,-44,-151],[1088,688,81,146,-44,-145],[266,846,76,146,-35,-146],[350,846,76,146,-37,-146],[539,1000,82,142,-39,-146],[446,1000,85,142,-39,-147],[95,846,79,146,-39,-150],[948,8,83,163,-46,-162],[304,8,86,170,-43,-168],[1134,8,86,162,-43,-159],[8,193,82,162,-41,-160],[311,193,74,161,-37,-159],[165,527,65,153,-31,-155],[517,846,72,146,-33,-148],[495,688,64,148,-34,-153],[174,688,61,149,-28,-154],[748,688,74,147,-36,-155],[932,846,81,145,-39,-154],[754,363,67,154,-32,-158],[895,193,97,157,-60,-161],[98,193,100,161,-58,-164],[181,363,98,155,-57,-157],[692,193,97,158,-58,-161],[797,193,90,158,-55,-162],[1104,363,79,153,-48,-160],[419,688,68,148,-38,-155],[744,846,86,145,-50,-156],[1072,527,81,150,-45,-160],[1161,527,76,150,-38,-162],[87,527,70,153,-32,-164],[102,363,71,156,-36,-164],[337,527,85,152,-46,-162],[8,363,86,156,-43,-164],[978,527,86,150,-43,-158],[477,363,87,154,-46,-162],[517,527,89,151,-50,-162],[243,688,87,148,-51,-161],[838,846,86,145,-50,-159]],"ne":"assets/bank/e6a431f332035ccaaa62.webp","albedo":{"crisp":"assets/bank/590c1081539c84251b57.webp"},"ms":[70,80,95,110,55,45,70,100,105,105,100,95],"loop":false},"summon":{"size":[1152,1360],"frames":12,"rects":[[570,1265,86,35,-43,-21],[1036,1134,87,86,-43,-69],[762,698,88,140,-44,-123],[537,996,94,127,-48,-114],[8,1134,101,123,-50,-112],[950,698,96,138,-44,-128],[443,536,92,151,-44,-143],[540,8,88,172,-41,-166],[325,8,106,173,-51,-183],[134,368,105,160,-53,-175],[743,368,115,157,-58,-173],[730,536,86,148,-41,-162],[758,1265,81,35,-38,-20],[8,1265,86,86,-40,-69],[858,698,84,140,-39,-123],[8,996,96,130,-48,-115],[225,996,98,129,-53,-116],[369,698,105,142,-48,-132],[341,536,94,151,-36,-141],[122,8,80,174,-32,-165],[210,8,107,173,-47,-181],[619,368,116,158,-59,-172],[990,368,114,156,-53,-169],[824,536,82,148,-41,-157],[390,1265,84,37,-42,-21],[102,1265,88,85,-44,-68],[111,852,91,136,-45,-121],[331,996,95,129,-48,-113],[117,1134,99,123,-54,-109],[280,698,81,143,-39,-130],[200,698,72,145,-35,-134],[636,8,71,172,-35,-164],[919,8,94,170,-51,-174],[8,368,118,160,-64,-166],[8,536,127,154,-71,-160],[914,536,67,147,-32,-151],[847,1265,88,33,-44,-20],[198,1265,91,81,-45,-68],[830,852,92,132,-46,-118],[639,996,93,127,-46,-112],[224,1134,98,122,-51,-108],[210,852,101,135,-47,-125],[8,852,95,136,-42,-127],[831,8,80,171,-36,-162],[1021,8,106,169,-48,-170],[247,368,117,159,-55,-163],[143,536,116,154,-48,-157],[103,698,89,145,-38,-147],[664,1265,86,35,-43,-21],[941,1134,87,87,-44,-71],[734,852,88,133,-44,-119],[949,996,94,124,-46,-112],[436,1134,101,121,-51,-108],[528,852,96,133,-52,-120],[428,852,92,135,-48,-124],[201,191,88,168,-47,-159],[8,191,106,169,-55,-169],[848,191,105,161,-52,-162],[866,368,116,156,-57,-158],[8,698,87,146,-45,-146],[482,1265,80,37,-43,-22],[748,1134,86,93,-46,-76],[1054,698,84,137,-45,-122],[434,996,95,129,-48,-114],[330,1134,98,122,-45,-108],[112,996,105,129,-57,-117],[632,852,94,133,-58,-125],[385,191,81,166,-49,-158],[715,8,108,171,-60,-173],[474,191,116,163,-57,-167],[496,368,115,159,-52,-162],[640,536,82,150,-41,-152],[297,1265,85,37,-42,-21],[652,1134,88,93,-44,-77],[663,698,91,140,-46,-124],[740,996,95,126,-47,-114],[545,1134,99,121,-45,-109],[1031,852,81,131,-42,-118],[482,698,72,142,-37,-131],[122,191,71,169,-36,-160],[439,8,93,173,-42,-179],[598,191,118,162,-54,-172],[961,191,127,160,-56,-168],[267,536,66,152,-34,-159],[943,1265,87,33,-44,-18],[842,1134,91,90,-46,-73],[562,698,93,140,-47,-124],[930,852,93,131,-47,-116],[843,996,98,124,-47,-110],[319,852,101,135,-54,-123],[989,536,95,146,-53,-138],[297,191,80,168,-44,-163],[8,8,106,175,-58,-184],[724,191,116,162,-62,-176],[372,368,116,159,-68,-172],[543,536,89,150,-51,-163]],"ne":"assets/bank/70e3a03fe226f7ce72ac.webp","albedo":{"crisp":"assets/bank/25b0b11aa27576947d55.webp"},"ms":[70,65,65,65,65,65,70,60,95,110,110,110],"loop":false},"hit":{"size":[896,796],"frames":5,"rects":[[327,8,104,157,-47,-168],[421,495,108,144,-46,-153],[210,495,109,146,-55,-156],[439,8,87,157,-40,-166],[612,338,85,148,-40,-162],[8,8,95,160,-43,-168],[786,8,102,154,-47,-159],[759,176,115,149,-60,-157],[534,8,73,157,-36,-163],[798,338,75,147,-39,-156],[111,8,93,159,-42,-164],[212,8,107,157,-51,-157],[631,176,120,150,-65,-154],[709,8,69,156,-37,-158],[8,495,67,147,-34,-150],[177,176,93,153,-49,-155],[502,338,102,148,-53,-148],[83,495,119,146,-56,-148],[8,176,86,154,-38,-152],[327,495,86,145,-37,-146],[8,338,104,149,-57,-150],[257,650,108,136,-62,-139],[664,495,109,140,-54,-142],[278,176,87,153,-47,-150],[705,338,85,148,-45,-146],[120,338,95,149,-52,-150],[488,650,102,133,-55,-136],[136,650,113,137,-56,-140],[373,176,74,153,-37,-152],[419,338,75,149,-36,-151],[223,338,94,149,-52,-155],[373,650,107,135,-56,-141],[8,650,120,137,-55,-143],[102,176,67,154,-32,-157],[556,176,67,151,-33,-158],[455,176,93,152,-44,-161],[781,495,102,139,-49,-148],[537,495,119,142,-63,-150],[615,8,86,156,-48,-164],[325,338,86,149,-49,-162]],"ne":"assets/bank/21b86912b09c881166fb.webp","albedo":{"crisp":"assets/bank/26986db9cc977210c053.webp"},"ms":[50,65,80,100,110],"loop":false},"vanish":{"size":[1024,1056],"frames":9,"rects":[[8,172,84,149,-41,-162],[526,329,77,137,-35,-149],[352,172,76,148,-35,-148],[748,172,85,145,-41,-144],[406,480,101,129,-50,-129],[261,622,116,124,-57,-116],[8,754,131,120,-64,-100],[254,882,138,103,-66,-86],[238,1002,143,39,-68,-20],[436,172,72,148,-38,-157],[246,329,65,140,-27,-149],[744,8,64,152,-26,-149],[192,172,72,149,-31,-144],[207,480,91,132,-42,-129],[138,882,108,111,-51,-108],[868,480,121,126,-58,-102],[400,882,125,94,-59,-72],[113,1002,117,41,-48,-23],[595,172,63,147,-28,-151],[89,329,64,143,-25,-146],[87,8,63,156,-26,-146],[662,8,74,152,-34,-141],[8,480,92,134,-46,-127],[879,622,108,121,-57,-111],[612,480,121,128,-66,-107],[533,882,131,89,-73,-67],[765,882,83,54,-41,-33],[841,172,83,145,-32,-147],[8,329,73,143,-25,-141],[8,8,71,156,-25,-140],[158,8,76,154,-28,-137],[319,329,90,139,-39,-126],[497,622,104,123,-49,-114],[136,622,117,124,-54,-111],[609,622,122,122,-52,-105],[8,1002,97,46,-47,-31],[100,172,84,149,-43,-148],[161,329,77,140,-42,-137],[242,8,76,154,-41,-136],[398,8,85,153,-44,-134],[417,329,101,137,-51,-123],[147,754,116,120,-59,-110],[739,622,132,121,-68,-106],[387,754,139,119,-72,-102],[389,1002,136,38,-75,-24],[491,8,72,153,-34,-153],[894,329,65,135,-38,-138],[816,8,64,152,-38,-137],[272,172,72,149,-41,-134],[108,480,91,134,-49,-123],[534,754,110,114,-57,-105],[8,882,122,112,-63,-100],[652,754,135,113,-67,-95],[533,1002,117,37,-69,-22],[326,8,64,154,-35,-159],[611,329,64,137,-39,-143],[888,8,63,150,-37,-142],[666,172,74,146,-40,-138],[306,480,92,130,-46,-125],[271,754,108,120,-51,-113],[8,622,120,124,-55,-109],[795,754,131,113,-58,-90],[672,882,85,56,-43,-30],[571,8,83,152,-51,-163],[683,329,73,136,-48,-146],[516,172,71,147,-46,-145],[932,172,76,145,-48,-142],[515,480,89,129,-50,-128],[385,622,104,124,-55,-115],[741,480,119,127,-63,-109],[764,329,122,135,-70,-110],[856,882,92,48,-45,-24]],"ne":"assets/bank/08fbc5344aeec6bab587.webp","albedo":{"crisp":"assets/bank/624a8b418944aadea1de.webp"},"ms":[60,70,75,60,60,65,75,90,120],"loop":false}}}],"kind":"enemy"};
+ const STILL={"src":"assets/bank/109fa9d0a649d7b503f1.webp","rects":[[311,4,85,144,-41,-157],[400,4,75,144,-40,-153],[242,4,65,145,-31,-149],[568,4,86,141,-36,-143],[479,4,85,142,-44,-141],[72,4,76,146,-35,-146],[4,4,64,148,-34,-153],[152,4,86,145,-50,-156]]};
+ const C=DATA.heights[0].clips,span=k=>C[k].ms.reduce((a,b)=>a+b,0)/1000;
+ const LEN={summon:span('summon'),cast:span('cast'),hit:span('hit'),vanish:span('vanish')};
+ const REL=.42,OUT=C.cast.ms.slice(0,6).reduce((a,b)=>a+b,0)/1000;       // the bolt: seconds after the cast starts; the same moment in his sheet
+ const LOCK=C.summon.ms.slice(0,5).reduce((a,b)=>a+b,0)/1000;           // a short re-appearance beside her starts here, the stones already up
+ const FIRE={summon:[.25,.6,.95,1.1,1.1,1,.9,1.25,1.45,1.25,1.1,1],vanish:[1,.75,.45,.3,.16,.09,.05,.02,0],hit:[1.2,.95,.9,1,1]};
+ const N=typeof DF_NEXT==='undefined'?null:DF_NEXT;
+ let on=true,still=null,ghost=null,label=null;
+ try{on=localStorage.getItem(PREF)!=='0'}catch(_){}
+ if(N?.heroLitData){N.heroLitData[KEY]=DATA;N.heroLit?.defer?.(KEY)}
+ const lit=()=>!!(N&&N.active&&N.heroLit?.on&&(typeof DF_WORLD07==='undefined'||DF_WORLD07.on));
+ const is=p=>on&&!!p&&p.el==='fire';
+ function preload(){
+   if(!still){still=new Image();still.decoding='async';still.src=art90(STILL.src)}
+   N?.heroLit?.prepare?.(KEY,'crisp')
+ }
+ // Is this one clip in and on the graphics chip? Asking also moves it to the front of the queue.
+ const blank={hp:1};
+ function has(clip){
+   if(!lit())return true;
+   const s={litKey:KEY,litKind:'npc07',litFinish:'crisp',kind:'npc',clip,row:0,index:0,scale:SCALE,x:0,y:0,z:0,entity:blank};
+   try{const e=N.heroLit.entries(s);return !!e&&e.length>0&&s.clip===clip}catch(_){return false}
+ }
+ // Called with the pet's fields already set by SC01. `full`: called up from nothing, not only moved to her side.
+ function rise(p,full){
+   preload();
+   p.cv={full,at:now,rise:full?now:now-LOCK,held:full&&lit(),moved:-9,ready:0};wake(p)
+ }
+ function wake(p){
+   const v=p.cv;if(!v)return;
+   if(v.held){                                                          // his sheets are still on their way: he starts when they are in
+     if(now-v.at>3||has('summon'))v.held=false;
+     v.rise=now
+   }
+   v.ready=lit()?v.rise+LEN.summon-.06:v.at+.44
+ }
+ const waking=p=>is(p)&&!!p.cv&&(wake(p),now<p.cv.ready);
+ function pose(p){
+   const v=p.cv||(p.cv={at:p.born,rise:p.born-9,held:false,moved:-9,ready:p.born}),up=now-v.rise,t=now-p.castAt;
+   if(up<LEN.summon)return ['summon',Math.max(0,up)];
+   const gliding=now-v.moved<.14,length=REL+LEN.cast-OUT;
+   if(t>=0&&t<REL)return ['cast',t/REL*OUT];
+   if(now-p.hitAt>=0&&now-p.hitAt<LEN.hit)return ['hit',now-p.hitAt];
+   if(t>=0&&t<length&&!(gliding&&t>REL+.24))return ['cast',OUT+t-REL];
+   return [gliding?'glide':'idle',now]
+ }
+ function record(p,clip,t,y){
+   const row=dirIndex(p.face),index=getFrame(C[clip],t*1000+1e-6),r=STILL.rects[row];
+   return {img:still,rect:[r[0],r[1],r[2],r[3],r[4],r[5]-1.2*Math.sin(now*3)],entity:p,kind:'npc',x:p.x,y:y+.027,z:p.z,scale:SCALE,flip:false,tint:1.05,
+     litKey:KEY,litScale:SCALE,litKind:'npc07',litFinish:'crisp',clip,row,index,airborne:true,groundFeet:true,height:2.05,opacity:1}
+ }
+ function sprite(p,y){
+   if(!still)preload();
+   wake(p);if(p.cv?.held)return null;
+   const [clip,t]=pose(p),s=record(p,clip,t,y);
+   if(!lit())s.opacity=clamp((now-p.born)*3.1,0,1);
+   return s
+ }
+ // The pet is gone from the game at once; only its picture stays for the last .7 s.
+ function leave(p){
+   if(!is(p)||p.hide||p.stair)return;
+   ghost={id:p.id,role:'elemental',scGuardian:true,hp:0,max:p.max,x:p.x,z:p.z,level:p.level||null,
+     y:p.level?(getGallery(p.level)?.height??p.y??0):groundY(p.x,p.z),face:p.face.slice(),at:now}
+ }
+ function last(){
+   if(!ghost)return null;
+   const t=now-ghost.at;
+   if(t<0||t>=LEN.vanish){ghost=null;return null}
+   return camera.plan||!sameFloor(ghost,player())?null:ghost
+ }
+ function parting(){
+   const g=last();if(!g)return null;
+   if(!g.seen&&!has('vanish'))return null;
+   g.seen=true;
+   const s=record(g,'vanish',now-g.at,g.y);
+   if(!lit())s.opacity=1-(now-g.at)/LEN.vanish;
+   return s
+ }
+ if(typeof DF_WORLD07!=='undefined')DF_WORLD07.registerNPC(parting);
+ // Where the bolt starts: his palm, but never past the middle of the way to a foe who stands close.
+ function palm(p,e,start){
+   const d=dist(p,e)||1,f=Math.min(.80,d*.45);
+   start.x+=(e.x-p.x)/d*f;start.z+=(e.z-p.z)/d*f;start.y+=1.16;return start
+ }
+ // His fire on the ground and on whoever stands near, through the spells' own two lamp places. A spell that needs both has them.
+ function lamp(p){
+   if(!on||camera.plan)return null;
+   let g=is(p)&&!p.hide&&!p.stair&&alive(p)&&sameFloor(p,player())?p:last(),b=1;
+   if(!g)return null;
+   const fx=typeof SPELL_FX==='undefined'?null:SPELL_FX;
+   let busy=fx?fx.impacts.length+fx.burns.length+fx.free.length:0;
+   for(const s of shots)if(s.kind==='fireball'||s.kind==='bigfire')busy++;
+   if(busy>1)return null;
+   if(g===ghost)b=FIRE.vanish[getFrame(C.vanish,(now-g.at)*1000)];
+   else{const [clip,t]=pose(g);b=FIRE[clip]?FIRE[clip][getFrame(C[clip],t*1000)]:clip==='cast'?1.2:1}
+   if(!(b>.02))return null;
+   const y=g.level?(getGallery(g.level)?.height??g.y??0):groundY(g.x,g.z);
+   // Set a little behind him as the camera sees it: the ground and those beside him are lit, his own stone stays dark.
+   const B=camera.back,h=Math.hypot(B[0],B[2])||1;
+   return {x:g.x-B[0]/h*.9,y:y+1,z:g.z-B[2]/h*.9,r:4.6,k:1.3*b,spread:.62,seed:.37,age:1,ember:true}
+ }
+ const name=p=>is(p)?'Cinderveil':'Elemental';
+ function set(v){
+   on=!!v;ghost=null;try{localStorage.setItem(PREF,on?'1':'0')}catch(_){}
+   if(on)preload();sceneDirty97=true;label?.();return on
+ }
+ function mount(){
+   const row=document.getElementById('resetCam')?.parentElement;
+   if(!row||document.getElementById('dfCinderveil'))return;
+   const b=document.createElement('button');b.id='dfCinderveil';b.type='button';b.title='Compare the Sorceress\'s fire elemental with how it was';
+   label=()=>{b.textContent='Fire elemental: '+(on?'Cinderveil':'IN18');b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))};
+   b.onclick=()=>{set(!on);if(typeof toast==='function')toast(b.textContent)};
+   row.appendChild(b);label()
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+ return {is,rise,waking,pose,sprite,leave,palm,lamp,name,set,preload,clear(){ghost=null},REL,LEN,
+   get on(){return on},get ghost(){return ghost}}
+})();
+
 // Sorceress SC01. The original caster and the Sorceress share the exact same
 // Fury and Big Fireball effects, stat scaling and damage routines.
 const DF_SC01=(()=>{
@@ -142122,7 +142257,7 @@ const DF_SC01=(()=>{
  const info={
    kindledFury:['Kindled Fury','Fury','The entire party attacks 25% faster. Your stats can improve this effect.','10s active · 25s cooldown'],
    nova:['Nova','Nova','Drag to aim up to 20 m away, then release. Tap to target a foe. The blast deals 400% magic damage within 4.5 m.','20s cooldown'],
-   elementalPet:['Elemental Pet','Summon','Call a guardian that fires bolts at your target and guards the party within 7 m. Press again to recall it.','15s reload after death'],
+   elementalPet:['Elemental Pet','Summon','Call a guardian that fires bolts at your target and guards the party within 7 m. It stays until you dismiss it. Press again to dismiss.','3s to call again · 15s after a fall'],
    giantFireball:['Giant Fireball','Fireball','Blast a foe, splash nearby enemies and leave burning ground for 6 seconds.','6s cooldown'],
    shock:['Shock','Shock','Hurl a lightning bolt for 160% damage on contact. It jumps to two nearby enemies for 110% and 75%.','8s cooldown · 5 m jumps'],
    iceSpear:['Ice Spear','Spear','Drive a slender spear of ice into one enemy for 225% frost damage.','5s cooldown']
@@ -142132,7 +142267,7 @@ const DF_SC01=(()=>{
  const ready=Object.fromEntries(Object.keys(limits).map(k=>[k,0]));
  const is=h=>enabled&&h===owner,until=k=>k==='kindledFury'?Math.max(ready[k],DF_FURY.readyAt):ready[k],left=k=>Math.max(0,until(k)-now);
  const events=[],orbs=[],wake=[];
- let pet=null,serial=970110,reserve=1;
+ let pet=null,serial=970110,reserve=1,away=false;       // CV03: away = she sent it away herself, so nobody calls it back for her
  const floor=h=>h.level?(h.y??getGallery(h.level)?.height??0):groundY(h.x,h.z);
  const pos=h=>({x:h.x,z:h.z,y:floor(h),level:h.level||null});
  const centre=e=>e.level?floor(e)+(e.def.flight?1.05:0)+spellBodyHeight(e)*.56:spellHitY(e);
@@ -142291,11 +142426,12 @@ const DF_SC01=(()=>{
      return attach({...pos(owner),r:1.56+2.13*v,k:1.32*v,spread:.88,
        charge:true,age:now-a.at+.11,seed:.851,hot:.09+.36*v,power:.68*v},p[0],-p[1])
    }
-   return null
+   return DF_CV03.lamp(pet)
  };
 
  function cast(slot,auto=false,spot=null){
    const k=slot===1?one:two;
+   let dismissed='';
    if(spot&&(k!=='nova'||auto||!spot.novaGround||!Number.isFinite(spot.x+spot.z+spot.y)||dist(owner,spot)>20.001||!clear(owner,spot)))return false;
    if(!enabled||auto!==(owner!==player())||!alive(owner)||loading||modalOpen||camera.plan||owner.stun>now||left(k)>0||DF_BENCH.running)return false;
    if(k!=='kindledFury'&&owner.stair){if(!auto)toast('Cast on level ground');return false}
@@ -142305,7 +142441,10 @@ const DF_SC01=(()=>{
      if(!DF_FURY.kindle(owner))return false;
      ready[k]=DF_FURY.readyAt
    }else if(k==='elementalPet'){
-     if(pet){pet.enemy=null;pet.returnAt=now+2.4;pet.wind=null;show('recall',owner,.85)}
+     if(pet){                                             // CV03: it stays until she sends it away
+       if(!DF_CV03.is(pet)&&!pet.hide)show('recall',pos(pet),.85);
+       dismissed=DF_CV03.name(pet);dismiss();away=true;ready[k]=now+3
+     }
      else summon()
    }else if(k==='giantFireball'){
      const e=auto?aim(true,SPELL_FX.BIG.range):spellPick(owner);
@@ -142322,7 +142461,7 @@ const DF_SC01=(()=>{
      ready[k]=now+limits[k]
    }
    if(k==='elementalPet'&&!prior)owner.action={clip:'cast',at:now,impact:now+.42,end:now+.88,done:true,skill:true,scSkill:k,el:element};
-   if(!auto&&k!=='kindledFury'&&k!=='giantFireball')toast(k==='elementalPet'&&pet.returnAt>now?'Elemental · Return to my side':info[k][0]+(k==='nova'||k==='elementalPet'?' · '+caps(element):''));
+   if(!auto&&k!=='kindledFury'&&k!=='giantFireball')toast(dismissed?dismissed+' · Dismissed':info[k][0]+(k==='nova'||k==='elementalPet'?' · '+caps(element):''));
    thinkAt=now+.83;owner.skillAt=until(one);revision++;meter();return true
  }
  // Shock bolts share the normal Sorceress projectile list. A chain only
@@ -142689,6 +142828,7 @@ const DF_SC01=(()=>{
  // A ranged familiar protects its summoner and moves back between volleys.
  const active=()=>!!pet&&alive(pet)&&alive(owner)&&!pet.hide&&!owner.stair&&sameFloor(pet,owner);
  function place(p){
+   const full=p.born===undefined;
    const a=owner,phi=Math.atan2(a.face[0],a.face[2]),g=getGallery(a.level);
    let spot=a;
    for(const angle of [1.59,-1.59,2.32,-2.32,0,Math.PI]){
@@ -142697,24 +142837,26 @@ const DF_SC01=(()=>{
    }
    Object.assign(p,{x:spot.x,z:spot.z,y:g?g.height:groundY(spot.x,spot.z),level:a.level||null,face:a.face.slice(),
      inv:now+.44,enemy:null,scan:now+.47,next:now+.67,wind:null,stun:0,blocked:0,returnAt:0,born:now,hide:false,castAt:-10,hitAt:-10});
-   show('summon',p,1.18,p.el)
+   if(DF_CV03.is(p)){DF_CV03.rise(p,full);p.inv=Math.max(p.inv,p.cv.ready);p.next=Math.max(p.next,p.cv.ready)}
+   else show('summon',p,1.18,p.el)
  }
  function summon(){
    const max=Math.round(DF_STATS.baseHP(1)*.90);
    pet={id:serial--,role:'elemental',scGuardian:true,el:element,hp:reserve*max,max,owner,hand:1};
-   reserve=1;place(pet)
+   reserve=1;away=false;place(pet)
  }
  function dismiss(fallen=false){
    if(!pet)return;
    reserve=fallen?1:pet.hp/pet.max;
+   const cinder=DF_CV03.is(pet);if(cinder)DF_CV03.leave(pet);
    if(fallen){
-     show('snap',{...pos(pet),y:floor(pet)+1},.72,pet.el);
-     ready.elementalPet=now+15;owner.skillAt=until(one);toast('Elemental fallen · Summon in 15s')
+     if(!cinder)show('snap',{...pos(pet),y:floor(pet)+1},.72,pet.el);
+     ready.elementalPet=now+15;owner.skillAt=until(one);toast(DF_CV03.name(pet)+' fallen · Summon in 15s')
    }
    pet.hide=true;pet.hp=0;pet=null;revision++
  }
  function guard(e){
-   if(!active()||!e.aggro||!alive(e)||pet.returnAt>now||pet.born+.5>now||dist(pet,e)>2.95||e.returningHome||!allowed(e))return null;
+   if(!active()||!e.aggro||!alive(e)||pet.returnAt>now||pet.born+.5>now||DF_CV03.waking(pet)||dist(pet,e)>2.95||e.returningHome||!allowed(e))return null;
    return clear(pet,e)?pet:null
  }
  function wound(p,n,stun){
@@ -142726,19 +142868,22 @@ const DF_SC01=(()=>{
  }
  function follow(dt){
    const p=pet;if(!p)return;
-   if(AQ01.escort(p,owner,dt,.27,1.56)!==null){
+   const trek=AQ01.escort(p,owner,dt,.27,1.56);
+   if(trek!==null){
+      if(trek>.001&&p.cv)p.cv.moved=now;
       p.hide=false;p.enemy=p.wind=null;p.blocked=0;return
    }
    if(owner.stair){p.hide=true;p.wind=null;return}
    if(p.hide||!sameFloor(p,owner)||dist(p,owner)>16&&!DF_PG01.away(p)){place(p);return}
    if(now<p.stun){p.wind=null;return}
-   if(now<p.born+.44)return;
+   if(now<p.born+.44||DF_CV03.waking(p))return;
    if(p.wind&&DF_PG01.changed(p)&&DF_PG01.pick(p)!==p.wind){p.wind=null;p.scan=now}
    if(p.wind){
      const e=p.wind;
-     if(now<p.castAt+.26)return;
+     const cinder=DF_CV03.is(p);
+     if(now<p.castAt+(cinder?DF_CV03.REL:.26))return;
      if(DF_PG01.live(p,e,p.windId)&&clear(p,e)&&clear(owner,e)&&dist(p,e)<=10){
-       const start=pos(p);start.y+=1.07;
+       const start=pos(p);if(cinder)DF_CV03.palm(p,e,start);else start.y+=1.07;
        launch('bolt',start,e,p.el)
      }
      p.wind=null
@@ -142757,13 +142902,14 @@ const DF_SC01=(()=>{
    if(d>stop+.08){
      const step=Math.min(d-stop,dt*(goal!==e?Math.max(3.4,heroMoveSpeed(owner,player())*1.15):4.35));
      faceTo(p,goal);p.walkTarget=goal;
-     const moved=move(p,p.face[0]*step,p.face[2]*step,.27);p.walkTarget=null;
+     const moved=move(p,p.face[0]*step,p.face[2]*step,.27);p.walkTarget=null;if(moved>.001&&p.cv)p.cv.moved=now;
      p.blocked=moved<step*.16?p.blocked+dt:0;
      if(p.blocked>.9)place(p)
    }else{p.blocked=0;if(e)faceTo(p,e)}
  }
  function sprite(part=0){
    if((!active()&&!AQ01.crossing(pet,owner))||camera.plan)return null;
+   if(DF_CV03.is(pet))return part?null:DF_CV03.sprite(pet,pet.stair?pet.y+.106:floor(pet));
    const p=pet,im=DF_SC_ART.materials[p.el+'Guardian'];
    if(!im)return null;
    return {...DF_SC_ART.pose(p,part,now,dot(p.face,camera.right)<0),entity:p,img:im,kind:'npc',x:p.x,y:p.stair?p.y+.106:floor(p),z:p.z,
@@ -142776,7 +142922,7 @@ const DF_SC01=(()=>{
  function companion(){
    if(owner===player()||!alive(owner)||!alive(player())||owner.stun>now||now<thinkAt||DF_BENCH.running)return;
    thinkAt=now+.22;
-   if(one==='elementalPet'&&!pet&&cast(1,true))return;
+   if(one==='elementalPet'&&!pet&&!away&&cast(1,true))return;
    if(!DF_TACTICS.offensive(owner))return;
    if(!enemy.some(e=>e.aggro&&alive(e)&&dist(e,player())<=12))return;
    // The first engaged basic attack triggers Fury and receives its speed bonus.
@@ -142800,15 +142946,20 @@ const DF_SC01=(()=>{
    if(owner.action?.scSkill||owner.action?.scBig)owner.action=null
  }
  function reset(){
-   down(owner);reserve=1;previous=0;painted='';
+   down(owner);DF_CV03.clear();away=false;reserve=1;previous=0;painted='';
    for(const k in limits)ready[k]=0;
    if(enabled)owner.skillAt=0
  }
  function configure(x,y,school=element){
    if(!primary.includes(x)||!secondary.includes(y)||!elements.includes(school))return false;
-   novaAim.cancel();if(x!=='elementalPet')dismiss();
+   novaAim.cancel();if(x!=='elementalPet'){dismiss();away=false}
    one=x;two=y;element=school;
-   if(pet&&pet.el!==element){pet.el=element;show('summon',pet,.92,element)}
+   if(pet&&pet.el!==element){
+     if(DF_CV03.is(pet))DF_CV03.leave(pet);
+     pet.el=element;pet.wind=null;
+     if(DF_CV03.is(pet))DF_CV03.rise(pet,true);else show('summon',pet,.92,element)
+   }
+   if(enabled&&one==='elementalPet'&&element==='fire')DF_CV03.preload();
    revision++;painted='';
    if(enabled)owner.skillAt=until(one);
    if(COMBAT_PAD.buffer?.who===owner)COMBAT_PAD.buffer=null;
@@ -142816,6 +142967,7 @@ const DF_SC01=(()=>{
  }
  function snapshot(){
    const data={one,two,element,called:!!pet,petHP:pet?pet.hp/pet.max:reserve};
+   if(away)data.away=true;
    for(const k in limits)data[k]=Math.min(limits[k],left(k));
    return data
  }
@@ -142824,6 +142976,7 @@ const DF_SC01=(()=>{
    for(const k in limits)if(Number.isFinite(r?.[k]))ready[k]=now+clamp(r[k],0,limits[k]);
    configure(primary.includes(r?.one)?r.one:primary[0],secondary.includes(r?.two)?r.two:secondary[0],elements.includes(r?.element)?r.element:'fire');
    if(Number.isFinite(r?.petHP)&&r.petHP>0&&r.petHP<=1)reserve=r.petHP;
+   away=one==='elementalPet'&&r?.away===true;
    if(enabled&&one==='elementalPet'&&r?.called===true&&!left(one)&&alive(owner))summon()
  }
  const second={get name(){return info[two][0]},get readyAt(){return ready[two]},get cooldown(){return limits[two]},active:()=>false,meter,cast:()=>cast(2)};
@@ -142845,11 +142998,11 @@ const DF_SC01=(()=>{
    painted=stamp;
    function set(n,k,time){
      const b=$('ability'+n),key=n===1?'I':'O',s=info[k],call=k==='elementalPet'&&pet;
-     const name=call?'Recall':s[1],text=time?time+'s':call?hp+'%':k==='nova'||k==='elementalPet'?caps(element):'';
+     const name=call?'Dismiss':s[1],text=time?time+'s':call?hp+'%':k==='nova'||k==='elementalPet'?caps(element):'';
      b.classList.remove('fury','denied');b.classList.add('kaPad');b.classList.toggle('on',!!call||n===1&&hot);b.classList.toggle('cool',time>0);
      b.dataset.knight=k;b.style.setProperty('--cd',time?(time/limits[k]).toFixed(4):'0');
      b.title=s[0]+' ('+key+') · '+s[2]+' '+s[3];
-     b.setAttribute('aria-label',(call?'Recall elemental':s[0])+' · '+(text||'ready'));
+     b.setAttribute('aria-label',(call?'Dismiss elemental':s[0])+' · '+(text||'ready'));
      b.innerHTML='<span class="num">'+n+'</span>'+icon(k)+'<span class="kaName">'+name+'</span>'+(text?'<span class="kaTime">'+text+'</span>':'<span class="key">'+key+'</span>')
    }
    set(1,one,t);set(2,two,u)
