@@ -1,5 +1,19 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Dark Fall</title>
-<meta http-equiv="refresh" content="0; url=dark-fall/"><meta name="theme-color" content="#172119">
+<meta name="theme-color" content="#172119">
+<noscript><meta http-equiv="refresh" content="0; url=dark-fall/"></noscript>
 <style>html,body{margin:0;height:100%;background:#172119;color:#ead9af;font-family:Georgia,serif;display:grid;place-items:center}a{color:#e6c980}</style>
+<script>
+// The app opens /dark-fall/; the game is in /dark-fall/dark-fall/. Go there at once and keep "?app=twa".
+// sw.js here keeps this small page on the phone, so the app also starts without internet.
+(function(){
+  var gone=false;
+  function go(){if(gone)return;gone=true;location.replace('dark-fall/'+location.search+location.hash)}
+  try{
+    if(!('serviceWorker' in navigator)||navigator.serviceWorker.controller)return go();
+    setTimeout(go,1500);
+    navigator.serviceWorker.register('sw.js').then(go,go);
+  }catch(e){go()}
+})();
+</script>
 </head><body><p><a href="dark-fall/">Dark Fall</a></p></body></html>
