@@ -25502,7 +25502,7 @@ function makeFlock04(T,parent){
         Un['dfLampP' + slot].value.set(s.x, s.y, s.z, 1 / (s.r * s.r));
         if(s.ice)Un['dfLampC' + slot].value.set(.235*k,.674*k,.95*k);
         else if(s.shock)Un['dfLampC' + slot].value.set(.356*k,.461*k,1.06*k);
-        else if(s.ember)Un['dfLampC' + slot].value.set(FIRE[0] * k, FIRE[1] * k, FIRE[2] * k);   // CV03
+        else if(s.ember)Un['dfLampC' + slot].value.set(FIRE[0] * k, FIRE[1] * k, FIRE[2] * k);   // CV04
         else Un['dfLampC' + slot].value.set(lamp02[0] * k, lamp02[1] * k, lamp02[2] * k);
         spill.push(s);state.lights++;
       }
