@@ -306,7 +306,8 @@ const DF_NEXT = (() => {
     e.onclick = () => {
       E.want = !E.want; try { localStorage.setItem(EKEY, E.want ? '1' : '0') } catch (_) { /* private mode */ } elabel();
       const q = typeof perfMode === 'function' ? perfMode() : 'auto';
-      if (typeof toast === 'function') toast(q === 'high' ? 'High quality already smooths edges' : q === 'performance' ? 'Edge smoothing is not used in Performance quality' : 'Edge smoothing ' + (E.want ? 'on' : 'off') + ': from the next time the game is opened');
+      if (typeof toast === 'function') toast(q === 'high' ? 'High quality already smooths edges' : q === 'performance' ? 'Edge smoothing is not used in Performance quality' : 'Edge smoothing ' + (E.want ? 'on' : 'off'));
+      if (N.active) N.material.applyQuality();         // SP01: at once
     };
     row.appendChild(e); elabel();
   }
@@ -1350,7 +1351,8 @@ const DF_NEXT = (() => {
   function make01(w, m) {
     m.material = N.material.world(m);
     m.mesh = rangeMesh(w.geometry, m.material, m.ranges);
-    m.mesh.renderOrder = m.material.transparent ? 100 + m.index : 0;        // blended materials after all opaque ones, in M015's name order
+    m.mesh.renderOrder = m.material.transparent ? 100 + m.index : m.material.defines?.DF_LAND ? 45 : 0;   // SP01: 45, under the painted pages
+          // blended materials after all opaque ones, in M015's name order
     w.view.add(m.mesh); w.live.push(m.mesh);
     if (!m.info && N.firstAssets01) (N.world.classify01 ||= []).push(m);
   }
@@ -3500,7 +3502,7 @@ vec3 terrainColor(vec2 p, out float alpha) {
   const lampUniforms = () => { let s = ''; for (let i = 0; i < MAX_LAMPS; i++) s += `uniform vec4 dfLampP${i}; uniform vec3 dfLampC${i}; uniform vec4 dfHearth${i};\n`; return s; };
   const lampCalls = (slots = false) => { let s = ''; for (let i = 0; i < MAX_LAMPS; i++) s += `#if DF_LAMPS > ${i}\n  DF_LAMP(dfLampP${i}, dfLampC${i}${slots ? ', ' + (1 << i) + ', dfHearth' + i : ''})\n#endif\n`; return s; };
 
-  const frag = () => `
+  const fragFull01 = () => `
 #ifndef DF_TIGHT113
 #define DF_TIGHT113 0
 #endif
@@ -7341,6 +7343,143 @@ void main() {
 
   // --- materials --------------------------------------------------------------------------
   const made = [];
+  // SP01. LEAN SHADERS. One shader draws the ground, the buildings and the placed art, and it carries everything the game can
+  // show: the burrow's lamplight, hearths, eight lamps, morning mist, the far haze of the low camera, the painted cliffs. By day
+  // on an open road nearly all of that is switched off by a number, but a graphics chip still carries it (4,900 instructions
+  // for one point of ground, 12 s to translate on Windows). Here the parts that are switched off are left out altogether:
+  // the numbers become constants in the shader text, so the picture is the same to the last bit, at half the work.
+  //   GROUPS   what can be left out: its uniforms, and the value that means "off"
+  //   KINDS    the few combinations that are built. The world is drawn with the cheapest one that holds all that is on.
+  // A combination is built in the background and used only when all of it is ready: nothing waits for a shader in play.
+  // QA: ?lean=0 (as IN24). State: DF_NEXT.lean01.stats
+  const lean01 = N.lean01 = (() => {
+    const FAR = 1, CRAG = 2, MIST = 4, LAMPS = 8, HEARTH = 16, CAVE = 32, ALL = 63;
+    const KINDS = [ALL, 0, LAMPS, FAR, FAR | LAMPS, FAR | CRAG | LAMPS, FAR | MIST | LAMPS, FAR | LAMPS | HEARTH, ALL ^ CAVE];   // index = DF_LEAN; 0 = everything
+    const COST = [9, 0, 1, 2, 3, 5, 4, 6, 8];
+    const OFF = { [CAVE]: { dfBurrow: 0, dfSilk: 0, dfWake09: 0, dfEcho11: 0, dfBrood14: 0, dfDenView: 0, dfDenFollow: 0, dfIndoorView: 0 },
+      [HEARTH]: { dfFireMask: 0, dfBank13: 0 }, [FAR]: { dfFar: [1, 2, 0, 0], dfValley: 0, dfShadowFar: [0, 0, 1, 0] }, [CRAG]: { dfCragSun: [1, 1, 1, 0] }, [MIST]: { dfMist: 0, dfWildDepth: 0 }, [LAMPS]: {} };
+    for (let i = 0; i < MAX_LAMPS; i++) { OFF[HEARTH]['dfHearth' + i] = 0; OFF[LAMPS]['dfLampP' + i] = [0, -9999, 0, 1e9] }
+    const WHERE = {}; for (const g in OFF) for (const k in OFF[g]) WHERE[k] = [+g, OFF[g][k]];
+    const on = N.flag('lean') !== '0';
+    const SIZE = { float: 1, vec2: 2, vec3: 3, vec4: 4, int: 1 };
+    const num = v => Number.isInteger(v) ? v.toExponential().includes('e+') && Math.abs(v) > 1e6 ? v.toExponential() : v + '.' : String(v);
+    const value = (type, v) => { if (type === 'int') return String(v | 0); const n = SIZE[type], a = Array.isArray(v) ? v : Array(n).fill(v); return n === 1 ? num(a[0]) : type + '(' + a.slice(0, n).map(num).join(',') + ')' };
+    // the shader text with every optional uniform declared twice: as a uniform, or as a constant when its group is left out
+    function text(src) {
+      let head = '';
+      for (const g in OFF) { const gone = KINDS.map((k, i) => k & +g ? -1 : i).filter(i => i >= 0); head += (+g === CRAG ? '#ifndef DF_ROCK\n' : '') + '#if ' + gone.map(i => 'DF_LEAN==' + i).join('||') + '\n#define DF_NO' + g + '\n#endif\n' + (+g === CRAG ? '#endif\n' : '') }
+      return '#ifndef DF_LEAN\n#define DF_LEAN 0\n#endif\n' + head + src.replace(/uniform\s+(float|vec2|vec3|vec4|int)\s+([^;]+);/g, (all, type, names) => {
+        const keep = [], cut = [];
+        for (const q of names.split(',')) { const m = /^\s*(\w+)\s*(?:\[\s*(\d+)\s*\])?\s*$/.exec(q); if (m && WHERE[m[1]]) cut.push(m); else keep.push(q.trim()) }
+        if (!cut.length) return all;
+        let s = keep.length ? 'uniform ' + type + ' ' + keep.join(', ') + ';' : '';
+        for (const [, name, n] of cut) { const [g, v] = WHERE[name], one = value(type, v);
+          s += '\n#ifdef DF_NO' + g + '\nconst ' + type + ' ' + name + (n ? '[' + n + ']=' + type + '[' + n + '](' + Array(+n).fill(one).join(',') + ')' : '=' + one) + ';\n#else\nuniform ' + type + ' ' + name + (n ? '[' + n + ']' : '') + ';\n#endif\n' }
+        return s;
+      });
+    }
+    // which optional parts are on in this frame
+    function wants(U) {
+      let m = 0;
+      if (U.dfFar.value.z > 0 || U.dfShadowFar.value.w > 0 || U.dfValley.value.w > 0) m |= FAR;
+      if (U.dfCragSun.value.w > 0 && U.dfCragBounds.value.z > 0) m |= CRAG;      // on the ground the cliffs' paint begins with the low camera; rock always keeps it
+      const w = U.dfWildDepth.value; if (U.dfMist.value.x > 0 || w.w > .001 || w.z > .001) m |= MIST;
+      for (let i = 0; i < MAX_LAMPS; i++) { const c = U['dfLampC' + i].value; if (U['dfLampP' + i].value.y > -9000 && (c.x || c.y || c.z)) { m |= LAMPS; break } }
+      if (U.dfFireMask.value || U.dfBank13.value.w > 0) m |= HEARTH;
+      if (U.dfDenView.value.w || U.dfIndoorView.value.w > .001 || U.dfBurrow.value.w > .001) m |= CAVE;
+      return m;
+    }
+    // Without KHR_parallel_shader_compile a shader cannot be built aside: finishing one holds the frame. Such a browser (rare)
+    // draws with the whole shader, as IN24 did. ?lean=2 uses the combinations there too (QA).
+    let aside = null; const alone = () => aside ?? (N.renderer ? aside = !!N.renderer.extensions.get('KHR_parallel_shader_compile') || N.flag('lean') === '2' : true);
+    const cheapest = (need, ok) => { let b = 0, c = 99; for (let i = 0; i < KINDS.length; i++) if (!(need & ~KINDS[i]) && COST[i] < c && (alone() || i === 0) && (!ok || ok(i))) { b = i; c = COST[i] } return b };
+    // `tune`: what Graphics quality decides for every shader (shadow taps, lamps, fast ground, soft leaf edges under anti-aliasing).
+    // A change of quality is built in the background too, and taken when it is ready.
+    const tune = { DF_PCF: 0, DF_LAMPS: 0, DF_GM01: 0, a2c: false }; let sig = '', nowSig = '';
+    function setTune() { tune.DF_PCF = N.quality.pcf; tune.DF_LAMPS = N.quality.lamps; tune.DF_GM01 = N.gm01.on ? 1 : 0; tune.a2c = !!N.msaa; sig = [tune.DF_PCF, tune.DF_LAMPS, tune.DF_GM01, +tune.a2c].join() }
+    function dress(m, kind) {
+      const d = m.defines; d.DF_LEAN = m.dfFull01 ? 0 : kind; d.DF_PCF = tune.DF_PCF; d.DF_LAMPS = tune.DF_LAMPS;
+      if (tune.DF_GM01) d.DF_GM01 = 1; else delete d.DF_GM01;
+      if (m.dfA2C) { if (tune.a2c) d.DF_A2C = 1; else delete d.DF_A2C; m.alphaToCoverage = tune.a2c }
+      m.dfTuned01 = sig + '|' + d.DF_LEAN; m.needsUpdate = true;
+    }
+    // every distinct shader seen, as a small stand-in that can be built in any combination without touching the world's own materials
+    const forms = new Map(), sets = new Map(), asked = new Set();
+    const built = kind => { const id = sig + '|' + kind; let b = sets.get(id); if (!b) sets.set(id, b = new Map()); return b };
+    const stats = { on, now: 0, wanted: 0, state: 0, switches: 0, late: 0, forms: 0, built: 0, waiting: 0 };
+    let now = 0, calm = 0, tick = 0, list = [], urgent = -1, T0 = 0, shared = null;
+    const plain = key => key.replace(/DF_(LEAN|PCF|LAMPS),\d+/g, 'DF_$1,*').replace(/DF_(GM01|A2C),1,?/g, '');
+    const own = m => { for (const k in WHERE) if (m.uniforms[k] && m.uniforms[k] !== shared[k]) return true; return false };   // a material with values of its own keeps the whole shader
+    function form(o, scene) {                    // called after a look of the world has been built (SW01)
+      const m = o.material, d = m?.defines; if (!on || !d || !('DF_LEAN' in d)) return;
+      const p = N.renderer.properties.get(m).currentProgram; if (!p) return;
+      const k = plain(p.cacheKey) + (m.dfFull01 ? '|full' : ''); if (forms.has(k)) return;
+      const T = N.THREE; let mesh = null, s = m;
+      if (!o.isBatchedMesh) {
+        s = new T.ShaderMaterial({ name: m.name, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: Object.assign({}, d), side: m.side, transparent: m.transparent, depthWrite: m.depthWrite, depthTest: m.depthTest });
+        s.uniforms = m.uniforms; s.alphaToCoverage = m.alphaToCoverage; s.forceSinglePass = true; s.blending = m.blending; s.toneMapped = m.toneMapped; s.dfFull01 = m.dfFull01; s.dfA2C = m.dfA2C;
+        const g = new T.BufferGeometry(); for (const n in o.geometry.attributes) { const c = o.geometry.attributes[n].itemSize; g.setAttribute(n, new T.BufferAttribute(new Float32Array(3 * c), c)) }
+        g.boundingSphere = new T.Sphere(new T.Vector3(), 1);
+        mesh = o.isInstancedMesh ? new T.InstancedMesh(g, s, 1) : new T.Mesh(g, s);
+        if (o.isInstancedMesh && o.instanceColor) mesh.setColorAt(0, new T.Color());
+      }
+      m.dfForm01 = k; forms.set(k, { o: mesh || o, m: s, scene, borrowed: !mesh, seen: m.name === 'DFTerrain' ? Infinity : 0 }); stats.forms = forms.size;
+      if (m.dfTuned01 === sig + '|' + d.DF_LEAN) { built(now).set(k, p); if (m.dfFull01) for (let i = 0; i < KINDS.length; i++) built(i).set(k, p) }
+    }
+    function make(k, f, kind) {
+      const R = N.renderer, m = f.m, was = f.borrowed && { d: Object.assign({}, m.defines), a: m.alphaToCoverage, t: m.dfTuned01 };
+      try { dress(m, kind); R.compile(f.o, N.camera, f.scene); const p = R.properties.get(m).currentProgram; built(kind).set(k, p); stats.built++ }
+      catch (e) { built(kind).set(k, null); console.warn('SP01: ' + e.message) }
+      if (was) { m.defines = was.d; m.alphaToCoverage = was.a; m.dfTuned01 = was.t; m.needsUpdate = true }
+    }
+    // Only what has been in view in the last minute and a half has to be ready for a change; the rest (the castle, while the party
+    // is in the woods) follows after, and keeps its present shader till then.
+    let clock = 0; const near = f => clock - f.seen < 90000;
+    const left = (kind, all) => { const b = built(kind); let n = 0; for (const [k, f] of forms) if ((all || near(f)) && !b.has(k)) n++; return n };
+    const cooked = p => !p || !p.isReady || p.isReady();
+    const cooking = kind => { let n = 0; for (const p of built(kind).values()) if (!cooked(p)) n++; return n };
+    const ready = kind => { if (!forms.size) return false; const b = built(kind); for (const [k, f] of forms) if (near(f)) { if (!b.has(k) || !cooked(b.get(k))) return false } return true };
+    const keyOf = m => { if (m.dfForm01 !== undefined) return m.dfForm01; const p = N.renderer.properties.get(m).currentProgram; return p ? m.dfForm01 = plain(p.cacheKey) + (m.dfFull01 ? '|full' : '') : undefined };
+    function glance() { N.scene.traverseVisible(o => { const m = o.material; if (!m || Array.isArray(m) || !m.defines || !('DF_LEAN' in m.defines)) return; const f = forms.get(keyOf(m)); if (f && f.seen < clock) f.seen = clock }) }
+    const waits = m => { const k = m.defines && 'DF_LEAN' in m.defines ? keyOf(m) : undefined; if (k === undefined || !forms.has(k)) return false; const b = built(now); return !b.has(k) || !cooked(b.get(k)) };
+    const put = m => { if (!m.defines || !('DF_LEAN' in m.defines)) return false; if (m.dfFull01 === undefined && own(m)) m.dfFull01 = true; if (m.dfTuned01 === nowSig + '|' + (m.dfFull01 ? 0 : now)) return false; dress(m, now); return true };
+    // behind the loading screen: the combination this place and hour need, at once
+    function begin(U) {
+      if (!on) return; shared = U; setTune();
+      const k = cheapest(stats.state = wants(U)); asked.clear(); asked.add(k); list = [];
+      if (k !== now || sig !== nowSig || !T0) { now = stats.now = k; nowSig = sig; T0 = calm = performance.now(); for (const m of made) put(m) }
+    }
+    function update(U) {                         // every frame, after the uniforms are set and before the world is drawn
+      if (!on) return;
+      if (!T0 || opening()) { begin(U); return }
+      const need = stats.state = wants(U), best = cheapest(need), t = clock = performance.now(); if (tick % 30 === 0) glance();
+      stats.wanted = best; asked.add(best);
+      if (best !== now || sig !== nowSig) {
+        const same = sig === nowSig, covers = !(need & ~KINDS[now]), pick = ready(best) ? best : cheapest(need, ready);
+        const okay = !(need & ~KINDS[pick]) && ready(pick);
+        if (!ready(best)) urgent = best;
+        if (!okay) { if (!covers) stats.late++ }
+        else if (!same || !covers || (COST[pick] < COST[now] && t - calm > 2500)) { now = stats.now = pick; nowSig = sig; stats.switches++; list = made.slice(); calm = t }
+      } else calm = t;
+      if (list.length) { const stay = []; for (let n = 0, i = 0; list.length && n < 60 && i < 400; i++) { const m = list.pop(); if (waits(m)) stay.push(m); else if (put(m)) n++ } if (stay.length) list = stay.concat(list) }      // over some frames: each material looks its program up again (0.05 ms)
+      if (++tick % (urgent >= 0 ? 2 : 6)) return;
+      let kind = urgent >= 0 && left(urgent) ? urgent : -1; if (kind < 0) urgent = -1;
+      if (kind < 0 && left(now)) kind = now;
+      if (kind < 0) for (const a of asked) if (left(a)) { kind = a; break }
+      if (kind < 0 && t - T0 > 6000) for (const a of [cheapest(need | FAR), cheapest(FAR | LAMPS), cheapest(FAR | LAMPS | HEARTH), 0]) if (left(a)) { kind = a; break }     // evening, a low camera, a fire: before they come
+      if (kind < 0 && left(now, true)) kind = now;
+      if (kind < 0) return;
+      const busy = stats.waiting = cooking(kind); if (busy >= (kind === urgent ? 6 : 2)) return;
+      const b = built(kind); let q = null; for (const e of forms) if (!b.has(e[0]) && (!q || e[1].seen > q[1].seen)) q = e;      // in view first
+      if (q) make(q[0], q[1], kind);
+    }
+    let shut = false; const opening = () => { if (shut) return false; const e = document.getElementById('loading'); return !(shut = !e || /hide|failed/.test(e.className)) };    // the loading screen is still up
+    function reset() { forms.clear(); sets.clear(); asked.clear(); urgent = -1; T0 = 0 }      // a lost graphics context
+    return { on, stats, text, wants, opening, KINDS, form, forms, get aside() { return alone() }, begin, update, ready, left, cooking, reset, tuned: setTune, made, get now() { return now }, hold(k) { now = stats.now = k; for (const m of made) put(m) } };
+  })();
+  let fragText01 = null;
+  const frag = () => fragText01 || (fragText01 = lean01.on ? lean01.text(fragFull01()) : fragFull01());   // one text for all (it was one copy of 200 KB for each material)
+
   function reduce113(){
     for(const mat of made){
       if(!mat.fragmentShader?.includes('shadow102('))continue;
@@ -7349,8 +7488,8 @@ void main() {
     }
   }
   const light01 = d => { if (N.gm01.on) d.DF_GM01 = 1; else delete d.DF_GM01; return d };
-  const gm01 = () => { for (const mat of made) { light01(mat.defines); mat.needsUpdate = true } };
-  const defines = extra => Object.assign(light01({}), { DF_TIGHT113: +!!N.slots113?.compact, DF_CONTACT02: +!!N.contact02, DF_PCF: N.quality.pcf, DF_LAMPS: N.quality.lamps }, extra);
+  const gm01 = () => { if (lean01.on && lean01.forms.size) { lean01.tuned(); return } for (const mat of made) { light01(mat.defines); mat.needsUpdate = true } };
+  const defines = extra => Object.assign(light01({}), { DF_TIGHT113: +!!N.slots113?.compact, DF_CONTACT02: +!!N.contact02, DF_PCF: N.quality.pcf, DF_LAMPS: N.quality.lamps }, lean01.on ? { DF_LEAN: lean01.now } : null, extra);
 
   // M079 (WR001 R1): the leaf materials of the old card trees' crowns (not their floor cards, shrubs or flowers)
   const WORLD_CROWNS = /^(gardenCanopy(DuskField|Oak|Cypress|Forest(Oak|Yew|Spruce|Copper)|North(Oak|Pine|SpruceBough|Yew))|ridgePlainsR14Crown_Oak)/;
@@ -7717,7 +7856,7 @@ if(m.name==='rcSwift')extra.DF_RC_SWIFT=1;
     const grove = info.cutout && duskwood(m.name);
     if (grove) {
       extra.DF_DUSKWOOD = 1;
-      if (N.msaa) extra.DF_A2C = 1;
+      if (N.msaa) extra.DF_A2C = 1;                   // (and see `soft` below: it follows the setting)
     }
     const u = Object.assign({}, uniforms(), info.land ? landUniforms() : null, crownW ? { dfCover: { value: (grove || field || m.name==='fv03Willow') ? new T.Vector4(1.80, 0.82, 0, 0) : new T.Vector4(3.0, 1.3, 0, 0) } } : null, {
       map: { value: worldTex(m.name) }, dfCut: { value: info.cut }, dfKind: { value: new T.Vector4(info.emissive ? 1 : 0, info.window ? 1 : 0, /Iron|Bronze|Steel|Copper|Gold|Brass|Metal/i.test(m.name) ? 1 : 0, family41(m.name)) } });
@@ -7754,9 +7893,10 @@ rcFrost9:[107,3,.133,1.035],rcScale9:[78,4,.174,1.087],rcAshlar9:[136,1,.148,1.0
     }
     const mat = new T.ShaderMaterial({ name: 'DFWorld:' + m.name, uniforms: u, vertexShader: VERT, fragmentShader: frag(), defines: defines(extra),
       side: T.DoubleSide, transparent: info.cutout && !grove, depthWrite: true, depthTest: true });
-    if (grove && N.msaa) mat.alphaToCoverage = true;
+    if (grove) { mat.dfA2C = true; if (N.msaa) mat.alphaToCoverage = true }   // SP01
     if(extra.DF_GQ_FALL||extra.DF_CG03_MIST){mat.transparent=true;mat.depthWrite=false;mat.forceSinglePass=true}
     mat.dfInfo = info; made.push(mat);
+    if (lean01.on && Object.keys(extra).some(k => k.startsWith('DF_SB_'))) { mat.dfFull01 = true; mat.defines.DF_LEAN = 0 }   // SP01
     return mat;
   }
 
@@ -7819,6 +7959,7 @@ rcFrost9:[107,3,.133,1.035],rcScale9:[78,4,.174,1.087],rcAshlar9:[136,1,.148,1.0
     if (opts.asset && opts.crown) { u.dfCrownA = { value: crownA(opts.crown) }; u.dfCrownB = { value: new T.Vector4(opts.crown.push ?? 0.14, opts.crown.hue ?? 0, opts.crown.stem ?? 0, opts.crown.stemW ?? 0.9) }; }
     const mat = new T.ShaderMaterial({ name: 'DFWorld:custom', uniforms: u, vertexShader: VERT, fragmentShader: frag(), defines: defines(extra),
       side: opts.side ?? T.FrontSide, transparent: false, depthWrite: true, depthTest: true });
+    if (opts.cutout && opts.asset) mat.dfA2C = true;    // SP01
     if (a2c) mat.alphaToCoverage = true;
     made.push(mat); return mat;
   }
@@ -7988,7 +8129,7 @@ rcFrost9:[107,3,.133,1.035],rcScale9:[78,4,.174,1.087],rcAshlar9:[136,1,.148,1.0
 
   // Graphics setting changed: new shadow filter / lamp count means new shader variants.
   function applyQuality() {
-    for (const mat of made) { mat.defines.DF_PCF = N.quality.pcf; mat.defines.DF_LAMPS = N.quality.lamps; mat.needsUpdate = true; }
+    if (lean01.on && lean01.forms.size) lean01.tuned(); else for (const mat of made) { mat.defines.DF_PCF = N.quality.pcf; mat.defines.DF_LAMPS = N.quality.lamps; mat.needsUpdate = true; }
     if(landU?.dfGround113){
       const t=landU.dfGround113.value;
       if(t.anisotropy!==N.quality.aniso){t.anisotropy=N.quality.aniso;t.needsUpdate=true}
@@ -22290,7 +22431,8 @@ const DF_ASSETS = (() => {
     page.material = N.material.terrain(page, T.shared, maps.blend);
     const mesh = page.mesh = new TH.Mesh(g, page.material);
     mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false;
-    mesh.renderOrder = maps.blend ? 50 : 0;                                 // a feathered page blends over the old ground, before any cut-out material
+    mesh.renderOrder = maps.blend ? 50 : 40;   // SP01: 40, after everything that stands on it: what is hidden is not painted
+                                   // a feathered page blends over the old ground, before any cut-out material
     page.triangles = idx.length / 3;
     let lo = Infinity, hi = -Infinity; for (let k = 1; k < pos.length; k += 3) { lo = Math.min(lo, pos[k]); hi = Math.max(hi, pos[k]); }
     page.center = [page.x0 + PAGE / 2, (lo + hi) / 2, page.z0 + PAGE / 2]; page.extent = [PAGE / 2, (hi - lo) / 2 + 0.1, PAGE / 2];
@@ -24068,7 +24210,7 @@ const DF_ASSETS = (() => {
       const msaa = N.options.msaa ?? (!!(N.QUALITY[wantedQuality] || N.QUALITY.auto).msaa || (wantedQuality !== 'performance' && !!(N.nat01 && N.nat01.smooth)));   // NW02: or by the Menu's "Edge smoothing" (never in Performance)
       // Same context settings as M015 (no alpha channel in the drawing buffer); 4x MSAA only when the
       // game is opened with Graphics quality already on High — a context cannot change that later.
-      ctx = DF_GRAPHICS02.context(canvas,{ alpha: false, antialias: msaa, depth: true, stencil: false,
+      ctx = DF_GRAPHICS02.context(canvas,{ alpha: false, antialias: false, depth: true, stencil: false,
         powerPreference: 'high-performance', preserveDrawingBuffer: false });
       if (!ctx) throw Error('WebGL2 unavailable');
       if (ctx.getParameter(ctx.MAX_TEXTURE_SIZE) < 2562) throw Error('GPU texture limit below original hero atlas size');
@@ -24094,8 +24236,10 @@ const DF_ASSETS = (() => {
       N.scene.matrixAutoUpdate = N.casterScene.matrixAutoUpdate = false;
       N.camera = new T.OrthographicCamera(-1, 1, 1, -1, -90, 90); N.camera.matrixAutoUpdate = false;
       clear = new T.Color();
+      // SP01. Four samples a pixel are asked for by the world's own target (92-look-post), so they come and go with the setting: the
+      // page's own drawing buffer kept them for the whole session, also after a change from High to Auto.
+      Object.defineProperty(N, 'msaa', { configurable: true, get: () => N.options.msaa ?? (N.qualityName === 'high' || N.qualityName === 'auto' && !!(N.nat01 && N.nat01.smooth)) });
       setQuality(wantedQuality);
-      N.msaa = !!ctx.getContextAttributes().antialias;
       N.sprites.setup(); N.atmosphere.setup(); N.rain.setup(); N.sky.setup(); N.lookPost.setup(); N.fireflies.setup(); N.sunbeams.setup(); N.spells.setup();   // M065: the diorama look; M072: fireflies; M078: spell effects
       N.assets.setup();                               // retire list first (the pack below asks it), then the models start decoding
       N.terrain.setup();                              // M019: painted ground for the zones' terrain sections (the pack asks it what it covers)
@@ -24410,6 +24554,8 @@ function makeFlock04(T,parent){
     if(feet03&&!debug.spritesOnly)N.sprites.updateContact(hidden, below, look);
     for (const fn of N.frameHooks) fn(N);
     if(typeof gq02Frame==='function')gq02Frame(N,below||debug.spritesOnly||camera.plan,look);
+    N.lean01?.update(N.material.uniforms());           // SP01: the cheapest shader that holds all that is on
+    if (N.lean01?.stats.peek) return;                  // SP01: before the first picture: the hour's light and the zone are known, nothing is drawn, so only the shaders needed are built
     N.lookPost.state.up01 = width < viewW || height < viewH;           // RS01: scaled up to the canvas by the look's last pass
     const post = debug.spritesOnly ? null : N.lookPost.begin(r, width, height);   // M065: the diorama look draws the world into its target first
     r.setRenderTarget(post);
@@ -24623,8 +24769,23 @@ function makeFlock04(T,parent){
         m *= .25; vec3 v = m2 * .25 - m * m; float vv = v.r + v.g + v.b;
         if (vv < bv){ bv = vv; best = m; } }
       return best; }
+    // SP01. Catmull-Rom in five reads: edges keep their edge when the world is drawn smaller than the screen. Held between
+    // the nearest four points, so no bright or dark rims.
+    vec3 sharp01(vec2 uv){
+      vec2 p = uv * dfRes, c = floor(p - .5) + .5, f = p - c, f2 = f * f, f3 = f2 * f;
+      vec2 w0 = -.5 * f3 + f2 - .5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1., w3 = .5 * f3 - .5 * f2, w2 = 1. - w0 - w1 - w3, w12 = w1 + w2;
+      vec2 a = (c - 1.) * dfTexel, m = (c + w2 / w12) * dfTexel, z = (c + 2.) * dfTexel;
+      vec3 mid = texture2D(tScene, m).rgb;
+      vec3 l = texture2D(tScene, vec2(a.x, m.y)).rgb, r = texture2D(tScene, vec2(z.x, m.y)).rgb, u = texture2D(tScene, vec2(m.x, a.y)).rgb, d = texture2D(tScene, vec2(m.x, z.y)).rgb;
+      float kl = w0.x * w12.y, kr = w3.x * w12.y, ku = w12.x * w0.y, kd = w12.x * w3.y, km = w12.x * w12.y;
+      vec3 s = (mid * km + l * kl + r * kr + u * ku + d * kd) / (km + kl + kr + ku + kd);
+      vec3 lo = min(mid, min(min(l, r), min(u, d))), hi = max(mid, max(max(l, r), max(u, d)));
+      s += (mid - (l + r + u + d) * .25) * .4;
+      return clamp(s, lo, hi);
+    }
     void main(){
-      vec3 c = dfIceScene(vUv,texture2D(tScene, dfRefraction(vUv)).rgb);
+      vec2 uv01 = dfRefraction(vUv);
+      vec3 c = dfIceScene(vUv, dfG.w > 1.5 ? sharp01(uv01) : texture2D(tScene, uv01).rgb);
       float aspect = dfRes.x / dfRes.y;
       float dParty = length(vec2((vUv.x - dfP.x) * aspect, vUv.y - dfP.y));
       if (dfA.y > .5){ float keep = smoothstep(dfP.z, dfP.z * 1.6, dParty); vec3 k = kuwahara(vUv); c = mix(c, mix(c, k, .85), keep);
@@ -24682,7 +24843,7 @@ function makeFlock04(T,parent){
   // the renderer asks: draw the world into our target this frame? (null = straight to the screen, as before)
   function begin(r, w, h) {
     state.passes = 0;
-    state.on = !!(N.active && (state.diorama || state.brush || state.up01) && T);   // RS01: with the plain look, a plain copy
+    state.on = !!(N.active && (state.diorama || state.brush || state.up01 || N.msaa) && T);   // RS01: with the plain look, a plain copy
     if (!state.on) return null;
     try { size(w, h) } catch (e) { console.warn('look: ' + e.message); state.on = false; return null }
     return full;
@@ -24785,7 +24946,7 @@ function makeFlock04(T,parent){
       state.heatCount=j/8;
     }
     state.mood = flags.flat?'':(look.region||look.name||'');
-    C.dfG.value.set(.478 + night*.083, wide ? night*1.27 : 0, flags.indoor?.145:.238, 1.);
+    C.dfG.value.set(.478 + night*.083, wide ? night*1.27 : 0, flags.indoor?.145:.238, state.up01 ? 2 : 1);   // SP01: w 2 = drawn up to the screen
     pass(r, M.compose, null);
     state.ms = state.ms * .9 + (performance.now() - t0) * .1;
   }
