@@ -1,4 +1,4 @@
-extendEastReach();dressWildwoodVerge();dressWoodlandJourney();dressDeepWildwood();
+if(!DF_FIN.on){extendEastReach();dressWildwoodVerge();dressWoodlandJourney();dressDeepWildwood()}
 // 3D046 --- Zone foundation. All stronghold interior coordinates are local to a remote scene.
 // Strictly keep outdoor terrain, roads and gate collision out of the interior navigation graph.
 const KEEP={

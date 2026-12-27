@@ -787,6 +787,10 @@ const DF_RECOVERY = (() => {
    }
  }
  function snapshot36(src,b){
+   if(b.again09){      // HF09: read once more from the game's files when it is needed
+     b.blob={size:b.size,arrayBuffer:b.again09};b.packed=false;const buf=src.buffer;world50.files=(world50.files||0)+b.size;
+     Promise.resolve().then(()=>discard50(buf));return
+   }
    const raw=raw43(src);
    if(raw.size!==b.size)throw Error('Incomplete terrain snapshot');
    b.blob=raw;b.packed=false;savedCopies43+=raw.size;
@@ -826,7 +830,7 @@ const DF_RECOVERY = (() => {
  function uploaded(){
    if(!this.array)return;
    if(!saved.has(this)){
-     const entry={type:this.array.constructor,size:this.array.byteLength,owned50:private50.has(this),index54:this.dfIndex54===true};
+     const entry={type:this.array.constructor,size:this.array.byteLength,owned50:private50.has(this),index54:this.dfIndex54===true,again09:this.again09};
      try{snapshot36(this.array,entry)}
      catch(err){
        // Keep the original attribute alive when even a snapshot fails.
@@ -931,7 +935,7 @@ const DF_RECOVERY = (() => {
  }
  function info(){
    let storage=0,raw=0;
-   for(const b of saved.values()){storage+=b.blob?.size||0;raw+=b.size}
+   for(const b of saved.values()){storage+=b.again09?0:b.blob?.size||0;raw+=b.size}
    return {mode,losses,restores,storage,raw,fault,savedCopies43,world50:{...world50}}
  }
  return {attach,uploaded,abandon,waiting,settling,drawn,info,own50}
@@ -969,7 +973,7 @@ const DF_MOBILE=(()=>{
    if(mem?.usedJSHeapSize)peak=Math.max(peak,mem.usedJSHeapSize);
    // Yield speculative work first. Keep active heroes, attacks and the HUD sharp.
    const tight=DF_MEMORY.sample(mem?.jsHeapSizeLimit&&mem.usedJSHeapSize>mem.jsHeapSizeLimit*.8);
-   budget=tight||DF_TOUCH.turning||ms>42||DF_AUTO05.level>=2?0:phone?1:2;
+   budget=tight||DF_TOUCH.turning||ms>42||DF_AUTO05.level>=2&&!DF_NEXT.room08.on?0:phone?1:2;      // HF08: a smaller picture is no reason to stop looking ahead
 
  }
  function info(){
@@ -1408,7 +1412,28 @@ let sceneDirty97=true;
 
 // SB04 · Blackweb Deep. Stations follow the descending tunnel, in metres.
 // Keep the underground coordinate range outside the surface and keep maps.
-const SB04=(()=>{
+const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},v:{}};/*door*/
+ DF_FIN.fns.pose22=tracks=>(t,X,Z,out)=>{
+     const still=den.hush14||0,flee=den.flee14||0;
+     for(let i=0;i<tracks.length;i++){
+      const b=tracks[i],k=i*12,phase=t*b.speed+b.phase;
+      const creep=ease(.5+.98*sin(phase+.41*sin(.83*phase+b.phase)));
+      const near=ease((3.35-H(X-b.x,Z-b.z))/2.14);
+      const look=ease((still-b.nerve)/.6);
+      const alarm=ease((flee-.51*b.nerve)/.75);
+      const cycles=(creep-.5)*b.steps+(b.probe?b.reach*look-3*alarm:2*alarm+near*1.53*(1-still));
+      const d=cycles*b.stride,idx=limit(10+5*d,0,35.999),j=Math.floor(idx);
+      out[k]=d*b.dx;out[k+1]=mix(b.rise[j],b.rise[j+1],idx-j);out[k+2]=d*b.dz;
+      out[k+3]=.116*sin(phase*.89+b.phase)+.059*sin(t*b.pace*2.3)*near;
+      out[k+4]=b.x;out[k+5]=b.z;out[k+6]=b.dx;out[k+7]=b.dz;
+      for(let u=0;u<2;u++){
+       const h=cycles+.5*u,f=h-Math.floor(h);
+       const swing=limit(2*f-1,0,1);
+       out[k+8+u*2]=b.stride*(.25-f+ease(swing));
+       out[k+9+u*2]=.228*b.w*sin(Math.PI*swing)
+      }
+     }
+    };
  const length=1890, N=840, step=length/N, TAU=Math.PI*2;
  const sin=Math.sin,cos=Math.cos,H=Math.hypot,mix=(a,b,t)=>a+(b-a)*t;
  const limit=(a,l,h)=>Math.max(l,Math.min(h,a)),ease=t=>(t=limit(t,0,1),t*t*(3-2*t));
@@ -3105,27 +3130,7 @@ const SB04=(()=>{
     for(let i=0;i<23*3+40*5;i++)r();
     // Drive two alternating sets of four legs by distance, not a free
     // running clock. Each foot stays planted during its support half.
-    den.pose22=(t,X,Z,out)=>{
-     const still=den.hush14||0,flee=den.flee14||0;
-     for(let i=0;i<tracks.length;i++){
-      const b=tracks[i],k=i*12,phase=t*b.speed+b.phase;
-      const creep=ease(.5+.98*sin(phase+.41*sin(.83*phase+b.phase)));
-      const near=ease((3.35-H(X-b.x,Z-b.z))/2.14);
-      const look=ease((still-b.nerve)/.6);
-      const alarm=ease((flee-.51*b.nerve)/.75);
-      const cycles=(creep-.5)*b.steps+(b.probe?b.reach*look-3*alarm:2*alarm+near*1.53*(1-still));
-      const d=cycles*b.stride,idx=limit(10+5*d,0,35.999),j=Math.floor(idx);
-      out[k]=d*b.dx;out[k+1]=mix(b.rise[j],b.rise[j+1],idx-j);out[k+2]=d*b.dz;
-      out[k+3]=.116*sin(phase*.89+b.phase)+.059*sin(t*b.pace*2.3)*near;
-      out[k+4]=b.x;out[k+5]=b.z;out[k+6]=b.dx;out[k+7]=b.dz;
-      for(let u=0;u<2;u++){
-       const h=cycles+.5*u,f=h-Math.floor(h);
-       const swing=limit(2*f-1,0,1);
-       out[k+8+u*2]=b.stride*(.25-f+ease(swing));
-       out[k+9+u*2]=.228*b.w*sin(Math.PI*swing)
-      }
-     }
-    };
+    den.pose22=DF_FIN.mk('pose22',[tracks]);
     // Frayed strands and shale catch the lower lip where it meets the loam.
     for(const k of [-1,1]){
       for(let j=0;j<6;j++){
@@ -3630,7 +3635,7 @@ const SB04=(()=>{
  const ROOST=1024,STILL=2048;
  // SB28. A living enemy behind the existing White Brood mesh. Its
  // combat origin is the last open patch directly beneath the fangs.
- const king23=(()=>{
+ const king23=(()=>{DF_FIN.doors["foundation/king23"]={c:{joints:()=>joints,origin:()=>origin},v:{}};/*door*/
   const FALLEN=4096,kind='broodKing',home=()=>pos(1349,-21.51);
   const titles={call:'Call the Brood',rake:'Fang Sweep',web:'Binding Silk',spit:'Venom Rain'};
   let victory=null,fight=null,down=-Infinity,notice=false;
@@ -8372,7 +8377,7 @@ let EAST_RELOCATED=false;
 var WATER_COURSES = [];
 // WC04 • Stillwick, a single occupied croft above Hillfoot Way.
 // All coordinates below are in metres from the centre of the long room.
-const WC04=(()=>{
+const WC04=(()=>{DF_FIN.doors["foundation/WC04"]={c:{place:()=>place,keeper:()=>keeper,spot:()=>spot,build:()=>build,clearing:()=>clearing,level:()=>level},v:{}};/*door*/
  const X=1992,Z=484,door=-1.12,front=4.6,sides=[-1,1],{sin,cos,PI,abs,max,min,hypot}=Math;
  const place=(x,z)=>({x:X+x,z:Z+z}),spot={...place(-.22,7.4),id:'stillwick',n:'W32',name:'Stillwick',kind:'W',r:10.8,
   reach:'In the trees north of Hillfoot Way, east of Wat’s Hut',hint:'A thread of smoke and a honeycomb of amber glass',hook:'The window light',heroes:''};
@@ -10974,7 +10979,7 @@ var EP_GEO = {
 // the places: stand-ins in the M015 kit (the graphics pass builds them properly)
 // RW05 · Riverways. New materials are local to these buildings.
 // Draw in world metres. The same seed, palette and mark size continue across each room.
-const RW05=(()=>{
+const RW05=(()=>{DF_FIN.doors["foundation/RW05"]={c:{stats:()=>stats},v:{}};/*door*/
  const {cos,sin,abs,PI,hypot,ceil,min,max,floor,sqrt}=Math, tau=PI*2;
  const stats={newFaces:0,rooms:0,mats:[],texels:0};
  const names=['brick','wheat','ink','saffron','leaf','lake'];
@@ -11945,7 +11950,7 @@ const SH_FOLD05=[
 // three clamps in three stages, smoke, embers and lamplight, a burner, crows. The game's own colliders, rooms, doors and random streams stay. The few new
 // colliders (stumps, cart, barrel, saw-horse, brush, broken crown, root plate) join after the forest is planted, so no tree moves.
 // The old pieces keep their place in the world and are hidden through the game's own hidden set, so the Menu can swap the two at once.
-const CH01=(()=>{
+const CH01=(()=>{DF_FIN.doors["foundation/CH01"]={c:{S:()=>S},v:{button:[()=>button,$$=>{button=$$}],ready:[()=>ready,$$=>{ready=$$}]}};/*door*/
  const S={on:true,solids:[],blobs:[],lumps:[],perch:[]},KEY='darkfall-charcoal-hollow-v1',ROOM='xp-log-hollow',NEWLOG='xp-ch01-log';
  try{S.on=localStorage.getItem(KEY)!=='0'}catch(_){}
  const OLD=['m050-ch01-before','m053-logs',ROOM+'-floor'],NEW=['m050-ch01-hollow','m053-ch01-logs',NEWLOG,'m050-ch01-smoke'],FIXED='m050-ch01-fixed',PARTS=['-roof','-N','-S','-E','-W'];
@@ -12383,7 +12388,7 @@ const CH01=(()=>{
  }
 /*FX*/ // ---- what moves: smoke, embers, sunbeams, moths, crows -------------------------------------------------------------------------------
  // Two small batches (smoke, light) and one mesh for the glowing cracks. Drawn only near the camp, in the open world.
- const FX=(()=>{
+ const FX=(()=>{DF_FIN.doors["foundation/FX"]={c:{frame:()=>frame},v:{}};/*door*/
   let N,T,smoke,light,ember,crow,built=false,lamps=null,halo=null,clock=0,seen=-9;
   const st={smoke:0,light:0,crows:0},rnd=localRandom(20261224),R3=()=>[rnd(),rnd(),rnd()];
   const QV=`attribute vec4 dat; attribute vec3 col; varying vec2 vUv; varying vec4 vD; varying vec3 vC; void main(){ vUv=uv; vD=dat; vC=col; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
@@ -12739,7 +12744,7 @@ var EP_XP = {
 //             It opens as Blackbarrow does (BANDIT_DEN.sight), and the walls between the camera and the room step aside.
 // The tomb stands 21 m south-east of IN30's door, on the open slope, so that the Barrow Way still passes behind it; three of the other barrows move over.
 // Saves: nothing new in the format. The door is the old deed 'tomb-door'; one more deed, 'tomb-cups'; the Look cards are world.lore ids 'bt01-*'.
-var BT01=(()=>{
+var BT01=(()=>{DF_FIN.doors["foundation/BT01"]={c:{pad:()=>pad,STONES:()=>STONES},v:{}};/*door*/
  const X=544,Z=603,FL=-1,HV=-2,RH=8.2,KEY='df-barrow-v1',N=typeof DF_NEXT!=='undefined'?DF_NEXT:null;
  let want=true;try{want=localStorage.getItem(KEY)!=='original'}catch(_){/* private mode */}
  const q=N&&N.flag?N.flag('barrow'):null;if(q==='original'||q==='0')want=false;else if(q==='new'||q==='1')want=true;
@@ -13079,7 +13084,7 @@ const RW_RUN={
 
 // AQ01. The upper carriageway shares the outdoor scene with the open arches.
 // Its walk polygon and channel, stonework and map all use the same survey.
-const AQ01=(()=>{
+const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()=>center,crowned:()=>crowned,flight:()=>flight,crossing:()=>crossing,escort:()=>escort,on:()=>on,rooms:()=>rooms,piers:()=>piers,north:()=>north,course:()=>course,width13:()=>width13,offset13:()=>offset13,mount13:()=>mount13,cuts:()=>cuts,huts:()=>huts,stats:()=>stats,notes:()=>notes,mid:()=>mid,upper:()=>upper,snap:()=>snap,pt:()=>pt,deckPath:()=>deckPath,path:()=>path,make:()=>make,tap:()=>tap,hide:()=>hide,protectedSite:()=>protectedSite},v:{}};/*door*/
  const id='aq-high-walk',end='aq-spring-stair',H=15.65,N=59,S=870;
  const stairs=[{x:326.2,top:314.5,bottom:333.5,side:'Millford'},
                {x:312.5,top:844,bottom:862.5,side:'Wendhead'}];
@@ -13438,7 +13443,8 @@ const AQ01=(()=>{
 })();
 // AQ08. The footboards share world space with the crossing and the wheel.
 // Both floors are reached by Look. They have no artificial stair volumes.
-const AQ08=(()=>{
+const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>rooms},v:{}};/*door*/
+ DF_FIN.fns.axis08=i=>[z=>W.center(z)-.73,()=>334.65,()=>289.39,()=>283.58,()=>289.46,()=>289.8,()=>361.8][i];
  const W=AQ01,walk='aq-reeve',well='aq-sump',notes=new Map(),rooms=new Map();
  const is=a=>rooms.has(a?.level);
  const where=(g,x,z,r=.34)=>{
@@ -13477,8 +13483,8 @@ const AQ08=(()=>{
       g.entry=g.landing=g.target=snap(g,{x,z});
       rooms.set(id,g);GALLERIES.push(g)
    }
-   zone(walk,'The Chain Walk',542.8,563.35,z=>W.center(z)-.73,1.82,10.27,W.id);
-   zone(well,'The Drowned Pump',285.12,291.24,()=>334.65,2.73,.132,null);
+   zone(walk,'The Chain Walk',542.8,563.35,DF_FIN.mk('axis08',[0]),1.82,10.27,W.id);
+   zone(well,'The Drowned Pump',285.12,291.24,DF_FIN.mk('axis08',[1]),2.73,.132,null);
    const note=(id,level,x,z,r,short,title,body,act,dest,prize)=>{
      record(id,x,z,r,title,short,body,title);
      notes.set(id,{level,x,z,r,act,dest,prize})
@@ -13507,11 +13513,11 @@ const AQ08=(()=>{
     'One plank has a line of deep cuts. Each ends with the same name, Iven. A second hand has scratched below it, “I waited here all night. You walked across me six times.”',
     'Recover the tollman’s purse',null,5);
       const bunk='aq-bunks',rise='aq-crown',below='aq-store',vault='aq-culvert',nest='aq-roost';
-   zone(bunk,'Wendhead barracks',749.27,758.73,()=>289.39,4.14,15.65,W.id);
-   zone(rise,'The split crown',751.21,756.79,()=>283.58,2.77,24.65,W.id);
-   zone(below,'The iron store',750.13,757.87,()=>289.46,3.53,10.48,W.id);
-   zone(vault,'The thirteenth sluice',747.37,760.57,()=>289.8,2.62,5.67,W.id);
-   zone(nest,'The crow’s roost',237.38,241.74,()=>361.8,2.32,groundY(361.8,239.56)+5.37,null);
+   zone(bunk,'Wendhead barracks',749.27,758.73,DF_FIN.mk('axis08',[2]),4.14,15.65,W.id);
+   zone(rise,'The split crown',751.21,756.79,DF_FIN.mk('axis08',[3]),2.77,24.65,W.id);
+   zone(below,'The iron store',750.13,757.87,DF_FIN.mk('axis08',[4]),3.53,10.48,W.id);
+   zone(vault,'The thirteenth sluice',747.37,760.57,DF_FIN.mk('axis08',[5]),2.62,5.67,W.id);
+   zone(nest,'The crow’s roost',237.38,241.74,DF_FIN.mk('axis08',[6]),2.32,groundY(361.8,239.56)+5.37,null);
    for(const [id,at] of [['aq09-knell','aq-high-call'],['aq09-brass','aq-high-ward']])EP_HAPPEN.deeds[id]={at,act:'Keep watch',role:'party',done:'The watch is over.',toast:'Wendhead'};
    const door=(id,f,x,z,k,name,s,act,to,u,v,r=1.96)=>note(id,f,x,z,r,k,name,s,act,here(to,u,v));
    door('aq-high-ward',W.id,294.71,754,'A fire door','Wendhead Watch','Three sets of hobnails lead in. On the threshold somebody has scratched a warning. “Leave your hooks outside. He still knows the shape of them.”','Enter the barracks',bunk,292.59,754,2.46);
@@ -13773,7 +13779,7 @@ const GQ03_WATCH=(()=>{
 
 // 11 the Toll Tower and the ruined toll house at the pass
 // RW06 — The King's Road. Standalone scenery, no changes to the combat or save state.
-const RW06=(()=>{
+const RW06=(()=>{DF_FIN.doors["foundation/RW06"]={c:{records:()=>records},v:{}};/*door*/
  const {sin,cos,abs,PI,hypot,max,min,floor}=Math,T=2*PI;
  const oak='hamletHewn',pine='hamletBoards',brass='smithBronze',iron='smithIron',stone='hamletRubble',slate='hamletSplitStone',ash='smithCoal',bone='m051Bone',cream='furnLinen',red='furnWoolRed',ink='#211d21',gold='#dab169';
  const records={};
@@ -14362,7 +14368,7 @@ const RW06=(()=>{
 // WT01. Wat's Hut and his timber yard, rebuilt. The game's own colliders, rooms, notes, rugs, bed, table and toys stay where they are.
 // The old walls, roofs and floors keep their place in the world and are hidden through the game's own hidden set, so the Menu can swap the two at once.
 // The few new colliders (well, saw stand, plank stack, garden fence) join after the forest is planted, so no tree moves.
-const WT01=(()=>{
+const WT01=(()=>{DF_FIN.doors["foundation/WT01"]={c:{S:()=>S},v:{button:[()=>button,$$=>{button=$$}],ready:[()=>ready,$$=>{ready=$$}]}};/*door*/
  const S={on:true,solids:[],blobs:[],perch:[],webs:0,glow:[],rot:[]},KEY='darkfall-wats-hut-v1';
  try{S.on=localStorage.getItem(KEY)!=='0'}catch(_){}
  const STONE='wtFieldStone',THATCH='wtThatchStraw',WATTLE='wtWattle',DAUB='wtDaub',SHAKE='wtShakes',BOARD='wtFloorBoards',IVY='wtIvyLeaf',WEB='wtSpiderWeb',CH=typeof CH01!=='undefined'&&!!CH01.fx,ENDS=CH?'chEnds':'wtEnds',LITTER=CH?'chLitterDust':'wtLitterDust',MOSS=CH?'chMossRoot':'wtMossRoot',BARK='gardenForestBark48',OAK='wwOak',LEAF='fv03Willow';
@@ -14871,7 +14877,7 @@ const WT01=(()=>{
  }
  // ---- light and life: beams through the broken roofs, a candle in the window, foxfire, low mist, birds -----------------------------------
  // Two small batches and one mesh. Drawn only near the hut, in the open world.
- const FX=(()=>{
+ const FX=(()=>{DF_FIN.doors["foundation/FX#2"]={c:{frame:()=>frame},v:{}};/*door*/
   let N,T,smoke,light,crow,built=false,lamps=null,halo=null;
   const st={smoke:0,light:0,crows:0},rnd=localRandom(20261225),R3=()=>[rnd(),rnd(),rnd()];
   const QV=`attribute vec4 dat; attribute vec3 col; varying vec2 vUv; varying vec4 vD; varying vec3 vC; void main(){ vUv=uv; vD=dat; vC=col; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
@@ -15650,7 +15656,7 @@ const RW07=(()=>{
 // notes; they get better stone, slate and oak from art the game already has.
 //   DF_SP01 (declared before the galleries) is the switch: Menu -> Camera, "Southern Pass: new / original", read at start.
 //   Everything static is built once, before the face packer. World metres; heights are above the yard (Y0).
-var SP01=(()=>{
+var SP01=(()=>{DF_FIN.doors["foundation/SP01"]={c:{S:()=>S},v:{}};/*door*/
  const {sin,cos,abs,PI,hypot,min,max,floor,ceil,sqrt}=Math,T=PI*2;
  const Y0=2.74,H=7.2,ID='sp01-walk';
  const ashlar='rcAshlar9',rough='dbMasonry',field='shFieldstone',block='wwAshlar',slate='aqSlate',oak='dbOak',beamwood='wwOak',iron='smithIron',brass='smithBronze',coal='smithCoal',rope='furnHempSack',cream='furnLinen';
@@ -16741,7 +16747,7 @@ if(NB01&&NB01.on){                                                       // NB01
 // stories tie them (16f's EP_LORE gets them below), each hero gets a way in (lesson 17), some change with the sky.
 // Stand-ins in the game's own kit, as M051's places (tags `m063-<id>`): the graphics pass builds them properly.
 // Data and art only; discovery, Look, the Journal and deeds are the M052–M055 systems reading EP_XP.slots and EP_LORE.
-(function () {
+(function () {DF_FIN.doors["foundation/anon"]={c:{X:()=>X,G:()=>G,ways:()=>ways},v:{}};/*door*/
  const X = EP_XP, G = EP_GEO;
  // --- the ways (M051's kinds: trace = faint, not on the map; stones = stepping stones at a ford) ---------------------
  const ways = [
@@ -17056,7 +17062,7 @@ Object.assign(EP_HAPPEN.deeds, {
 //     hunting lodge in it.
 //   The Beacon Stair and Kingswatch — steps cut up the northern range to a ledge, a broken signal tower and a view.
 // =====================================================================================================================
-(function () {
+(function () {DF_FIN.doors["foundation/anon#2"]={c:{pad:()=>pad,slot:()=>slot,ways:()=>ways},v:{}};/*door*/
  const X = EP_XP, G = EP_GEO, DX = 17, DZ = 131;
  // Ravenfall: from the hills (no crag now) down to the lake; the old lower course kept
  G.rivers.raven.pts = [[1742, 642], [1738, 624], [1734, 606], [1730, 588], [1726, 566], [1720, 540], [1716, 516], [1712, 492], [1708, 470], [1704, 456], [1700, 444], [1697, 434], [1692, 424]];
@@ -17687,7 +17693,8 @@ const DF_FACES=(()=>{
    }
    put98(key,canvas);lookedHF.add(canvas);paintings.restored++;
    return canvas
-  },set(v){paintings.overwritten++;put98(key,v)}})
+  },set(v){paintings.overwritten++;put98(key,v)}});
+  DF_FIN.note?.(key,['p'])
  }
  async function packPaintHF(key,c,table,scratch,delta03=false){
   const w=c.width,h=c.height,ctx=c.getContext('2d');
@@ -18326,6 +18333,7 @@ const DF_FACES=(()=>{
  const free07=cold47.release07={kept:0,gone:0,bytes:0,on:false,why:''};
  const KEEP07='df-keep-records-v1';
  function release07(){
+   if(DF_FIN.on)return;
    if(DF_NEXT.flag('release07')==='0'){free07.why='off';return}
    let keep=false;try{keep=sessionStorage.getItem(KEEP07)==='1'}catch(_){/* no storage: release */}
    if(keep){free07.why='kept after a graphics problem';return}
@@ -18470,5 +18478,12 @@ const DF_FACES=(()=>{
  }
  function water(id){const b=blocks[id>>>SHIFT];return b?b.raw?.get(id&MASK):geometry[id];}
  const surveyRead48=DF_NEXT.flag('survey48')==='0'?read:id=>read(id,false,true);
- return {storePaint07,restart07,atlasHF03,releaseFloor03,shiftFloor03,floorHF03,stageHF02:()=>extraMode&&useHF(),storePaintHF02,districtHF02,storeRoomsHF,remapHF,finishHF,havenBounds58b,park58,park56,surveyRead48,archive47,seal97,at,read,draw41,omit41,water,compact,all,scan,flameFaces,canvas,stats,get count(){return total||geometry.length}};
+ // HF09. The world came finished: only water and fire are kept as faces.
+ function finished09(n,faces,ids){
+  total=n;complete=true;geometry=faces;lights.length=0;for(const i of ids)lights.push(i);
+  points.clear();uvs.clear();pSlots54=uSlots54=pBits54=uBits54=null;
+  hash=unique=words=codes=scratchP=scratchUV=normals=null;
+  free07.on=true;free07.why='finished world'
+ }
+ return {finished09,get lights09(){return lights},storePaint07,restart07,atlasHF03,releaseFloor03,shiftFloor03,floorHF03,stageHF02:()=>extraMode&&useHF(),storePaintHF02,districtHF02,storeRoomsHF,remapHF,finishHF,havenBounds58b,park58,park56,surveyRead48,archive47,seal97,at,read,draw41,omit41,water,compact,all,scan,flameFaces,canvas,stats,get count(){return total||geometry.length}};
 })();

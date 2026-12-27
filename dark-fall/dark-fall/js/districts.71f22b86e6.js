@@ -582,13 +582,7 @@ registerRuntimeZone('haven',function southHaven01(c){
     const mesh=new T.Mesh(geo,material);mesh.name='Barleycross · field '+(group.children.length+1);mesh.matrixAutoUpdate=false;group.add(mesh)
    }
   };
-  DF_NEXT.onFrame(N=>{
-    const visible=!N.debug.spritesOnly&&!cryptView()&&!keepActive()&&Math.abs(camera.x)<160&&camera.z>86&&camera.z<380;
-    if(!visible){if(group)group.visible=false;return}
-    if(!group||group.parent!==N.scene)build(N);
-    group.visible=true;
-    material.uniforms.sgMotion.value.set(now, .38+.67*(N.weather?.wind?.strength||0))
-  });
+  DF_NEXT.onFrame(DF_FIN.mk('FIN_districts_585',[grain]));
  }
  // Threshing yard. Tied sheaves lean into rough stooks beside the field.
  for(let [x,z] of [[-57,244.55],[-61,244.28],[-38,256],[8.32,261.4],[9.25,258.7],[15.47,238.4],[19.35,237.89],[37.4,194.2],[-10.6,255.5],[-54.5,235.6]]){
@@ -6234,3 +6228,90 @@ const CHUNK_SIZE=16, WORLD_CHUNKS=new Map();
 
 ;
 
+
+// HF09. Makers: what the world builders leave running, made again without the builders.
+function FIN_districts_585(grain){
+const atlas=()=>{
+   const cv=document.createElement('canvas'),g=cv.getContext('2d'),r=localRandom(979344);
+   cv.width=1024;cv.height=512;g.lineCap='round';
+   for(let k=0;k<4;k++){
+    const ox=256*k;
+    g.save();g.translate(ox,0);g.beginPath();g.rect(1,1,254,510);g.clip();
+    for(let i=0;i<52;i++){
+     const base=16+r()*218,tip=base+3+25*(r()-.51),Y=70+57*r()+132*r()**4,light=r(),
+         c=k===1?[157,142,67]:k===2?[145,140,69]:[181,144,68],
+         col=(d=0,m=1)=>'rgb('+c.map((l,j)=>Math.round((l+light*27+d*(j===2?1.23:1))*m)).join(',')+')';
+     let grd=g.createLinearGradient(0,Y,0,510);grd.addColorStop(0,col(13));grd.addColorStop(.47,col(-6,.81));grd.addColorStop(1,'#423820');
+     g.lineWidth=2.6+2*r();g.strokeStyle=grd;g.beginPath();g.moveTo(base,516);g.quadraticCurveTo(base-6,274,tip,Y);g.stroke();
+     for(let j=0;j<3;j++){
+      const L=36+r()*46,A=296+64*j+(r()-.5)*69,side=r()<.5?1:-1,M=base+(tip-base)*(510-A)/(510-Y)-3;
+      g.beginPath();g.moveTo(M,A);g.quadraticCurveTo(M+L*side*.28,A-76,M+L*side,A-L*.81);g.quadraticCurveTo(M+L*side*.63,A-L*.98,M,A+17);
+      g.fillStyle=col(-4-j*4,.71+light*.16);g.fill();
+     }
+     const h=35+16*r(),lean=(r()-.47)*.38;
+     g.save();g.translate(tip,Y+3);g.rotate(lean);
+     g.lineWidth=2.04;g.strokeStyle=col(6);g.beginPath();g.moveTo(0,4);g.lineTo(0,-h-9);g.stroke();
+     for(let j=0;j<11;j++){
+      const y=-h*j/12,side=j%2?-1:1;
+      g.fillStyle=col((j%2?15:-1)+j*1.9);
+      g.beginPath();g.ellipse(side*2.48,y,2.3,5.8,side*.51,0,TAU);g.fill();
+      g.strokeStyle=col(26);g.lineWidth=.91;g.beginPath();g.moveTo(side*4,y-3);g.lineTo(side*6,y-10-r()*10);g.stroke()
+     }g.restore()
+    }
+    g.restore()
+   }
+   return cv
+  };
+let group;
+let material;
+const build=N=>{
+   const T=N.THREE;
+   group=new T.Group();group.name='Barleycross · windrows';N.scene.add(group);
+   material=N.material.custom(N.material.plain(atlas(),true),{side:T.DoubleSide,cutout:true,cut:.32});
+   material.uniforms.sgMotion={value:new T.Vector2(0,0)};
+   material.vertexShader='uniform vec2 sgMotion;\n'+material.vertexShader.replace('vec4 wp = m * vec4(position, 1.0);',
+   `vec4 wp = m * vec4(position, 1.0);
+    float stem=clamp(position.y,0.,1.35);
+    float breeze=sin(sgMotion.x*.97-wp.x*.55+wp.z*.31)+.33*sin(sgMotion.x*2.31-wp.z*.59-wp.x*.78);
+    wp.xz+=stem*stem*vec2(.075,.042)*(breeze*sgMotion.y+.56);
+    wp.y-=.022*stem*stem*abs(breeze);`);
+   for(let [x,z,w,d,ang,s,type] of grain){
+    const geo=new T.BufferGeometry(),p=[],n=[],uv=[],idx=[],r=localRandom(7894+Math.round(z*141)),cs=Math.cos(ang),sn=Math.sin(ang);
+    const put=(x,z,ang,w,h,t,bias,type)=>{
+      const st=p.length/3,u0=(type+.011)*.25,u1=(type+.989)*.25,dx=Math.cos(ang)*w*.5,dz=Math.sin(ang)*w*.5;
+      for(let j=0;j<4;j++){
+       let side=j%2===0?-1:1,f=j>1?1:0;
+       p.push(x+dx*side+bias*f,.019+f*h,z+dz*side+.065*f);
+       n.push(.23*Math.cos(ang),.94,.21*Math.sin(ang),t*(f?.557:.275));
+       uv.push(j%2===0?u0:u1,f?.003:.997)
+      }
+      idx.push(st,st+1,st+2,st+2,st+1,st+3)
+    };
+    const rows=Math.round(w/.91);
+    for(let i=0;i<rows;i++){
+     // Narrow wheel marks through several plots. Cut stubble by the mill.
+     let low=type===2&&i<5||type===0&&(i===5||i===8);
+     for(let v=-d/2+.5+r()*.39;v<d/2-.31;v+=.42+r()*.15){
+      const u=(i+.5)*w/rows-w/2+(r()-.5)*.195+.12*Math.sin(v*.38+i*.12),
+       X=x+u*cs+v*sn,Z=z-u*sn+v*cs,light=1+.068*Math.cos(X*.78+Z*.24)+.034*Math.sin(Z*1.4),
+       tall=s*(.985+.21*r()+.078*Math.sin(X*.56+Z*.48))*(low?.28:1),
+       b=.072*(r()-.45);
+      const tint=light*(.91+.17*r());
+      put(X,Z,1.57-ang+(r()-.5)*.95,.84+r()*.33,tall,tint,b,type);
+      put(X+.077,Z+.025,-ang+(r()-.5)*.97,1.03+r()*.36,tall*.97,tint*.96,-b,r()>.65?3:type);
+     }
+    }
+    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('dfNormal',new T.Float32BufferAttribute(n,4));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeBoundingSphere();
+    const mesh=new T.Mesh(geo,material);mesh.name='Barleycross · field '+(group.children.length+1);mesh.matrixAutoUpdate=false;group.add(mesh)
+   }
+  };
+return N=>{
+    const visible=!N.debug.spritesOnly&&!cryptView()&&!keepActive()&&Math.abs(camera.x)<160&&camera.z>86&&camera.z<380;
+    if(!visible){if(group)group.visible=false;return}
+    if(!group||group.parent!==N.scene)build(N);
+    group.visible=true;
+    material.uniforms.sgMotion.value.set(now, .38+.67*(N.weather?.wind?.strength||0))
+  }
+}
+DF_FIN.add({FIN_districts_585});

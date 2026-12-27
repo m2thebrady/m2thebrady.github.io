@@ -1,4 +1,4 @@
-buildKeepFoundation();
+if(!DF_FIN.on)buildKeepFoundation();
 // M012: runtime branch hooks. Register these from the existing owned
 // zone:extension sections, outside the legacy extendZone_* function.
 // They run AFTER the master has expanded/remapped the world and BEFORE
@@ -1172,13 +1172,7 @@ registerRuntimeZone('haven', function havenNecroDepths() {
    return Math.abs(d)<.055?(d<0?-.055:.055):d;
   }
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)values[j*cols+i]=sample(g.x0+i*step,g.z0+j*step);
-  g.clearance=(x,z)=>{
-   const u=(x-g.x0)/step,v=(z-g.z0)/step,i=Math.floor(u),j=Math.floor(v);
-   if(i<0||i>=cols-1||j<0||j>=rows-1)return -1;
-   const k=i+j*cols,a=u-i,b=v-j;
-   return a+b<1?values[k]*(1-a-b)+values[k+1]*a+values[k+cols]*b:
-    values[k+cols+1]*(a+b-1)+values[k+1]*(1-b)+values[k+cols]*(1-a);
-  };
+  g.clearance=DF_FIN.mk('FIN_keep_1175',[{x0:g.x0,z0:g.z0},step,cols,rows,values]);
   // Short runs of neighbouring floor cells give gallerySnap its nearby
   // candidates for taps, formation offsets and reloads beside a wall.
   for(let j=0;j<rows-1;j++){
@@ -1243,25 +1237,11 @@ registerRuntimeZone('haven', function havenNecroDepths() {
  // Ordinary stairs retain lateral control. The first flight starts at the
  // recessed stop inside the guild. Subsequent flights use only local floors.
  const ordinaryWalk=galleryWalk;
- galleryWalk=function(g,x,z,r=.34){
-  if(!g?.necro)return ordinaryWalk(g,x,z,r);
-  if(z<g.z0+r||z>=g.z1&&!(Math.abs(x-g.x)<=g.width/2-r&&z<=g.z1+.01))return false;
-  if(z<g.z1&&g.clearance(x,z)<r+.16)return false;
-  for(const o of g.obstacles)if(Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)return false;
-  return true;
- };
+ galleryWalk=DF_FIN.mk('FIN_keep_1246',[ordinaryWalk]);
  // Reserve extra clearance along smoothed paths. The engine walks a
  // diagonal as two axis steps, so a tangent can otherwise catch a corner.
  const baseLine=galleryLine;
- galleryLine=function(g,a,b){
-  if(!g?.necro)return baseLine(g,a,b);
-  const length=dist(a,b),n=Math.max(1,Math.ceil(length/.16));
-  for(let i=0;i<=n;i++){
-   const r=.34+Math.min(.25,Math.min(i,n-i)*.045);
-   if(!galleryWalk(g,lerp(a.x,b.x,i/n),lerp(a.z,b.z,i/n),r))return false;
-  }
-  return true;
- };
+ galleryLine=DF_FIN.mk('FIN_keep_1256',[baseLine]);
  // The terrain in the crypt view is hidden by the engine. A camera-facing
  // ridge still needs a low lip so the edge of each path stays legible.
  const facets=8,wallId=k=>'crypt-necro-wall-'+k;
@@ -1668,89 +1648,16 @@ registerRuntimeZone('haven', function havenNecroDepths() {
  const baseCover=hiddenCoverSet,baseLabel=locationLabel;
  const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
  const inGuild=p=>p&&p.x>91&&p.x<116&&p.z<rear[0]+34&&pointInPoly(guild.footprint,p.x,p.z);
- hiddenCoverSet=function(){
-  const ids=baseCover(),p=player(),below=cryptView(),inside=below&&here();
-  if(!inside||perfMode()==='performance'||skipFineDetail())ids.add(lux);
-  if(inside){
-   // Both renderers cull sprites higher than -0.12 m underground. Show the
-   // party on the indoor face of the entrance apron during the first step.
-   // Only the current frame's billboards move. Save and actor heights do not.
-   if(p.stair===levels[0].id)for(const s of spriteList){
-    if(s.kind==='hero'&&s.y>-.12&&Math.abs(s.x-doorX)<2.35&&
-       s.z<rear[0]+4.5&&s.z>rear[0]-.5)s.y=-.125;
-   }
-   // Leave the foot of a tall pillar in place when the shaft would cover
-   // the selected hero, including a low camera looking back up the steps.
-   for(const o of occluders){
-    const x=o.x-p.x,z=o.z-p.z;
-    if(Math.abs(x)+Math.abs(z)>23||Math.abs(x*camera.right[0]+z*camera.right[2])>o.r+.59)continue;
-    const depth=x*Math.sin(camera.yaw)+z*Math.cos(camera.yaw);
-    if(depth>0&&depth*Math.tan(camera.pitch)<o.y+o.h-p.y+.32)ids.add(o.key);
-   }
-   ids.add('crypt-royal');ids.add('crypt-props');ids.add('crypt-service-mesh');ids.add('crypt-stair');
-   for(const w of CRYPT_WALLS)ids.add(w.id);
-   for(let i=0;i<facets;i++){
-    const a=i*TAU/facets;
-    if(Math.cos(a)*camera.back[0]+Math.sin(a)*camera.back[2]<-.07)ids.add(wallId(i));
-   }
-  }else{
-   for(const o of occluders)ids.add(o.key);
-   if(below)for(const g of levels)ids.add(g.id);
-   for(let i=0;i<facets;i++)ids.add(wallId(i));
-  }
-  if(!below&&inGuild(p)){
-   ids.add(arch.walls.N);
-   if(camera.back[2]<-.1)ids.add(portal);
-  }else{ids.add(portal);ids.add(shelf)}
-  return ids;
- };
- locationLabel=function(){
-  const g=here();if(!g)return baseLabel();
-  const p=player(),room=g.rooms.find(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1);
-  const name=p.stair?'Necro Cave · Descent':(room?.name||g.name);
-  return name+' · '+Math.abs(p.y).toFixed(1)+' m below';
- };
+ hiddenCoverSet=DF_FIN.mk('FIN_keep_1671',[baseCover,lux,levels,doorX,rear,occluders,facets,arch,portal,shelf,guild]);
+ locationLabel=DF_FIN.mk('FIN_keep_1707',[baseLabel]);
  // Local floor maps keep the existing pan, zoom and tap controls. Cache
  // the actual mesh outline once per visited floor, including every fork.
  const oldFocus=mapFocus,oldPlan=strategicPlan,oldMap=drawStrategicMap;
  const oldOverlay=drawTownOverlay,oldTap=stageTap,oldPlaces=directoryPanel;
  const floorId=g=>-g.number;
- mapFocus=function(scope){
-  const g=here();if(!g||!camera.plan)return oldFocus(scope);
-  mapScope=g.id;camera.planX=(g.x0+g.x1)/2;camera.planZ=g.z+(player().stair?(g.bottom-g.top)/2:0);
-  camera.targetZoom=Math.max(((player().stair?g.bottom:g.z1)-g.z0+18)*.63,(g.x1-g.x0+12)*.55/camera.aspect);
-  const b=$('mapScope');b.textContent='Depth '+floorId(g);b.setAttribute('aria-label','Centre '+g.name);
-  return mapScope;
- };
- strategicPlan=function(){return camera.plan&&!!here()||oldPlan()};
- drawStrategicMap=function(){
-  const g=here();if(!g)return oldMap();
-  if(mapScope!==g.id)mapFocus();
-  if(!g.map){
-   const floor=new Path2D(),rim=new Path2D();
-   for(const [a,b,c] of g.tiles){
-    floor.moveTo(a[0],a[2]);floor.lineTo(b[0],b[2]);floor.lineTo(c[0],c[2]);floor.closePath();
-   }
-   for(const [a,b] of g.edges){rim.moveTo(a[0],a[1]);rim.lineTo(b[0],b[1])}
-   g.map={floor,rim};
-  }
-  const a=project(V(0,g.height,0)),b=project(V(1,g.height,0)),d=project(V(0,g.height,1));
-  ctx.save();ctx.fillStyle='#10191e';ctx.fillRect(0,0,W,H);
-  ctx.transform(b[0]-a[0],b[1]-a[1],d[0]-a[0],d[1]-a[1],a[0],a[1]);
-  ctx.lineCap='round';ctx.strokeStyle='#293538';ctx.lineWidth=1.9;ctx.stroke(g.map.rim);
-  ctx.fillStyle='#596561';ctx.fill(g.map.floor);ctx.lineWidth=.25;ctx.strokeStyle='#baa781';ctx.stroke(g.map.rim);
-  for(const o of g.obstacles){
-   ctx.fillStyle=o.water?'#245267':'#30373b';ctx.fillRect(o.x-o.w,o.z-o.d,2*o.w,2*o.d);
-  }
-  if(player().stair){
-   ctx.fillStyle='#524937';ctx.fillRect(g.x-2,g.top,4,g.bottom-g.top);
-  }
-  for(const q of [g,getGallery(g.child)])if(q){
-   const z=q===g?g.z1:g.z0-3.6;
-   ctx.fillStyle='#c0a576';for(let i=0;i<6;i++)ctx.fillRect(q.x-2,z+i*.6,4,.37);
-  }
-  ctx.restore();
- };
+ mapFocus=DF_FIN.mk('FIN_keep_1718',[oldFocus]);
+ strategicPlan=DF_FIN.mk('FIN_keep_1725',[oldPlan]);
+ drawStrategicMap=DF_FIN.mk('FIN_keep_1726',[oldMap]);
  function links(g){
   const next=g?getGallery(g.child):levels[0],out=[];
   if(g)out.push({pt:g.landing,to:g.entry,name:'↑ '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
@@ -1759,97 +1666,11 @@ registerRuntimeZone('haven', function havenNecroDepths() {
  }
  function atDoor(p){return !p.level&&!p.stair&&inGuild(p)&&dist(p,levels[0].entry)<(HUD_PREFS.labels==='all'?25:17)}
  const labelPos=pt=>project(V(pt.x,pt.y+(camera.plan?0:.32),pt.z));
- drawTownOverlay=function(){
-  const g=here(),p=player(),plan=camera.plan;
-  if(!g&&plan&&levels.some(l=>l.id===mapScope))mapFocus('world');
-  if(!g&&(plan||!atDoor(p)))return oldOverlay();
-  ctx.save();
-  if(route.length){
-   const q=project(V(p.x,p.y+.05,p.z));
-   ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.strokeStyle='#ecd39b';ctx.lineWidth=plan?2.1:1.5;ctx.setLineDash([5,4]);
-   for(const n of route){
-    const v=project(V(n.x,pointHeight(n)+.05,n.z));ctx.lineTo(v[0],v[1]);
-    if(plan&&n.level!==g.id)break;
-   }
-   ctx.stroke();ctx.setLineDash([]);
-   if(destination&&(!plan||destination.level===g.id)){
-    const v=labelPos(destination);ctx.beginPath();ctx.arc(v[0],v[1],5,0,TAU);ctx.stroke();
-   }
-  }
-  ctx.font='600 '+(W<600?10:12)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-  const label=(x,y,text,stair)=>{
-   const w=ctx.measureText(text).width+14;
-   ctx.fillStyle='#101a20e6';ctx.fillRect(x-w/2,y-10,w,20);
-   ctx.fillStyle=stair?'#f2ce88':'#ece7d3';ctx.fillText(text,x,y);
-   return w;
-  };
-  if(plan){
-   // The engine draws the gold party marker last. Keep the current name
-   // clear of it and make the whole visible sign a touch target.
-   const pos=labelPos(p);
-   for(const room of g.rooms){
-    const [x,y]=labelPos(room.target),near=Math.abs(x-pos[0])<64&&Math.abs(y-pos[1])<16;
-    const top=near?y+(pos[1]>=y-1?-18:18):y;
-    room.sign={x,y:top,w:label(x,top,room.name,false)};
-   }
-  }
-  for(const l of links(g)){
-   if(!plan&&(dist(l.pt,p)>(HUD_PREFS.labels==='all'?25:14)||p.stair))continue;
-   const q=labelPos(l.pt);label(q[0],q[1]+(plan?(l.to.z>l.pt.z?23:-23):-22),l.name,true);
-  }
-  ctx.restore();
- };
- stageTap=function(e){
-  const g=here(),p=player(),plan=camera.plan;
-  if(!g&&(plan||!atDoor(p)))return oldTap(e);
-  for(const l of links(g)){
-   if(!plan&&(dist(l.pt,p)>(HUD_PREFS.labels==='all'?25:14)||p.stair))continue;
-   const q=labelPos(l.pt),y=q[1]+(plan?(l.to.z>l.pt.z?23:-23):-22);
-   if(Math.abs(e.clientX-q[0])<54&&Math.abs(e.clientY-y)<15||
-      Math.hypot(e.clientX-q[0],e.clientY-q[1])<22){
-    setDestination(l.to,l.name);return;
-   }
-  }
-  if(!g){
-   const q=roadProjection(e,0);
-   if(Math.abs(q.x-doorX)<2.5&&q.z<rear[0]+1.4&&q.z>rear[0]-5){setDestination(levels[0].landing,'Necro Cave');return}
-   return oldTap(e);
-  }
-  if(plan)for(const {sign,target,name} of g.rooms){
-   if(sign&&Math.abs(e.clientX-sign.x)<=sign.w/2&&Math.abs(e.clientY-sign.y)<=10){
-    setDestination(target,name);return;
-   }
-  }
-  const pt=roadProjection(e,g.height);
-  if(p.stair&&!plan){
-   const end=roadProjection(e,p.y).z>p.z?g.entry:g.landing;
-   setDestination(end,g.name);return;
-  }
-  if(!plan&&(pt.z>=g.z1-.2||g.child&&pt.z<g.z0+.2)){
-   const up=pt.z>=g.z1-.2,stair=up?g:getGallery(g.child);
-   if(Math.abs(pt.x-stair.x)<3.4){setDestination(up?stair.entry:stair.landing,stair.name);return}
-  }
-  const dest=gallerySnap(g,pt,.55);setDestination(dest,g.name);
- };
+ drawTownOverlay=DF_FIN.mk('FIN_keep_1762',[levels,oldOverlay,rear,guild]);
+ stageTap=DF_FIN.mk('FIN_keep_1802',[oldTap,doorX,rear,levels,guild]);
  // These are ordinary LOCATIONS buttons and use the same tree path as a
  // manual walk. Keep floor destinations out of the surface map labels.
- directoryPanel=function(){
-  oldPlaces();
-  if(keepActive())return;
-  const panel=$('panel'),origin=panel.querySelector('[data-place="dark-guild"]')?.parentElement;
-  if(!origin)return;
-  const heading=document.createElement('h3'),list=document.createElement('div');
-  heading.textContent='Necro Cave · below the Hollow Sanctum';list.className='places';
-  for(const l of LOCATIONS)if(l.gallery?.necro){
-   const button=document.createElement('button'),name=document.createElement('span'),info=document.createElement('small');
-   button.dataset.place=l.id;name.textContent=l.short;
-   info.textContent=l.gallery.name+' · '+Math.abs(l.y).toFixed(1)+' m below';
-   button.append(name,info);list.append(button);
-   button.onclick=()=>{closeModal();setDestination(l,l.short)};
-  }
-  if(here()||inGuild(player()))panel.querySelector('h2').after(heading,list);
-  else origin.after(heading,list);
- };
+ directoryPanel=DF_FIN.mk('FIN_keep_1836',[oldPlaces,rear,guild]);
  guild.depths={levels,triangles:geometry.length-first};
 });
 // Necro Cave · the old procession, the waterworks and the eclipse shrine.
@@ -3977,11 +3798,7 @@ registerRuntimeZone('plains', function plainsM056Landmarks(c) {
  if (Object.keys(done).length && !EP_XP.m056Hide) {
   EP_XP.m056Hide = done;
   const base = hiddenCoverSet;
-  hiddenCoverSet = function () {
-   const s = base(), d = EP_XP.m056Hide;
-   if (d.windmill) s.add('m051-windmill'); if (d.aqueduct) s.add('m051-old-aqueduct'); if (d.tor) s.add('m051-tor');
-   return s;
-  };
+  hiddenCoverSet = DF_FIN.mk('FIN_keep_3980',[base]);
  }
 });
 
@@ -3989,7 +3806,7 @@ registerRuntimeZone('plains', function plainsM056Landmarks(c) {
 // Two models stand where WR01's planks stood: her skull, and her ribs with the backbone. The road, every solid spot,
 // the ground, the camp in her jaw and the discovery stay exactly as WR01 made them. The older drawing modes keep WR01.
 // Menu -> "Wyrm's Rest" goes back to WR01 the next time the game starts; ?wyrmrest=0 does it for one start.
-const DF_WR02 = (() => {
+const DF_WR02 = (() => {DF_FIN.doors["keep/DF_WR02"]={c:{},v:{want:[()=>want,$$=>{want=$$}]}};/*door*/
   const KEY = 'df-wr02'; let want = true;
   try { want = localStorage.getItem(KEY) !== 'off' } catch (_) { /* private mode */ }
   const on = want && !(typeof DF_NEXT !== 'undefined' && DF_NEXT.flag && DF_NEXT.flag('wyrmrest') === '0');
@@ -6441,7 +6258,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
 });
 // BC01 · Blackbarrow. The floor, rock ledges, shoulder clearance and
 // sentry routes all use local metres from the original Plains landmark.
-const BANDIT_DEN = (() => {
+const BANDIT_DEN = (() => {DF_FIN.doors["keep/BANDIT_DEN"]={c:{point:()=>point,route:()=>route,knots:()=>knots,runs:()=>runs,rooms:()=>rooms,parties:()=>parties,cut:()=>cut,edge:()=>edge,near:()=>near,inside:()=>inside,label:()=>label,reward:()=>reward,state:()=>state,stash:()=>stash,sight:()=>sight,passages:()=>passages,cells:()=>cells,posts:()=>posts},v:{}};/*door*/
  const x=783,z=348,point=(u,v)=>({x:x+u,z:z+v});
  const rooms=[
    [0,6,12.1,'The Watch'],[-37,3,12.7,'The Cartwright’s Cut'],[41,3,13.3,'The Redoubt'],
@@ -6533,7 +6350,7 @@ const BANDIT_DEN = (() => {
  }
  // BC02. Cast from the controlled character to the same segments that
  // form the exposed stone faces. No camera probes or explored-room state.
- const sight=(()=>{
+ const sight=(()=>{DF_FIN.doors["keep/sight"]={c:{wall:()=>wall,follow:()=>follow,alpha:()=>alpha,sees:()=>sees,prepare:()=>prepare,overlay:()=>overlay,reach:()=>reach,sectors:()=>sectors,frame:()=>frame},v:{ox:[()=>ox,$$=>{ox=$$}],oz:[()=>oz,$$=>{oz=$$}],active:[()=>active,$$=>{active=$$}],floor:[()=>floor,$$=>{floor=$$}],stair:[()=>stair,$$=>{stair=$$}],local:[()=>local,$$=>{local=$$}],dirty:[()=>dirty,$$=>{dirty=$$}],rayX:[()=>rayX,$$=>{rayX=$$}],rayZ:[()=>rayZ,$$=>{rayZ=$$}],limit:[()=>limit,$$=>{limit=$$}],bearing:[()=>bearing,$$=>{bearing=$$}],depth:[()=>depth,$$=>{depth=$$}],falloff:[()=>falloff,$$=>{falloff=$$}],coverage:[()=>coverage,$$=>{coverage=$$}],angleReady:[()=>angleReady,$$=>{angleReady=$$}]}};/*door*/
   const range=24,fade=15,span=50,size=320,steps=1536,scale=steps/(2*Math.PI);
   const sectors=new Map(),unit=12;
   const sector=(i,j)=>(i+64)*128+j;
@@ -11364,7 +11181,7 @@ registerRuntimeZone('forest', function forestM088Wildwood(c) {
 
 if(typeof DF_NEXT!=='undefined'&&DF_NEXT.wanted&&DF_NEXT.onFrame){
  let fx=null,noise=wc02Sounds(),wasNear=false;
- DF_NEXT.onFrame(function stillwickLife(N){
+ DF_NEXT.onFrame(DF_FIN.own.still=function stillwickLife(N){
   let p=player(),x=(p?.x??0)-1992,z=(p?.z??0)-484;
   const near=Math.abs(x)<43&&z> -42&&z<53;
   if(!near&&!wasNear)return;
@@ -13980,29 +13797,7 @@ registerRuntimeZone('castle',function royalInterior(){
   return id;
  }
  const oldCover=hiddenCoverSet;
- hiddenCoverSet=function(){
-  const covers=oldCover();
-  if(!keepActive())return covers;
-  const p=player(),v=keepVisibleLevel(),sn=Math.sin(camera.yaw),cs=Math.cos(camera.yaw);
-  const simple=perfMode()==='performance'||skipFineDetail();
-  for(const g of levels)if(simple||g.id!==v)covers.add(g.id+'-studs');
-  for(const b of bays)if(b.floor!==v||!inViewBox(b,.55))covers.add(b.id);
-  const slope=Math.tan(camera.pitch);
-  for(const o of screens){
-   if((o.stair?covers.has(o.stair):o.g!==v)||camera.plan||!inViewBox(o,6)){
-    covers.add(o.id);covers.add(o.trim);continue;
-   }
-   if(simple)covers.add(o.trim);
-   const dx=o.x-p.x,dz=o.z-p.z;
-   if(Math.abs(dx)+Math.abs(dz)>o.w+24)continue;
-   const side=dx*cs-dz*sn,proj=cs*o.cs+sn*o.sn;
-   if(Math.abs(side)>Math.abs(proj)*o.w*.5+1.35)continue;
-   const t=clamp(Math.abs(proj)>.02?-side/proj:0,-o.w*.5,o.w*.5);
-   const depth=(dx+t*o.cs)*sn+(dz-t*o.sn)*cs;
-   if(depth>-.25&&depth*slope<o.y+o.h-p.y+.55){covers.add(o.id);covers.add(o.trim)}
-  }
-  return covers;
- };
+ hiddenCoverSet=DF_FIN.mk('FIN_keep_13983',[oldCover,levels,bays,screens]);
 
  // Use the same cutaway for the existing keystone and its new fittings.
  // Only triangles contained within the span and above the plinth qualify.
@@ -16920,3 +16715,284 @@ async function districts43(){
   if(n===1)DF_FACES.finishHF()
  }
 }
+// HF09. Makers: what the world builders leave running, made again without the builders.
+function FIN_keep_1175(g,step,cols,rows,values){
+
+return (x,z)=>{
+   const u=(x-g.x0)/step,v=(z-g.z0)/step,i=Math.floor(u),j=Math.floor(v);
+   if(i<0||i>=cols-1||j<0||j>=rows-1)return -1;
+   const k=i+j*cols,a=u-i,b=v-j;
+   return a+b<1?values[k]*(1-a-b)+values[k+1]*a+values[k+cols]*b:
+    values[k+cols+1]*(a+b-1)+values[k+1]*(1-b)+values[k+cols]*(1-a);
+  }
+}
+function FIN_keep_1246(ordinaryWalk){
+
+return function(g,x,z,r=.34){
+  if(!g?.necro)return ordinaryWalk(g,x,z,r);
+  if(z<g.z0+r||z>=g.z1&&!(Math.abs(x-g.x)<=g.width/2-r&&z<=g.z1+.01))return false;
+  if(z<g.z1&&g.clearance(x,z)<r+.16)return false;
+  for(const o of g.obstacles)if(Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)return false;
+  return true;
+ }
+}
+function FIN_keep_1256(baseLine){
+
+return function(g,a,b){
+  if(!g?.necro)return baseLine(g,a,b);
+  const length=dist(a,b),n=Math.max(1,Math.ceil(length/.16));
+  for(let i=0;i<=n;i++){
+   const r=.34+Math.min(.25,Math.min(i,n-i)*.045);
+   if(!galleryWalk(g,lerp(a.x,b.x,i/n),lerp(a.z,b.z,i/n),r))return false;
+  }
+  return true;
+ }
+}
+function FIN_keep_1671(baseCover,lux,levels,doorX,rear,occluders,facets,arch,portal,shelf,guild){
+const wallId=k=>'crypt-necro-wall-'+k;
+const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
+const inGuild=p=>p&&p.x>91&&p.x<116&&p.z<rear[0]+34&&pointInPoly(guild.footprint,p.x,p.z);
+return function(){
+  const ids=baseCover(),p=player(),below=cryptView(),inside=below&&here();
+  if(!inside||perfMode()==='performance'||skipFineDetail())ids.add(lux);
+  if(inside){
+   // Both renderers cull sprites higher than -0.12 m underground. Show the
+   // party on the indoor face of the entrance apron during the first step.
+   // Only the current frame's billboards move. Save and actor heights do not.
+   if(p.stair===levels[0].id)for(const s of spriteList){
+    if(s.kind==='hero'&&s.y>-.12&&Math.abs(s.x-doorX)<2.35&&
+       s.z<rear[0]+4.5&&s.z>rear[0]-.5)s.y=-.125;
+   }
+   // Leave the foot of a tall pillar in place when the shaft would cover
+   // the selected hero, including a low camera looking back up the steps.
+   for(const o of occluders){
+    const x=o.x-p.x,z=o.z-p.z;
+    if(Math.abs(x)+Math.abs(z)>23||Math.abs(x*camera.right[0]+z*camera.right[2])>o.r+.59)continue;
+    const depth=x*Math.sin(camera.yaw)+z*Math.cos(camera.yaw);
+    if(depth>0&&depth*Math.tan(camera.pitch)<o.y+o.h-p.y+.32)ids.add(o.key);
+   }
+   ids.add('crypt-royal');ids.add('crypt-props');ids.add('crypt-service-mesh');ids.add('crypt-stair');
+   for(const w of CRYPT_WALLS)ids.add(w.id);
+   for(let i=0;i<facets;i++){
+    const a=i*TAU/facets;
+    if(Math.cos(a)*camera.back[0]+Math.sin(a)*camera.back[2]<-.07)ids.add(wallId(i));
+   }
+  }else{
+   for(const o of occluders)ids.add(o.key);
+   if(below)for(const g of levels)ids.add(g.id);
+   for(let i=0;i<facets;i++)ids.add(wallId(i));
+  }
+  if(!below&&inGuild(p)){
+   ids.add(arch.walls.N);
+   if(camera.back[2]<-.1)ids.add(portal);
+  }else{ids.add(portal);ids.add(shelf)}
+  return ids;
+ }
+}
+function FIN_keep_1707(baseLabel){
+const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
+return function(){
+  const g=here();if(!g)return baseLabel();
+  const p=player(),room=g.rooms.find(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1);
+  const name=p.stair?'Necro Cave · Descent':(room?.name||g.name);
+  return name+' · '+Math.abs(p.y).toFixed(1)+' m below';
+ }
+}
+function FIN_keep_1718(oldFocus){
+const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
+const floorId=g=>-g.number;
+return function(scope){
+  const g=here();if(!g||!camera.plan)return oldFocus(scope);
+  mapScope=g.id;camera.planX=(g.x0+g.x1)/2;camera.planZ=g.z+(player().stair?(g.bottom-g.top)/2:0);
+  camera.targetZoom=Math.max(((player().stair?g.bottom:g.z1)-g.z0+18)*.63,(g.x1-g.x0+12)*.55/camera.aspect);
+  const b=$('mapScope');b.textContent='Depth '+floorId(g);b.setAttribute('aria-label','Centre '+g.name);
+  return mapScope;
+ }
+}
+function FIN_keep_1725(oldPlan){
+const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
+return function(){return camera.plan&&!!here()||oldPlan()}
+}
+function FIN_keep_1726(oldMap){
+const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
+return function(){
+  const g=here();if(!g)return oldMap();
+  if(mapScope!==g.id)mapFocus();
+  if(!g.map){
+   const floor=new Path2D(),rim=new Path2D();
+   for(const [a,b,c] of g.tiles){
+    floor.moveTo(a[0],a[2]);floor.lineTo(b[0],b[2]);floor.lineTo(c[0],c[2]);floor.closePath();
+   }
+   for(const [a,b] of g.edges){rim.moveTo(a[0],a[1]);rim.lineTo(b[0],b[1])}
+   g.map={floor,rim};
+  }
+  const a=project(V(0,g.height,0)),b=project(V(1,g.height,0)),d=project(V(0,g.height,1));
+  ctx.save();ctx.fillStyle='#10191e';ctx.fillRect(0,0,W,H);
+  ctx.transform(b[0]-a[0],b[1]-a[1],d[0]-a[0],d[1]-a[1],a[0],a[1]);
+  ctx.lineCap='round';ctx.strokeStyle='#293538';ctx.lineWidth=1.9;ctx.stroke(g.map.rim);
+  ctx.fillStyle='#596561';ctx.fill(g.map.floor);ctx.lineWidth=.25;ctx.strokeStyle='#baa781';ctx.stroke(g.map.rim);
+  for(const o of g.obstacles){
+   ctx.fillStyle=o.water?'#245267':'#30373b';ctx.fillRect(o.x-o.w,o.z-o.d,2*o.w,2*o.d);
+  }
+  if(player().stair){
+   ctx.fillStyle='#524937';ctx.fillRect(g.x-2,g.top,4,g.bottom-g.top);
+  }
+  for(const q of [g,getGallery(g.child)])if(q){
+   const z=q===g?g.z1:g.z0-3.6;
+   ctx.fillStyle='#c0a576';for(let i=0;i<6;i++)ctx.fillRect(q.x-2,z+i*.6,4,.37);
+  }
+  ctx.restore();
+ }
+}
+function FIN_keep_1762(levels,oldOverlay,rear,guild){
+const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
+const inGuild=p=>p&&p.x>91&&p.x<116&&p.z<rear[0]+34&&pointInPoly(guild.footprint,p.x,p.z);
+function links(g){
+  const next=g?getGallery(g.child):levels[0],out=[];
+  if(g)out.push({pt:g.landing,to:g.entry,name:'↑ '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
+  if(next)out.push({pt:next.entry,to:next.landing,name:'↓ '+(g?next.name:'Necro Cave')});
+  return out;
+ }
+function atDoor(p){return !p.level&&!p.stair&&inGuild(p)&&dist(p,levels[0].entry)<(HUD_PREFS.labels==='all'?25:17)}
+const labelPos=pt=>project(V(pt.x,pt.y+(camera.plan?0:.32),pt.z));
+return function(){
+  const g=here(),p=player(),plan=camera.plan;
+  if(!g&&plan&&levels.some(l=>l.id===mapScope))mapFocus('world');
+  if(!g&&(plan||!atDoor(p)))return oldOverlay();
+  ctx.save();
+  if(route.length){
+   const q=project(V(p.x,p.y+.05,p.z));
+   ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.strokeStyle='#ecd39b';ctx.lineWidth=plan?2.1:1.5;ctx.setLineDash([5,4]);
+   for(const n of route){
+    const v=project(V(n.x,pointHeight(n)+.05,n.z));ctx.lineTo(v[0],v[1]);
+    if(plan&&n.level!==g.id)break;
+   }
+   ctx.stroke();ctx.setLineDash([]);
+   if(destination&&(!plan||destination.level===g.id)){
+    const v=labelPos(destination);ctx.beginPath();ctx.arc(v[0],v[1],5,0,TAU);ctx.stroke();
+   }
+  }
+  ctx.font='600 '+(W<600?10:12)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  const label=(x,y,text,stair)=>{
+   const w=ctx.measureText(text).width+14;
+   ctx.fillStyle='#101a20e6';ctx.fillRect(x-w/2,y-10,w,20);
+   ctx.fillStyle=stair?'#f2ce88':'#ece7d3';ctx.fillText(text,x,y);
+   return w;
+  };
+  if(plan){
+   // The engine draws the gold party marker last. Keep the current name
+   // clear of it and make the whole visible sign a touch target.
+   const pos=labelPos(p);
+   for(const room of g.rooms){
+    const [x,y]=labelPos(room.target),near=Math.abs(x-pos[0])<64&&Math.abs(y-pos[1])<16;
+    const top=near?y+(pos[1]>=y-1?-18:18):y;
+    room.sign={x,y:top,w:label(x,top,room.name,false)};
+   }
+  }
+  for(const l of links(g)){
+   if(!plan&&(dist(l.pt,p)>(HUD_PREFS.labels==='all'?25:14)||p.stair))continue;
+   const q=labelPos(l.pt);label(q[0],q[1]+(plan?(l.to.z>l.pt.z?23:-23):-22),l.name,true);
+  }
+  ctx.restore();
+ }
+}
+function FIN_keep_1802(oldTap,doorX,rear,levels,guild){
+const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
+const inGuild=p=>p&&p.x>91&&p.x<116&&p.z<rear[0]+34&&pointInPoly(guild.footprint,p.x,p.z);
+function links(g){
+  const next=g?getGallery(g.child):levels[0],out=[];
+  if(g)out.push({pt:g.landing,to:g.entry,name:'↑ '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
+  if(next)out.push({pt:next.entry,to:next.landing,name:'↓ '+(g?next.name:'Necro Cave')});
+  return out;
+ }
+function atDoor(p){return !p.level&&!p.stair&&inGuild(p)&&dist(p,levels[0].entry)<(HUD_PREFS.labels==='all'?25:17)}
+const labelPos=pt=>project(V(pt.x,pt.y+(camera.plan?0:.32),pt.z));
+return function(e){
+  const g=here(),p=player(),plan=camera.plan;
+  if(!g&&(plan||!atDoor(p)))return oldTap(e);
+  for(const l of links(g)){
+   if(!plan&&(dist(l.pt,p)>(HUD_PREFS.labels==='all'?25:14)||p.stair))continue;
+   const q=labelPos(l.pt),y=q[1]+(plan?(l.to.z>l.pt.z?23:-23):-22);
+   if(Math.abs(e.clientX-q[0])<54&&Math.abs(e.clientY-y)<15||
+      Math.hypot(e.clientX-q[0],e.clientY-q[1])<22){
+    setDestination(l.to,l.name);return;
+   }
+  }
+  if(!g){
+   const q=roadProjection(e,0);
+   if(Math.abs(q.x-doorX)<2.5&&q.z<rear[0]+1.4&&q.z>rear[0]-5){setDestination(levels[0].landing,'Necro Cave');return}
+   return oldTap(e);
+  }
+  if(plan)for(const {sign,target,name} of g.rooms){
+   if(sign&&Math.abs(e.clientX-sign.x)<=sign.w/2&&Math.abs(e.clientY-sign.y)<=10){
+    setDestination(target,name);return;
+   }
+  }
+  const pt=roadProjection(e,g.height);
+  if(p.stair&&!plan){
+   const end=roadProjection(e,p.y).z>p.z?g.entry:g.landing;
+   setDestination(end,g.name);return;
+  }
+  if(!plan&&(pt.z>=g.z1-.2||g.child&&pt.z<g.z0+.2)){
+   const up=pt.z>=g.z1-.2,stair=up?g:getGallery(g.child);
+   if(Math.abs(pt.x-stair.x)<3.4){setDestination(up?stair.entry:stair.landing,stair.name);return}
+  }
+  const dest=gallerySnap(g,pt,.55);setDestination(dest,g.name);
+ }
+}
+function FIN_keep_1836(oldPlaces,rear,guild){
+const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.necro?g:null};
+const inGuild=p=>p&&p.x>91&&p.x<116&&p.z<rear[0]+34&&pointInPoly(guild.footprint,p.x,p.z);
+return function(){
+  oldPlaces();
+  if(keepActive())return;
+  const panel=$('panel'),origin=panel.querySelector('[data-place="dark-guild"]')?.parentElement;
+  if(!origin)return;
+  const heading=document.createElement('h3'),list=document.createElement('div');
+  heading.textContent='Necro Cave · below the Hollow Sanctum';list.className='places';
+  for(const l of LOCATIONS)if(l.gallery?.necro){
+   const button=document.createElement('button'),name=document.createElement('span'),info=document.createElement('small');
+   button.dataset.place=l.id;name.textContent=l.short;
+   info.textContent=l.gallery.name+' · '+Math.abs(l.y).toFixed(1)+' m below';
+   button.append(name,info);list.append(button);
+   button.onclick=()=>{closeModal();setDestination(l,l.short)};
+  }
+  if(here()||inGuild(player()))panel.querySelector('h2').after(heading,list);
+  else origin.after(heading,list);
+ }
+}
+function FIN_keep_3980(base){
+
+return function () {
+   const s = base(), d = EP_XP.m056Hide;
+   if (d.windmill) s.add('m051-windmill'); if (d.aqueduct) s.add('m051-old-aqueduct'); if (d.tor) s.add('m051-tor');
+   return s;
+  }
+}
+function FIN_keep_13983(oldCover,levels,bays,screens){
+
+return function(){
+  const covers=oldCover();
+  if(!keepActive())return covers;
+  const p=player(),v=keepVisibleLevel(),sn=Math.sin(camera.yaw),cs=Math.cos(camera.yaw);
+  const simple=perfMode()==='performance'||skipFineDetail();
+  for(const g of levels)if(simple||g.id!==v)covers.add(g.id+'-studs');
+  for(const b of bays)if(b.floor!==v||!inViewBox(b,.55))covers.add(b.id);
+  const slope=Math.tan(camera.pitch);
+  for(const o of screens){
+   if((o.stair?covers.has(o.stair):o.g!==v)||camera.plan||!inViewBox(o,6)){
+    covers.add(o.id);covers.add(o.trim);continue;
+   }
+   if(simple)covers.add(o.trim);
+   const dx=o.x-p.x,dz=o.z-p.z;
+   if(Math.abs(dx)+Math.abs(dz)>o.w+24)continue;
+   const side=dx*cs-dz*sn,proj=cs*o.cs+sn*o.sn;
+   if(Math.abs(side)>Math.abs(proj)*o.w*.5+1.35)continue;
+   const t=clamp(Math.abs(proj)>.02?-side/proj:0,-o.w*.5,o.w*.5);
+   const depth=(dx+t*o.cs)*sn+(dz-t*o.sn)*cs;
+   if(depth>-.25&&depth*slope<o.y+o.h-p.y+.55){covers.add(o.id);covers.add(o.trim)}
+  }
+  return covers;
+ }
+}
+DF_FIN.add({FIN_keep_1175,FIN_keep_1246,FIN_keep_1256,FIN_keep_1671,FIN_keep_1707,FIN_keep_1718,FIN_keep_1725,FIN_keep_1726,FIN_keep_1762,FIN_keep_1802,FIN_keep_1836,FIN_keep_3980,FIN_keep_13983});

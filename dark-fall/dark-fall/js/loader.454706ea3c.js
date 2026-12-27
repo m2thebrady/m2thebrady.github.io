@@ -187,10 +187,11 @@ const DF43=(()=>{
    const el=document.getElementById('loadtext');if(el)el.textContent='Dark Fall could not start. '+String(err).slice(0,170);
    document.getElementById('loading')?.classList.add('failed');console.error(err)
  }
+ const files={"functions": "js/functions.e860b74b80.js", "foundation": "js/foundation.8cc4b7b988.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.dd90f9ce13.js", "keep": "js/keep.2b4b719203.js", "districts": "js/districts.71f22b86e6.js", "play": "js/play.798c323daf.js"};
  async function stage(name,n,path){
    progress(name,n);record(name);await pause();
    if(path)await new Promise((ok,no)=>{
-    const s=document.createElement('script');s.src={"functions": "js/functions.e5646e53ec.js", "foundation": "js/foundation.549887277e.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.d569ea687f.js", "keep": "js/keep.a4553eb37b.js", "districts": "js/districts.a8c9b7c2bf.js", "play": "js/play.70440aa4f4.js"}[path];
+    const s=document.createElement('script');s.src=files[path];
     const fault=e=>{if(e.filename===s.src)no(e.error||Error(e.message))};
     window.addEventListener('error',fault);
     s.onload=()=>{window.removeEventListener('error',fault);ok()};s.onerror=()=>no(Error('Could not load '+path+'. Reopen the game while online.'));document.head.appendChild(s)
@@ -204,5 +205,5 @@ const DF43=(()=>{
    if(!k||!catalog[k][0].startsWith('image/'))return null;
    return read(k).then(e=>e.b)
  }
- return {models,progress,report,record,stage,pause,stop,icon,blob50}
+ return {files,models,progress,report,record,stage,pause,stop,icon,blob50}
 })();

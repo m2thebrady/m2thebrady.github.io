@@ -59,6 +59,7 @@ const DF_AUTO05=(()=>{
  const focus47=!/[?&]focus47=0(?:&|$)/.test(location.search);
  let grace47=0,settle47=0,wasTurning47=false,slow47=0;
  const state47={rejected:0,held:0,steps:0};
+ let try08=null,vain08=0,blame08=0,pause08=45000;const on08=!/[?&]blame08=0/.test(location.search);
  function cancelWindow(){sum=samples=fast=top34=next34=slow47=0}
  function moving47(){
    const moving=busy()||Math.abs(camera.targetYaw-camera.yaw)>.003||
@@ -97,6 +98,18 @@ const DF_AUTO05=(()=>{
    sum=samples=top34=next34=0;
    if(busy()){fast=slow47=0;return}
    let next=level;
+   // HF08. Where the browser does not tell what the chip needs (most phones), Auto took it for the chip whenever it was late and made the picture smaller, down to a
+   // quarter of the points, also when the processor was the slow one: a soft picture and not one more a second. Now it looks whether a smaller picture helped. Twice in
+   // a row hardly at all, with the game's own work more than half of the time: it goes back to the sharp one and leaves it for a while.
+   const size08=ratio(W,H,devicePixelRatio||1,phone,level)**2;
+   if(try08){
+     const q=try08,I=DF_PACE.info();try08=null;
+     if(level===q.to&&t-q.t<6000){
+       const less=1-size08/q.size,won=1-mean/q.mean;
+       if(I.gpu==null&&I.cpu>.5*mean&&won<less*.2){if(++vain08>=2){vain08=0;blame08=t+pause08;pause08=Math.min(600000,pause08*2);state47.vain08=(state47.vain08||0)+1}}
+       else vain08=0
+     }
+   }
    if(mean>DF_PACE.budget()*1.12){
      fast=0;
      const fighting=DF_WORK.combat;
@@ -106,7 +119,8 @@ const DF_AUTO05=(()=>{
      // SP01: what the picture costs. Known: take the first step that fits. Not known (most phones): the rest of the frame is short,
      // so it is the picture; go down one step at a time, two when far behind.
      const picture=P.gpu!=null?P.gpu>.8*b:P.cpu<.62*mean;
-     if(DF_PACE.cpuBound&&!picture)next=level>2?level-1:Math.max(level,1);
+     if(t<blame08)next=level>2?2:Math.max(level,1);      // HF08
+     else if(DF_PACE.cpuBound&&!picture)next=level>2?level-1:Math.max(level,1);
      else if(!picture)next=Math.max(level,Math.min(2,level+1));
      else if(P.gpu!=null){
        next=level+1;const d=devicePixelRatio||1,r=ratio(W,H,d,phone,level);
@@ -129,6 +143,7 @@ const DF_AUTO05=(()=>{
    else fast=0;
    slow47=0;
    if(next===level){if(level>=7&&!had34&&active()&&canvas34())resizeWorld();return}
+   if(on08&&next>level&&next>2)try08={to:next,t,mean,size:size08};      // HF08
    level=next;state47.steps++;holdUntil=t+650;if(level<3||level===LAST01||mean<DF_PACE.budget()*1.12)keep01();
    if(!active())return;
    sceneDirty97=true;
@@ -146,7 +161,7 @@ const DF_AUTO05=(()=>{
  function info(){
    const c=$('world'),w=window.DF_VIEW01?.w||gl?.drawingBufferWidth||c.width,h=window.DF_VIEW01?.h||gl?.drawingBufferHeight||c.height;
    const d=devicePixelRatio||1,frac=Math.min(w/Math.max(1,W*d),h/Math.max(1,H*d));
-   return {width:w,height:h,deviceRatio:d,fraction:frac,percent:Math.round(100*frac),fps:rate,phone,level:active()?level:0,mode:perfMode(),enabled,limited:active()&&limited};
+   return {width:w,height:h,deviceRatio:d,fraction:frac,percent:Math.round(100*frac),fps:rate,phone,level:active()?level:0,mode:perfMode(),enabled,vain08:state47.vain08||0,limited:active()&&limited};
  }
  function line(){
    const v=info();
@@ -26778,7 +26793,7 @@ const DF_WORLDART02 = (() => {
   const N = typeof DF_NEXT !== 'undefined' ? DF_NEXT : null;
   if (!N || !N.world || !N.material || typeof N.material.worldTex !== 'function' || N.flag('worldart') === '0') return null;
   let T = null, R = null; const num = (k, d) => { const v = N.flag(k); return v !== null && Number.isFinite(+v) ? +v : d };
-  const CAP02 = num('worldcap', 192) * 1048576, IDLE02 = num('worldidle', 30), LONG02 = 240, PAD02 = 12, STRIP02 = 393216, BIG02 = 600000, RINGMAX02 = num('worldring', 110), TOWN02 = num('townroofs', 200), LONGQ02 = 8, WARM02 = num('worldwarm', 1200);   // RH01: townroofs=0 turns the roof preload off, worldwarm=0 the warm-up   // TL01: was 1 MPix; worldring=0 turns the circle off
+  const CAP02 = num('worldcap', N.room08.world) * 1048576, IDLE02 = num('worldidle', N.room08.stay), LONG02 = 240, PAD02 = 12, STRIP02 = 393216, BIG02 = 600000, RINGMAX02 = num('worldring', 110), TOWN02 = num('townroofs', 200), LONGQ02 = 8, WARM02 = num('worldwarm', 1200);   // RH01: townroofs=0 turns the roof preload off, worldwarm=0 the warm-up   // TL01: was 1 MPix; worldring=0 turns the circle off
   const recs = new Map(), jobs = [];
   const stats = { known: 0, bytes: 0, released: 0, back: 0, ahead: 0, whole: 0, strips: 0, decoded: 0, late: 0, lateBack: 0, refused: 0, peak: 0 };
   // MS50. Budget only speculative work. A renderer bind still takes the
@@ -27185,7 +27200,7 @@ const DF_WORLDART02 = (() => {
     burst50=draw50<=12||!!guard46||rescan42||N.travel01?.state==='prep';
     const tight=typeof DF_MEMORY!=='undefined'&&DF_MEMORY.tight;
     motion52();
-    limit50=!burst50&&!tight?Infinity:Math.min(CAP02*(burst50?.75:.9),CAP02);
+    limit50=!burst50&&!tight?N.room08.on&&N.room08.phone?CAP02*1.25:Infinity:Math.min(CAP02*(burst50?.75:.9),CAP02);
     let bytes=0,drawn=0;
     if(burst50||tight||draw50%15===0){
       for(const [x,q] of recs)if(live(x)){
@@ -51806,11 +51821,12 @@ const DF_MEMORY=(()=>{
    breakdown={...DF_MONITOR.usage(),enemy:a.bytes,compatibility:m,lit,backup:g.storage,
      ringCache:DF36.S.rings,partyArt:DF36.S.party,standby:DF_STANDBY.info().bytes,classes:DF_LOOKS01.cacheBytes18?.()||0};
    bytes=Object.values(breakdown).reduce((s,n)=>s+n,0);peak=Math.max(peak,bytes);
-   cap=(DF_MOBILE.phone?224:384)*MB;
+   cap=(DF_NEXT.room08.on?DF_NEXT.room08.cap:DF_MOBILE.phone?224:384)*MB;
    // HF07. The guard compared everything with its limit, also what it can never let go: the originals of the building models and the copy of
    // the world for a graphics reset (197 MB before the first step, 318 MB later). On a phone it was therefore on from the first moment to the
    // last: no looking ahead on the way, one model at a time, sheets dropped after 6 s. Now it weighs what it can free. ?guard07=0: as HF06.
    fixed07=on07?(breakdown.architecture||0)+(breakdown.backup||0):0;
+   if(on07&&DF_NEXT.room08.on)fixed07+=(breakdown.ringCache||0)+(breakdown.partyArt||0)+(breakdown.render||0)+(breakdown.terrain||0);      // HF08: the ground, the party and the picture itself are always there
    pressure=!!heapTight||bytes-fixed07>cap*(pressure?.8:1);
    DF43.report.tight44=pressure;
    if(observeOnly)return pressure;
@@ -52075,7 +52091,7 @@ const DF_PACE=(()=>{
    if(rates.includes(v?.target))target=v.target;
    if(Number.isInteger(v?.profile)&&profiles[v.profile])profile=v.profile
  }catch{}
- const hz=()=>target||calibrated;
+ const hz=()=>target||calibrated,cap08=!/[?&]cap08=0/.test(location.search);let last08=0;
  const budget=()=>1000/hz();
  const effective=()=>profile?profile-1:tier;
  const active=()=>typeof DF_BENCH==='undefined'||!DF_BENCH.running;
@@ -52119,6 +52135,15 @@ const DF_PACE=(()=>{
      const step=B32.step;if(!due||t-due>step*2)due=t;
      if(t+step*.18<due)return false;
      due+=step;if(due<t-1)due=t+step;even32(t);return true
+   }
+   // HF08. On a 120 Hz screen the phone drew as many pictures as it could, 70 or 90 a second in uneven steps, and got hot. Auto means 60 there: every second beat of the
+   // screen, evenly, and the chip rests in between. A fixed target in the Menu works as before. ?cap08=0: as HF07
+   if(!target&&mobile&&cap08&&active()&&!paused&&!loading){
+     const k=Math.round(16.67/B32.screen);
+     if(k>=2&&Math.abs(k*B32.screen-16.67)<3.3){
+       if(last08&&t>last08&&t-last08<(k-.5)*B32.screen)return false;
+       last08=t;due=0;even32(t);return true
+     }
    }
    if(!target||!active()||paused||loading){due=0;if(!target)even32(t);return true}
    const step=1000/target;
@@ -52804,7 +52829,7 @@ const DF_MONITOR=(()=>{
    const s=info(),r=s.region,k=s.shaders,m=s.memory,f=DF_MOBILE.info();
    const ms=x=>Number.isFinite(x)?x.toFixed(1)+' ms':'unavailable';
    return [
-    'IN60 HF07 · HC60 · RT59 · RH58b · WM58 · PF57 · RC56 · CW55 · WM54 · RT53 · HT52 · RH51 · MS50 · WC49 · SP48 · MC47 · TR46 · MP45 · CP44 · ST44 · W21 · GT42 · WL41 · CL40 · WL01 · '+(s.fps?.toFixed(1)||'…')+' FPS · CPU '+ms(cpu)+' · GPU '+(ms(s.cadence.gpu)),
+    'IN60 HF09 · HC60 · RT59 · RH58b · WM58 · PF57 · RC56 · CW55 · WM54 · RT53 · HT52 · RH51 · MS50 · WC49 · SP48 · MC47 · TR46 · MP45 · CP44 · ST44 · W21 · GT42 · WL41 · CL40 · WL01 · '+(s.fps?.toFixed(1)||'…')+' FPS · CPU '+ms(cpu)+' · GPU '+(ms(s.cadence.gpu)),
     ...(s.art78?['Sheets '+s.art78.done+'/'+s.art78.queued+' · Worker '+s.art78.worker+' · Cached '+s.art78.hit+' · Waiting '+s.art78.pending]:[]),
     'Target '+(s.cadence.target||'Auto '+s.cadence.hz)+' FPS · '+s.cadence.tier+' profile',
     'Frame pressure · '+s.cadence.load+(s.cadence.strained?' · sustained slowdown':''),
@@ -52832,6 +52857,8 @@ const DF_MONITOR=(()=>{
     'First control '+(DF36.info().stages.find(v=>v[0]==='ready')?.[1]||'…')+' ms · ground cache '+DF36.S.groundHit+'/5 · art retries '+(DF36.S.retry||0),
     'Peak frame work '+ms(peak)+' · Frame p95 '+ms(f.p95),
     s.draws+' view calls · '+s.triangles+' triangles · '+s.post+' post passes',
+    DF_FIN.line(),
+    'HF08 · lists kept '+Math.round(100*(DF_NEXT.view08?.kept||0)/Math.max(1,(DF_NEXT.view08?.kept||0)+(DF_NEXT.view08?.made||0)))+'% · screen '+Math.round(1000/DF_PACE.beat.screen)+' Hz · memory '+(navigator.deviceMemory||'?')+' GB · cores '+(navigator.hardwareConcurrency||'?')+' · room '+Math.round((s.memory.bytes-s.memory.fixed)/1048576)+' / '+Math.round(s.memory.cap/1048576)+' MB'+(s.memory.pressure?' (full)':'')+' · small picture undone '+(DF_AUTO05.info().vain08||0),
     'Models '+(r.loaded||0)+' / '+(r.queued||0)+' · Near queue '+(r.local||0)+' · Failed '+(r.failed||0),
     'Model retries '+(r.retries||0)+' · Timeouts '+(r.timeouts||0)+' · Retired '+(s.residency.retired||0)+' · Reused '+(s.residency.reloaded||0),
     'Picture '+DF_AUTO05.line()+' · Auto step '+DF_AUTO05.level+' · Quality '+DF_NEXT.qualityName+(DF_NEXT.msaa?' · AA':''),
