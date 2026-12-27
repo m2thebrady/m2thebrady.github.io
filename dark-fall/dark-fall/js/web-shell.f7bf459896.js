@@ -102,7 +102,7 @@
   const secure = location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const off = /(?:^|[?&#])sw=0(?:&|$)/.test(location.search + '&' + location.hash.replace(/^#/, '&'));
   if ('serviceWorker' in navigator && secure && !off) {
-    const stillLoading = () => typeof loading !== 'undefined' && loading;
+    const stillLoading = () => typeof loading === 'undefined' || loading;
     const takeNew = reg => { if (reg.waiting) status.update = 'ready (used at the next start)'; };
     navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'df-version') WEB.version = e.data.version; });
     const whenLoaded = () => new Promise(done => { const wait = () => stillLoading() ? setTimeout(wait, 1000) : done(); wait(); });
@@ -136,7 +136,7 @@
   // After a minute on the loading screen, a small line under the version says which loading step the game is on and
   // the first things that went wrong (from app-early.js), so a stuck start can be reported in words.
   const why = () => {
-    if (typeof loading === 'undefined' || !loading) return;
+    if (typeof loading !== 'undefined' && !loading) return;
     const L = window.DF_LOADLOG || { errors: [] }, box = document.getElementById('loading');
     if (!box || box.classList.contains('failed')) return;
     let el = document.getElementById('df-why');

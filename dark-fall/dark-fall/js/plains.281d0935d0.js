@@ -1,0 +1,1 @@
+dressPlainsVerge();dressWorldOutline();dressEasternLandscape();dressExpandedPlains();dressEastfieldVillage();relocateEastScene();wildwoodTrailcraft();buildLand();dressLongRoad();dressWildwood();SKY_MIST_PATCHES.push([331,108,13,2],[359,152,16,2.2],[386,104,15,2.0],[413,127,18,2.7],[439,155,17,2.3],[461,102,18,2.9],[480,162,16,2.2],[504,110,18,2.6],[513,153,14,2.5]);
