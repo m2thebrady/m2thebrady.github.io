@@ -9,7 +9,7 @@
    return regular(src)
  }
 })();
-if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN77";
+if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN78";
 // IN75-77. One reversible comparison. All controls operate on the current
 // light state. No extra atlas, target, screen pass or camera-dependent cache.
 ;(function finish77(N){
@@ -1981,7 +1981,7 @@ const DF_SESSION104=(()=>{
  if(branch&&!/^[a-z][a-z0-9-]{0,39}$/.test(branch))throw Error('Invalid build identifier');
  const suffix=(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET)+(branch?'-dev-'+branch:'');
  const key=name=>name+suffix;
- const label=DF_BUILD.master_revision+(DF_BUILD.master_revision==='IN77'?' \u00b7 SF11 + SH19 + DR35 + G28 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21':'')+(branch&&branch!=='pa06'?' \u00b7 '+branch.toUpperCase():'');
+ const label=DF_BUILD.master_revision+(DF_BUILD.master_revision==='IN78'?' \u00b7 SF11 + SH19 + DR35 + G28 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21':'')+(branch&&branch!=='pa06'?' \u00b7 '+branch.toUpperCase():'');
  return Object.freeze({branch,suffix,key,label,work})
 })();
 // PS01: every home base has its own place; the Rogue (DF_PARTY) can stand in any one of them. ROLES, META and ROLE_CADENCE follow the party.
@@ -83880,6 +83880,127 @@ function world(dt){
    return out
  }
  N.graphics02.show=panel;$('graphicsStatus02').onclick=panel;
+})();
+
+// IN78. Read the ten small building originals while the last hills open.
+// No pixels are drawn for a tile whose only remaining use is its dimensions.
+;(()=>{
+ if(DF_NEXT.flag('startup78')==='0')return;
+ const now=()=>performance.now(), state=DF_NEXT.s78={
+   files:0,waiting:[],failed:[],painted:0,skippedBytes:0,reads:0,readBytes:0,
+   maxSlice:0,sourceMs:0,waitMs:0,paintMs:0,network:[],pendingSince:0
+ };
+ const originalNorth=loadNorthArt,originalTile=tile103,originalFurniture=loadFurnitureArt;
+ const descriptor=key=>Object.getOwnPropertyDescriptor(worldTexture,key);
+ const retire=(key,d)=>{
+   if(d?.get&&descriptor(key)?.get!==d.get)DF_FIN.retire78?.(d.get)
+ };
+ // Only discard an unshared fallback after a successful replacement.
+ tile103=function(key,...args){
+   const before=descriptor(key);
+   const result=originalTile(key,...args);
+   retire(key,before);return result
+ };
+ let pending=null,notify=null;
+ function begin(){
+   if(pending)return pending;
+   const entries=Object.entries(ARCH_ART),images=new Map(),t=now();
+   pending=artWorkers96(entries,async ([name,src])=>{
+     const start=now();state.waiting.push(name);
+     try{
+       const im=await (DF43.bootPicture71(src,false,true)||loadImage(src));
+       if(im.naturalWidth!==512||im.naturalHeight!==512)throw Error('Unexpected texture size');
+       images.set(name,im);MATERIAL_ARTWORK.decoded++
+     }catch(e){
+       MATERIAL_ARTWORK.failed.push(name);state.failed.push(name);
+       console.warn('IN78 kept original building tile',name,String(e).slice(0,128))
+     }finally{
+       state.network.push([name,Math.round(now()-start)]);
+       state.waiting.splice(state.waiting.indexOf(name),1);
+       ++state.files;notify?.()
+     }
+   }).then(()=>{state.sourceMs=Math.round(now()-t);return images});
+   return pending
+ }
+ loadNorthArt=async function(progress){
+   return originalNorth(f=>{progress?.(f);if(f>=.80&&!pending)begin()})
+ };
+ loadFurnitureArt=function(progress){progress?.(0);return originalFurniture(progress)};
+ function discard(buf){
+   try{buf?.buffer.transferToFixedLength?.(0)}catch(_){}
+ }
+ function tint(out,src,mat,contrast){
+   const p=colour(palette[mat]).map(a=>Math.round(a*255));
+   // The same clamped rounding as the old per-channel calculation.
+   const lut=new Uint8ClampedArray(768);
+   for(let k=0;k<3;k++)for(let j=0;j<256;j++)lut[k*256+j]=p[k]+(j-128)*contrast;
+   for(let i=0;i<src.length;i+=4){
+     out[i]=lut[src[i]];out[i+1]=lut[256+src[i+1]];
+     out[i+2]=lut[512+src[i+2]];out[i+3]=src[i+3]
+   }
+ }
+ loadArchitectureArt=async function(progress){
+   const t=now(),entries=Object.entries(ARCH_SURFACES),count=Object.keys(ARCH_ART).length;
+   const show=(f,label)=>{
+     progress?.(f);
+     const msg=document.getElementById('loadtext');
+     if(msg&&msg.textContent.startsWith('Buildings')){
+       const pct=document.getElementById('loadbar')?.style.width||'';
+       msg.textContent='Buildings \u00b7 '+label+' \u00b7 '+pct
+     }
+   };
+   const get=begin();state.pendingSince=Math.round(t);
+   notify=()=>show(.45*state.files/count,'files '+state.files+'/'+count+
+     (state.waiting.length===1&&state.files===count-1?' ('+state.waiting[0]+')':''));
+   notify();
+   const images=await get;pending=null;notify=null;state.pendingSince=0;
+   state.waitMs=Math.round(now()-t);
+   DF43.record('Building files ready');
+   const paint=now(),groups=new Map(),applied=new Set();
+   let slice=paint;
+   for(const [mat,family] of entries){
+     if(!images.has(family)||!palette[mat])continue;
+     const d=descriptor(mat),known=d?.get&&DF_FIN.size78?.(d.get);
+     const size=known||worldTexture[mat];if(!size)continue;
+     const {width:w,height:h}=size;
+     if(known)state.skippedBytes+=4*w*h;
+     const key=family+'/'+w+'/'+h;
+     if(!groups.has(key))groups.set(key,{w,h,family,tiles:[]});
+     groups.get(key).tiles.push({mat,d})
+   }
+   const yieldPaint=async()=>{
+     show(.45+.54*state.painted/entries.length,'painting '+state.painted+'/'+entries.length);
+     await new Promise(ok=>setTimeout(ok,0));slice=now()
+   };
+   await yieldPaint();
+   for(const {w,h,family,tiles} of groups.values()){
+     const im=images.get(family),contrast=family==='metal'?.72:family==='slate'?.88:1;
+     let source,out;
+     try{
+       for(const {mat,d} of tiles){
+         const c=document.createElement('canvas');c.width=w;c.height=h;
+         const g=c.getContext('2d',{willReadFrequently:true});
+         if(!source){
+           g.drawImage(im,0,0,w,h);source=g.getImageData(0,0,w,h);
+           state.reads++;state.readBytes+=source.data.length;out=g.createImageData(w,h)
+         }
+         tint(out.data,source.data,mat,contrast);
+         g.putImageData(out,0,0);
+         worldTexture[mat]=c;retire(mat,d);
+         MATERIAL_ARTWORK.pixels+=w*h;applied.add(mat);++state.painted;
+         const elapsed=now()-slice;
+         state.maxSlice=Math.max(state.maxSlice,Math.round(elapsed));
+         if(elapsed>=6)await yieldPaint()
+       }
+     }finally{discard(source?.data);discard(out?.data)}
+   }
+   for(const [mat] of entries)if(applied.has(mat)){
+     MATERIAL_ARTWORK.applied.push(mat);MATERIAL_APPLIED.add(mat)
+   }
+   images.clear();state.paintMs=Math.round(now()-paint);
+   DF43.record('Building paint ready');progress?.(1);
+   return {...MATERIAL_ARTWORK,applied:MATERIAL_ARTWORK.applied.slice(),failed:MATERIAL_ARTWORK.failed.slice()}
+ }
 })();
 
 DF43.record('World ready');start();

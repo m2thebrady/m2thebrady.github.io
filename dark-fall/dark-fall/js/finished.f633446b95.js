@@ -26,7 +26,7 @@ const DF_FIN=(()=>{
  // --- may this start use it? ------------------------------------------------------------------------------------------------------------------
  // Switches in the Menu that change what gets built or painted, with the value that means "the old way". The files hold the world with none of them.
  const SETTINGS={"df-castleground-v1":["original"],"df-hillrock-v1":["old"],"df-ground-v1":["previous"],"df-grass-v1":["original"],"df-bushes-v1":["off"],"df-farwood-v1":["old"],"df-worldlook-v1":["classic"],"df-backgrounds-v1":["before"],"df-barrow-v1":["original"],"df-nine-barrows-v1":["original"],"df-southpass-v1":["0"],"darkfall-charcoal-hollow-v1":["0"],"darkfall-wats-hut-v1":["0"],"df-wr02":["off"],"df-world-v1-stone":["0"],"df-world-v1-world":["0"],"df-water-look09":["0"],"df-world-light10":["0"],"df-light-v1":["old"],"df-air05-v1":["old"]};
- const QUERY=new Set(['app','sw','source','launch','utm_source','utm_medium','utm_campaign','bench','bench07','walktest','v','r','t','party','fresh','bake']);
+ const QUERY=new Set(['startup78','app','sw','source','launch','utm_source','utm_medium','utm_campaign','bench','bench07','walktest','v','r','t','party','fresh','bake']);
  // The files belong to exactly this code. When a script that has to do with the world was changed and the files were not made again, they are left alone.
  F.code=()=>{let a=5381,b=52711,n=0;for(const s of document.scripts){if(s.src||s.dataset.art||s.type&&!/javascript/.test(s.type))continue;const t=s.textContent;n+=t.length;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a,33)^c;b=Math.imul(b,31)+c|0}}
   return ['foundation','functions','highlands','plains','woods','keep','districts'].map(k=>DF43.files[k].slice(3,-3)).join()+','+n+','+(a>>>0).toString(36)+(b>>>0).toString(36)};
@@ -58,6 +58,17 @@ const DF_FIN=(()=>{
   }
   return work=>new Promise((ok,no)=>{queue.push({work,ok,no});pump()})
  };
+ const enabled78=new URLSearchParams(location.search).get('startup78')!=='0';
+ // After Blob construction the reader owns a snapshot. Dispose of only
+ // our private, whole input buffers, never a view of shared storage.
+ function free78(b){
+   if(enabled78)try{b.transferToFixedLength?.(0)}catch(_){}
+ }
+ function snapshot78(q){
+   const b=new Blob(q);
+   if(enabled78)for(const v of q)if(v.byteLength===v.buffer.byteLength)free78(v.buffer);
+   return b
+ }
  const network64=run64(2),verify64=run64(1);
  async function file(p,size){
   return network64(async()=>{
@@ -81,10 +92,10 @@ const DF_FIN=(()=>{
       part+=value.length;got+=value.length;
       if(part>size)throw Error('too long '+p);
       q.push(value);bytes+=value.length;say();
-      if(bytes>=524288){ready.push(new Blob(q));q=[];bytes=0}
+      if(bytes>=524288){ready.push(snapshot78(q));q=[];bytes=0}
      }
      if(part!==size)throw Error('size of '+p);
-     return new Blob(ready.concat(q))
+     return new Blob(ready.concat(snapshot78(q)))
     }catch(e){
      if(d)try{await d.cancel()}catch(_){}
      got-=part;if(n>=2||stop.signal.aborted)throw e;
@@ -178,7 +189,7 @@ const DF_FIN=(()=>{
  }
  let world=null,answers=null,meshes=[],pics=[];
  F.begin=async()=>{
-  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN77';
+  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN78';
   F.why=allowed();if(F.why){DF43.record?.('Building the world: '+F.why);return false}
   const t=performance.now();want=PARTS.sizes.reduce((a,b)=>a+b,0)-PARTS.mesh.flatMap(m=>m.files).reduce((n,i)=>n+PARTS.sizes[i],0);stop=new AbortController();say();
   // IN73. Progress on a slow first visit is useful. Do not switch to the much
@@ -191,7 +202,10 @@ const DF_FIN=(()=>{
    await DF_THREE_ADDONS.MeshoptDecoder.ready;
    for(const p of PARTS.pics){
      const n=PARTS.files[p.file],b=await file(n,PARTS.sizes[p.file]);
-     if(window.crypto?.subtle)await verify64(async()=>{const h=new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()));let s='';for(let i=0;i<10;i++)s+=h[i].toString(16).padStart(2,'0');if(!n.includes(s))throw Error('damaged: '+n)});      // (a file is named after its contents)
+     if(window.crypto?.subtle)await verify64(async()=>{const buf=await b.arrayBuffer();let h;
+       try{h=new Uint8Array(await crypto.subtle.digest('SHA-256',buf))}
+       finally{free78(buf)}
+       let s='';for(let i=0;i<10;i++)s+=h[i].toString(16).padStart(2,'0');if(!n.includes(s))throw Error('damaged: '+n)});      // (a file is named after its contents)
      const batch=[];
      for(const [i,a,n,w,h] of p.list)batch.push(pics[i]={blob:b.slice(a,a+n,'image/webp'),w,h});
      const pt=performance.now();await pictures64(batch);
@@ -221,7 +235,7 @@ const DF_FIN=(()=>{
  F.again=reason=>{console.warn('HF09: starting again, building the world \u00b7 '+reason);try{sessionStorage.setItem(OFF,'1')}catch(_){}location.reload();return new Promise(()=>{})};
  // --- pictures --------------------------------------------------------------------------------------------------------------------------------
  // They wait packed. The browser unpacks one when it is drawn for the first time.
- function open(p){return new Promise((ok,no)=>{const m=new Image();m.decoding='sync';m.onload=()=>{p.im=m;URL.revokeObjectURL(m.src);m.onload=m.onerror=null;ok()};m.onerror=()=>{URL.revokeObjectURL(m.src);m.onload=m.onerror=null;no(Error('picture'))};m.src=URL.createObjectURL(p.blob);p.blob=null})}
+ function open(p){return new Promise((ok,no)=>{const m=new Image();m.decoding='sync';m.onload=()=>{p.im=m;URL.revokeObjectURL(m.src);if(enabled78)p.blob=null;m.onload=m.onerror=null;ok()};m.onerror=()=>{URL.revokeObjectURL(m.src);m.onload=m.onerror=null;no(Error('picture'))};m.src=URL.createObjectURL(p.blob);p.blob=null})}
  const shown=new Map();
  const half=(()=>{let q='auto';try{q=JSON.parse(localStorage.getItem('darkfall-hud-prefs-v1')||'{}').graphics||'auto'}catch(_){}return q==='performance'||q==='auto'&&navigator.maxTouchPoints>0&&(navigator.deviceMemory||8)<=4})();
  function canvasOf(i,keep){let c=shown.get(i);if(c)return c;const p=pics[i];c=document.createElement('canvas');const k=half&&p.inn&&p.w>=384?2:1;c.width=p.w/k;c.height=p.h/k;
@@ -298,6 +312,17 @@ const DF_FIN=(()=>{
     T=D=BUF=null
   },none(){if(get())throw Error('answers')},get at(){return p},N:()=>N}}
  // --- painted surfaces ---------------------------------------------------------------------------------------------------------------------
+ // Keep metadata on the actual getter. Substitutions and overrides
+ // can never inherit stale dimensions. Shared pictures keep their owner.
+ const slots78=new WeakMap();
+ F.size78=get=>slots78.get(get);
+ F.retire78=get=>{
+   const s=slots78.get(get);if(!s)return;
+   slots78.delete(get);
+   if(s.share||shown.has(s.i))return;
+   const p=pics[s.i];
+   if(p.im){p.im=null;F.stats.retired78=(F.stats.retired78||0)+1}
+ };
  function surfaces(list,maps){
   const old=Object.getOwnPropertyDescriptors(worldTexture),own=Object.keys(old);let same=true;for(let i=0;same&&i<own.length;i++)same=list[i]?.[0]===own[i];
   if(!same)for(const k of own)delete worldTexture[k];
@@ -308,7 +333,12 @@ const DF_FIN=(()=>{
    if(how==='k'){if(!same)Object.defineProperty(worldTexture,key,old[key]);continue}
    if(how==='n'){put(key,undefined);continue}
    if(how==='c'){const [i,en]=a,share=uses.get(i)>1||F.keep.has(i);
-    Object.defineProperty(worldTexture,key,{configurable:true,enumerable:!!en,get(){const c=canvasOf(i,share);Object.defineProperty(worldTexture,key,{value:c,configurable:true,enumerable:!!en,writable:true});F.stats.drawn=(F.stats.drawn||0)+1;return c},set(v){put(key,v)}});F.note?.(key,['c',i,en]);continue}
+    Object.defineProperty(worldTexture,key,{configurable:true,enumerable:!!en,get(){const c=canvasOf(i,share);Object.defineProperty(worldTexture,key,{value:c,configurable:true,enumerable:!!en,writable:true});F.stats.drawn=(F.stats.drawn||0)+1;return c},set(v){put(key,v)}});if(enabled78){
+     const p=pics[i],k=half&&p.inn&&p.w>=384?2:1;
+     slots78.set(Object.getOwnPropertyDescriptor(worldTexture,key).get,
+       {i,share,width:Math.floor(p.w/k),height:Math.floor(p.h/k)})
+    }
+    F.note?.(key,['c',i,en]);continue}
    if(how==='s'){const [side,color,src]=a;substitute98(key,side,color,src?{i:src.c,get c(){return canvasOf(src.c,true)}}:src);continue}
    if(how==='r'){const [src,x,y,w,h,side,m,limit]=a;crop98(key,{i:src.c,get c(){return canvasOf(src.c,true)}},x,y,w,h,side,limits[m.m],limit);continue}
    if(how==='a'){const [name,src]=a;alias98(key,name,src?{i:src.c,get c(){return canvasOf(src.c,true)}}:src);continue}

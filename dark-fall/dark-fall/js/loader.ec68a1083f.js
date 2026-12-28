@@ -266,7 +266,7 @@ const DF43=(()=>{
    const el=document.getElementById('loadtext');if(el)el.textContent='Dark Fall could not start. '+String(err).slice(0,170);
    document.getElementById('loading')?.classList.add('failed');console.error(err)
  }
- const files={"functions": "js/functions.5e9da977c3.js", "foundation": "js/foundation.2cdd3a1ed0.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.c946a80749.js", "districts": "js/districts.4367d1ad31.js", "play": "js/play.e1d1471035.js"};
+ const files={"functions": "js/functions.5e9da977c3.js", "foundation": "js/foundation.2cdd3a1ed0.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.c946a80749.js", "districts": "js/districts.4367d1ad31.js", "play": "js/play.731ca8d742.js"};
  // IN73. A restored browser can bring two copies of a full world back at once.
  // Reserve the world before the foundation script. Never touch a save to arbitrate.
  let reservation73;
@@ -340,7 +340,7 @@ const DF43=(()=>{
  // IN71. Start the second clock after dispatch, not while a hero is waiting
  // behind geometry. Retry only failed or stalled art, without touching saves.
  const diag71=report.startPictures71={started:0,retried:0,recovered:0,failed:0,events:[]};
- function bootPicture71(src,recover72=false){
+ function bootPicture71(src,recover72=false,building78=false){
    const k=normalize(src);
    if(!k||!catalog[k][0].startsWith('image/'))return null;
    const [type,len]=catalog[k],file=k.slice(k.lastIndexOf('/')+1),key=file.split('.')[0];
@@ -377,7 +377,7 @@ const DF43=(()=>{
        }else{
          diag71.failed++;note('failed',reason);
          const msg='Picture '+file+' ('+String(reason).slice(0,92)+'). Reopen while online.';
-         console.warn('IN77',msg);reject(Error(msg))
+         console.warn('IN78',msg);reject(Error(msg))
        }
      }
      function missed(reason){
@@ -419,7 +419,9 @@ const DF43=(()=>{
        if(secondFailure)return close(null,what+' / '+secondFailure);
        retry(what)
      }
-     const soft=setTimeout(()=>retry('slow image'),18000);
+     // IN78. A stalled small building tile can recover from the verified
+     // cache or the art host. Keep the original race and full hard limit.
+     const soft=setTimeout(()=>retry('slow image'),building78?5000:18000);
      const limit=watchRead72(recover72?14000:90000,()=>close(ready(first)?first:ready(second)?second:null,secondFailure||'picture timeout'));
      if(recover72){
        old=cache.get(k)||live.get(k);
