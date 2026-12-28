@@ -142,7 +142,7 @@ const DF_FIN=(()=>{
  }
  let world=null,answers=null,meshes=[],pics=[];
  F.begin=async()=>{
-  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN70';
+  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN71';
   F.why=allowed();if(F.why){DF43.record?.('Building the world: '+F.why);return false}
   const t=performance.now();want=PARTS.sizes.reduce((a,b)=>a+b,0);stop=new AbortController();say();
   // A first visit on a slow line: building here is quicker than fetching. The files come with the rest of the app in the background.
