@@ -109,7 +109,12 @@ const DF43=(()=>{
   }
   const r=await get(k);
   if(!r.ok)throw Error(k+' HTTP '+r.status);
-  return r.blob()
+  if(k!==effects04)return r.blob();
+  try{return await r.blob()}catch(e){      // IN70
+   const q=await get(k);if(!q.ok)throw e;
+   const m=await q.arrayBuffer();report.memory70=true;
+   return {size:m.byteLength,type:catalog[k][0],m70:true,slice:(a,b)=>({arrayBuffer:async()=>m.slice(a,b)})}
+  }
  }
  // Load the original binary through the installed app cache or the first-visit art host.
  function pump(){
@@ -165,7 +170,7 @@ const DF43=(()=>{
  window.fetch=function(u,opt){
    const k=normalize(u);if(!k)return get(u,opt);
    const check=()=>{if(opt?.signal?.aborted)throw opt.signal.reason||new DOMException('Aborted','AbortError')};
-   return Promise.resolve().then(()=>{check();return read(k)}).then(({b})=>{check();return new Response(b,{headers:{'Content-Type':b.type}})})
+   return Promise.resolve().then(()=>{check();return read(k)}).then(({b})=>{check();if(b.m70)return Object.assign(new Response(null),{df70:b});return new Response(b,{headers:{'Content-Type':b.type}})})
  };
  function icon(src){return normalize(src)?'data-df43="'+src+'"':'src="'+src+'"'}
  const icons=el=>{if(el.nodeType!==1)return;const apply=im=>{im.src=im.dataset.df43;im.removeAttribute('data-df43')};if(el.matches('img[data-df43]'))apply(el);el.querySelectorAll('img[data-df43]').forEach(apply)};
@@ -178,7 +183,7 @@ const DF43=(()=>{
   // The first twenty construction units account for about half the work.
   n=Math.min(52,Math.floor(2.6*n));
   const t=document.getElementById('loadtext'),b=document.getElementById('loadbar');
-  if(t)t.textContent=name+' · '+n+'%';if(b)b.style.width=n+'%';
+  if(t)t.textContent=name+' \u00b7 '+n+'%';if(b)b.style.width=n+'%';
  }
  function record(name){
    report.phases.push([name,Math.round(performance.now()),performance.memory?.usedJSHeapSize||0])
@@ -187,7 +192,7 @@ const DF43=(()=>{
    const el=document.getElementById('loadtext');if(el)el.textContent='Dark Fall could not start. '+String(err).slice(0,170);
    document.getElementById('loading')?.classList.add('failed');console.error(err)
  }
- const files={"functions": "js/functions.e860b74b80.js", "foundation": "js/foundation.8cc4b7b988.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.dd90f9ce13.js", "keep": "js/keep.2b4b719203.js", "districts": "js/districts.71f22b86e6.js", "play": "js/play.798c323daf.js"};
+ const files={"functions": "js/functions.5e9da977c3.js", "foundation": "js/foundation.2cdd3a1ed0.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.c946a80749.js", "districts": "js/districts.4367d1ad31.js", "play": "js/play.0184d27278.js"};
  async function stage(name,n,path){
    progress(name,n);record(name);await pause();
    if(path)await new Promise((ok,no)=>{
@@ -205,5 +210,24 @@ const DF43=(()=>{
    if(!k||!catalog[k][0].startsWith('image/'))return null;
    return read(k).then(e=>e.b)
  }
- return {files,models,progress,report,record,stage,pause,stop,icon,blob50}
+ // IN65. Drop only idle image files after a jump. Audio, models, current
+ // image users and pending transfers stay in place. A cache miss reopens
+ // the original bank file through the normal installed-app cache.
+ function trimImages65(){
+   if(!refs)return 0;
+   const budget=4*1024*1024;
+   let bytes=0,freed=0;
+   const idle=[];
+   for(const [k,e] of cache){
+     if(e.users||jobs.has(k)||!e.b.type.startsWith('image/'))continue;
+     bytes+=e.b.size;idle.push(e)
+   }
+   for(const e of idle){
+     if(bytes<=budget)break;
+     cache.delete(e.k);report.bytes-=e.b.size;report.releases++;
+     bytes-=e.b.size;freed+=e.b.size;retire(e)
+   }
+   return freed
+ }
+ return {files,models,progress,report,record,stage,pause,stop,icon,blob50,trimImages65}
 })();

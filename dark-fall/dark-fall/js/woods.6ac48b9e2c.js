@@ -8,9 +8,9 @@ const KEEP={
  entry:{x:1040,z:135,level:'keep-floor-1',y:0},
 // @DFZONE-BEGIN castle:floor-plan-labels
  plans:[
-  {title:'The Iron Gate · Lower Garrison',rooms:[['Iron Gate Hall',-39,0],['North Muster Court',-40,-30],['South Muster Court',-40,30],['Processional Hall',0,0],['Arsenal',49,30]]},
-  {title:'The Silent Court · Upper Quarters',rooms:[['West Gallery',-39,0],['Officers’ Chambers',-35,-30],['Abandoned Refectory',-36,33],['Portrait Gallery',0,0],['Scribe’s Library',50,29]]},
-  {title:'The Black Crown · High Keep',rooms:[['Antechamber',-39,0],['Reliquary',-35,-30],['Ritual Archives',-49,28],['Crown Hall',0,0],['Black Crown Sanctuary',50,30]]}
+  {title:'The Iron Gate \u00b7 Lower Garrison',rooms:[['Iron Gate Hall',-39,0],['North Muster Court',-40,-30],['South Muster Court',-40,30],['Processional Hall',0,0],['Arsenal',49,30]]},
+  {title:'The Silent Court \u00b7 Upper Quarters',rooms:[['West Gallery',-39,0],['Officers\u2019 Chambers',-35,-30],['Abandoned Refectory',-36,33],['Portrait Gallery',0,0],['Scribe\u2019s Library',50,29]]},
+  {title:'The Black Crown \u00b7 High Keep',rooms:[['Antechamber',-39,0],['Reliquary',-35,-30],['Ritual Archives',-49,28],['Crown Hall',0,0],['Black Crown Sanctuary',50,30]]}
  ]
 // @DFZONE-END castle:floor-plan-labels
 };

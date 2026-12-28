@@ -9,14 +9,14 @@ const RUNTIME_ZONE_HOOKS={haven:[],plains:[],forest:[],castle:[]};
 
 
 // @DFZONE-BEGIN haven:extension
-// RH001 — Stoneward Gates. All positions are in the final outdoor world coordinate system.
+// RH001 \u2014 Stoneward Gates. All positions are in the final outdoor world coordinate system.
 // Original city perimeter, roads, story triggers and exits are preserved.
 const HAVEN_RAMPARTS={segments:[],towers:[],gates:[],lanterns:[],triangles:0};
 
 ;
 
 
-// RH002 — Dark Guild Grotto. True open cave cross-sections, below the mountain geometry,
+// RH002 \u2014 Dark Guild Grotto. True open cave cross-sections, below the mountain geometry,
 // not a painted door or a masonry building buried under generic rocks. Final town scale.
 // Early build: retain the original entrance and interior destination; use the true cavern
 // outline for insideBuilding, minimap, indoor routing and camera occlusion.
@@ -45,7 +45,7 @@ const HAVEN_TRADES={dormers:[],canopies:[],aprons:[],alleys:[],details:[],triang
 ;
 
 
-// RH005 — East Haven / Garden Court. Only Haven-owned final coordinates.
+// RH005 \u2014 East Haven / Garden Court. Only Haven-owned final coordinates.
 // Keep every existing room, entrance and roof cutaway ID; new non-walkable
 // roof projections read as old extensions without inventing an upper floor.
 const HAVEN_RESIDENTIAL={facades:[],roofs:[],courtWalls:[],beds:[],courts:[],walks:[],props:[],triangles:0};
@@ -53,7 +53,7 @@ const HAVEN_RESIDENTIAL={facades:[],roofs:[],courtWalls:[],beds:[],courts:[],wal
 ;
 
 
-// RH006 — Crownward. Castle here means the palace of Royal Haven, never
+// RH006 \u2014 Crownward. Castle here means the palace of Royal Haven, never
 // the distant stronghold. The gate towers are engaged exterior masonry:
 // no new habitable levels, no changes to the original castle/gallery contract.
 const HAVEN_ROYAL_COURT={towers:[],arch:null,forecourt:null,approaches:[],memorial:null,walls:[],features:[],triangles:0};
@@ -61,14 +61,14 @@ const HAVEN_ROYAL_COURT={towers:[],arch:null,forecourt:null,approaches:[],memori
 ;
 
 
-// RH007 — The Hollow Sanctum. A lived-in stone guild hall inside the existing
+// RH007 \u2014 The Hollow Sanctum. A lived-in stone guild hall inside the existing
 // true mountain cave. No new actors, quests, exits, external terrain or camera rules.
 const HAVEN_GUILD_SANCTUM={props:[],landmarks:[],strata:0,triangles:0};
 
 ;
 
 
-// RH008 — Craftsmen's Roofline. Different trades now read as separate buildings
+// RH008 \u2014 Craftsmen's Roofline. Different trades now read as separate buildings
 // at the game's overhead camera. True attached, cutaway-tagged 3D architecture;
 // no alterations to the ground-level building footprints or door collisions.
 const HAVEN_CRAFT_LINE={structures:[],roofFaces:0,facadeFaces:0,triangles:0};
@@ -76,7 +76,7 @@ const HAVEN_CRAFT_LINE={structures:[],roofFaces:0,facadeFaces:0,triangles:0};
 ;
 
 
-// RH009 — Stone & Street Life. Localized material overlays, actual flush
+// RH009 \u2014 Stone & Street Life. Localized material overlays, actual flush
 // drainage and individual trade backyards. Roads/doors remain unchanged.
 const HAVEN_STREET_LIFE={stretches:[],grates:[],repairStones:0,yards:[],plantPatches:0,triangles:0};
 
@@ -90,7 +90,7 @@ const HAVEN_STREET_LIFE={stretches:[],grates:[],repairStones:0,yards:[],plantPat
 
 
 
-// RH012 — Living Ground. The town is framed by irregular, site-specific
+// RH012 \u2014 Living Ground. The town is framed by irregular, site-specific
 // ground transitions instead of another layer of circular ground cards.
 // Coordinates are authored in Royal Haven's existing units.
 const HAVEN_LIVING_GROUND={
@@ -158,7 +158,7 @@ const HAVEN_LIVING_GROUND={
 
 ;
 
-// M019 — the East Gate proof slice, town side (Fable input 4: painted terrain + the slice).
+// M019 \u2014 the East Gate proof slice, town side (Fable input 4: painted terrain + the slice).
 // Haven owns the town wall and the East Gate (they stand ON its border, x = 122). Here the M015 gate,
 // its two flank towers and the curtain beside them are replaced by the Haven fortification kit
 // (assets/models/kit_*), and the ground inside the wall gets the painted terrain.
@@ -175,7 +175,7 @@ const RH_WEST26={
   ['Saddle Cut',3.18,[[-245,-43],[-251,-39],[-259,-35]]],
   ['Juniper Bend',3.22,[[-231,-104],[-232,-95],[-227,-86],[-224,-77],[-228,-70],[-236,-65],[-235,-55]]],
   ['High Meadow',3.52,[[-193,19.8],[-205,21],[-217,18],[-225,14],[-234,13],[-241,17],[-252,23],[-262,22],[-269,16],[-271,7],[-273,-1]]],
-  ['Shepherd’s Loop',2.83,[[-193,39],[-205,40],[-215,44],[-229,45],[-244,41],[-251,36],[-253,30],[-252,23]]],
+  ['Shepherd\u2019s Loop',2.83,[[-193,39],[-205,40],[-215,44],[-229,45],[-244,41],[-251,36],[-253,30],[-252,23]]],
   ['Heather Spur',2.56,[[-244,41],[-255,44],[-267,42],[-276,35],[-278,27],[-275,20],[-269,16]]],
   ['The Long Hollow',2.72,[[-272,-17],[-281,-26],[-282,-37],[-280,-49],[-276,-61],[-277,-72],[-274,-81],[-270,-82]]],
   ['Upper Cross',2.82,[[-236,-65],[-244,-64],[-251,-68]]]
@@ -327,7 +327,7 @@ registerRuntimeZone('haven',function havenM019EastGateSlice(c){
   const kit={collide:false,contact:false,border:3,outline:3};   // old collision and old contact shade stay; the art may reach 3 m over the border (Plains, or the unowned mountain foot north of z = 8), as the old wall did
   a.place('kit_gate_a',{x:122,z:20.6,rot:T,seed:1,...kit});
   a.place('kit_tower_a',{x:122,z:10.95,rot:T,seed:2,...kit});   // north tower: open top, pennant
-  a.place('kit_tower_b',{x:122,z:30.26,rot:T,seed:3,...kit});   // south tower: taller, slate roof — the two sides of the gate do not match
+  a.place('kit_tower_b',{x:122,z:30.26,rot:T,seed:3,...kit});   // south tower: taller, slate roof \u2014 the two sides of the gate do not match
   a.place('kit_wall_a',{x:122,z:5.13,rot:T,seed:4,...kit});     // curtain north of the gate: three pieces to z = -14.9
   a.place('kit_wall_b',{x:122,z:-2.87,rot:T,seed:5,...kit});
   a.place('kit_wall_a',{x:122,z:-10.87,rot:T,seed:6,...kit});
@@ -361,7 +361,7 @@ registerRuntimeZone('haven',function havenM019EastGateSlice(c){
   a.place('torch_wall_a',{x:108.23,z:45.25,y:a.heightAt(108.23,45.25)+2.0,rot:Math.PI/2,seed:16,collide:false,contact:false});
  });
 });
-// M043 (step 3.1a) — Royal Square to the East Gate standard (ES001): the square where the game starts, and the
+// M043 (step 3.1a) \u2014 Royal Square to the East Gate standard (ES001): the square where the game starts, and the
 // street mouths round it. Read top to bottom as a description of the place.
 //
 // The square is the town's civic heart: King's Way runs through it north to the palace and south to Service Row,
@@ -384,14 +384,14 @@ registerRuntimeZone('haven',function havenM043RoyalSquare(c){
   a.terrain({note:'Service Row and Market Street, west of Royal Square (M043)',rect:[-123,-16,-22,27],feather:8,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
   //    King's Way north to the palace forecourt, and North Walk across it (the street before the palace, the tavern and
   //    the storehouse); a narrow feather, so the forecourt and the palace keep their own ground
-  a.terrain({note:'King’s Way north and North Walk (M043)',rect:[-123,-44,72,-16],feather:5,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  a.terrain({note:'King\u2019s Way north and North Walk (M043)',rect:[-123,-44,72,-16],feather:5,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
   //    King's Way south past the Guild Hall to the south end of the old centre; narrow, so the gardens east of it keep
   //    their own lawns
-  a.terrain({note:'King’s Way south (M043)',rect:[-16,25,16,60],feather:5,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  a.terrain({note:'King\u2019s Way south (M043)',rect:[-16,25,16,60],feather:5,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
   //    the two lots either side of King's Way north, between it and the trade alleys, were bare dry ground: the
   //    avenue to the palace is paved wall to wall (the painter frays the joins and leaves earth at the foot of walls)
-  a.ground({note:'paving west of King’s Way north (M043)',rect:[-19.6,-27.6,-6,-14.8],layer:'cobble'});
-  a.ground({note:'paving east of King’s Way north (M043)',rect:[6,-27.6,19.6,-14.8],layer:'cobble'});
+  a.ground({note:'paving west of King\u2019s Way north (M043)',rect:[-19.6,-27.6,-6,-14.8],layer:'cobble'});
+  a.ground({note:'paving east of King\u2019s Way north (M043)',rect:[6,-27.6,19.6,-14.8],layer:'cobble'});
   //    the old centre is paved in a darker, cooler stone than the East Gate's yard (Style Bible: the town one step darker
   //    than the heroes, warm but not golden); it ramps in over 10 m, so the gate's yard and the streets join unseen
   a.groundTint({note:'Royal Haven centre: cooler paving (M043)',rect:[-125,-42,95,40],tint:[.965,.965,.975],ramp:10});
@@ -405,10 +405,10 @@ registerRuntimeZone('haven',function havenM043RoyalSquare(c){
   for(const [z0,z1] of [[-13.8,-11.8],[-6.3,-5.2],[16.8,18.7],[23.8,25.2]])
    a.retire({note:'the M015 kerb dashes along Market Street and Service Row',rect:[-124,z0,88,z1],mats:/^royalTrim$/});
   //    the same along King's Way and North Walk (only the flat dashes lie in these bands: checked, none stands higher)
-  a.retire({note:'the M015 setts of King’s Way north and North Walk',rect:[-123,-38.5,72,-16.5],mats:/^royalHaven(Wheel|Wet|Old)Setts$/});
-  a.retire({note:'the M015 setts of King’s Way south',rect:[-7,27.5,7,56],mats:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  a.retire({note:'the M015 setts of King\u2019s Way north and North Walk',rect:[-123,-38.5,72,-16.5],mats:/^royalHaven(Wheel|Wet|Old)Setts$/});
+  a.retire({note:'the M015 setts of King\u2019s Way south',rect:[-7,27.5,7,56],mats:/^royalHaven(Wheel|Wet|Old)Setts$/});
   for(const r of [[-6.9,-38.5,-4.5,-16.5],[4.5,-38.5,6.9,-16.5],[-6.9,18.7,-4.5,56],[4.5,18.7,6.9,56],[-96,-33.8,72,-32.6],[-96,-29.8,72,-28.6]])
-   a.retire({note:'the M015 kerb dashes along King’s Way and North Walk',rect:r,mats:/^royalTrim$/});
+   a.retire({note:'the M015 kerb dashes along King\u2019s Way and North Walk',rect:r,mats:/^royalTrim$/});
 
   // 2. what goes: M015's fountain (its stone; the water and the four streams stay), benches, planters with their
   //    shrubs, lanterns (and their lights: the new lanterns carry their own) and the flat compass mosaic
@@ -472,7 +472,7 @@ registerRuntimeZone('haven',function havenM043RoyalSquare(c){
    a.place('lantern_town_a',{x,z,rot:seed*.7,seed,collide:false});
 
   // 4. the paving's life: feet wear it pale along the ways through the square (King's Way splits round the fountain;
-  //    the paths from the street mouths to the benches), moss and a few weeds where nobody walks — along the kerb, in
+  //    the paths from the street mouths to the benches), moss and a few weeds where nobody walks \u2014 along the kerb, in
   //    the corners, at the foot of the fountain, the planters and the benches
   for(const [x,z,rot,scale,alpha] of [[0,-9.5,1.57,2.6,.55],[0,-13.2,1.6,2.4,.5],[-3.6,-1.3,1.5,2.4,.5],[3.6,-1.4,1.62,2.3,.5],[0,4.6,1.55,2.5,.5],
                                        [0,11.8,1.58,2.4,.45],[-7.5,2.2,.2,2.0,.4],[7.8,-4.6,3.0,2.0,.4],[0,-20.5,1.57,2.6,.45],[0,19.5,1.57,2.6,.45]])
@@ -495,18 +495,18 @@ registerRuntimeZone('haven',function havenM043RoyalSquare(c){
   //    Store is an L: a long north block (kit_roof_d) and a lower wing to the street (kit_roof_e, turned a quarter)
   //    whose ridge runs into the block's slope; M015 built the store's front porch into its roof group, and it stays.
   a.retire({note:'M015 roofs of the leatherworker, fletcher and tailor on Royal Square',groups:['leather-cover','fletcher-artisan-roof','tailor-artisan-roof']});
-  a.retire({note:'M015 roof of the General Store, and its porch (M059: the kit’s awning on posts stands over the door)',groups:['general-cover']});
-  //    (M059: the building kit's roofs took over where it brings gables — the Leatherworker's kit_roof_c, the General Store's wing kit_roof_e,
+  a.retire({note:'M015 roof of the General Store, and its porch (M059: the kit\u2019s awning on posts stands over the door)',groups:['general-cover']});
+  //    (M059: the building kit's roofs took over where it brings gables \u2014 the Leatherworker's kit_roof_c, the General Store's wing kit_roof_e,
   //    the Fletcher's kit_roof_f and the Tailor's kit_roof_g gave way to kit_top_*: 18-m059-building-kit.js. The store's main block keeps its hip.)
   a.place('kit_roof_d',{x:30.4,z:-24.585,y:3.85,rot:0,seed:82,collide:false,contact:false,follow:'general-cover',vary:{wear:[.12,.40]}});          // stone slates
-  //    (M045: their growth kept light — vary.wear — so a street of new roofs does not read as green patches)
+  //    (M045: their growth kept light \u2014 vary.wear \u2014 so a street of new roofs does not read as green patches)
   //    their chimneys smoke thinly (none over an opened roof)
   a.smoke({x:24.8,z:-24.885,y:8.98,k:.6,follow:'general-cover'});
 
   // 6. (M044) King's Way north as the way to the palace: a strip of big flagstones down its middle between two kerbs,
   //    from the square to the King's Column (the old king's crown on a column of drums, before North Walk and the
   //    palace gate); a birch in a far corner of each lot (the oaks keep the middle), a horse trough on the west side
-  a.ground({note:'the flagstone way down King’s Way north (M044)',rect:[-2.3,-27.3,2.3,-13.9],layer:'paver'});
+  a.ground({note:'the flagstone way down King\u2019s Way north (M044)',rect:[-2.3,-27.3,2.3,-13.9],layer:'paver'});
   a.place('kerb_avenue_a',{x:0,z:-20.65,rot:0,seed:91,collide:false,contact:false});
   a.place('column_king_a',{x:0,z:-25.3,rot:.1,seed:92});
   //    two street lanterns beside it, so the column stands in light at night (not a pair: one ahead, one behind it)
@@ -529,9 +529,9 @@ registerRuntimeZone('haven',function havenM043RoyalSquare(c){
     {name:'grass_plains_d',count:9,spacing:.45,scale:[.4,.65],small:true,clump:.88,sharp:true,fade:.5}]});
  });
 });
-// M045 (step 3.1b) — the streets round Royal Square, part one: new roofs on the halls and houses that frame Market
+// M045 (step 3.1b) \u2014 the streets round Royal Square, part one: new roofs on the halls and houses that frame Market
 // Street, Service Row and North Walk and on two cottages by the East Gate (their M015 walls, shop fronts, rooms and
-// collision stay; only the roof art is retired — see M044 in 15-m043-royal-square.js), and the Eastern Market Square
+// collision stay; only the roof art is retired \u2014 see M044 in 15-m043-royal-square.js), and the Eastern Market Square
 // south of Service Row. Read top to bottom as a description of the place.
 //
 // Not roofed here, on purpose: the Alchemist (a copper dome), the Enchanter (a slate spire), the Apothecary (a glass
@@ -578,7 +578,7 @@ registerRuntimeZone('haven',function havenM045Streets(c){
   a.terrain({note:'the Eastern Market Square (M045)',rect:[40,25,80,56],feather:6,replaces:/^royalHaven(Wheel|Wet|Old)Setts$/});
   a.retire({note:'the M015 pale stone lines over the market paving (flat only)',rect:[40,25.2,80,56],mats:/^(royalTrim|royalStone)$/,below:.06});
   a.retire({note:'the M015 card tree by the textiles stall',groups:['foliage-68'],rect:[75.2,29.6,77.6,32.6],mats:/^royalHavenDuskBark$/,collision:{max:.5},blobs:{max:3.5}});
-  a.retire({note:'the M015 card tree by the trader’s booth',groups:['foliage-67'],rect:[75.6,48.4,78.2,51.2],mats:/^royalHavenDuskBark$/,collision:{max:.5},blobs:{max:3.5}});
+  a.retire({note:'the M015 card tree by the trader\u2019s booth',groups:['foliage-67'],rect:[75.6,48.4,78.2,51.2],mats:/^royalHavenDuskBark$/,collision:{max:.5},blobs:{max:3.5}});
   for(const [x,z,name,rot,scale,seed] of [[76.4,31.05,'oak_plains_b',4.0,.80,121],[76.92,49.79,'oak_plains_a',1.4,.84,122]]){
    a.cluster({name,x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[7,10],reach:[-.2,1.2],scale:[.6,1.0]},{name:'tuft_wild_a',count:[3,5],reach:[.2,1.3],scale:[.5,.85]}]});
    a.decal('bare_a',{x:x+.1,z:z-.05,rot:seed,scale:1.2,alpha:.85,tint:.78});
@@ -598,7 +598,7 @@ registerRuntimeZone('haven',function havenM045Streets(c){
     {name:'grass_plains_d',count:10,spacing:.45,scale:[.4,.7],small:true,clump:.88,sharp:true,fade:.5}]});
  });
 });
-// M046 — life in the streets round Royal Square: washing hung across the trade alleys, window boxes in flower under
+// M046 \u2014 life in the streets round Royal Square: washing hung across the trade alleys, window boxes in flower under
 // the windows that look onto Market Street, Service Row and North Walk, rain barrels at a few corners. (The ground's
 // cobbles and flags were repainted in the same step: art/terrain_layers.) Read top to bottom as a description of the place.
 registerRuntimeZone('haven',function havenM046TownLife(c){
@@ -612,12 +612,12 @@ registerRuntimeZone('haven',function havenM046TownLife(c){
                                         ['laundry_line_a',61.535,-21.0,2.95,3.77,136]]) // between the Item shop and the Alchemist
    a.place(name,{x,z,y,rot:0,seed,stretch:[span/(name.endsWith('_a')?3.6:5.4),1,1],collide:false,contact:false});
 
-  // 2. window boxes: oak boxes on iron brackets under the sills, planted full (roses, lavender, meadow flowers) — on the
+  // 2. window boxes: oak boxes on iron brackets under the sills, planted full (roses, lavender, meadow flowers) \u2014 on the
   //    windows that face a street, not on every one. [x of the window's middle, z of the wall's outer face, sill height,
   //    window width, the side the wall faces (1 south, -1 north), what grows in it, seed]
   const KINDS={r:['rose_a'],l:['lavender_a'],f:['flowers_plains_a'],m:['rose_a','lavender_a','flowers_plains_a'],h:['lavender_a','flowers_plains_a']};
   for(const [x,zf,sill,w,side,k,seed] of [
-     // (M059: the Leatherworker's Market Street window is a display window with a counter now — kit_hall_leather — no box there)
+     // (M059: the Leatherworker's Market Street window is a display window with a counter now \u2014 kit_hall_leather \u2014 no box there)
      [-96.96,-13.59,1.64,1.62,1,'f',142],                                      // the Weaponsmith (M059: the Armourer's is a display window with a counter too)
      [-47.105,-33.34,1.49,1.35,1,'m',144],[-31.425,-33.34,1.49,1.33,1,'r',145],  // the Tavern, on North Walk
      [-39.435,1.9,1.43,1.09,-1,'r',146],[-30.96,1.9,1.43,1.10,-1,'f',147],       // the Fletcher's back, on Market Street
@@ -643,16 +643,16 @@ registerRuntimeZone('haven',function havenM046TownLife(c){
   }
  });
 });
-// M059 (Fable input 6, step 2.4) — the building kit: the halls round Royal Square and along the main streets rebuilt
-// with walls that have depth (art/_lib/dfbuild.py, dfbuild_roof.py; cookbook 5e). Since M044 – M045 these halls had new
+// M059 (Fable input 6, step 2.4) \u2014 the building kit: the halls round Royal Square and along the main streets rebuilt
+// with walls that have depth (art/_lib/dfbuild.py, dfbuild_roof.py; cookbook 5e). Since M044 \u2013 M045 these halls had new
 // roofs on M015's flat walls; here the walls go too: coursed stone, oak frames over lime plaster, brick, jetties, shop
 // fronts (a display window with its shutter down as a counter and wares on it, awnings of cloth that move in the wind, a
 // hanging sign with the shop's own M015 picture, the door folded back, a step), leaded glass set back in its reveals
-// that lights at night, and gables — so a street is not a row of hips.
+// that lights at night, and gables \u2014 so a street is not a row of hips.
 //
 // Every hall is two assets on its M015 footprint, placed with collide:false: the ROOMS, DOORWAYS AND COLLISION STAY
 // M015's. Only the old art is retired: the four wall groups (M015's own cut-away groups) and, where the kit brings a
-// roof, nothing more than M044 – M045 already retired. Each kit wall opens with M015's cut-away of that side
+// roof, nothing more than M044 \u2013 M045 already retired. Each kit wall opens with M015's cut-away of that side
 // (followParts), each kit roof with the M015 roof group (follow): a hall opens only while the party is inside it.
 // M015's door lamps keep their light; the kit hangs a lantern where each lamp was.
 // Read top to bottom as a description of the place.
@@ -662,7 +662,7 @@ registerRuntimeZone('haven',function havenM059BuildingKit(c){
   const kit={collide:false,contact:false};
   const four=(id,mid)=>({wallN:id+mid+'N',wallS:id+mid+'S',wallE:id+mid+'E',wallW:id+mid+'W'});
   // 1. walls: [asset, x, z (the M015 building's centre), seed, {kit wall: the M015 group it opens with}, other M015 wall groups that go]
-  //    (an L-shaped hall has six M015 edges and four kit walls — north, south, east, west: each opens with one M015 edge
+  //    (an L-shaped hall has six M015 edges and four kit walls \u2014 north, south, east, west: each opens with one M015 edge
   //    that faces the same way; M015 opens every edge that faces the camera together)
   const WALLS=[
    ['kit_hall_leather',-35.2,-21.2,201,four('leather','-'),[]],                  // the Leatherworker: oak frame over ochre plaster on stone; a counter of hides under a canvas awning
@@ -679,9 +679,9 @@ registerRuntimeZone('haven',function havenM059BuildingKit(c){
   a.retire({note:'M015 walls of the halls rebuilt with the building kit (M059)',groups:WALLS.flatMap(w=>[...Object.values(w[4]),...w[5]])});
   for(const [name,x,z,seed,parts] of WALLS) a.place(name,{x,z,rot:0,seed,...kit,followParts:parts});
 
-  // 2. roofs: [asset, x, z, wall top, turn, seed, the M015 roof group it opens with] — where the kit brings one. They stand
+  // 2. roofs: [asset, x, z, wall top, turn, seed, the M015 roof group it opens with] \u2014 where the kit brings one. They stand
   //    over the kit's wall faces (a jettied hall's roof is the wider for it, and its middle moves with the jetty). The
-  //    other halls keep their M044 – M045 hips (15-, 16-): the Weaponsmith, the Item shop, the Bakery, the Storehouse and
+  //    other halls keep their M044 \u2013 M045 hips (15-, 16-): the Weaponsmith, the Item shop, the Bakery, the Storehouse and
   //    the General Store's main block.
   const ROOFS=[
    ['kit_top_leather',-35.2,-21.2,3.62,0,211,'leather-cover'],                   // clay; hipped to the west, an oak-framed GABLE with two lit windows to Royal Square
@@ -698,7 +698,7 @@ registerRuntimeZone('haven',function havenM059BuildingKit(c){
    a.smoke({x,z,y,k,follow});
  });
 });
-// Royal Haven • Market Street and Service Row. All four models are made by
+// Royal Haven \u2022 Market Street and Service Row. All four models are made by
 // art/haven_market/build_haven_market.py. Shallow stonework sits on the old
 // walk plane. The shop kit still owns the thresholds, doors and cut-aways.
 registerRuntimeZone('haven', function havenMarketFrontages(c) {
@@ -797,7 +797,7 @@ registerRuntimeZone('haven', function havenMarketFrontages(c) {
     }
   });
 });
-// Royal Haven • the southern end of King's Way. The gate opening, passage,
+// Royal Haven \u2022 the southern end of King's Way. The gate opening, passage,
 // threshold height, wall collision and plan-view groups still belong to RH016.
 registerRuntimeZone('haven', function havenSouthGate(c) {
   if (typeof DF_ASSETS === 'undefined') return;
@@ -899,7 +899,7 @@ registerRuntimeZone('haven', function havenSouthGate(c) {
     }
   });
 });
-// King’s Way through Royal Square. Match the eight bearings of the new
+// King\u2019s Way through Royal Square. Match the eight bearings of the new
 // surround with worn paths to the oak seats, trade streets and palace.
 registerRuntimeZone('haven', function havenCrownWalk(c) {
   if (typeof DF_ASSETS === 'undefined') return;
@@ -1085,7 +1085,7 @@ registerRuntimeZone('haven', function havenTradeLanterns(c) {
     a.decal('puddle_b',{x:82.63,z:-9.27,rot:1.7,scale:1.4,alpha:.81,hollow:true});
   });
 });
-// Necro Cave · downhill from the Hollow Sanctum. Coordinates are in the
+// Necro Cave \u00b7 downhill from the Hollow Sanctum. Coordinates are in the
 // finished RH019 world. All three levels share the ordinary gallery graph,
 // room directory, companion routing, save positions and underground lighting.
 registerRuntimeZone('haven', function havenNecroDepths() {
@@ -1107,7 +1107,7 @@ registerRuntimeZone('haven', function havenNecroDepths() {
     [2.25,78,-128,85,-137,92,-139,99,-152]]},
   {name:'The Drowned Halls',x:68,from:-166,to:-182,y:-12.6,north:-228,
    rooms:[
-    ['Ferryman’s Rest',68,-191,9.5,7.4],['The Black Mere',85,-204,13.6,10.8],
+    ['Ferryman\u2019s Rest',68,-191,9.5,7.4],['The Black Mere',85,-204,13.6,10.8],
     ['Salt Choir',52,-211,10,11],['The Sluice',107,-189,8.8,6.7],
     ['Weeping Gate',99,-219,10,7.2]],
    ways:[
@@ -1229,7 +1229,7 @@ registerRuntimeZone('haven', function havenNecroDepths() {
   for(const [name,x,z,rx,rz] of p.rooms){
    const target={x,z,y,level:g.id};
    g.rooms.push({name,x0:x-rx,x1:x+rx,z0:z-rz,z1:z+rz,target});
-   const loc={...target,id:g.id+'-'+g.rooms.length,name:'Necro Cave · '+name,short:name,category:'necro',gallery:g};
+   const loc={...target,id:g.id+'-'+g.rooms.length,name:'Necro Cave \u00b7 '+name,short:name,category:'necro',gallery:g};
    LOCATIONS.push(loc);
   }
   g.target=g.rooms[0].target;
@@ -1660,8 +1660,8 @@ registerRuntimeZone('haven', function havenNecroDepths() {
  drawStrategicMap=DF_FIN.mk('FIN_keep_1726',[oldMap]);
  function links(g){
   const next=g?getGallery(g.child):levels[0],out=[];
-  if(g)out.push({pt:g.landing,to:g.entry,name:'↑ '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
-  if(next)out.push({pt:next.entry,to:next.landing,name:'↓ '+(g?next.name:'Necro Cave')});
+  if(g)out.push({pt:g.landing,to:g.entry,name:'\u2191 '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
+  if(next)out.push({pt:next.entry,to:next.landing,name:'\u2193 '+(g?next.name:'Necro Cave')});
   return out;
  }
  function atDoor(p){return !p.level&&!p.stair&&inGuild(p)&&dist(p,levels[0].entry)<(HUD_PREFS.labels==='all'?25:17)}
@@ -1673,7 +1673,7 @@ registerRuntimeZone('haven', function havenNecroDepths() {
  directoryPanel=DF_FIN.mk('FIN_keep_1836',[oldPlaces,rear,guild]);
  guild.depths={levels,triangles:geometry.length-first};
 });
-// Necro Cave · the old procession, the waterworks and the eclipse shrine.
+// Necro Cave \u00b7 the old procession, the waterworks and the eclipse shrine.
 // Keep these maps local. The Hollow Sanctum above still uses its original rock.
 
 ;
@@ -1700,31 +1700,31 @@ registerRuntimeZone('haven', function havenNecroDepths() {
 ;
 
 
-// R002 — Roads of the Old Crown: immersive, terrain-following, hand-directed road surfaces,
+// R002 \u2014 Roads of the Old Crown: immersive, terrain-following, hand-directed road surfaces,
 // dry heath, and a few old field boundaries. Only zone-owned assets and geometry are created.
 
 ;
 
 
-// R003 — THE GREY CROWN. Ancient, roofless sanctuary in the southern meadow;
+// R003 \u2014 THE GREY CROWN. Ancient, roofless sanctuary in the southern meadow;
 // angular bedding planes, windswept oaks and crown silhouettes. Final coordinates.
 
 ;
 
 
-// R004 — BLACKTHORN HIDEOUT. Local meadow ecology and a remote, deserted
+// R004 \u2014 BLACKTHORN HIDEOUT. Local meadow ecology and a remote, deserted
 // encampment. Original final-coordinate routes, terrain height and controls remain.
 
 ;
 
 
-// R005 — THE SILK HOLLOW. Ground-level cave embedded visually into the north
+// R005 \u2014 THE SILK HOLLOW. Ground-level cave embedded visually into the north
 // foothills. Uses the established entered-building cover registry, no renderer,
 // collision, terrain-height, input, campaign or global coordinate changes.
 
 ;
 
-// R006 — SILVERREED MERE. Two small spring-fed reed pools occupy the existing
+// R006 \u2014 SILVERREED MERE. Two small spring-fed reed pools occupy the existing
 // southern valley. Water is a level, contour-masked surface, not a sloping
 // terrain paint. New collision is limited to visible deeper water and timber.
 
@@ -1733,10 +1733,10 @@ registerRuntimeZone('haven', function havenNecroDepths() {
 
 
 
-// R007 / M012 — THE LONGMILE COUNTRY.
+// R007 / M012 \u2014 THE LONGMILE COUNTRY.
 // This callback runs only AFTER the master has inserted and widened the new
 // eastern valley. All dimensions here are native world units, not legacy
-// coordinates. The 3D047 R001–R006 legacy hook remains intact.
+// coordinates. The 3D047 R001\u2013R006 legacy hook remains intact.
 registerRuntimeZone('plains', function plainsR7Longmile(c){
  const span=EAST_EXTENSION.spans.find(s=>s.id==='plains');
  if(!span||span.extra<500)throw Error('Longmile requires the expanded M012 plains');
@@ -1848,7 +1848,7 @@ registerRuntimeZone('plains', function plainsR7Longmile(c){
  }
  const centers=[{x:666,z:115,rad:8},{x:693.2,z:217.8,rad:8},{x:886.4,z:114.5,rad:9},{x:1019.6,z:223,rad:7.5}];
  const reserve=(x,z,rad=0)=>centers.some(p=>Math.hypot(x-p.x,z-p.z)<p.rad+rad);
- const addSite=(id,name,x,z,objectX,objectZ,roadId)=>{let q=LOCATIONS.find(p=>p.id===roadId);if(!q||!local(x,z,0)||!terrainWalkable(x,z,.38)||!freeNorthProp(x,z,.38))throw Error('R007 invalid landmark '+id);c.landmark({id,name:'Royal Plains · '+name,short:name,x,z});A.sites.push({id,name,x,z,objectX,objectZ,road:{x:q.x,z:q.z},roadId});A.markers++};
+ const addSite=(id,name,x,z,objectX,objectZ,roadId)=>{let q=LOCATIONS.find(p=>p.id===roadId);if(!q||!local(x,z,0)||!terrainWalkable(x,z,.38)||!freeNorthProp(x,z,.38))throw Error('R007 invalid landmark '+id);c.landmark({id,name:'Royal Plains \u00b7 '+name,short:name,x,z});A.sites.push({id,name,x,z,objectX,objectZ,road:{x:q.x,z:q.z},roadId});A.markers++};
  const groundPocket=(x,z,rx,rz,seed,kind=green)=>{let rr=localRandom(seed);for(let j=0;j<32;j++){let a=rr()*TAU,v=Math.sqrt(rr()),xx=x+Math.cos(a)*rx*v,zz=z+Math.sin(a)*rz*v;if(j%5===0)patch(xx,zz,.84+rr()*1.0,.62+rr()*.61,a,j%2?soil:turf);tuft(xx,zz,.36+rr()*.58,j%9===0?flower:kind,a)}};
  // 1. Windward Stones: grazing-country megaliths, broken stones, native
  // scale and deliberately wide north/south approach gaps.
@@ -1867,7 +1867,7 @@ registerRuntimeZone('plains', function plainsR7Longmile(c){
   if(A.standingStones<5)throw Error('Windward stones unsafe');
   addSite('windward-stone-circle','Windward Stone Circle',x,z,x,z,'long-plains-1');
  }
- // 2. Highgrass Sheepfold — terrain-conforming enclosure with authentic
+ // 2. Highgrass Sheepfold \u2014 terrain-conforming enclosure with authentic
  // irregular dry-stone blocks, an abandoned feeding trough and worn gate.
  {
   let x=693.2,z=217.8,lo=x-5.5,hi=x+5.5,n=z-3.9,s=z+3.9;
@@ -1894,7 +1894,7 @@ registerRuntimeZone('plains', function plainsR7Longmile(c){
   if(A.wallStones<65)throw Error('Highgrass fold footprint unavailable');
   addSite('highgrass-sheepfold','Highgrass Sheepfold',x,z+.5,x,z,'long-plains-2');
  }
- // 3. Stormsplit Oak — a single distinctive silhouette with a torn trunk,
+ // 3. Stormsplit Oak \u2014 a single distinctive silhouette with a torn trunk,
  // twisted branch direction, rugged bark, and partly living foliage.
  function oak(x,z,size,seed,split=false){
   if(!clear(x,z,.78*size,.38))return false;let rr=localRandom(seed),y=groundY(x,z),h=(split?6.6:4.8)*size,n=geometry.length,dir=.42+rr()*.6,
@@ -1920,7 +1920,7 @@ registerRuntimeZone('plains', function plainsR7Longmile(c){
   groundPocket(x-4,z+2.5,4.7,4.4,472071,green);groundPocket(x+5,z+2,3.6,5,472073,straw);
   addSite('stormsplit-oak','Stormsplit Oak',x+2.5,z-2.7,x,z,'long-plains-3');
  }
- // 4. Amberwell — open masonry shaft with irregular voussoirs, old lifting
+ // 4. Amberwell \u2014 open masonry shaft with irregular voussoirs, old lifting
  // sweep, rope and bucket. Visual water is a small, dark inset surface.
  {
   let x=1019.6,z=223,base=groundY(x,z),a0=.25,N=12,outer=1.43,inner=.87,top=base+1.05,n0=geometry.length;
@@ -1994,7 +1994,7 @@ registerRuntimeZone('plains', function plainsR7Longmile(c){
  A.triangles=geometry.length-start;A.colliders=solids.length-solid0;A.shadows=shadows.length-shadow0;PLAINS_FEATURES.artR007=A;
 });
 
-// R008 / M012 — IRONWATCH REDOUBT.
+// R008 / M012 \u2014 IRONWATCH REDOUBT.
 // The old frontier fort is native to the expanded southern meadow, far
 // from the established road network. It is abandoned: no enemy or quest
 // logic, shared renderer change, terrain height change, or route rewrite.
@@ -2170,11 +2170,11 @@ registerRuntimeZone('plains',function plainsR8Ironwatch(c){
  // Only discoverable markers; no new trail or quest system. The courtyard,
  // north approach and west breach are all open to the three-person party.
  for(let p of [A.approach,A.gate,A.court,A.breach,A.lookout])if(!local(p.x,p.z,.3)||!terrainWalkable(p.x,p.z,.38)||!freeNorthProp(p.x,p.z,.38))throw Error('Ironwatch visit blocked: '+JSON.stringify(p));
- c.landmark({id:'ironwatch-redoubt',name:'Royal Plains · Ironwatch Redoubt',short:'Ironwatch Redoubt',x:A.court.x,z:A.court.z});
+ c.landmark({id:'ironwatch-redoubt',name:'Royal Plains \u00b7 Ironwatch Redoubt',short:'Ironwatch Redoubt',x:A.court.x,z:A.court.z});
  A.triangles=geometry.length-start;A.colliders=solids.length-solidStart;A.shadows=shadows.length-shadowStart;PLAINS_FEATURES.artR008=A;
 });
 
-// R009 / M012 — LONGMILE LANDSCAPE PASS.
+// R009 / M012 \u2014 LONGMILE LANDSCAPE PASS.
 // Ten deliberately authored native-coordinate scenery pockets with open
 // meadows between them. No trail, terrain height, shared renderer, combat,
 // character or portal changes. All assets are local to the Plains branch.
@@ -2330,7 +2330,7 @@ registerRuntimeZone('plains',function plainsR9LongmileLandscape(c){
   let dx=(near.x-x)/near.d,dz=(near.z-z)/near.d,approach=null;
   for(let dist of [6.6,7.6,8.6,9.6]){let X=x+dx*dist,Z=z+dz*dist;if(clear(X,Z,.38,.30)){approach={x:X,z:Z};break}}
   if(!approach)throw Error('R009 no walkable scene approach: '+s.id);
-  if(s.visit){c.landmark({id:s.id,name:'Royal Plains · '+s.name,short:s.name,x:approach.x,z:approach.z});A.landmarks.push({id:s.id,...approach,road:{x:near.x,z:near.z}})}
+  if(s.visit){c.landmark({id:s.id,name:'Royal Plains \u00b7 '+s.name,short:s.name,x:approach.x,z:approach.z});A.landmarks.push({id:s.id,...approach,road:{x:near.x,z:near.z}})}
   A.pockets.push({id:s.id,name:s.name,x,z,mode:s.mode,road:{x:near.x,z:near.z},approach,rocks:A.rocks-before.rocks,trees:A.trees-before.trees,fragments:A.fragments-before.fragments,grass:A.grass-before.grass,patches:A.patches-before.patches})
  }
  // Soften portions of the inherited scree/turf transition near the two
@@ -2348,10 +2348,10 @@ registerRuntimeZone('plains',function plainsR9LongmileLandscape(c){
  A.triangles=geometry.length-first;A.colliders=solids.length-solid0;A.shadows=shadows.length-shadow0;PLAINS_FEATURES.artR009=A;
 });
 
-/* R010 — The living verges. A material and ground-detail pass in native
+/* R010 \u2014 The living verges. A material and ground-detail pass in native
    M012 coordinates. No terrain, paths, collision, combat, or shared changes. */
 registerRuntimeZone('plains',function plainsR10LivingVerges(c){
- pw01EasternRoads(TRAILS.find(t=>t.name==='East road · Royal Plains'));
+ pw01EasternRoads(TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains'));
  const first=geometry.length,solid0=solids.length,shadow0=shadows.length,r=localRandom(501010);
  const A={revision:10,base:'M012',refreshedTextures:[],existingGrassTriangles:0,existingGroundTriangles:0,shoulders:0,roadWear:0,meadowPatches:0,legacyPatches:0,tufts:0,groves:[],routeCoverage:[],triangles:0,colliders:0,shadows:0};
  const prefix='gardenCanopyPlainsR1',grass=[prefix+'Green',prefix+'Dry',prefix+'Yarrow'];
@@ -2481,7 +2481,7 @@ registerRuntimeZone('plains',function plainsR10LivingVerges(c){
  // Larger coherent low meadow groups in Longmile's quiet spaces. A
  // discontinuous, wind-aligned edge and variable dry-green mix replaces
  // the isolated confetti tufts without a solid blanket of billboards.
- const main=TRAILS.find(t=>t.name==='East road · Royal Plains');
+ const main=TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains');
  const mainSegs=segs.filter(q=>q.t===main);
  for(let [i,X] of [505,560,610,662,715,748,792,853,918,970,1045,1120].entries()){
   let q=mainSegs.find(s=>s.a[0]<=X&&s.b[0]>=X);if(!q)continue;
@@ -2518,7 +2518,7 @@ registerRuntimeZone('plains',function plainsR11WeatheredDowns(c){
  const noise=(x,y,k)=>{let a=Math.floor(x),b=Math.floor(y),u=sm(x-a),v=sm(y-b);return lerp(lerp(hash(a,b,k),hash(a+1,b,k),u),lerp(hash(a,b+1,k),hash(a+1,b+1,k),u),v)};
  const fb=(x,y,k)=>.56*noise(x,y,k)+.29*noise(x*2.11,y*2.11,k+11)+.15*noise(x*4.21,y*4.21,k+31);
  const segs=TRAILS.flatMap(t=>t.points.slice(1).map((b,i)=>({a:t.points[i],b,w:t.width}))).filter(q=>Math.max(q.a[0],q.b[0])>118&&Math.min(q.a[0],q.b[0])<1150);
- const road=TRAILS.find(t=>t.name==='East road · Royal Plains');
+ const road=TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains');
  function nearest(x,z){let ans={edge:Infinity,x:0,z:0};for(let {a,b,w} of segs){if(x<Math.min(a[0],b[0])-25||x>Math.max(a[0],b[0])+25||z<Math.min(a[1],b[1])-25||z>Math.max(a[1],b[1])+25)continue;let dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz;if(!L)continue;let u=clamp(((x-a[0])*dx+(z-a[1])*dz)/L,0,1),X=a[0]+u*dx,Z=a[1]+u*dz,d=Math.hypot(x-X,z-Z)-w/2;if(d<ans.edge)ans={edge:d,x:X,z:Z}}return ans}
  const inZone=(x,z)=>x>123&&x<1149&&z>8.1&&z<easternSouthEdge(x)-.15&&zoneForPosition({x,z})==='plains';
  // Restore the existing baked land surface over low scree cells that had
@@ -2867,7 +2867,7 @@ registerRuntimeZone('plains',function plainsR12Greenward(c){
  A.triangles=geometry.length-first;A.colliders=solids.length-sol0;A.shadows=shadows.length-sh0;PLAINS_FEATURES.artR012=A;
 });
 
-// R013 — living turf & true leaf silhouettes. The M012 terrain, navigation,
+// R013 \u2014 living turf & true leaf silhouettes. The M012 terrain, navigation,
 // global material library and shared rasterizers are unchanged.
 registerRuntimeZone('plains',function plainsR13LivingTurf(c){
  const first=geometry.length,sol0=solids.length,sh0=shadows.length;
@@ -3079,7 +3079,7 @@ registerRuntimeZone('plains',function plainsR13LivingTurf(c){
  A.triangles=geometry.length-first;A.colliders=solids.length-sol0;A.shadows=shadows.length-sh0;PLAINS_FEATURES.artR013=A;
 });
 
-// R014 — the Weathered King's Road. Existing route geometry is retained.
+// R014 \u2014 the Weathered King's Road. Existing route geometry is retained.
 // Textured 3D leaf clusters replace verified local billboard crowns; the
 // scene's normal-based lighting, visibility IDs and collision stay intact.
 registerRuntimeZone('plains',function plainsR14WeatheredRoad(c){
@@ -3278,7 +3278,7 @@ registerRuntimeZone('plains',function plainsR14WeatheredRoad(c){
  A.triangles=geometry.length-first;A.colliders=solids.length-sol0;A.shadows=shadows.length-sh0;PLAINS_FEATURES.artR014=A;
 });
 
-// R015 — Sunlit downs and wildflower drifts. Continuous colour fields and
+// R015 \u2014 Sunlit downs and wildflower drifts. Continuous colour fields and
 // soft baked canopy/stone occlusion stay on the exact existing terrain.
 // No world, route, collider, shared shader or global sky modifications.
 registerRuntimeZone('plains',function plainsR15SunlitDowns(c){
@@ -3425,7 +3425,7 @@ registerRuntimeZone('plains',function plainsR15SunlitDowns(c){
  });
  DF36.S.turf43=SHARED_GROUND.retiredTurfFaces;
 });
-// M019 — the East Gate proof slice, plains side (Fable input 4: painted terrain + the slice; M028 the road east; M040 the road south
+// M019 \u2014 the East Gate proof slice, plains side (Fable input 4: painted terrain + the slice; M028 the road east; M040 the road south
 // to the Eastfield crossroads, section 13).
 // Everything in front of the gate is new art: painted ground, the road, cliff pieces at the mountain
 // foot, the ruined outwork, boulders, two kinds of oak, long plains grass, a lantern, a way-stone,
@@ -3495,7 +3495,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
    {name:'oak_plains_b',count:2,spacing:3.2,scale:[.34,.5],edge:.9},
    {name:'rock_plains_c',count:3,spacing:2.4,scale:[.12,.3],collide:false}]});
   a.cluster({name:'oak_plains_b',x:163.1,z:46.9,rot:1.9,scale:.9,seed:57,road:false,feet:FOOT_OAK});   // where the card tree stood
-  // 7b. (M026) hawthorns: the small wind-bent thorn trees of verges and field edges — one on the south verge near
+  // 7b. (M026) hawthorns: the small wind-bent thorn trees of verges and field edges \u2014 one on the south verge near
   //     the gate, one against the end of the ruined outwork, one out by the side track. Not in a line, not alike.
   for(const [x,z,rot,scale,seed] of [[131.0,36.6,.4,1.0,71],[142.9,11.5,2.6,.86,72],[152.4,28.8,4.9,1.12,73]])
    a.cluster({name:seed===72?'hawthorn_plains_b':'hawthorn_plains_a',x,z,rot,scale,seed,road:false,feet:[{name:'grass_plains_d',count:[3,5],reach:[-.2,1.0],scale:[.7,1.0]},{name:weed,count:[2,4],reach:[.6,1.4],scale:[.8,1.2]},{name:grass,count:[4,6],reach:[.5,1.5],scale:[.8,1.2]},{name:'rock_plains_c',count:[0,2],reach:[.1,.9],scale:[.07,.15]}]});
@@ -3523,7 +3523,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   //    ending in a wall of full-height tufts (the hard border the M026 board showed)
   const drift='grass_plains_b',tall='grass_plains_c',sward='grass_plains_d';
   //    (M028) every drift is three grasses: the long grass (b), tall seeding grass standing out of it in loose clumps (c),
-  //    and short green sward (d) where it thins — what a drift fades into. Never one stamped tuft.
+  //    and short green sward (d) where it thins \u2014 what a drift fades into. Never one stamped tuft.
   const drifts=(area,seed,road,n,o={})=>a.scatter({area,seed,road,layers:[
    {name:drift,count:Math.round(n*.72),spacing:1.05,scale:[.8,1.25],small:true,clump:o.clump??.72,fade:.62,feather:3.5},
    {name:tall,count:Math.round(n*.11),spacing:.75,scale:[.82,1.18],small:true,clump:.96,fade:.5,feather:4},   // (M030) fewer, in tight patches: M029 read as straw-coloured dots everywhere
@@ -3540,7 +3540,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   for(const [x,z,r,n,seed] of [[136.5,40.5,1.6,4,121],[148.6,30.6,1.3,3,122],[127.8,49.5,1.5,3,123],[153.5,11.2,1.2,3,124]])
    a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'sorrel_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.3}]});
   // 11. (M026 stand, M028) what grows under and round the oak stand: brambles at its sunny edge and round a stump,
-  //     bracken in the shade of the crowns, short sward under them, an old fallen branch — a stand that has stood a long time
+  //     bracken in the shade of the crowns, short sward under them, an old fallen branch \u2014 a stand that has stood a long time
   a.cluster({name:'stump_plains_a',x:156.4,z:41.8,rot:1.1,seed:131,road:false,collide:false,feet:[
    {name:'bramble_a',count:[2,3],reach:[.2,1.4],scale:[.8,1.15]},{name:'fern_a',count:[1,2],reach:[.3,1.2],scale:[.8,1.1]},{name:sward,count:[3,5],reach:[0,1.4],scale:[.8,1.2]}]});
   a.place('log_plains_a',{x:147.6,z:44.6,rot:.35,seed:132,collide:false});
@@ -3593,7 +3593,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   for(const [x,z,r,n,seed] of [[180.0,56.0,1.4,3,175],[201.5,36.0,1.3,3,176],[164.5,26.0,1.2,3,177]])
    a.scatter({area:{circle:[x,z,r]},seed,road:.3,layers:[{name:'sorrel_a',count:n,spacing:.5,scale:[.8,1.15],small:true,clump:.3}]});
   //     the run-out: past the stretch's own edge (x 216-226, z 62-70) the meadow thins in patches onto the old plains
-  //     (patches only: a high clump and a spacing that lets the tufts of a patch touch — never single tufts dotted over turf)
+  //     (patches only: a high clump and a spacing that lets the tufts of a patch touch \u2014 never single tufts dotted over turf)
   for(const [area,seed] of [[{rect:[214,9.2,221,66]},181],[{rect:[160,62,221,67]},182]])
    a.scatter({area,seed,road:-.3,layers:[{name:grass,count:90,spacing:.42,scale:[.62,1.05],small:true,clump:.95,fade:.6}]});
   // 13. (M040, step 3.2a) the road south to the Eastfield crossroads (spot 06). At the bend the road leaves the east
@@ -3679,7 +3679,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   for(const [x,z,rot,kind,scale] of [[211.6,129.9,.7,'pebble_a',1.2],[224.6,133.9,2.2,'pebble_b',1.1],[216.4,141.9,4.0,'pebble_a',1.0],[229.4,140.6,5.3,'pebble_b',1.1],
                                       [208.4,136.2,1.1,'bare_a',1.3],[225.8,128.6,3.0,'bare_b',1.2],[213.0,144.4,2.6,'bare_a',1.1]])
    a.decal(kind,{x,z,rot,scale,alpha:.8});
-  //     (M042) the middle of the crossing, where every cart turns: dry, pale, dusty earth with grit and cracks — in M040 it
+  //     (M042) the middle of the crossing, where every cart turns: dry, pale, dusty earth with grit and cracks \u2014 in M040 it
   //     read as dark earth like the roads, and with four dark roads in the frame spot 06 was the darkest Plains view
   for(const [x,z,rot,kind,scale,tint] of [[219.4,136.4,.4,'bare_a',2.7,1.32],[216.2,134.0,2.0,'bare_b',2.3,1.28],[223.2,137.8,3.3,'bare_b',2.4,1.30],
                                            [220.6,139.8,4.6,'bare_a',2.1,1.26],[216.8,138.8,5.5,'bare_b',1.9,1.24],[222.4,133.6,1.2,'bare_a',2.0,1.27]])
@@ -3706,7 +3706,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
   a.scatter({area:{circle:[235.0,129.4,5.2]},seed:256,road:.2,layers:[{name:'nettle_a',count:9,spacing:.6,scale:[.75,1.15],small:true,clump:.6,edge:.6},{name:grass,count:40,spacing:.5,scale:[.8,1.3],small:true,clump:.5,edge:.4}]});
   //     the meadow: patches of long grass with turf between (as section 8), drifts in the open parts, never on the fields
   const MEADOW13=[[189,58,216,129],[222,58,254,103],[222,103,228,126],[246,100,254,118],[189,137,213,149.5],[220,140,236,151],[242,141,254,156],[189,154,216,160]];
-  //     (M042) round the crossing (rects 2, 4–7) the long grass is sparser: more open, sunlit turf between the patches —
+  //     (M042) round the crossing (rects 2, 4\u20137) the long grass is sparser: more open, sunlit turf between the patches \u2014
   //     the ground under long grass is painted lush and dark, and in M040 it covered most of spot 06
   const OPEN13=new Set([2,4,5,6,7]);
   for(const [i,r] of MEADOW13.entries()){
@@ -3732,7 +3732,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
  });
 });
 // @DFZONE-END plains:extension
-// M056 — four landmarks of the new south built properly (Mark, Dec 9: "do them all"; XP001 places 1, 4, 9 and T1).
+// M056 \u2014 four landmarks of the new south built properly (Mark, Dec 9: "do them all"; XP001 places 1, 4, 9 and T1).
 // The M051 stand-ins (world/16d) stay in the world for their collision and for the M015 renderer; with the new art
 // on, their drawing is retired through the game's hidden set (their parts: 'm051-windmill', 'm051-old-aqueduct',
 // 'm051-tor'; the tor's cairn and Millford's cistern are their own parts and stay). Everything here is placed
@@ -3744,7 +3744,7 @@ registerRuntimeZone('plains',function plainsM019EastGateSlice(c){
 //                       bay that still stands (pier to pier, at the imposts' level, stretched to the bay's length).
 //   Hob's Tor           tor_downs_a on the crown, tor_downs_b on the flanks, where the stand-in rocks were, sized
 //                       to them.
-//   (The Chalk Giant is ground art: world/16d's chalk is repainted for M056 — epXpArt.)
+//   (The Chalk Giant is ground art: world/16d's chalk is repainted for M056 \u2014 epXpArt.)
 // Nothing here runs with the M015 renderer (DF_ASSETS.zone returns false).
 registerRuntimeZone('plains', function plainsM056Landmarks(c) {
  if (typeof DF_ASSETS === 'undefined' || typeof EP_XP === 'undefined' || !EP_XP.aqPiers) return;
@@ -3867,7 +3867,7 @@ registerRuntimeZone('plains', function hobsCairn(c) {
   }
 
   if (hill && a.has('rock_hobs_tor') && solid(hill.x,hill.z,.9,.8)) {
-   a.retire({groups:['m051-tor-top'],note:'Cairns • summit'});
+   a.retire({groups:['m051-tor-top'],note:'Cairns \u2022 summit'});
    place('rock_hobs_tor',hill.x,hill.z,.08,.40);
    tufts(hill.x,hill.z,[[.98,.18,.72],[.82,.52,.49],[-.88,-.4,.56]]);
   }
@@ -3877,7 +3877,7 @@ registerRuntimeZone('plains', function hobsCairn(c) {
    const seat = solids.find(s => s.w===.5 && s.d===1.8 && Math.abs(s.angle-bearing)<.001 &&
     Math.hypot(s.x-view.x,s.z-view.z)<6.2);
    if (seat) {
-    a.retire({groups:['m054-seat-hobs-tor'],note:'Cairns • lookout seat'});
+    a.retire({groups:['m054-seat-hobs-tor'],note:'Cairns \u2022 lookout seat'});
     place('rock_knoll_seat',seat.x,seat.z,seat.angle,.28).bias = 1;
    }
   }
@@ -3886,7 +3886,7 @@ registerRuntimeZone('plains', function hobsCairn(c) {
    const [x,z] = eye, base = solid(x,z,.85,.45);
    if (base && Math.abs(base.angle-.5)<.001) {
     // The base of the mesh turns .38 rad into the slope. Its bore is oblique.
-    a.retire({groups:['m053-eyestone'],note:'Cairns • holed stone'});
+    a.retire({groups:['m053-eyestone'],note:'Cairns \u2022 holed stone'});
     place('rock_eyestone',x,z,base.angle-.38,.37);
     tufts(x,z,[[-.63,.29,.80],[-.76,.05,.52],[.56,-.37,.65]]);
    }
@@ -3897,7 +3897,7 @@ registerRuntimeZone('plains', function hobsCairn(c) {
    if (!here || (pilgrim && !a.has('rock_ravenfall_a'))) continue;
    const [x,z] = here;
    // The old poles and all three strips of cloth belong to the very same group.
-   a.retire({groups:['m053-'+id],spare:{mats:/^(?!ridgeRock$)/},note:'Cairns • '+id});
+   a.retire({groups:['m053-'+id],spare:{mats:/^(?!ridgeRock$)/},note:'Cairns \u2022 '+id});
    place('rock_cairn',x,z,pilgrim ? -.42 : 1.89,pilgrim ? .67 : .32);
    if (!pilgrim) continue;
    // Independent ground heights matter on this steep riverbank.
@@ -3910,7 +3910,7 @@ registerRuntimeZone('plains', function hobsCairn(c) {
  });
 });
 
-// BT03 · the Barrow Tomb: its stones, its court, the village that was, and what may not be walked through. The M051 stand-in stays for the M015 renderer (retire()).
+// BT03 \u00b7 the Barrow Tomb: its stones, its court, the village that was, and what may not be walked through. The M051 stand-in stays for the M015 renderer (retire()).
 registerRuntimeZone('plains', function barrowTomb(c) {
  if (!BT01 || !BT01.on || !EP_LAYOUT.on || typeof DF_ASSETS === 'undefined') return;
  DF_ASSETS.zone(c, a => {
@@ -3920,7 +3920,7 @@ registerRuntimeZone('plains', function barrowTomb(c) {
    solids.push(s);S.push(s);return s};
   let put=(name,u,v,o={})=>a.place(name,{x:X+u,z:Z+v,exact:true,collide:false,wear:.42,...o});
   a.retire({groups:['m051-barrow-tomb','m051-barrow-tomb-door','m055-barrow-tomb-dark','m050-barrow-stones'],rect:[523,589.5,533,594.5],collision:true,blobs:true,note:'Barrow Tomb'});
-  a.retire({rect:[519,601,537,608],mats:/^royalStone$/,collision:{max:.6},blobs:true,note:'Barrow Tomb • old pegs'});
+  a.retire({rect:[519,601,537,608],mats:/^royalStone$/,collision:{max:.6},blobs:true,note:'Barrow Tomb \u2022 old pegs'});
   // ---- outside: the gate, the great stones and the drystone between them
   const lay=put;put=(name,u,v,o={})=>{const q=lay(name,u,v,o);if(q&&!q.bt01&&/^bt01-(front|top)$/.test(o.follow||''))q.bt01=true;return q};      // drawn only from outside
   const front={y:Y0,follow:'bt01-front'};put('barrow_gate_o',0,20.9,front);
@@ -4006,7 +4006,7 @@ registerRuntimeZone('plains', function barrowTomb(c) {
  });
 });
 
-// NB01 · the eight barrows, the old road, the village's edge, the landing and the lookout stone
+// NB01 \u00b7 the eight barrows, the old road, the village's edge, the landing and the lookout stone
 registerRuntimeZone('plains', function nineBarrows(c) {
  if(!NB01||!NB01.on||!EP_LAYOUT.on||typeof DF_ASSETS==='undefined')return;
  DF_ASSETS.zone(c,a=>{
@@ -4173,16 +4173,16 @@ registerRuntimeZone('plains', function plainsCaveStone(c) {
 Object.assign(EP_LORE.entries,{
  'toll-roll':{t:'The scratched tally',s:'Toll book',d:'In the column for wagons, someone has scraped a seven down to a six. A child has drawn a little boat in the margin.',note:{h:'Pencilled below the sum',b:'Mara, leave the old weights behind the west shelves. I need the box empty by dusk.'},log:'A wagon is missing from the count. The clerk hid a box behind the west shelves.'},
  'toll-coffer':{t:'The box of weights',s:'Brass weights',d:'The brass weights lie scattered under the shelves. A toy boat carved from a walnut shell is caught in the lid of an empty coffer.',note:{h:'A strip of paper under the hinge',b:'She kept still all the way through the gate. The receipt is upstairs, under the wheel.'},log:'A child crossed the gate inside the empty box of weights.'},
- 'toll-stub':{t:'A ferryman’s receipt',s:'Receipt',d:'The setting sun has faded this slip almost white. A small hand has pressed a thumbprint into the wax.',note:{h:'The seventh wagon',b:'One mother, one girl. Safe on the far bank. Passage paid with a brass weight.'},log:'The ferryman took a brass weight in payment for two passengers.'}
+ 'toll-stub':{t:'A ferryman\u2019s receipt',s:'Receipt',d:'The setting sun has faded this slip almost white. A small hand has pressed a thumbprint into the wax.',note:{h:'The seventh wagon',b:'One mother, one girl. Safe on the far bank. Passage paid with a brass weight.'},log:'The ferryman took a brass weight in payment for two passengers.'}
 });
 EP_LORE.extra['toll-roll']={x:924.2,z:251.15,r:1.69};
 EP_LORE.extra['toll-coffer']={x:911.85,z:236.92,r:1.73};
 EP_LORE.extra['toll-stub']={x:917.71,z:236.86,r:1.53};
-EP_LORE.stories.push({id:'last-crossing',t:'The Last Crossing',steps:['toll-roll','toll-coffer','toll-stub'],end:'The clerk gave up a day’s tolls to get a mother and her child across the river. The seventh wagon never made it into the royal accounts.'});
+EP_LORE.stories.push({id:'last-crossing',t:'The Last Crossing',steps:['toll-roll','toll-coffer','toll-stub'],end:'The clerk gave up a day\u2019s tolls to get a mother and her child across the river. The seventh wagon never made it into the royal accounts.'});
 const HT_ROOMS=[
  {id:'hall',name:'Tollhouse',x:-5.7,z:-11.68,w:21,d:14,h:9.4},
  {id:'records',name:'Hall of Records',x:-5.7,z:-24.18,w:18,d:11,h:12.9},
- {id:'scout',name:'Scouts’ pavilion',x:-26,z:-7,w:13.92,d:10.54,h:6.15},
+ {id:'scout',name:'Scouts\u2019 pavilion',x:-26,z:-7,w:13.92,d:10.54,h:6.15},
  {id:'watch',name:'Guard store',x:11,z:-10,w:7.96,d:7.52,h:10.3},
  {id:'cot',name:'Sleeping tent',x:10.6,z:7.85,w:6.4,d:6.88,h:4.45}
 ];
@@ -4743,7 +4743,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
         }
         solid(0,-5.75,1.96,.74);shade(0,-5.75,1.26,.66);
         const atDesk=at(0,-5.75);
-        EP_LORE.entries['aq-camp']={t:'A charcoal rubbing',s:'Wheelwright’s sketch',d:'A wheelwright’s sketch has been nailed beneath a list of wagons stopped at the stair. Thirteen names. Thirteen sacks. Under the bandits’ white hook, a note reads “Move the prisoners to the mill before dark.”',log:'The wheelwright’s bench became a desk for collecting tolls and counting prisoners.'};
+        EP_LORE.entries['aq-camp']={t:'A charcoal rubbing',s:'Wheelwright\u2019s sketch',d:'A wheelwright\u2019s sketch has been nailed beneath a list of wagons stopped at the stair. Thirteen names. Thirteen sacks. Under the bandits\u2019 white hook, a note reads \u201cMove the prisoners to the mill before dark.\u201d',log:'The wheelwright\u2019s bench became a desk for collecting tolls and counting prisoners.'};
         EP_LORE.extra['aq-camp']={x:atDesk.x,z:atDesk.z,r:2.57}
       }
       // The wheelwright uses a salvaged sail to shelter the narrow bench.
@@ -5194,7 +5194,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
       solid((a[0]+b[0])/2,(a[1]+b[1])/2,length,.32,angle);
     }
 
-    // HT01 · The toll collectors' hall, command pavilion, watch and sleeping quarters.
+    // HT01 \u00b7 The toll collectors' hall, command pavilion, watch and sleeping quarters.
     // Hand-painted details share the camp's existing UVs and lighting.
     function tollTextiles(){
       const rand=localRandom(30327);
@@ -5678,7 +5678,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
       solid(4.11,-11.37,.71,3.57);
       shade(X,-5.09,4,.87,.34);
       // Rear wing. The seven-spoked wheel in the paving marks the original
-      // weigh station. Keep both north–south lines across it walkable.
+      // weigh station. Keep both north\u2013south lines across it walkable.
       const cx=-5.7,cz=-22.49;
       const disk=(r,i,y=.115)=>P(cx+Math.cos(i*TAU/40)*r,y,cz+Math.sin(i*TAU/40)*r);
       // A slate roundel set flush in the old weigh station. The break in
@@ -5736,7 +5736,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
       const U=.85,h=4.46,b=-19.88,f=-25.28,level='ht-ledger',run=b-f,n=22,rail=1.235;
       const top=s.z+f,bottom=s.z+b,deck={x0:s.x+west+.46,x1:s.x+east-.46,z0:s.z+A0+.44,z1:top};
       const building={...at(X,-27.5),id:'ht-ledger-room',name:'Counting gallery',w:18,d:4.4};
-      const g={id:level,building,ht01:true,name:'Hollow Toll · Counting gallery',number:2,parentId:null,
+      const g={id:level,building,ht01:true,name:'Hollow Toll \u00b7 Counting gallery',number:2,parentId:null,
         x:s.x+U,height:base+h,width:rail*2,baseHeight:base,top,bottom,...deck,decks:[deck],rooms:[],
         area:(deck.x1-deck.x0)*(deck.z1-deck.z0),obstacles:[]};
       g.entry={x:g.x,z:bottom+1.19,y:base};g.landing={x:g.x,z:top-.94,level,y:g.height};
@@ -5812,7 +5812,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
       const p=at(x,z),id='ht-deck',top=s.z+f,bottom=s.z+b;
       const building={...p,id:'ht-watch',name:'Hollow Toll',w:span,d:deep};
       const deck={x0:p.x-3.63,x1:p.x+3.63,z0:p.z-3.44,z1:top};
-      const g={id,building,ht01:true,name:'Hollow Toll · Lookout',number:2,parentId:null,x:p.x,
+      const g={id,building,ht01:true,name:'Hollow Toll \u00b7 Lookout',number:2,parentId:null,x:p.x,
         height:base+h,width:2*half,baseHeight:base,top,bottom,...deck,decks:[deck],rooms:[],
         area:(deck.x1-deck.x0)*(deck.z1-deck.z0),obstacles:[]};
       g.entry={x:p.x,z:bottom+1.21,y:base};g.landing={x:p.x,z:top-.92,level:id,y:g.height};
@@ -6213,7 +6213,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
 
       }
     });
-    c.landmark({id:s.id,name:'Eastern Plains · '+s.name,short:s.name,...s.entrance});
+    c.landmark({id:s.id,name:'Eastern Plains \u00b7 '+s.name,short:s.name,...s.entrance});
     s.faces=geometry.length-first;
     s.blockers=solids.length-startSolid;
   }
@@ -6256,12 +6256,12 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
     }
   });
 });
-// BC01 · Blackbarrow. The floor, rock ledges, shoulder clearance and
+// BC01 \u00b7 Blackbarrow. The floor, rock ledges, shoulder clearance and
 // sentry routes all use local metres from the original Plains landmark.
 const BANDIT_DEN = (() => {DF_FIN.doors["keep/BANDIT_DEN"]={c:{point:()=>point,route:()=>route,knots:()=>knots,runs:()=>runs,rooms:()=>rooms,parties:()=>parties,cut:()=>cut,edge:()=>edge,near:()=>near,inside:()=>inside,label:()=>label,reward:()=>reward,state:()=>state,stash:()=>stash,sight:()=>sight,passages:()=>passages,cells:()=>cells,posts:()=>posts},v:{}};/*door*/
  const x=783,z=348,point=(u,v)=>({x:x+u,z:z+v});
  const rooms=[
-   [0,6,12.1,'The Watch'],[-37,3,12.7,'The Cartwright’s Cut'],[41,3,13.3,'The Redoubt'],
+   [0,6,12.1,'The Watch'],[-37,3,12.7,'The Cartwright\u2019s Cut'],[41,3,13.3,'The Redoubt'],
    [-39,-31,13.8,'Fetter Row'],[-6,-25,12.6,'Fire Hall'],[29,-26,11.9,'The Cistern'],[59,-26,10.7,'Salt Stores'],
    [-41,-64,11.8,'Black Forge'],[-11,-58,14.1,'The Muster'],[20,-57,12.8,'The Low Bridge'],[54,-61,12.5,'The Dry Dock'],
    [-21,-85,9.7,'The Sump'],[9,-85,11.8,'The Hoard'],[41,-84,10.6,'The Ledger Room']
@@ -6325,7 +6325,7 @@ const BANDIT_DEN = (() => {DF_FIN.doors["keep/BANDIT_DEN"]={c:{point:()=>point,r
  }
  function label(a){
    const u=a.x-x,v=a.z-z;
-   return 'Blackbarrow · '+(rooms.find(q=>Math.hypot(u-q[0],v-q[1])<q[2]+.66)?.[3]||'The Warrens')
+   return 'Blackbarrow \u00b7 '+(rooms.find(q=>Math.hypot(u-q[0],v-q[1])<q[2]+.66)?.[3]||'The Warrens')
  }
  const posts=[
    [0,[0,23],[[[-3,8],[-5,5]],[[3,7],[5,5]]]],
@@ -6346,7 +6346,7 @@ const BANDIT_DEN = (() => {DF_FIN.doors["keep/BANDIT_DEN"]={c:{point:()=>point,r
       parties.some(s=>s.slots.some(t=>t.hp!==0)))return;
    state.claimed=true;
    for(const a of party)if(alive(a))a.hp=a.max;
-   toast('Blackbarrow cleared · Supplies restored party health')
+   toast('Blackbarrow cleared \u00b7 Supplies restored party health')
  }
  // BC02. Cast from the controlled character to the same segments that
  // form the exposed stone faces. No camera probes or explored-room state.
@@ -6525,7 +6525,7 @@ registerRuntimeZone('plains', function blackbarrow(c) {
  }
  const lantern=(id,u,h,v)=>epLightLantern('blackbarrow-'+id,D.x+u+originX,Y(u,v)+h,D.z+v+originZ);
  const hearth=(id,u,v,w=1)=>epLightFire('blackbarrow-'+id,D.x+u+originX,D.z+v+originZ,w,{y:Y(u,v)+.081});
- c.landmark({id:'bandit-den',name:'Eastern Plains · Blackbarrow Bandit Cave',short:'Blackbarrow Bandit Cave',...D.route[0]});
+ c.landmark({id:'bandit-den',name:'Eastern Plains \u00b7 Blackbarrow Bandit Cave',short:'Blackbarrow Bandit Cave',...D.route[0]});
  // Horizontal strips merge solid bedrock into a handful of spans per row.
  for(let j=-207;j<=60;j++){
   let begin=null;
@@ -7863,9 +7863,9 @@ if(typeof hiddenCoverSet==='function') {
     return hidden;
   };
 }
-// M060 — the Eastern Plains graphics pass (Mark, Dec 10: "can we start on this eastern plains graphics pass while fable is
+// M060 \u2014 the Eastern Plains graphics pass (Mark, Dec 10: "can we start on this eastern plains graphics pass while fable is
 // working on royal haven"; scope: "Whole plains with Opus"). The whole zone, ~1030 x ~880 m, brought toward the East Gate
-// standard with the same tools the hand sections use (terrain sections, retire, scatter, cluster) — but at this size the
+// standard with the same tools the hand sections use (terrain sections, retire, scatter, cluster) \u2014 but at this size the
 // sections cannot be drawn one by one, so the land itself says what grows where:
 //
 //   the ground      painted terrain over the whole zone, in strips that follow the walk edges ~22 m up the hills
@@ -7906,7 +7906,7 @@ registerRuntimeZone('plains', function plainsM060Pass(c) {
   const GROUND = /^zzPlainsR12A|^gardenCanopyPlainsR(1(Turf|Ground)|2(Road|Heath)|3Duff|4Meadow|10|14Road|15Shade)/;
   for (const r of strips) a.terrain({ note: 'the Eastern Plains, painted (M060)', rect: r, feather: 10, outline: 24, replaces: GROUND });
   //   (west of x 122 lies Haven's own southern land, not painted yet: along that line the painted ground fades out over
-  //    ~24 m instead of 10, so the join is a slow change of turf rather than a line — until Haven paints its side)
+  //    ~24 m instead of 10, so the join is a slow change of turf rather than a line \u2014 until Haven paints its side)
   a.terrain({ note: 'the Eastern Plains, its slow west edge by Haven\'s land (M060)', rect: [X0, 172, X0 + 40, Math.min(c.southEdge(X0) + 20, c.southEdge(X0 + 40) + 20)], feather: 24, outline: 24, replaces: GROUND });
 
   TM.ground = Math.round(performance.now() - t0);
@@ -7977,7 +7977,7 @@ registerRuntimeZone('plains', function plainsM060Pass(c) {
    const k = j * gw + i; return (grid[k] * (1 - u) + grid[k + 1] * u) * (1 - v) + (grid[k + gw] * (1 - u) + grid[k + gw + 1] * u) * v;
   };
   const roadAt = (x, z) => bil(road, x, z);
-  // water: the Wend, the Millstream, Millford's pond, Willow Fen — metres from the water's edge (negative = in it)
+  // water: the Wend, the Millstream, Millford's pond, Willow Fen \u2014 metres from the water's edge (negative = in it)
   const water = new Float32Array(gw * gh).fill(30); water.fill0 = 30;
   const block = new Uint8Array(gw * gh); block.fill0 = 1;
   const SPOTS = [[E.beacon.x, E.beacon.z, 10], [E.pond.x + 1, E.pond.z - 12, 11], [176,850,39],[151,839,17],[201,839,17],[157,882,15], [1108, 428, 10], [797,713,8.92], [786.3,713,8.04], [806,721,7.25], [777,711,9.2], [776,723,9.6], [807,705,9.36], [807,724,8.15], [821,722,10.14], [827,728,9.23], [817,729,7.2]];   // the Old Beacon, Millford's mill, the quarry, Wendwatch
@@ -8034,7 +8034,7 @@ registerRuntimeZone('plains', function plainsM060Pass(c) {
    const patch2 = .15 + .85 * sm(.5, .6, fbm(x / 7, z / 7, 59005));           // the downs' short turf, in tufts and runs
    return { d, walk, foot, downs, bank, verge, drift, thin, patch, patch2, rd, wet };
   }
-  // what each layer wants, per m² (the budget: see the handoff). (The M031 lesson at this size: thin growth spread evenly
+  // what each layer wants, per m\u00b2 (the budget: see the handoff). (The M031 lesson at this size: thin growth spread evenly
   // reads as dots on turf, so the long grass is concentrated: sweeps of drift grass over ~1/4 of the meadow at near the
   // East Gate's own density, patches of long grass in the turf between, the rest plain turf.)
   const L = {
@@ -8402,7 +8402,7 @@ registerRuntimeZone('plains', function plainsFieldStone(c) {
 ;
 
 
-// Forest R007 (M012) — The Long Wildwood.
+// Forest R007 (M012) \u2014 The Long Wildwood.
 // Authored after legacy remapping, in actual 1150..2197 final coordinates.
 // Additive woodland art only. Existing roads, castle/moat, shared engine,
 // older forest revisions, characters, enemies and other zone data unchanged.
@@ -8641,7 +8641,7 @@ registerRuntimeZone('forest', c=>{
      for(let j=0;j<3;j++){let a=j*2.09+.35,xx=x+Math.cos(a)*1.72,zz=z+Math.sin(a)*1.72;if(allowed(xx,zz,.19,0,false))plant(xx,zz,.56,'Mushroom',a)}
     }
     patchAdaptive(x,z,6.3,5.8,.14,'gardenCanopyForestMossFloor51',.036,'siteFloor');
-    c.landmark({id,name:'Shattered Wildwood · '+short,short,category:'woodland-expansion',...approach});
+    c.landmark({id,name:'Shattered Wildwood \u00b7 '+short,short,category:'woodland-expansion',...approach});
     return {id,name:short,x:approach.x,z:approach.z,objectX:x,objectZ:z};
    }
   }return null;
@@ -8657,7 +8657,7 @@ registerRuntimeZone('forest', c=>{
  R.triangles=geometry.length-start;R.colliders=solids.length-solidStart;R.materialNames=[...known];
 });
 
-// Forest R008 (M012) — The Oldwood Habitats.
+// Forest R008 (M012) \u2014 The Oldwood Habitats.
 // All art is additive to the final-size forest: no rescaling or path edits.
 registerRuntimeZone('forest',c=>{
  const R=window.WILDWOOD_M012_R008={habitats:[],groves:[],sites:[],trees:0,roots:0,plants:0,patches:0,rocks:0,logs:0,ruinBlocks:0,triangles:0,colliders:0,materialNames:[]};
@@ -8833,7 +8833,7 @@ registerRuntimeZone('forest',c=>{
    if(!safe(x,z,3.0,.16)||!edge(approach.x,approach.z,1)||!terrainWalkable(approach.x,approach.z,.3)||!freeNorthProp(approach.x,approach.z,.55))continue;
    if(!ruin(x,z,side>0?0:Math.PI,.91,'refuge'))continue;
    const id='m012-r008-hollowwatch-refuge',name='Hollowwatch Refuge';
-   c.landmark({id,name:'Shattered Wildwood · '+name,short:name,category:'woodland-expansion',...approach});
+   c.landmark({id,name:'Shattered Wildwood \u00b7 '+name,short:name,category:'woodland-expansion',...approach});
    R.sites.push({id,name,...approach,objectX:x,objectZ:z});
    oldSites.push(approach);fill(x,z,'ruin',9,28,1,2,1);
   }
@@ -8856,7 +8856,7 @@ registerRuntimeZone('forest',c=>{
  R.triangles=geometry.length-start;R.colliders=solids.length-ss;R.materialNames=[...known]
 });
 
-// Forest R009 (M012) — The Deepwood.
+// Forest R009 (M012) \u2014 The Deepwood.
 // Off-road habitats in the expanded landscape. Preserve all pre-existing
 // landmarks, routes, terrain heights, collisions and castle boundaries.
 registerRuntimeZone('forest', c=>{
@@ -8994,7 +8994,7 @@ registerRuntimeZone('forest', c=>{
     for(let [ox,oz,s,h] of [[-3.4,.85,1.24,1.85],[3.15,1.08,1.36,1.77],[1.15,3.1,1.25,1.36],[-2.6,3.85,.83,.8]])rock(x+ox,z+oz*side,s,h,true);
     tree(x-3.7,z+4.3*side,1.38,'snag',true);
    }
-   c.landmark({id,name:'Shattered Wildwood · '+name,short:name,category:'woodland-expansion',...approach});
+   c.landmark({id,name:'Shattered Wildwood \u00b7 '+name,short:name,category:'woodland-expansion',...approach});
    R.sites.push({id,name,...approach,objectX:x,objectZ:z,type});sites.push(approach);
    for(let i=0;i<26;i++){
     let a=i*2.399963,d=2.8+Math.sqrt(i)*1.23,xx=x+Math.cos(a)*d,zz=z+Math.sin(a)*d;
@@ -9047,7 +9047,7 @@ registerRuntimeZone('forest', c=>{
  R.triangles=geometry.length-start;R.colliders=solids.length-ss;R.materials=[...known];
 });
 
-// Forest R010 (M012) — The Lost Sanctuary.
+// Forest R010 (M012) \u2014 The Lost Sanctuary.
 // A terrain/landmark pass; all additions use final coordinates. No shared
 // terrain, routes, castle geometry, enemy configuration or gameplay edits.
 registerRuntimeZone('forest',c=>{
@@ -9222,7 +9222,7 @@ registerRuntimeZone('forest',c=>{
    if(i%7===0)shelf(xx,zz,1.1+r()*.85,.75+r()*.50,.26+r()*.53,t,'fragment',true)
   }
   const [ax,az]=xy(0,-8.2),[ix,iz]=xy(0,-1.35),sites=[{id:'m012-r010-ashenwood-sanctuary',name:'Ashenwood Sanctuary',x:ax,z:az},{id:'m012-r010-ashenwood-altar',name:'Sanctuary Altar Court',x:ix,z:iz}];
-  for(let p of sites){c.landmark({id:p.id,name:'Shattered Wildwood · '+p.name,short:p.name,category:'woodland-expansion',x:p.x,z:p.z});R.sites.push(p);priorSites.push(p)}
+  for(let p of sites){c.landmark({id:p.id,name:'Shattered Wildwood \u00b7 '+p.name,short:p.name,category:'woodland-expansion',x:p.x,z:p.z});R.sites.push(p);priorSites.push(p)}
   R.temple={x,z,a,relief,width:12.4,depth:10.3,approach:{x:ax,z:az},inner:{x:ix,z:iz}};
  }
  // Ground veins connect the old scattered patches and R009 groves.
@@ -9261,7 +9261,7 @@ registerRuntimeZone('forest',c=>{
  R.triangles=geometry.length-start;R.colliders=solids.length-ss;R.materials=[...known];
 });
 
-// Forest R011 (M012) — Gloamwater.
+// Forest R011 (M012) \u2014 Gloamwater.
 // Distinct shallow wetlands and old shore ecology, in final world
 // coordinates. Existing water bodies, travel network and encounters
 // are preserved. The new pool occupies an unused flat clearing.
@@ -9444,7 +9444,7 @@ registerRuntimeZone('forest',c=>{
    let p={id:'m012-r011-gloamwater-reach',x,z,y,poly,approach,far,old:false};ponds.push(p);
    R.newPool={x,z,y,rx,rz,relief:max-min,rows,poly,approach,far};
    let sites=[{id:p.id,name:'Gloamwater Reach',...approach},{id:'m012-r011-gloamwater-shore',name:'Gloamwater East Bank',...far}];
-   for(let q of sites){c.landmark({id:q.id,name:'Shattered Wildwood · '+q.name,short:q.name,category:'woodland-expansion',x:q.x,z:q.z});R.sites.push(q);priorSites.push(q)}
+   for(let q of sites){c.landmark({id:q.id,name:'Shattered Wildwood \u00b7 '+q.name,short:q.name,category:'woodland-expansion',x:q.x,z:q.z});R.sites.push(q);priorSites.push(q)}
    SKY_MIST_PATCHES.push([x,z,rx*1.8,1.8],[x+rx*.41,z-rz*.36,rx,1.3]);R.mist+=2
   }
  }
@@ -9518,7 +9518,7 @@ registerRuntimeZone('forest',c=>{
  R.triangles=geometry.length-start;R.colliders=solids.length-ss;R.materials=[...known];
 });
 
-// Forest M012 R012 — The Last Expedition. Only forest-owned geometry.
+// Forest M012 R012 \u2014 The Last Expedition. Only forest-owned geometry.
 // Weather-beaten expedition remnants, in the expanded world's final coordinates.
 registerRuntimeZone('forest',c=>{
  const R=window.WILDWOOD_M012_R012={sites:[],scenes:[],markers:[],camp:null,wheels:0,spokes:0,cartParts:0,cargo:0,masonry:0,stakes:0,cloth:0,fireRings:0,patches:0,plants:0,fragments:0,triangles:0,colliders:0,materials:[]};
@@ -9576,7 +9576,7 @@ registerRuntimeZone('forest',c=>{
  };
  const discover=(id,name,s)=>{
   let p={id,name,x:s.app[0],z:s.app[1],objectX:s.x,objectZ:s.z,near:{x:s.near[0],z:s.near[1]}};
-  c.landmark({id:p.id,name:'Shattered Wildwood · '+name,short:name,category:'woodland-expansion',x:p.x,z:p.z});R.sites.push(p);prior.push(p);return p
+  c.landmark({id:p.id,name:'Shattered Wildwood \u00b7 '+name,short:name,category:'woodland-expansion',x:p.x,z:p.z});R.sites.push(p);prior.push(p);return p
  };
  const frame=s=>{
   const base=c.heightAt(s.x,s.z),P=(u,h,v)=>{let [x,z]=s.xy(u,v);return V(x,base+h,z)};
@@ -9732,7 +9732,7 @@ registerRuntimeZone('forest',c=>{
  R.triangles=geometry.length-first;R.colliders=solids.length-solidFirst;R.materials=[...mats];
 });
 
-// Forest M012 R013 — The Breathing Woodland.
+// Forest M012 R013 \u2014 The Breathing Woodland.
 // Integrate terrain, roots and existing botanical artwork rather than overlaying
 // a second terrain mesh. Native bake masks are consumed by buildLand; the only
 // visible meshes are feathered, slope-fitting detail cards, with no colliders.
@@ -9916,7 +9916,7 @@ registerRuntimeZone('forest',c=>{
  R.bandCounts=bands;R.soilArea=Math.round(R.soilArea);R.triangles=geometry.length-start;R.colliders=solids.length-ss;R.materials=[...mats];
 });
 
-// Forest M012 R014 — Crown of the Wildwood.
+// Forest M012 R014 \u2014 Crown of the Wildwood.
 // Region-only tree reconstruction, using the existing decoded botanical art.
 // Original ground roots, trunks, collisions and routes remain in place;
 // selected repetitive crown faces are retired, not stacked underneath new ones.
@@ -10049,7 +10049,7 @@ registerRuntimeZone('forest',c=>{
   if(ob.faces.length<8||s<.62||s>2.18||d>38||d<.9||/stump|dead|snag/i.test(q.kind)||!edge(q.x,q.z,4.6*s+.65))continue;
   if(ob.faces.some(t=>t.v.some(v=>!edge(v[0],v[2],.01))))continue;
   // Select legacy / sparse extension silhouettes first, then broad,
-  // spaced upgrades to existing R007–R011 specimens.
+  // spaced upgrades to existing R007\u2013R011 specimens.
   let older=/^(outline-tree|foliage-extension)/.test(q.tag),score=(older?2.5:0)+s*.80+1.4*Math.exp(-Math.pow((d-9)/10,2))+r()*.65;
   candidates.push({...ob,score,b:bin(q.x).index,d,older})
  }
@@ -10152,14 +10152,14 @@ registerRuntimeZone('forest',c=>{
  }
  if(chosen){
   let g=grow(chosen.x,chosen.z,chosen.s,'storm',true);
-  if(g){let id='stormsplit-hollow',name='Stormsplit Hollow',p={id,name,x:chosen.app.x,z:chosen.app.z,near:chosen.near,objectX:g.x,objectZ:g.z,tree:g};c.landmark({id,name:'Shattered Wildwood · '+name,short:name,category:'woodland-expansion',x:p.x,z:p.z});R.sites.push(p);
+  if(g){let id='stormsplit-hollow',name='Stormsplit Hollow',p={id,name,x:chosen.app.x,z:chosen.app.z,near:chosen.near,objectX:g.x,objectZ:g.z,tree:g};c.landmark({id,name:'Shattered Wildwood \u00b7 '+name,short:name,category:'woodland-expansion',x:p.x,z:p.z});R.sites.push(p);
    for(let i=0;i<15;i++){let a=i*2.39996,L=2.8+r()*2.5,xx=g.x+Math.cos(a)*L,zz=g.z+Math.sin(a)*L;floorPatch(xx,zz,3.1,2.6,a,'gardenCanopyForestDuff48B');if(i%2===0)plant(xx,zz,.58+r()*.38,a)}
   }
  }
  R.bands=bins;R.triangles=geometry.length-start;R.colliders=solids.length-ss;R.materials=[...used];
 });
 
-// Forest M012 R015 — Through the Blackwood.
+// Forest M012 R015 \u2014 Through the Blackwood.
 // Compose actual walking views: near-road woodland enclosures and open
 // breathing spaces. All scenery is owned by the forest extension.
 registerRuntimeZone('forest',c=>{
@@ -10359,7 +10359,7 @@ registerRuntimeZone('forest', function ravenfallStone(c) {
    }
 
    const roof = cave.id + '-roof';
-   a.retire({ groups: [roof], note: 'Ravens’ Gallery rock roof' });
+   a.retire({ groups: [roof], note: 'Ravens\u2019 Gallery rock roof' });
    a.place(cap, { x: cave.x, z: cave.z, y: pad.y + cave.h - .24,
     rot: Math.atan2(-cave.face[0], -cave.face[1]), exact: true, scale: 1.12, stretch: [1.05, .96, 1.02],
     contact: false, collide: false, wear: .81, tint:wetTint(.28), follow: roof });
@@ -10368,7 +10368,7 @@ registerRuntimeZone('forest', function ravenfallStone(c) {
    const walls = epXpCaveWalls(cave);
    if (walls.length === 15) {
     const groups = ['N','E','S','W'].map(side => cave.id+'-'+side);
-    a.retire({ groups, note: 'Ravens’ Gallery wall stone' });
+    a.retire({ groups, note: 'Ravens\u2019 Gallery wall stone' });
     for (const b of walls) {
      const dx = b.x-cave.x, dz = b.z-cave.z;
      const side = Math.abs(dx)>Math.abs(dz) ? (dx>0?'E':'W') : (dz>0?'S':'N');
@@ -10515,7 +10515,7 @@ registerRuntimeZone('forest', function owlKnollStone(c) {
   const marker = solids.find(q => q.x === hill.x + 1.5 && q.z === hill.z &&
    Math.abs(q.w - .5) < .001 && Math.abs(q.d - .4) < .001);
   if (marker) {
-   a.retire({groups:['m051-knoll-top'],note:'The Keepers’ owl and fallen slab'});
+   a.retire({groups:['m051-knoll-top'],note:'The Keepers\u2019 owl and fallen slab'});
    a.place(owl, {x:marker.x,z:marker.z,rot:marker.angle,stretch:[.97,1,.89],
     exact:true,wear:.73,collide:false});
    a.place(shelf, {x:hill.x-1.2,z:hill.z+1.2,rot:.8,scale:.63,
@@ -10680,7 +10680,7 @@ registerRuntimeZone('forest', function ninefoldStone(c) {
    if (base && near(base.angle,Math.atan2(z-437,1197-x))) {
     // M063's local +X faces the crossing. The hood looks along local +Z.
     a.place(statue,{x,z,rot:base.angle+pi/2,exact:true,wear:.46,collide:false});
-    a.retire({groups:['m063-mossy-saint'],spare:{mats:/^(m051Bone|canvasRed|smithBronze)$/},note:'Ninefold • keeper'});
+    a.retire({groups:['m063-mossy-saint'],spare:{mats:/^(m051Bone|canvasRed|smithBronze)$/},note:'Ninefold \u2022 keeper'});
     verge(saint,[[-.91,.32,.66,1],[-1.21,-.25,.56],[.67,.77,.59],[.94,.18,.37]]);
    }
   }
@@ -10744,13 +10744,13 @@ registerRuntimeZone('forest', function ninefoldStone(c) {
    const q = a.place(name,options);
    if (axis!==undefined) q.leanDir = axis;
   }
-  a.retire({groups:['m063-broken-ring'],note:'Ninefold • circle and split altar'});
+  a.retire({groups:['m063-broken-ring'],note:'Ninefold \u2022 circle and split altar'});
   verge(ring,[[2.17,-8.5,.52],[7.64,-4.99,.66,1],[8.14,-4.32,.62],[8.96,2.08,.56],
    [5.16,8.04,.53],[5.41,8.96,.42],[.67,8.72,.68,1],[-.32,8.94,.72],[-5.96,6.32,.51],
    [-8.64,1.61,.43],[-7.78,-4.81,.74,1],[-7.93,-5.36,.56],[-3.57,-8.76,.42]]);
  });
 });
-// M018 — proof assets at the Wildwood entry (Fable input 3: the asset pipeline with foliage).
+// M018 \u2014 proof assets at the Wildwood entry (Fable input 3: the asset pipeline with foliage).
 // New art from assets/models, placed by name: a stand of old oaks south-east of the gate, set
 // with the scatter helper. Nothing here runs with the M015 renderer (DF_ASSETS.zone returns false).
 registerRuntimeZone('forest',function forestM018EntryAssets(c){
@@ -10770,13 +10770,13 @@ registerRuntimeZone('forest',function forestM018EntryAssets(c){
  });
 });
 // @DFZONE-END forest:extension
-// M088 — the Shattered Wildwood as a forest (Fable; Mark, Dec 11: "let's do the forest first"; "I want to work on the
+// M088 \u2014 the Shattered Wildwood as a forest (Fable; Mark, Dec 11: "let's do the forest first"; "I want to work on the
 // wildwood water"; "I have a hard time seeing enemies from a lot of camera angles because of the trees and enemy shading").
-// The whole zone, ~1050 x ~560 m, brought to the East Gate standard — as woodland, which the plains method (M060,
+// The whole zone, ~1050 x ~560 m, brought to the East Gate standard \u2014 as woodland, which the plains method (M060,
 // cookbook 6g) does not make. The same tools (terrain sections, retire, place, scatter), but the rules are a forest's:
 //
 //   the ground      painted terrain over the whole zone; what lies on it is said by what stands above it (the trees'
-//                   sidecar `floor`: leaf litter, needles, beech mast, bare earth under yew — 86-terrain-paint.js)
+//                   sidecar `floor`: leaf litter, needles, beech mast, bare earth under yew \u2014 86-terrain-paint.js)
 //   old art         every card tree goes (its crown's group, its trunk's bark, collision and blob); the M015 floor cards,
 //                   ferns, brambles, mushrooms and sedges go; rock, ruins and the places' own stand-ins stay
 //   the trees       every card tree grown anew as a tree of its kind, where it stood (a trunk nearer than 3 m to a way
@@ -10784,14 +10784,14 @@ registerRuntimeZone('forest',function forestM018EntryAssets(c){
 //                   (WR001): within ~10 m of a way, a glade or a place the high-crowned models (canopy's lower edge
 //                   at 4.5 m or more: oak B, spruce A, the beeches); the low, dense ones (oak A, spruce B, the yews)
 //                   in the wood's heart. Then the wood is closed: more trees where the land is deep wood and far from
-//                   every way — young ones mostly, a giant now and then, dead standing trees — and none in the glades
+//                   every way \u2014 young ones mostly, a giant now and then, dead standing trees \u2014 and none in the glades
 //   under them      holly and hazel in the heart, saplings at the light's edge, bracken where light reaches the floor
 //                   (tall only away from the ways), brambles at the wood's edges, sward and tufts in the glades,
 //                   windthrown trunks, logs and stumps, stones with moss
 //   water           reeds, rushes and flag iris in the shallows, lily pads on still water, nettles and sward on banks
 //
 // The measures every rule reads are on ONE 2 m grid: walkable, metres to the nearest way, water depth and metres to water,
-// slope, the places, and (after the trees) how much canopy stands over a cell — kept as DF_ASSETS.m088 for the sunbeams
+// slope, the places, and (after the trees) how much canopy stands over a cell \u2014 kept as DF_ASSETS.m088 for the sunbeams
 // (src/next/95-sunbeams.js), which fall where that canopy opens.
 // Nothing here runs with the M015 renderer (DF_ASSETS.zone returns false).
 registerRuntimeZone('forest', function forestM088Wildwood(c) {
@@ -11088,7 +11088,7 @@ registerRuntimeZone('forest', function forestM088Wildwood(c) {
   }
   TM.under = Math.round(performance.now() - t0);
 
-  // the floor's growth, by 48 m tiles (M060's way): each layer's want per m² on the grid, one clump field for the zone
+  // the floor's growth, by 48 m tiles (M060's way): each layer's want per m\u00b2 on the grid, one clump field for the zone
   const lightAt = q => 1 - can[q];
   const L = {
    // bracken: where light reaches the floor under or beside the canopy; never in the open glade's middle or on a way
@@ -11097,7 +11097,7 @@ registerRuntimeZone('forest', function forestM088Wildwood(c) {
    tall: (q, x, z) => walk[q] * (1 - block[q]) * sm(10, 16, road[q]) * .10 * sm(.5, .68, fbm(x / 18, z / 18, 86402)) * sm(.2, .6, can[q]),
    bramble: (q, x, z) => walk[q] * (1 - block[q]) * sm(9, 14, road[q]) * .016 * sm(.56, .7, fbm(x / 22, z / 22, 86403)) * (1 - .5 * can[q]),
    // sward and tufts: in the glades and light gaps, and thin along the ways
-   // (the M031 / M060 lesson: thin growth spread evenly reads as dots — sward only in the glades' own patches, tufts in clumps)
+   // (the M031 / M060 lesson: thin growth spread evenly reads as dots \u2014 sward only in the glades' own patches, tufts in clumps)
    sward: (q, x, z) => walk[q] * (1 - block[q]) * sm(.2, 1.2, road[q]) * .30 * sm(.2, .02, can[q]) * sm(8, 12, far[q]) * sm(.48, .60, fbm(x / 11, z / 11, 86404)),
    tuft: (q, x, z) => walk[q] * (1 - block[q]) * sm(.2, 1.0, road[q]) * (.09 * sm(.2, .02, can[q]) * sm(8, 12, far[q]) * sm(.54, .66, fbm(x / 8, z / 8, 86405)) + .10 * sm(3.2, .8, road[q]) * sm(.62, .74, fbm(x / 6, z / 6, 86408))),
    nettle: (q, x, z) => walk[q] * (1 - block[q]) * sm(7, 1.5, wd[q]) * sm(.4, 1.4, wd[q]) * .05 * sm(.4, .6, fbm(x / 8, z / 8, 86406)),
@@ -11143,7 +11143,7 @@ registerRuntimeZone('forest', function forestM088Wildwood(c) {
   // --- 6. the water's edge ---------------------------------------------------------------------------------------------
   // reeds and rushes in the shallows and on the wet margin (in stands, with open bank between), flag iris and sedge on the
   // bank, lilies on still water near a shore, stones at the edge. A way that crosses water keeps its ford, bridge and
-  // stepping stones clear. (Wet banks are the painter's: its dark band and mud follow the real waterline — cookbook 6h.)
+  // stepping stones clear. (Wet banks are the painter's: its dark band and mud follow the real waterline \u2014 cookbook 6h.)
   const land = new Float32Array(NC); land.fill0 = 0;                           // for water: metres to the nearest dry ground
   { const R2 = Math.SQRT2 * GS;
    for (let q = 0; q < NC; q++) land[q] = wet[q] > .03 ? 30 : 0;
@@ -11227,7 +11227,7 @@ registerRuntimeZone('forest', function wildwoodCairns(c) {
   const shift = [0,.94,-.94].find(offset => row.every(([dx,dz]) =>
    near.every(s => Math.hypot(s.x-x-dx,s.z-z-dz-offset)>Math.max(s.w,s.d)+.44)));
   if (shift===undefined) return;
-  a.retire({groups:['m053-cairns'],note:'Cairns • woodland row'});
+  a.retire({groups:['m053-cairns'],note:'Cairns \u2022 woodland row'});
   for (const [dx,dz,scale,rot,wear] of row) {
    const px = x+dx, pz = z+dz+shift;
    a.place('rock_cairn',{x:px,z:pz,rot,scale,exact:true,wear,collide:false,stretch:[1.12,.94,1.12]}).bias = 2;
@@ -12500,7 +12500,7 @@ registerRuntimeZone('castle', async c=>{
  stores(out,2357,231.3);chest(out,2346,233.4);rack(out,2363,230.5,'provisions');
  mark('muster-well','Muster yard cistern',out,2303.6,48.1);
  mark('siege-depot','Siege equipment depot',out,2350.2,230.3);
- // R007 — The Weathered Citadel. Full, native-size surface finish over
+ // R007 \u2014 The Weathered Citadel. Full, native-size surface finish over
  // the M012 extensions only, with room-specific colour, worn stone edges,
  // fine mineral variation and age. It lies beneath the r006 carpets/seals.
  T.finishes={tiles:0,area:0,inlays:0,architecturalSites:[],baileySites:[],materials:['royalKeepWornFlagSign','royalKeepWarmFlagSign','royalKeepCourtTileSign','royalKeepCryptTileSign','royalKeepYardStoneSign','royalKeepInlaySign','royalKeepRelic0Sign','royalKeepRelic1Sign','royalKeepRelic2Sign']};
@@ -12673,7 +12673,7 @@ registerRuntimeZone('castle', async c=>{
   T.landmarks+=2;
  }
 
- // R009 — The Lantern Keep. A castle-local, static light field replaces
+ // R009 \u2014 The Lantern Keep. A castle-local, static light field replaces
  // the isolated transparent circular decals. No per-tick light simulation,
  // collision changes, shared renderer edits or additional navigation objects.
  T.atmosphere={maps:[],sconces:0,glassRecesses:0,sourceCount:0,overlayTiles:0,
@@ -12723,7 +12723,7 @@ registerRuntimeZone('castle', async c=>{
    A.glassRecesses++;A.fixtures.push({level:l,x,z,name:'Stained glass wall relief'});
   }
  }
- // R010 — The Vaulted Crown. Original M011 walls, door clearances, piers
+ // R010 \u2014 The Vaulted Crown. Original M011 walls, door clearances, piers
  // and collision footprints remain master-owned. These additions are
  // bonded masonry and overhead rib arches in castle-local coordinates.
  const arcArt=T.architecture={piers:[],arches:[],glassCrests:[],wallReliefs:[],materials:[],faces:0,minClearance:Infinity,maxHeight:0};
@@ -12873,7 +12873,7 @@ registerRuntimeZone('castle', async c=>{
    return p(sg*rx*t,spring+(peak-spring)*(.66*Math.pow(1-t,.64)+.34*(1-t))+outer*thick,dep);
   };
   // Winding is deliberately two-sided for the thin visible front/back
-  // façades; the intrados and extrados have distinct stone tones.
+  // fa\u00e7ades; the intrados and extrados have distinct stone tones.
   for(let sg of [-1,1])for(let j=0;j<n;j++){
    const tint=.83+.20*(.5+.5*Math.sin(j*2.3+i*1.7+sg));
    for(let side of [-1,1]){
@@ -12965,7 +12965,7 @@ registerRuntimeZone('castle', async c=>{
  }
  arcArt.faces=geometry.length-archFirst;
 
- // R011 — The Hollow March. First floor dungeon crawl, in native M012
+ // R011 \u2014 The Hollow March. First floor dungeon crawl, in native M012
  // coordinates. The old western chambers were opened in the castle-owned
  // shell; the master-owned expansion walls, stairs and entrances are fixed.
  T.dungeon={level:levels[0],openedWestDividers:8,openedWestArches:5,
@@ -13127,7 +13127,7 @@ registerRuntimeZone('castle', async c=>{
  D.smallRoomArea=Math.round(D.smallRoomArea*100)/100;
  for(let j=dungeonFirst;j<geometry.length;j++)geometry[j].castleR011=true;
 
- // R012 — The Fallen Standards. Distinct authored landmarks for the
+ // R012 \u2014 The Fallen Standards. Distinct authored landmarks for the
  // lower castle's three broad central bays. The clear east/west axis, all
  // five side chambers, stairs and original M012 room shells remain intact.
  const S12=T.standards={materials:[],inlays:[],monuments:[],wallDetails:[],landmarks:[],faces:0,assemblies:0};
@@ -13312,7 +13312,7 @@ registerRuntimeZone('castle', async c=>{
  S12.faces=geometry.length-Sfirst;S12.assemblies=placed.length-Sprops;
  for(let j=Sfirst;j<geometry.length;j++)geometry[j].castleR012=true;
 
- // R013 — The Fractured Keep. Retain every inherited room, door, stair,
+ // R013 \u2014 The Fractured Keep. Retain every inherited room, door, stair,
  // furniture placement and main travel path. Replace only castle-specific
  // resident stone surfaces; the following debris is local, real geometry.
  const weatherFirst=geometry.length,weatherProps=placed.length;
@@ -13422,7 +13422,7 @@ registerRuntimeZone('castle', async c=>{
  ];
  E13.fields=[];
 
- // R014 — The Crownless Sepulchre. A distinctive upper-floor progression
+ // R014 \u2014 The Crownless Sepulchre. A distinctive upper-floor progression
  // from a royal civic court to a breached funerary chamber. Static art only.
  const C14=T.crown={materials:[],landmarks:[],assemblies:[],walls:[],arches:[],inlays:[],arena:{bounds:[3933,3967.25,191,229],center:[3950,210],area:1301.5,doors:[{x:3933,z:210,width:14},{x:3949.5,z:191,width:9}],combat:false},court:{center:[3899,135],theme:'weathered regency'}};
  const r14first=geometry.length,r14props=placed.length;
@@ -15203,8 +15203,8 @@ registerRuntimeZone('castle',async function fallenKingdom(){
  // A little broken gilt and a border give the procession a readable axis.
  const surface=['royalKeepAisle','royalKeepCourtMosaic','royalKeepCrownMosaic','royalKeepObsidian'];
  const names=[
-  ['The Toll Gate','Carters’ Hall','The Kennels','The Tithe Barn','The Drowned Forge','The Redoubt','The Pale Guard'],
-  ['The Widow’s Walk','Chapel of Ash','The Plague Ward','The Counting House','Veiled Court','The Choir','The Bell Rookery'],
+  ['The Toll Gate','Carters\u2019 Hall','The Kennels','The Tithe Barn','The Drowned Forge','The Redoubt','The Pale Guard'],
+  ['The Widow\u2019s Walk','Chapel of Ash','The Plague Ward','The Counting House','Veiled Court','The Choir','The Bell Rookery'],
   ['The Sealed Way','Hall of Oaths','The Star Chamber','Oratory of Crows','The Eclipse','The First Throne','Court of the Usurper'],
   ['The Black Canal','The Bone Kilns','Catacombs','The Sunken Nave','The Hollow Choir','The Soul Wells','The Last Vigil']
  ];
@@ -15913,7 +15913,7 @@ registerRuntimeZone('castle',async function fallenKingdom(){
     guard(g,'aisle'+k,u,128,k===2?'guard':'dead');
     guard(g,'salt'+k,u-6,204,'roost');
    }
-   for(const [name,u,v] of [['The Widow’s Tomb',3667,210],['Paupers’ Grave',3800,210],['Salt Reliquary',3935,210]]){
+   for(const [name,u,v] of [['The Widow\u2019s Tomb',3667,210],['Paupers\u2019 Grave',3800,210],['Salt Reliquary',3935,210]]){
     const t=wing(g,name,u,v);
     g.rooms.unshift({name,x0:u-32,x1:u+32,z0:176,z1:235,target:t});
    }
@@ -16619,7 +16619,7 @@ registerRuntimeZone('castle',async function fallenKingdom(){
    if(!t.keepInterior){t.keepInterior=true;t.roofId=g.id}
   }
   DF_FACES.park56(start,geometry.length);PF57.mark('Floor '+(i+1)+' end');
-  DF43.progress('Building Royal Castle · '+(i+1)+' / '+levels.length,14);
+  DF43.progress('Building Royal Castle \u00b7 '+(i+1)+' / '+levels.length,14);
   await DF43.pause();
  }
  chapels.sanctuary(crown);
@@ -16667,7 +16667,7 @@ registerRuntimeZone('haven',function havenNorthernRoad(c){
  ],[[-52.65,82.5,.33],[-57.43,65,.52],[-59.31,74.24,.54],[-25.78,82.54,.24],[26,65.5,.37]],false,
  BUILDINGS.flatMap(b=>b.rhDry22||[{x0:b.x-b.w/2,x1:b.x+b.w/2,z0:b.z-b.d/2,z1:b.z+b.d/2}])));
 });
-// OA01 · The Wayfarer's Oak. A single wind-sculpted tree on the East Road.
+// OA01 \u00b7 The Wayfarer's Oak. A single wind-sculpted tree on the East Road.
 // Author in a ground-relative frame. Local +z faces the lane.
 const OA01={x:746,z:157.23,yaw:.5254};
 
@@ -16794,8 +16794,8 @@ const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.nec
 return function(){
   const g=here();if(!g)return baseLabel();
   const p=player(),room=g.rooms.find(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1);
-  const name=p.stair?'Necro Cave · Descent':(room?.name||g.name);
-  return name+' · '+Math.abs(p.y).toFixed(1)+' m below';
+  const name=p.stair?'Necro Cave \u00b7 Descent':(room?.name||g.name);
+  return name+' \u00b7 '+Math.abs(p.y).toFixed(1)+' m below';
  }
 }
 function FIN_keep_1718(oldFocus){
@@ -16849,8 +16849,8 @@ const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.nec
 const inGuild=p=>p&&p.x>91&&p.x<116&&p.z<rear[0]+34&&pointInPoly(guild.footprint,p.x,p.z);
 function links(g){
   const next=g?getGallery(g.child):levels[0],out=[];
-  if(g)out.push({pt:g.landing,to:g.entry,name:'↑ '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
-  if(next)out.push({pt:next.entry,to:next.landing,name:'↓ '+(g?next.name:'Necro Cave')});
+  if(g)out.push({pt:g.landing,to:g.entry,name:'\u2191 '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
+  if(next)out.push({pt:next.entry,to:next.landing,name:'\u2193 '+(g?next.name:'Necro Cave')});
   return out;
  }
 function atDoor(p){return !p.level&&!p.stair&&inGuild(p)&&dist(p,levels[0].entry)<(HUD_PREFS.labels==='all'?25:17)}
@@ -16901,8 +16901,8 @@ const here=()=>{const p=player(),g=p&&getGallery(p.level||p.stair);return g?.nec
 const inGuild=p=>p&&p.x>91&&p.x<116&&p.z<rear[0]+34&&pointInPoly(guild.footprint,p.x,p.z);
 function links(g){
   const next=g?getGallery(g.child):levels[0],out=[];
-  if(g)out.push({pt:g.landing,to:g.entry,name:'↑ '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
-  if(next)out.push({pt:next.entry,to:next.landing,name:'↓ '+(g?next.name:'Necro Cave')});
+  if(g)out.push({pt:g.landing,to:g.entry,name:'\u2191 '+(getGallery(g.parentId)?.name||'Hollow Sanctum')});
+  if(next)out.push({pt:next.entry,to:next.landing,name:'\u2193 '+(g?next.name:'Necro Cave')});
   return out;
  }
 function atDoor(p){return !p.level&&!p.stair&&inGuild(p)&&dist(p,levels[0].entry)<(HUD_PREFS.labels==='all'?25:17)}
@@ -16949,11 +16949,11 @@ return function(){
   const panel=$('panel'),origin=panel.querySelector('[data-place="dark-guild"]')?.parentElement;
   if(!origin)return;
   const heading=document.createElement('h3'),list=document.createElement('div');
-  heading.textContent='Necro Cave · below the Hollow Sanctum';list.className='places';
+  heading.textContent='Necro Cave \u00b7 below the Hollow Sanctum';list.className='places';
   for(const l of LOCATIONS)if(l.gallery?.necro){
    const button=document.createElement('button'),name=document.createElement('span'),info=document.createElement('small');
    button.dataset.place=l.id;name.textContent=l.short;
-   info.textContent=l.gallery.name+' · '+Math.abs(l.y).toFixed(1)+' m below';
+   info.textContent=l.gallery.name+' \u00b7 '+Math.abs(l.y).toFixed(1)+' m below';
    button.append(name,info);list.append(button);
    button.onclick=()=>{closeModal();setDestination(l,l.short)};
   }

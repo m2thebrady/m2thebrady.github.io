@@ -47,7 +47,7 @@ const ThornwakeEnemyRegistry=Object.freeze({
   demonBoss:Object.freeze({type:9,hp:950,role:'boss',animation:'demon'})
 });
 
-// M100 · Stats, passive growth, party bonuses, perks, masteries and equipment.
+// M100 \u00b7 Stats, passive growth, party bonuses, perks, masteries and equipment.
 // The legacy table converts spent M095 points independently of class growth.
 // M095 starting health, incoming damage and unmodified speed are preserved.
 const DF_STAT_TABLE = /*JSON*/{
@@ -435,7 +435,7 @@ const DF_STAT_TABLE = /*JSON*/{
    "Overcharge",
    "III",
    "1",
-   "Every 4th spell deals ×1.5",
+   "Every 4th spell deals \u00d71.5",
    "+5% magic damage"
   ],
   [
@@ -709,7 +709,7 @@ function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 ;
 
 const canvas=$('world'), over=$('overlay'), ctx=over.getContext('2d'), camera={yaw:.38,targetYaw:.38,pitch:.76,targetPitch:.76,zoom:10.6,targetZoom:10.6,x:0,y:0,z:4.2,plan:false,planX:12,planZ:29,right:[1,0,0],up:[0,1,0],back:[0,0,1],aspect:1,halfHeight:10,halfWidth:10};
-// CR01 • Three r170 restores its own state, but an uploaded disposable attribute
+// CR01 \u2022 Three r170 restores its own state, but an uploaded disposable attribute
 // has no backing store. Keep one compressed copy for those static buffers only.
 const DF_RECOVERY = (() => {
  const saved=new Map();
@@ -879,7 +879,7 @@ const DF_RECOVERY = (() => {
      }
      started36=last36=stamp;
      timeout(id,30000,'GPU did not restore the context');
-     if(typeof note==='function')note('Graphics interrupted · Restoring the world…')
+     if(typeof note==='function')note('Graphics interrupted \u00b7 Restoring the world\u2026')
    });
    target.addEventListener('webglcontextrestored',async()=>{
      if(mode!=='waiting'||!N.active)return;
@@ -922,7 +922,7 @@ const DF_RECOVERY = (() => {
        mode='checking';last36=performance.now();until=last36+3000;
        DF36.event('renderer reset',Math.round(last36-begin));
        timeout(id,30000,'No frame after graphics restore')
-     }catch(e){stop(id,'GPU restore failed · '+e.message)}
+     }catch(e){stop(id,'GPU restore failed \u00b7 '+e.message)}
    })
  }
  function drawn(){
@@ -940,7 +940,7 @@ const DF_RECOVERY = (() => {
  }
  return {attach,uploaded,abandon,waiting,settling,drawn,info,own50}
 })();
-// CR07 • Measurements use the animation clock. Exclude pause, travel and
+// CR07 \u2022 Measurements use the animation clock. Exclude pause, travel and
 // hidden-tab gaps. Sample JS memory only where the browser provides it.
 const DF_MOBILE=(()=>{
  const samples=new Float32Array(180);
@@ -983,15 +983,15 @@ const DF_MOBILE=(()=>{
  }
  function line(){
    const s=info(),a=DF_ARTWORK.info(),g=DF_RECOVERY.info();
-   return ['First frame '+(s.first==null?'pending':s.first+' ms')+' · 95th percentile '+(s.p95==null?'pending':s.p95+' ms'),
-     'Frames over 50 ms '+s.slow+' / '+s.frames+(peak?' · Peak JS heap '+Math.round(peak/1048576)+' MiB':''),
-     'Tracked artwork estimate '+(DF_MEMORY.info().bytes/1048576).toFixed(1)+' MiB'+(DF_MEMORY.tight?' · Trimming idle sheets':''),
-     'Enemy sheets '+a.resident+' · Released '+a.dropped+' · Retried '+a.retries,
-     'GPU restores '+g.restores+' / '+g.losses+' · '+g.mode+' · Backup '+(g.storage/1048576).toFixed(1)+' MiB'].join('\n')
+   return ['First frame '+(s.first==null?'pending':s.first+' ms')+' \u00b7 95th percentile '+(s.p95==null?'pending':s.p95+' ms'),
+     'Frames over 50 ms '+s.slow+' / '+s.frames+(peak?' \u00b7 Peak JS heap '+Math.round(peak/1048576)+' MiB':''),
+     'Tracked artwork estimate '+(DF_MEMORY.info().bytes/1048576).toFixed(1)+' MiB'+(DF_MEMORY.tight?' \u00b7 Trimming idle sheets':''),
+     'Enemy sheets '+a.resident+' \u00b7 Released '+a.dropped+' \u00b7 Retried '+a.retries,
+     'GPU restores '+g.restores+' / '+g.losses+' \u00b7 '+g.mode+' \u00b7 Backup '+(g.storage/1048576).toFixed(1)+' MiB'].join('\n')
  }
  return {start,frame,checkHF05,info,line,get budget(){return budget},get phone(){return phone}}
 })();
-// CR02 • Load only the party and current encounter on the critical path.
+// CR02 \u2022 Load only the party and current encounter on the critical path.
 // Source URLs stay in the offline bank. Only decoded images and textures expire.
 const DF_ARTWORK=(()=>{
  const slots=new Map(),resident=new Map(),pending=new Map(),retryAt=new Map();
@@ -1137,7 +1137,7 @@ const DF_ARTWORK=(()=>{
      retries++;
      heroImgs[role].idle=await loadImage(HERO[role].idle.data)
    }
-   if(failed.length)DF_GRAPHICS02.record('Party image retry or idle pose · '+failed.join(', '));
+   if(failed.length)DF_GRAPHICS02.record('Party image retry or idle pose \u00b7 '+failed.join(', '));
    ready=true;
    DF_WORK.enqueue('surroundings44',()=>scan(player(),true),1);
    return {decoded:n-failed.length,failed,deferred:possible-initial}
@@ -1152,7 +1152,7 @@ const DF_ARTWORK=(()=>{
  }
  return {restore52,boot,touch,lit,inRange,scan,trim,info}
 })();
-// CR05 • Simulation phases have one owner and a stable registration order.
+// CR05 \u2022 Simulation phases have one owner and a stable registration order.
 // The API takes simulation seconds. Timers, travel freezes and the exception
 // boundary stay outside the combat loop. Returning from a hook ends that hook.
 const DF_PHASES=(()=>{
@@ -1182,7 +1182,7 @@ const DF_PHASES=(()=>{
 
 ;
 
-// CR04 • Map each action flag to one release and one owner. Factories are
+// CR04 \u2022 Map each action flag to one release and one owner. Factories are
 // lazy because class modules initialize after combat. Actions retain their
 // existing release checks, costs, cooldowns, range tests and effect timing.
 const DF_COMBAT_CR=(()=>{
@@ -1301,7 +1301,7 @@ const DF_GRAPHICS02=(()=>{
    v.ready=loadImage(url).then(image=>{
      if(!image.naturalWidth||!image.naturalHeight)throw Error('Empty image');
      if(sheets.get(id)===v){v.image=image;sceneDirty97=true}
-   }).catch(()=>{v.failed=true;v.at=now;record('Image failed to load · '+id)});
+   }).catch(()=>{v.failed=true;v.at=now;record('Image failed to load \u00b7 '+id)});
    return v;
  }
  function warm(){
@@ -1354,11 +1354,11 @@ const DF_GRAPHICS02=(()=>{
    const messages=[!N.wanted?'Compatibility mode requested':null,N.error,lit?.failed,...errors,creation].filter(Boolean);
    return {artRepairs:DF_REPAIR95.info(),memory:DF_MEMORY.info(),standby:DF_STANDBY.info(),navigation:DF_PATH.info(),recovery:DF_RECOVERY.info(),mobile:DF_MOBILE.info(),artwork:DF_ARTWORK.info(),renderer:renderMode,painted:!!N.active,lighting:!!active(),worldLight:DF_WORLD07.on,
      textureUnits:N.slots113?{...N.slots113}:null,
-     shadowMaps:N.active&&!N.contact02&&N.options.shadows,protected:!!N.contact02,quality:perfMode(),textureLimit:limit,retried:retry,reason:[...new Set(messages)].join(' · ').slice(0,560),
+     shadowMaps:N.active&&!N.contact02&&N.options.shadows,protected:!!N.contact02,quality:perfMode(),textureLimit:limit,retried:retry,reason:[...new Set(messages)].join(' \u00b7 ').slice(0,560),
      failures:lit?.stats09?.failed||0,cache:sheets.size,enemy:{...paths},
-     pet:!DF_NA01.enabled?'Necromancer unequipped':!pet?'No active summon · '+petState:
-       current?'On screen · '+current.clip+' · frame '+(current.index+1):
-       petState==='Ready'?'Summoned · outside draw list':petState};
+     pet:!DF_NA01.enabled?'Necromancer unequipped':!pet?'No active summon \u00b7 '+petState:
+       current?'On screen \u00b7 '+current.clip+' \u00b7 frame '+(current.index+1):
+       petState==='Ready'?'Summoned \u00b7 outside draw list':petState};
  }
  function show(){
    const r=report(), mode=r.painted?'Painted world':'Compatibility mode';
@@ -1368,26 +1368,26 @@ const DF_GRAPHICS02=(()=>{
      'The game is using simpler scenery. Save your progress and reopen the extracted HTML in your browser to try WebGL 2 again.';
    openModal('<div class="hud-ui-panel"><h2>Graphics status</h2><h3>'+mode+'</h3><p>'+hint+'</p><p id="mbStatus" style="white-space:pre-line;overflow-wrap:anywhere"></p><button id="copyReturn59" hidden>Copy return report</button><textarea id="returnText59" readonly hidden aria-label="Return report" style="width:100%;height:9em"></textarea><button id="mbShadowPref"></button><button id="close">Resume</button></div>');
    $('mbStatus').textContent=[
-     r.renderer+' · '+r.quality,
-     r.textureUnits?.limit?'Fragment texture units · '+r.textureUnits.limit+' · '+(r.textureUnits.compact?'Reduced bindings':'Layered textures'):null,
-     r.textureUnits?.retries?'Painted shader recovery · '+r.textureUnits.rejected+' · '+r.textureUnits.retries:null,
-     r.textureLimit?'Max texture size · '+r.textureLimit+' px':null,
+     r.renderer+' \u00b7 '+r.quality,
+     r.textureUnits?.limit?'Fragment texture units \u00b7 '+r.textureUnits.limit+' \u00b7 '+(r.textureUnits.compact?'Reduced bindings':'Layered textures'):null,
+     r.textureUnits?.retries?'Painted shader recovery \u00b7 '+r.textureUnits.rejected+' \u00b7 '+r.textureUnits.retries:null,
+     r.textureLimit?'Max texture size \u00b7 '+r.textureLimit+' px':null,
      r.retried?'Retried WebGL 2 with basic settings':null,
-     r.painted?'Sun shadow maps · '+(r.protected?'Compatibility setting':r.shadowMaps?'Enabled':'Off'):null,
-     'World lighting · '+(r.lighting&&r.worldLight?'On':'Off'),
-     'Dire Wolf v24 · '+(r.enemy.wolf||'No recent sighting'),
-     'Hollow Skeleton v7 · '+(r.enemy.skeleton||'No recent sighting'),
-     'Oathbound · '+r.pet,
+     r.painted?'Sun shadow maps \u00b7 '+(r.protected?'Compatibility setting':r.shadowMaps?'Enabled':'Off'):null,
+     'World lighting \u00b7 '+(r.lighting&&r.worldLight?'On':'Off'),
+     'Dire Wolf v24 \u00b7 '+(r.enemy.wolf||'No recent sighting'),
+     'Hollow Skeleton v7 \u00b7 '+(r.enemy.skeleton||'No recent sighting'),
+     'Oathbound \u00b7 '+r.pet,
      DF_MOBILE.line(),
      DF_MONITOR.lines(),
-     r.failures?'Failed sprite loads · '+r.failures:null,
+     r.failures?'Failed sprite loads \u00b7 '+r.failures:null,
      r.reason?'Graphics log\n'+r.reason:null,
      ...(window.DF_STARTLOG?.lines()||[])
    ].filter(Boolean).join('\n');
    const copy59=$('copyReturn59');
    if(N.review59&&copy59){
      copy59.hidden=false;
-     const body=['Dark Fall IN60 · Royal Haven',mode,...N.review59.lines()].join('\n');
+     const body=['Dark Fall IN60 \u00b7 Royal Haven',mode,...N.review59.lines()].join('\n');
      copy59.onclick=async()=>{
        try{await navigator.clipboard.writeText(body);copy59.textContent='Report copied'}
        catch{const box=$('returnText59');box.value=body;box.hidden=false;box.focus();box.select();copy59.textContent='Select and copy below'}
@@ -1398,7 +1398,7 @@ const DF_GRAPHICS02=(()=>{
    button.onclick=()=>{
      try{
        localStorage.setItem('df-shadowmaps-mb02',r.protected?'standard':'safe');
-       button.textContent='Saved · Reopen after saving progress';
+       button.textContent='Saved \u00b7 Reopen after saving progress';
      }catch{button.textContent='Browser storage unavailable'}
    };
    $('close').onclick=closeModal;
@@ -1410,7 +1410,7 @@ const DF_GRAPHICS02=(()=>{
 
 let sceneDirty97=true;
 
-// SB04 · Blackweb Deep. Stations follow the descending tunnel, in metres.
+// SB04 \u00b7 Blackweb Deep. Stations follow the descending tunnel, in metres.
 // Keep the underground coordinate range outside the surface and keep maps.
 const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},v:{}};/*door*/
  DF_FIN.fns.pose22=tracks=>(t,X,Z,out)=>{
@@ -1457,9 +1457,9 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
   const [a,h]=levels[k-1],[b,d]=levels[k],f=(s-a)/(b-a);
   return mix(h,d,.66*f+.34*ease(f))+.074*sin(s*.172)+.054*sin(s*.386+.37)
  }
- const chapters=[[0,'The Rootfall'],[275,'Widow’s Cut'],[610,'Glasswater'],[936,'The Silk Spine'],[1235,'The Hatchery'],[1555,'The Molting Halls'],[1815,'The Heart Below']];
+ const chapters=[[0,'The Rootfall'],[275,'Widow\u2019s Cut'],[610,'Glasswater'],[936,'The Silk Spine'],[1235,'The Hatchery'],[1555,'The Molting Halls'],[1815,'The Heart Below']];
  const pearl=2000,kiln=2200,span08=112;
- const stops=[[5,'Upper roots'],[176,'The Strangled Oak'],[222,'The sun slit'],[326,'The trip line'],[465,'Amber growth'],[625,'Root cleft'],[689,'The weeping wall'],[797,'The mirror pools'],[906,'The blue cleft'],[1050,'The Silk Spine'],[1194,'The listening silk'],[1256,'Split root'],[1349,'The pale trail'],[1448,'The Hatchery'],[1494,'Three Ways'],[kiln+56,'Sulphur Rift'],[pearl+56,'Pearl Run'],[1584,'Split husks'],[1736,'The red gallery'],[1796,'The husk vent'],[1857,'The Heart Below'],[1883,'Queen’s roots']];
+ const stops=[[5,'Upper roots'],[176,'The Strangled Oak'],[222,'The sun slit'],[326,'The trip line'],[465,'Amber growth'],[625,'Root cleft'],[689,'The weeping wall'],[797,'The mirror pools'],[906,'The blue cleft'],[1050,'The Silk Spine'],[1194,'The listening silk'],[1256,'Split root'],[1349,'The pale trail'],[1448,'The Hatchery'],[1494,'Three Ways'],[kiln+56,'Sulphur Rift'],[pearl+56,'Pearl Run'],[1584,'Split husks'],[1736,'The red gallery'],[1796,'The husk vent'],[1857,'The Heart Below'],[1883,'Queen\u2019s roots']];
  const lifts=[625,1256,1883];
  const chapter=s=>chapters.findLastIndex(c=>s>=c[0]);
  // Separate bank widths give the side chambers asymmetric alcoves.
@@ -2998,7 +2998,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
         const b=j*TAU/n,X=sa*cos(b),Y=sa*sin(b);
         const q=head?at(.434*X*frontScale,.488+.303*Y+.208*Z,.396+.399*Z-.167*Y)
          :at(.514*X*bulk*(1-.17*Z),.564+.474*Y-.104*Z,-.416+.67*Z);
-        // Let chevrons turn over the rump. Tags 11–21 carry the
+        // Let chevrons turn over the rump. Tags 11\u201321 carry the
         // height of the coat for smooth shading across the side seam.
         row.push(head?V(q,.25+.241*X,.25-.24*Y,1):
           V(q,.75+spread*X+slide*(.34+.64*Z),.25+slide-.174*Z-.084*Y,11+Math.round(5+5*Y)));
@@ -3670,7 +3670,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
    if(has(FALLEN)||fight||!inside(a,8.8,-11.38))return;
    if(typeof ROAM==='undefined'||mode!=='haven'||!ROAM.on||ROAM.held)return;
    if(!inside(a,7.6,-17.05)){
-    if(!notice&&a.u< -15.6){notice=true;toast('The Brood King stirs · Step closer to challenge him')}
+    if(!notice&&a.u< -15.6){notice=true;toast('The Brood King stirs \u00b7 Step closer to challenge him')}
     return
    }
    const q=home(),e=roamAdd(kind,q,'blackweb');
@@ -3678,7 +3678,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
    e.burrow01=true;e.face=[-.21973,0,-.97556];e.radius=.52;
    fight={boss:e,engaged:now,changed:now,previous:1,hand:1,next:now+.87,call:now,turn:0,wave:0,phase:1,cast:null,impact:null,pools:[],drip:0,sparks:[],broken:0,snap:-100,restored:-100,lodged:-100,exposed:-100};
    if(!focus||!alive(focus))focus=e;pad27(fight);document.body.classList.add("brood28");
-   toast('Kill his brood to tear at the King · Clear a wave to mend the party')
+   toast('Kill his brood to tear at the King \u00b7 Clear a wave to mend the party')
   }
   function live(f){
    return alive(f.boss)&&enemy.includes(f.boss)&&mode==='haven'&&ROAM.on&&!ROAM.held&&
@@ -4019,7 +4019,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
       const until=now+1.93;
       h.netUntil17=Math.max(h.netUntil17||0,until);
       effects.push({bound23:true,at:now,caught:h,source:e,x:h.x,z:h.z,until});
-      if(h===player())toast('Binding silk · movement slowed')
+      if(h===player())toast('Binding silk \u00b7 movement slowed')
      }
     }
    }
@@ -4054,7 +4054,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
    const stage=phase(e);
    if(stage>f.phase){
     f.previous=f.phase;f.changed=now;f.phase=stage;e.enraged=stage===3;f.call=now;
-    toast(stage===2?'The Brood King calls his huntsmen':'The Brood King enrages · Beware the nets')
+    toast(stage===2?'The Brood King calls his huntsmen':'The Brood King enrages \u00b7 Beware the nets')
    }
    if(f.cast){
     const a=f.cast;
@@ -4466,10 +4466,10 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
    const line=(str,y,style,ink)=>{c.font=style;c.fillStyle=ink;c.fillText(str,42,y,294)};
    line('T H E   B R O O D   K I N G   F E L L E D',-34,'bold 10px Georgia,serif','#cbb892');
    line('Broodfang',-12,'bold 25px Georgia,serif','#ffda92');
-   const why=v.preview?'Preview only  ·  Rewards in the main game':v.wearer>=0?'Unique pendant  ·  Equipped on '+caps(party[v.wearer].role):'Unique pendant  ·  Equipment / Neck';
+   const why=v.preview?'Preview only  \u00b7  Rewards in the main game':v.wearer>=0?'Unique pendant  \u00b7  Equipped on '+caps(party[v.wearer].role):'Unique pendant  \u00b7  Equipment / Neck';
    line(why,10,'bold 13px Georgia,serif','#eee4d2');
-   line(v.preview||!v.gold?'+2 Resolve   ·   +8% damage   ·   Life on kill':
-     [v.xp?'+'+v.xp+' XP':'',v.gold+' gold','1 potion'].filter(Boolean).join('    ·    '),30,'13px Georgia,serif','#b3d7ca');
+   line(v.preview||!v.gold?'+2 Resolve   \u00b7   +8% damage   \u00b7   Life on kill':
+     [v.xp?'+'+v.xp+' XP':'',v.gold+' gold','1 potion'].filter(Boolean).join('    \u00b7    '),30,'13px Georgia,serif','#b3d7ca');
    c.restore()
   }
 
@@ -4657,7 +4657,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
     const compact=w<680,bw=Math.min(w<820?209:258,w-54);
     const x=compact&&h<480?Math.min(w-bw*.5-17,Math.max(285+bw*.5,w/2)):w/2;
     const y=compact?(h<480?117:195):77;
-    const text=open?'Fangs lodged   ·   2× damage':a?(a.returning?'Return Sweep':titles[a.key]):broken?'Interrupted':rest?'Brood cleared   ·   +8% health':'Silk torn   ·   King wounded';
+    const text=open?'Fangs lodged   \u00b7   2\u00d7 damage':a?(a.returning?'Return Sweep':titles[a.key]):broken?'Interrupted':rest?'Brood cleared   \u00b7   +8% health':'Silk torn   \u00b7   King wounded';
     const ink=open||gold?'#ffdc83':a?.returning?'#ff967d':a?.key==='spit'||!a&&rest?'#b9e2a2':a?.key==='web'?'#b3dbde':'#f1d7ab';
     const timed=!!a&&a.key!=='call';
     let hint='';
@@ -4713,7 +4713,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
    const close=a.u< -11.38&&a.u> -23.42&&Math.abs(a.s-1349)<6.4;
    if(close&&!has(ROOST)){
      den.secrets|=ROOST;
-     toast('The White Brood · Stand still and watch the young')
+     toast('The White Brood \u00b7 Stand still and watch the young')
    }
    if(close&&fast&&r.panic<=0){r.panic=1.14;timbre13(0)}
    if(!close||moving)r.still=0;else r.still+=dt;
@@ -4833,7 +4833,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
        den.poolIn=true;timbre13(1);den.patter=now
      }
      if(inPocket(s,u)&&!has(POCKET)){
-       den.secrets|=POCKET;toast('Behind the falls · The Amber Seam')
+       den.secrets|=POCKET;toast('Behind the falls \u00b7 The Amber Seam')
      }
    }else den.poolIn=false;
    if(has(OPEN_LID))return;
@@ -4878,11 +4878,11 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
    const old=limit(Math.ceil(24*(state.furthest-1521)/162),0,24);
    state.paths=sights.map((_,i)=>Number.isInteger(v?.paths?.[i])?v.paths[i]&0xffffff:i?0:(1<<old)-1)
  }
- const cues={unveil:'Peel back the silk',down:'Descend into Blackweb Deep',up:'Climb to the queen’s hollow',lift:'Follow roots to upper burrow',
+ const cues={unveil:'Peel back the silk',down:'Descend into Blackweb Deep',up:'Climb to the queen\u2019s hollow',lift:'Follow roots to upper burrow',
   lure:'Pluck the trip line',hatch:'Split the twitching egg sac',bones:'Examine the webbed bones',
   sip:'Drink the amber sap',spring11:'Drink from the spring',fire11:'Crack the steam vent',
   shed:'Search beneath the moult',follow:'Follow the stream to the nest',rip:'Tear through the wet silk',
-  escape:'Climb to the queen’s hollow',back:'Return to Split Husks'};
+  escape:'Climb to the queen\u2019s hollow',back:'Return to Split Husks'};
  function prompt12(side){return cues[side]||''}
  function station(p){
    if(!p||p.level||p.stair||camera.plan||mode!=='haven'||!alive(p))return '';
@@ -4938,11 +4938,11 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
      const fill=DF_KA01.refillAtMoult();
      camera.targetYaw=camera.yaw+Math.atan2(Math.sin(.04-camera.yaw),Math.cos(.04-camera.yaw));
      camera.targetPitch=.395;camera.targetZoom=10.4;
-     toast(fill?'Clear water pools inside the hollow shell · Flasks refilled':'The empty shell is still warm. Water runs through the roots on the right.')
+     toast(fill?'Clear water pools inside the hollow shell \u00b7 Flasks refilled':'The empty shell is still warm. Water runs through the roots on the right.')
    }
    if(side==='rip'){
      den.secrets|=8;state.reach10=Math.max(state.reach10,93);den.free11=now;
-     toast('Cool air rushes in · A passage to the upper burrow opens')
+     toast('Cool air rushes in \u00b7 A passage to the upper burrow opens')
    }
    if(side==='sip'||side==='spring11'){
      let sum=0;
@@ -4963,18 +4963,18 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
        e.stun=Math.max(e.stun||0,now+4);e.impactAt=e.swingUntil=0;
        hurt(e,Math.ceil(.54*e.max),player());n++
      }
-     toast(n?'Scalding steam · '+n+' caught in the blast':'Steam fills the gallery · Lure spiders here before venting')
+     toast(n?'Scalding steam \u00b7 '+n+' caught in the blast':'Steam fills the gallery \u00b7 Lure spiders here before venting')
    }
    ignorePressUntil=now+.56;updateHUD();return true
  }
  function label(a){
-  if(!a.lane&&Math.abs(a.s-1349)<8.43&&a.u< -11.38)return 'The White Brood · '+Math.round(-a.y)+' m below';
-  if(!a.lane&&inPocket(a.s,a.u))return 'The Amber Seam · '+Math.round(-a.y)+' m below';
-  if(a.lane===lake&&a.road<2678)return 'The drowned roots · '+Math.round(-a.y)+' m below';
-  if(a.lane===chapel&&a.road<2478)return 'The silk throat · '+Math.round(-a.y)+' m below';
-  if(a.lane)return laneBy(a.road).name+' · '+Math.round(-a.y)+' m below';
+  if(!a.lane&&Math.abs(a.s-1349)<8.43&&a.u< -11.38)return 'The White Brood \u00b7 '+Math.round(-a.y)+' m below';
+  if(!a.lane&&inPocket(a.s,a.u))return 'The Amber Seam \u00b7 '+Math.round(-a.y)+' m below';
+  if(a.lane===lake&&a.road<2678)return 'The drowned roots \u00b7 '+Math.round(-a.y)+' m below';
+  if(a.lane===chapel&&a.road<2478)return 'The silk throat \u00b7 '+Math.round(-a.y)+' m below';
+  if(a.lane)return laneBy(a.road).name+' \u00b7 '+Math.round(-a.y)+' m below';
   const q=stops.find(([s])=>Math.abs(a.s-s)<14);
-  return (q?q[1]:chapters[chapter(a.s)][1])+' · '+Math.round(-a.y)+' m below'
+  return (q?q[1]:chapters[chapter(a.s)][1])+' \u00b7 '+Math.round(-a.y)+' m below'
  }
  function advance(p){
   const a=at(p);if(!a||camera.plan||!alive(p))return;
@@ -5004,14 +5004,14 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
   const [track,fraction]=pathInfo(a),view=sights[track],mark=1<<track;
   if(fraction>=0&&fraction<=1)state.paths[track]|=bitAt(fraction);
   const found=!(state.finds&mark)&&Math.abs((a.road??a.s)-view.s)<7.25;
-  if(found){state.finds|=mark;toast(track?view.name+' · '+countSights()+' of 3 landmarks found':'The bone arch · A trail of shed skins leads into a crack on the left')}
+  if(found){state.finds|=mark;toast(track?view.name+' \u00b7 '+countSights()+' of 3 landmarks found':'The bone arch \u00b7 A trail of shed skins leads into a crack on the left')}
   const i=lifts.findIndex(s=>Math.abs(s-a.s)<=8.25),section=track?10+track:a.s>=1491&&a.s<1526?9:chapter(a.s);
   if(i>=0&&!(state.mask&(1<<i))){
    state.mask|=1<<i;
-   toast((i===2?'Reached the bottom':'Return passage found')+' · Return to the queen’s hollow here')
+   toast((i===2?'Reached the bottom':'Return passage found')+' \u00b7 Return to the queen\u2019s hollow here')
   }else if(section!==state.section&&state.section>=0&&!found){
-   if(section===9)toast('Three Ways · The red passage is quickest. Open Places to choose a path.');
-   else toast('Blackweb Deep · '+(track?view.via:chapters[section][1]))
+   if(section===9)toast('Three Ways \u00b7 The red passage is quickest. Open Places to choose a path.');
+   else toast('Blackweb Deep \u00b7 '+(track?view.via:chapters[section][1]))
   }
   state.section=section
  }
@@ -5057,7 +5057,7 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
   basis();state.section=-1;ignorePressUntil=now+.65;
   if(ROAM.on&&!ROAM.held){ROAM.zone=toDeep?'blackweb':'plains';RP01.sweep(player())}
   updateHUD();
-  toast(toDeep?(s===6?'Blackweb Deep · The Rootfall':'Blackweb Deep · '+label(at(player()))):'The queen’s hollow · Upper burrow');
+  toast(toDeep?(s===6?'Blackweb Deep \u00b7 The Rootfall':'Blackweb Deep \u00b7 '+label(at(player()))):'The queen\u2019s hollow \u00b7 Upper burrow');
   return true
  }
  function walk10(s,u,name){
@@ -5077,8 +5077,8 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
   if(side!=='down'){transfer(-1);return true}
   if(!state.mask&&!has(8)){transfer(6);return true}
   let html='<h2>Blackweb Deep</h2><p>Descend through the roots or follow a familiar scent.</p><div class="places"><button id="sbStair">Enter the Rootfall</button>';
-  lifts.forEach((s,i)=>{if(state.mask&(1<<i))html+='<button id="sbLift'+i+'">'+stops.find(v=>v[0]===s)[1]+' · '+Math.round(-frame(s).y)+' m below</button>'});
-  if(has(8))html+='<button id="sbNest12">Drowned Nest · 168 m below</button>';
+  lifts.forEach((s,i)=>{if(state.mask&(1<<i))html+='<button id="sbLift'+i+'">'+stops.find(v=>v[0]===s)[1]+' \u00b7 '+Math.round(-frame(s).y)+' m below</button>'});
+  if(has(8))html+='<button id="sbNest12">Drowned Nest \u00b7 168 m below</button>';
   openModal(html+'</div><button id="close">Stay here</button>');
   if(has(8))$('sbNest12').onclick=()=>transfer(rootExit);
   $('close').onclick=closeModal;$('sbStair').onclick=()=>transfer(6);
@@ -5137,19 +5137,19 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
    stops.forEach(([s,name],i)=>{
     const f=frame(s),which=sights.findIndex(q=>q.s===s),reach=which>=0?!!(state.finds&(1<<which)):s<=visible,win=lifts.includes(s),colour=reach?win?'#a5e2cd':'#eabe7c':'#918875';
     art+='<g transform="translate('+X(f.x)+' '+Y(f.z)+')"><circle r="12" stroke="'+colour+'" stroke-width="2" fill="#1e2323"/><text font-family="sans-serif" font-size="14" text-anchor="middle" y="5" fill="'+colour+'">'+(i+1)+'</text></g>';
-    buttons+='<button data-sbwalk="'+i+'" style="display:flex;justify-content:space-between;align-items:center;text-align:left;padding:.48em .55em;gap:6px;font-size:13px;min-height:34px;color:'+colour+'"><span>'+(i+1)+' · '+name+'</span><small>'+Math.round(-f.y)+' m</small></button>'
+    buttons+='<button data-sbwalk="'+i+'" style="display:flex;justify-content:space-between;align-items:center;text-align:left;padding:.48em .55em;gap:6px;font-size:13px;min-height:34px;color:'+colour+'"><span>'+(i+1)+' \u00b7 '+name+'</span><small>'+Math.round(-f.y)+' m</small></button>'
    });
    art+='<circle cx="'+X(p.x)+'" cy="'+Y(p.z)+'" r="7" fill="#fff8d6" stroke="#924c21" stroke-width="3"/></svg>';
-   if(has(POCKET))buttons+='<button id="amber13" style="color:#f2ca82;font-size:13px">'+(has(AMBER)?'✓ ':'')+'The Amber Seam</button>';
-   if(has(ROOST))buttons+='<button id="brood14" style="color:#bfddd8;font-size:13px">'+(has(STILL)?'✓ ':'')+'The White Brood</button>';
+   if(has(POCKET))buttons+='<button id="amber13" style="color:#f2ca82;font-size:13px">'+(has(AMBER)?'\u2713 ':'')+'The Amber Seam</button>';
+   if(has(ROOST))buttons+='<button id="brood14" style="color:#bfddd8;font-size:13px">'+(has(STILL)?'\u2713 ':'')+'The White Brood</button>';
    const choices=[2,1,0].map(i=>{
-    if(!i)return '<button data-via="0" style="flex:1.12;min-width:0;font-size:13px;color:#d8d5ff;padding:.35em">Split Husks<br><small>'+(has(4)?'✓ Great Moult':state.reach09>=79?'Great Moult':'Silk detour')+'</small></button>';
+    if(!i)return '<button data-via="0" style="flex:1.12;min-width:0;font-size:13px;color:#d8d5ff;padding:.35em">Split Husks<br><small>'+(has(4)?'\u2713 Great Moult':state.reach09>=79?'Great Moult':'Silk detour')+'</small></button>';
     const v=sights[i],seen=state.finds&(1<<i);
-    return '<button data-via="'+i+'" style="flex:1;min-width:0;min-height:46px;font-size:13px;padding:.35em;color:'+v.tone+'">'+v.via+'<br><small>'+(seen?'✓ '+v.name:['Bone arch','Healing spring','Steam trap'][i])+'</small></button>'
+    return '<button data-via="'+i+'" style="flex:1;min-width:0;min-height:46px;font-size:13px;padding:.35em;color:'+v.tone+'">'+v.via+'<br><small>'+(seen?'\u2713 '+v.name:['Bone arch','Healing spring','Steam trap'][i])+'</small></button>'
    }).join('');
    const reverse=a.s>=1699;
    const links10=knows10?'<div style="display:flex;gap:6px;margin-bottom:7px"><button id="sbPool" style="flex:1;color:#9dd9dc">Drowned Nest</button><button id="sbShell" style="flex:1;color:#ffda90">The Great Moult</button></div>':'';
-   openModal('<h2>Blackweb Deep</h2><p>'+label(a)+'</p><p>Three Ways · '+countSights()+'/3 passages explored · '+(reverse?'Return to the fork':'Reach the red gallery')+' or follow the trail of husks</p><div style="display:flex;gap:5px;margin-bottom:9px">' +choices+'</div>'+links10+(a.lane===chapel||a.lane===lake?'<button id="sbTrail09" style="width:100%;margin-bottom:7px">Walk back to Split Husks</button>':'')+'<div style="display:grid;grid-template-columns: 43% 1fr;gap:10px;align-items:center">'+art+'<div style="display:grid;gap:3px;max-height:58vh;overflow:auto">'+buttons+'</div></div><p>Gold marks explored ground. Green marks return passages.</p><button id="close">Back to the tunnel</button>');
+   openModal('<h2>Blackweb Deep</h2><p>'+label(a)+'</p><p>Three Ways \u00b7 '+countSights()+'/3 passages explored \u00b7 '+(reverse?'Return to the fork':'Reach the red gallery')+' or follow the trail of husks</p><div style="display:flex;gap:5px;margin-bottom:9px">' +choices+'</div>'+links10+(a.lane===chapel||a.lane===lake?'<button id="sbTrail09" style="width:100%;margin-bottom:7px">Walk back to Split Husks</button>':'')+'<div style="display:grid;grid-template-columns: 43% 1fr;gap:10px;align-items:center">'+art+'<div style="display:grid;gap:3px;max-height:58vh;overflow:auto">'+buttons+'</div></div><p>Gold marks explored ground. Green marks return passages.</p><button id="close">Back to the tunnel</button>');
    $('close').onclick=closeModal;
    if(has(ROOST))$('brood14').onclick=()=>walk10(1349,-16.3,'The White Brood');
    if(has(POCKET))$('amber13').onclick=()=>walk10(696,-16.6,'The Amber Seam');
@@ -5181,13 +5181,13 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
    return {...q,y}
  }
  function previews(){
-   const out={under:{x:994,z:44.5,yaw:0,pitch:.65,zoom:10.4,label:'The queen’s hollow'}};
+   const out={under:{x:994,z:44.5,yaw:0,pitch:.65,zoom:10.4,label:'The queen\u2019s hollow'}};
    for(const [key,s,u,turn,name] of [['drum19',170.50,4.2,-.12,'Blackweb Broodmother'],['weave19',65.27,-2.1,.1,'Blackweb Weaver'],['king23',1349,-17.75,1.52,'The Brood King'],['white22',1349,-12.7,1.48,'The White Brood'],['young19',1448,-4.0,.02,'Hatchery'],['widow18',379.4,0,.01,'Rustveil Widow'],['net17',232.80,-.74,.03,'Blackweb Net-Caster'],['stone16',1190.35,4.06,-.33,'Stoneback Trapdoor'],['huntsman15',29.55,.55,.08,'Blackweb Huntsman'],['trail14',1345.1,.83,1.04,'The pale trail'],['roost14',1348.8,-15.3,1.36,'The White Brood'],['husk14',1793.8,1.73,-1.06,'The husk vent'],['sun13',220,1.19,-1.08,'The sun slit'],['water13',686.4,-3.3,.91,'The weeping wall'],['resin13',695,-16.5,1.34,'The Amber Seam'],['pit13',1190.1,3.62,-.91,'The listening silk'],['lure12',325,2.5,-.79,'The trip line'],['prey12',796,-6.62,.72,'Mirror pools'],['eggs12',1447,-5.32,.91,'The Hatchery'],['vent12',2254,.02,-.88,'Sulphur Rift']]){
      const f=frame(s);out[key]={...pos(s,u),yaw:Math.atan2(-f.tx,-f.tz)+turn,pitch:.47,zoom:11.2,label:name}
    }
    out.nest12={...pos(2692,0),yaw:-1.54,pitch:.405,zoom:9.8,label:'Drowned Nest'};
    out.shell12={...pos(2495,-.44),yaw:.04,pitch:.395,zoom:10.4,label:'The Great Moult'};
-   out.fork08={...pos(1512,-1.25),yaw:.09,pitch:.65,zoom:13.8,label:'Blackweb Deep · Three Ways'};
+   out.fork08={...pos(1512,-1.25),yaw:.09,pitch:.65,zoom:13.8,label:'Blackweb Deep \u00b7 Three Ways'};
    for(const [name,s] of [['below',11],['glass',779],['span',1031],['heart',1841]]){
      const a=frame(s),q=pos(s);
      out[name]={x:q.x,z:q.z,yaw:Math.atan2(-a.tx,-a.tz),pitch:.73,zoom:11.1,label:chapters[chapter(s)][1]}
@@ -5197,14 +5197,14 @@ const SB04=(()=>{DF_FIN.doors["foundation/SB04"]={c:{den:()=>den,cuts:()=>cuts},
  return {king23,prompt12,mere,shrine,branches,itinerary,here,inRock,build,hide,den,walk,height,locate,frame,pos,points,step,routeIn,routeIn57,advance,at,label,door,station,cross,tap,chart,projectTap,restore,snapshot,previews,battle,stops,lifts,islands,destinationAt,transfer}
 })();
 
-// SB03 · Pale silk. Retain the original location keys for saves and patrols.
+// SB03 \u00b7 Pale silk. Retain the original location keys for saves and patrols.
 const SB01=[
  {id:'silk-hollow',name:'Silk Hollow',x:385,z:96,level:1.08,key:'silk',seed:51182,
   cuts:[[0,-4.7,4.1],[3,-3.8,3.4],[6,-6.2,4.4],[8,-10.3,6.8],[12,-12,9],[16,-10.7,8.3],[18,-8.2,10.1],[21,-9.7,12.2],[25,-9.2,11.6],[28,-7.3,9.2],[30,-4.1,5.4],[31,-1,2.7]],
   stones:[[-4,13,1.35,1.7,.35]],stops:[[-.2,5],[2,12],[-5,22],[5,24],[0,28]],
   names:[[6,'The split root'],[17,'The snag'],[99,'The nursery']],
   sites:[[0,-2,2.7,.4],[3,11,2,.85],[-5,21,1.9,1.2],[5,24,-2,1.2]]},
- {id:'widows-weir',name:'Widow’s Weir',x:570,z:94,level:.92,key:'weir',seed:67447,
+ {id:'widows-weir',name:'Widow\u2019s Weir',x:570,z:94,level:.92,key:'weir',seed:67447,
   cuts:[[0,-4.2,5],[3,-3,4.6],[6,-3,8.4],[9,-4,11.6],[13,-7,12.6],[16,-10,10.3],[18,-13.1,6.5],[21,-13,4.7],[24,-11.2,6.3],[26,-8.7,7.4],[29,-6.3,6.5],[32,-3,3]],
   stones:[[4,13,1.35,2.2,-.34],[-4,21,1.28,1.7,.15]],
   stops:[[0,5],[8,11],[-2,15],[-8,20],[1,24],[-1,29]],names:[[7,'The dogleg'],[17,'The old runnel'],[99,'The silt hollow']],
@@ -5213,7 +5213,7 @@ const SB01=[
   cuts:[[0,-11,12],[4,-10,10.5],[9,-12,8.9],[12,-17,10.3],[16,-19,16],[20,-18,20],[24,-14,21],[27,-12,18.1],[31,-16,13.7],[35,-21.6,15.1],[39,-22.4,20.9],[43,-20.2,22.3],[47,-15.1,21],[50,-14.5,17],[54,-15.9,14.9],[58,-13.5,12],[61,-9.2,9.6],[63,-5,4.9]],
   stones:[[-2,7,2.05,2.6,.52],[-8,19,2.4,3.75,-.41],[8,23,3,3.35,.33],[-2,29,2.2,3.3,.32],[-13,40,2.3,2.6,-.35],[13,42,2,3.7,.48]],
   stops:[[-7,7],[5,8],[-14,16],[0,18],[15,21],[3,30],[-18,38],[-7,37],[7,40],[18,41],[0,48],[-10,54],[9,55],[0,59]],
-  names:[[11,'The forked mouth'],[26,'The spindle halls'],[36,'The bottleneck'],[99,'The queen’s hollow']],
+  names:[[11,'The forked mouth'],[26,'The spindle halls'],[36,'The bottleneck'],[99,'The queen\u2019s hollow']],
   sites:[[-5,-3,2.8,-1],[6,1,2,1.2],[-13,15,1.4,.6],[0,16,-1.4,2.6],[14,20,2.6,1.1],[2,24,1.55,.42],[-8,28,-1,2],[8,32,2,1.6],[-18,39,.5,2.1],[-5,38,2,1.5],[17.7,42,.2,2],[6,43,1.6,-1.5],[-9.7,53,1,1.8],[9,54,-.4,2.3]],
   arena:{u:0,v:49,radius:8.5}}
 ];
@@ -5417,41 +5417,41 @@ const dfAxisVectors=new Array(64),dfLocalTriangles=new Map();
 
 ;
 
-// Dark Fall 3D — the camera's view (M038, step CAM-1): a tilt from 44° down to 25°, a perspective blend for the low
+// Dark Fall 3D \u2014 the camera's view (M038, step CAM-1): a tilt from 44\u00b0 down to 25\u00b0, a perspective blend for the low
 // camera, and a slide of the view away from the party.
 //
 // M015's camera is orthographic: a centre (camera.x, y, z = the party plus the M023 lead), a turn (yaw), a tilt (pitch,
-// fixed at .76 rad = about 44° above the ground before M038) and a zoom (half the screen height in metres). Every pixel,
+// fixed at .76 rad = about 44\u00b0 above the ground before M038) and a zoom (half the screen height in metres). Every pixel,
 // every tap and every cut-away test goes through basis(), project(), inViewBox() and roadProjection().
 //
-// M042: the tilt goes on down to 15°, the field of view widening from 34° to 38°: at 25° the top of the picture looked
-// about 3° below the horizon, so the sky (its clouds, and since M041 the stars and the moon) was never seen; at 20° it
-// reaches about 3° above the horizon, at 15° about 9°. From 44° to 25° every frame is the frame of M041.
+// M042: the tilt goes on down to 15\u00b0, the field of view widening from 34\u00b0 to 38\u00b0: at 25\u00b0 the top of the picture looked
+// about 3\u00b0 below the horizon, so the sky (its clouds, and since M041 the stars and the moon) was never seen; at 20\u00b0 it
+// reaches about 3\u00b0 above the horizon, at 15\u00b0 about 9\u00b0. From 44\u00b0 to 25\u00b0 every frame is the frame of M041.
 //
-// Since M038 the tilt can go down to 25°. From 44° to 35° the camera stays orthographic (only the tilt changes). Below
-// 35° it blends into a perspective camera so that distance reads naturally: the field of view grows from 0 at 35° to
-// DF_VIEW.FOV at 25°, and the eye moves back so that things at the centre of the picture (the party) keep the size the
+// Since M038 the tilt can go down to 25\u00b0. From 44\u00b0 to 35\u00b0 the camera stays orthographic (only the tilt changes). Below
+// 35\u00b0 it blends into a perspective camera so that distance reads naturally: the field of view grows from 0 at 35\u00b0 to
+// DF_VIEW.FOV at 25\u00b0, and the eye moves back so that things at the centre of the picture (the party) keep the size the
 // zoom gives them. Written in M015's own camera space (origin at the centre; right, up, back) with ONE extra number,
 // g = tan(fov / 2) / halfHeight:
 //
 //      clip = ( x / halfWidth, y / halfHeight, depth, w = 1 - g z )      x, y, z = right, up, back of (p - centre)
 //
-// so g = 0 is exactly M015's orthographic camera (every frame at 44° is the frame before M038), and the eye sits at
+// so g = 0 is exactly M015's orthographic camera (every frame at 44\u00b0 is the frame before M038), and the eye sits at
 // centre + back / g. With the perspective the picture also shifts down (a lens shift, s = DF_VIEW.shift, up to SHIFT
-// at 25°): clip y = y / halfHeight - s w, the party sits a little below the middle and the top of the picture reaches
-// toward the horizon (at 25°: about 3° below it, where the haze takes the land into the sky). The M015 renderers (renderer=legacy, the Canvas fall-back) stay orthographic at every tilt: only
+// at 25\u00b0): clip y = y / halfHeight - s w, the party sits a little below the middle and the top of the picture reaches
+// toward the horizon (at 25\u00b0: about 3\u00b0 below it, where the haze takes the land into the sky). The M015 renderers (renderer=legacy, the Canvas fall-back) stay orthographic at every tilt: only
 // the painted renderer (src/next) draws the perspective.
 //
-// Also here: DF_VIEW.pan — the two-finger slide of the view (src/game/13-camera-touch.js moves it; it eases back to the
-// party when the party moves), and the tilt the player chose (remembered in this browser, Menu → Camera).
+// Also here: DF_VIEW.pan \u2014 the two-finger slide of the view (src/game/13-camera-touch.js moves it; it eases back to the
+// party when the party moves), and the tilt the player chose (remembered in this browser, Menu \u2192 Camera).
 const DF_VIEW={
- TOP:.76,                    // the M015 tilt (43.5°): the highest, and the default
+ TOP:.76,                    // the M015 tilt (43.5\u00b0): the highest, and the default
  MIN:12*Math.PI/180,         // H01 low horizon angle
  LOW:25*Math.PI/180,         // where M038's blend into perspective is complete (its lowest tilt)
  PERSP:35*Math.PI/180,       // below this the perspective blends in
- FOV:34*Math.PI/180,         // vertical field of view at 25° (modest: a 16:9 screen's width then spans about 57°)
+ FOV:34*Math.PI/180,         // vertical field of view at 25\u00b0 (modest: a 16:9 screen's width then spans about 57\u00b0)
  FOV2:38*Math.PI/180,        // M042: ... widening to this at the lowest tilt, so the top of the picture reaches above the horizon
- SHIFT:.30,                  // lens shift at 25° and below: the centre (the party) sits 30 % of the half-height below the middle
+ SHIFT:.30,                  // lens shift at 25\u00b0 and below: the centre (the party) sits 30 % of the half-height below the middle
  NEAR:.6,                    // nearest distance drawn in front of the eye (m)
  FAR:175,                    // perspective: how far beyond the centre the picture reaches at the lowest tilt (m, x zoom / 13.4)
  cave:0,k:0,fov:0,g:0,shift:0,dist:Infinity,eye:[0,0,0],zn:90,zf:-90,
@@ -5488,11 +5488,11 @@ const DF_VIEW={
 
 ;
 
-// Distance from the eye (perspective) — used to choose levels of detail. Orthographic: Infinity (not used).
+// Distance from the eye (perspective) \u2014 used to choose levels of detail. Orthographic: Infinity (not used).
 
 ;
 
-// 3D004: Royal Haven continuous-world district. 2× horizontal architecture and street layout.
+// 3D004: Royal Haven continuous-world district. 2\u00d7 horizontal architecture and street layout.
 // x,z measured in shared world units; all buildings are on the SAME plane.
 // Future regions can extend world bounds and add terrain chunks without moving the town.
 const GATE_STATE={wood:false,castle:false};
@@ -5576,7 +5576,7 @@ const MARKET_STALLS=[];
 
 // @DFZONE-BEGIN haven:city-walls
 TOWN.minX=-294.25; // E26. 416.25 x 185. Same signed gate coordinates.
-// West Commons · TC01. Keep RH019's sites, collision, cover IDs and roof retirement rules.
+// West Commons \u00b7 TC01. Keep RH019's sites, collision, cover IDs and roof retirement rules.
 // Every tree has a connected wooden skeleton. Leaf sprays grow from the forks in world space.
 // They use the same cutout, depth map and Canvas path as the other garden plants.
 const HAVEN_DUSKWOOD={revision:19,trees:[],triangles:0,materials:[],gradedFaces:0,layout:null};
@@ -5636,7 +5636,7 @@ initFallback=function(){
  }}catch(e){/* The darker environment alone preserves readability on older Canvas engines. */}
 };
 
-// RH019 — selective lot spacing. Preserve all model scales and the east gate.
+// RH019 \u2014 selective lot spacing. Preserve all model scales and the east gate.
 // City is widened westward; the three west trade lots retain rigid footprints.
 // The cave and forecourt move north along the mountain while the cliff lane
 // smoothly connects back to the unchanged town. Never transform eastern zones.
@@ -5656,7 +5656,7 @@ initFallback=function(){
 ;
 
 
-// RH016 — The Stoneward, four individual gatehouses; exact original collision plinths.
+// RH016 \u2014 The Stoneward, four individual gatehouses; exact original collision plinths.
 const HAVEN_STONEWARD={revision:16,gates:[],curtains:[],towers:[],mountainFootings:[],triangles:0};
 
 ;
@@ -5710,12 +5710,12 @@ const getGallery=id=>GALLERIES.find(g=>g.id===id);
 ;
 
 // @DFZONE-BEGIN haven:city-layout
-// RH014 / MARKET DAY — three purpose-built traders, independent of the common stall factory.
+// RH014 / MARKET DAY \u2014 three purpose-built traders, independent of the common stall factory.
 const HAVEN_MARKET_DAY={revision:14,stalls:[],goods:[],pavers:0,furnishings:[],triangles:0};
 
 ;
 
-// Eastern Market • painted emblems, selvages and old waxed canvas.
+// Eastern Market \u2022 painted emblems, selvages and old waxed canvas.
 // Three signs and three trims share one sheet. Keep the normalized UVs
 // inside each panel so the mip chain can't bleed into the next device.
 
@@ -6248,7 +6248,7 @@ const RC01={cuts:[],floors:[],stats:{}};
 ;
 
 
-// Hawthorn Crown — four linked working rooms. Coordinates in metres.
+// Hawthorn Crown \u2014 four linked working rooms. Coordinates in metres.
 // A left-behind supper, the north pass under siege in miniature, the night
 // watch's interrupted draughts game and a hearth feeding the whole court.
 
@@ -6262,22 +6262,22 @@ const RC01={cuts:[],floors:[],stats:{}};
 
 
 const RC01_VIEWS=[
- {id:'castle-front-view',label:'Hawthorn Gate',hint:'The full façade',yaw:-0.11,pitch:0.213,zoom:34.25},
- {id:'rc-rise',label:'King’s Rise',hint:'Above North Walk',yaw:-.122,pitch:.194,zoom:23.66},
+ {id:'castle-front-view',label:'Hawthorn Gate',hint:'The full fa\u00e7ade',yaw:-0.11,pitch:0.213,zoom:34.25},
+ {id:'rc-rise',label:'King\u2019s Rise',hint:'Above North Walk',yaw:-.122,pitch:.194,zoom:23.66},
  {id:'rc-hawthorn',label:'Hawthorn terrace',hint:'Tree at the western drum',yaw:-.46,pitch:.33,zoom:9.62},
  {id:'rc-west-walk',label:'West garden walk',hint:'Cut through the granite',yaw:-.22,pitch:.43,zoom:10.62},
  {id:'rc-east-walk',label:'Bailey walk',hint:'Under the eastern lantern',yaw:.205,pitch:.405,zoom:11.51},
  {id:'rc-bower',label:'Hawthorn overlook',hint:'West roof garden',yaw:.623,pitch:.389,zoom:9.72},
- {id:'rc-keepers',label:'Keepers’ passage',hint:'Through the high watch',yaw:.13,pitch:.38,zoom:8.7},
+ {id:'rc-keepers',label:'Keepers\u2019 passage',hint:'Through the high watch',yaw:.13,pitch:.38,zoom:8.7},
  {id:'rc-library',label:'Royal library',hint:'Tap the open manuscript',yaw:-.2,pitch:.66,zoom:5.57},
- {id:'rc-galley',label:'Scribes’ passage',hint:'The covered western link',yaw:1.34,pitch:.55,zoom:6.1},
- {id:'rc-balcony',label:'King’s balcony',hint:'Over King’s Way',yaw:3.016,pitch:.383,zoom:8.24},
+ {id:'rc-galley',label:'Scribes\u2019 passage',hint:'The covered western link',yaw:1.34,pitch:.55,zoom:6.1},
+ {id:'rc-balcony',label:'King\u2019s balcony',hint:'Over King\u2019s Way',yaw:3.016,pitch:.383,zoom:8.24},
  {id:'rc-span',label:'Crown bridge',hint:'Above the garden arch',yaw:.58,pitch:.37,zoom:9.22},
  {id:'rc-cliff',label:'Peregrine Point',hint:'Pause at either spyglass',yaw:1.84,pitch:.411,zoom:10.274},
  {id:'rc-guardwalk',label:'Pike gallery',hint:'Over the eastern road',yaw:.43,pitch:.536,zoom:8.89},
- {id:'rc-weir',label:'The King’s spring',hint:'Below the garden',yaw:1.29,pitch:.356,zoom:11.47},
+ {id:'rc-weir',label:'The King\u2019s spring',hint:'Below the garden',yaw:1.29,pitch:.356,zoom:11.47},
  {id:'rc-barracks',label:'Hawk guard',hint:'Bailey bunkhouse',yaw:.94,pitch:.67,zoom:6.78},
- {id:'rc-wagons',label:'Wagon yard',hint:'Quartermaster’s stores',yaw:-.44,pitch:.66,zoom:8.91},
+ {id:'rc-wagons',label:'Wagon yard',hint:'Quartermaster\u2019s stores',yaw:-.44,pitch:.66,zoom:8.91},
  {id:'rc-bowl',label:'Fountain of the Haws',hint:'Lower court',yaw:-.19,pitch:.434,zoom:8.94},
  {id:'rc-oldtree',label:'The First Hawthorn',hint:'At the bend in the lower path',yaw:.32,pitch:.396,zoom:8.03},
  {id:'rc-cloister',label:'Garden cloister',hint:'West gate',yaw:1.24,pitch:.466,zoom:6.21},
@@ -6287,11 +6287,11 @@ const RC01_VIEWS=[
  {id:'castle-royal-kitchen',label:'The Spit Kitchen',hint:'West hearth',yaw:0.61,pitch:0.69,zoom:6.55},
  {id:'castle-banquet-hall',label:'Great Refectory',hint:'A feast in progress',yaw:0.27,pitch:0.7,zoom:6.45},
  {id:'castle-guard',label:'Gate Watch',hint:'Watch room and armoury',yaw:-0.43,pitch:0.65,zoom:8.4},
- {id:'castle-scriptorium',label:'Scriptorium',hint:'Chancery · Level II',yaw:-0.15,pitch:0.65,zoom:7.25},
- {id:'castle-bedchamber',label:'Royal bedchamber',hint:'The white hart · Level III',yaw:0.224,pitch:0.588,zoom:6.72},
- {id:'castle-bath',label:'Private dressing room',hint:'Tap the jewel case · Level III',yaw:-1.218,pitch:.632,zoom:5.91},
- {id:'castle-musicians',label:'Musicians’ gallery',hint:'Over the throne room',yaw:0,pitch:0.39,zoom:10.1},
- {id:'castle-belfry',label:'East bell tower',hint:'High watch · Level IV',yaw:-1.35,pitch:0.26,zoom:18.7},
+ {id:'castle-scriptorium',label:'Scriptorium',hint:'Chancery \u00b7 Level II',yaw:-0.15,pitch:0.65,zoom:7.25},
+ {id:'castle-bedchamber',label:'Royal bedchamber',hint:'The white hart \u00b7 Level III',yaw:0.224,pitch:0.588,zoom:6.72},
+ {id:'castle-bath',label:'Private dressing room',hint:'Tap the jewel case \u00b7 Level III',yaw:-1.218,pitch:.632,zoom:5.91},
+ {id:'castle-musicians',label:'Musicians\u2019 gallery',hint:'Over the throne room',yaw:0,pitch:0.39,zoom:10.1},
+ {id:'castle-belfry',label:'East bell tower',hint:'High watch \u00b7 Level IV',yaw:-1.35,pitch:0.26,zoom:18.7},
  {id:'castle-beacon',label:'West beacon',hint:'Look south over the city',yaw:2.53,pitch:0.24,zoom:12.8}
 ];
 
@@ -6746,8 +6746,8 @@ const boot96={layout:layout96,stages:[],start:0};
 ;
 
 // @DFZONE-END haven:northern-detail
-// M029: the same test as M015's, with a cheap distance check first: a solid whose box cannot reach (x, z) — farther than
-// the corner of its box grown by r — is passed over without the two cosines and sines. It was asked thousands of times
+// M029: the same test as M015's, with a cheap distance check first: a solid whose box cannot reach (x, z) \u2014 farther than
+// the corner of its box grown by r \u2014 is passed over without the two cosines and sines. It was asked thousands of times
 // while the world is built (about 15 % of every load). Solids are read as they are now (some are changed after they
 // are made, so no index is kept); every solid that might touch is tested with M015's own arithmetic.
 // SP05. Each index lives for one placement pass, where the solid list
@@ -6910,10 +6910,10 @@ const FURN_STATS={beds:[],chests:[],tables:[],homes:[],rugs:0,rugOverlays:0,art:
 ;
 
 // @DFZONE-BEGIN haven:homes
-// RH-I01 • Hearth & Home. Everything is generated once from the existing wood,
+// RH-I01 \u2022 Hearth & Home. Everything is generated once from the existing wood,
 // cloth, iron and kiln materials. Offsets are in building space before RH019.
 const RH_INTERIORS={edition:'I01',rooms:[],steam:[],sparks:[],candles:[],stock:[],total:0};
-// I06. One 4×4 atlas for the existing ground floor rugs. Six pixels of
+// I06. One 4\u00d74 atlas for the existing ground floor rugs. Six pixels of
 // matching selvage on each side keep adjacent designs out of the mip levels.
 const RH_LOOMS={
  'town-home':[0,3,9], 'home-1':[1,4], 'home-2':[2,3],
@@ -7116,7 +7116,7 @@ RH_INTERIORS.weaving=RH_WEAVING;
 ;
 
 
-// Sloped armrests, pegged panels and turned poppy heads on the merchant’s
+// Sloped armrests, pegged panels and turned poppy heads on the merchant\u2019s
 // oak settle. The open side now faces the fire. P follows the original fixture.
 
 ;
@@ -7302,7 +7302,7 @@ RH_INTERIORS.weaving=RH_WEAVING;
 ;
 
 
-// I04 • A thin, wind-bent stream of woodsmoke. The chimney anchors and roof
+// I04 \u2022 A thin, wind-bent stream of woodsmoke. The chimney anchors and roof
 // cutaways are the ones supplied by Haven's roof artists to a.smoke().
 
 ;
@@ -7617,7 +7617,7 @@ const HAVEN_HERITAGE={windows:[],portals:[],hallRoof:null,palaceGable:null,trian
 
 ;
 
-// Royal palace roof crest — actual facade relief, attached to its cutaway roof.
+// Royal palace roof crest \u2014 actual facade relief, attached to its cutaway roof.
 // The visible center crest is new artwork formed from original stone materials.
 
 ;
@@ -7737,7 +7737,7 @@ const CIVIC_STATS={pieces:[],places:[],skipped:[],triangles:0,lamps:0},CIVIC_COV
 ;
 
 // @DFZONE-BEGIN haven:civic-square
-// RH018 — Quiet Corners. Worn paths, natural planting, and individually built garden furniture.
+// RH018 \u2014 Quiet Corners. Worn paths, natural planting, and individually built garden furniture.
 const HAVEN_QUIET_CORNERS={revision:18,paths:[],plantings:[],beds:[],seats:[],well:null,espalier:null,verges:[],triangles:0};
 
 ;
@@ -7781,7 +7781,7 @@ const HAVEN_QUIET_CORNERS={revision:18,paths:[],plantings:[],beds:[],seats:[],we
 // All walls, roofs, goods and benches are rotatable meshes. No new entrance colliders.
 // @DFZONE-END haven:civic-square
 // @DFZONE-BEGIN haven:artisans
-// RH013 — Tradesmen's Row. Bespoke structural shells fitted to the existing
+// RH013 \u2014 Tradesmen's Row. Bespoke structural shells fitted to the existing
 // footprints. The six shops retain their floor plans, wall/door collision,
 // interior furnishings, original map entries, and camera cutaway ownership.
 const HAVEN_ARTISAN_FRONTAGES={shops:[],windows:[],canopies:[],details:[],roofQuads:0};
@@ -7955,7 +7955,7 @@ const HAVEN_DOORSTEP={revision:15,entrances:[],windows:[],landings:[],courts:[],
 ;
 
 
-// RH011 — Hearth & Homestead. Five independently authored roof/timber systems
+// RH011 \u2014 Hearth & Homestead. Five independently authored roof/timber systems
 // with the same original navigation, entrances, rooms and wall ownership.
 const HAVEN_HOMESTEADS={houses:[],features:[],roofQuads:0,yards:[],yardSurfaces:0,plants:0,triangles:0};
 
@@ -8273,7 +8273,7 @@ const EASTFIELD_VILLAGE={
 // @DFZONE-END plains:landscape
 // Preserve the authored scene in its original design coordinates. Insert broad terrain/road
 // bands between asset groups, then translate the groups to their new positions before indexing.
-// 3D041 — East Reach: a modest continuous extension AFTER the two Haven roads converge.
+// 3D041 \u2014 East Reach: a modest continuous extension AFTER the two Haven roads converge.
 // Work in 3D041's post-expansion coordinates. Western geometry stays unchanged;
 // everything east of the seam translates rigidly by 40 units.
 const EAST_REACH={extra:168,previousExtra:40,west:280,east:282,trees:0,plants:0,rocks:0,triangles:0,marchTrees:0,marchPlants:0,marchRocks:0,sites:[]};
@@ -8329,9 +8329,9 @@ let EAST_RELOCATED=false;
 ;
 
 
-// 3D041 — the Wildwood is a place, not simply a longer road.
+// 3D041 \u2014 the Wildwood is a place, not simply a longer road.
 // All coordinates are post-3D041, and the main campaign road is left intact.
-// M047 — the Eastern Plains layout (Mark, Dec 8 2026).
+// M047 \u2014 the Eastern Plains layout (Mark, Dec 8 2026).
 //
 // Mark: "the map for the eastern plains is kind of crude ... I want to be able to go out a little further east from
 // East Gate without hitting mountains. Let mountains gradually come in and make it more narrow. Make the eastern plains
@@ -8343,7 +8343,7 @@ let EAST_RELOCATED=false;
 // built on the old ground; before the M019+ packs and the final terrain bake):
 //   (Switched on in runRuntimeZoneHooks(), between the M012-M015 zone packs and the M019+ ones.)
 //   - ridgeHeightRaw() (10-terrain-heightfield.js) returns epHeight() inside the layout region: the old ground where a
-//     finished section stands (EP_LAYOUT.keep), elsewhere a new design — the old low plains relief kept, open meadow where
+//     finished section stands (EP_LAYOUT.keep), elsewhere a new design \u2014 the old low plains relief kept, open meadow where
 //     the old mountains stood, and foothills that start FOOT m inside the walk edge and rise gradually into mountains.
 //   - easternSouthEdge(), plainsEastLimit() and the tile step / rock line of the terrain follow the new edges.
 //   - Everything already built on the old ground is moved up or down with the ground (epActivate); what stood on the
@@ -8375,12 +8375,12 @@ let EAST_RELOCATED=false;
 // Filled where the water is made (the Millstream below, the rivers in 16c); read by the water method (src/next/76-water.js),
 // which draws each from bank to bank at its level, flowing along the line, and by the terrain painter for the banks.
 var WATER_COURSES = [];
-// WC04 • Stillwick, a single occupied croft above Hillfoot Way.
+// WC04 \u2022 Stillwick, a single occupied croft above Hillfoot Way.
 // All coordinates below are in metres from the centre of the long room.
 const WC04=(()=>{DF_FIN.doors["foundation/WC04"]={c:{place:()=>place,keeper:()=>keeper,spot:()=>spot,build:()=>build,clearing:()=>clearing,level:()=>level},v:{}};/*door*/
  const X=1992,Z=484,door=-1.12,front=4.6,sides=[-1,1],{sin,cos,PI,abs,max,min,hypot}=Math;
  const place=(x,z)=>({x:X+x,z:Z+z}),spot={...place(-.22,7.4),id:'stillwick',n:'W32',name:'Stillwick',kind:'W',r:10.8,
-  reach:'In the trees north of Hillfoot Way, east of Wat’s Hut',hint:'A thread of smoke and a honeycomb of amber glass',hook:'The window light',heroes:''};
+  reach:'In the trees north of Hillfoot Way, east of Wat\u2019s Hut',hint:'A thread of smoke and a honeycomb of amber glass',hook:'The window light',heroes:''};
  // Leave the keeper a route from the hearth to the shop. Nothing spawns here yet.
  const keeper={stand:place(1.58,-1.55),face:place(.8,1.3),hearth:place(4.25,-1.58),door:place(door,front),porch:place(door,6.85),yard:place(-1.3,9.1),bench:place(-9.47,10.4)};
  const result={place,keeper,spot,build,clearing,level,chimney:null,trees:0,treesAt:[],decks:[],spring:null,wash:null,dimensions:[39.744,28.75]};
@@ -9215,7 +9215,7 @@ const WC04=(()=>{DF_FIN.doors["foundation/WC04"]={c:{place:()=>place,keeper:()=>
    }
   }
   function makeDeck(id,name,xx,top,bottom,h,width,x0,x1,z0,z1){
-   const deck={x0:X+dx+x0,x1:X+dx+x1,z0:Z+dz+z0,z1:Z+dz+z1},g={id,building:room.b,wc02:true,name:'Stillwick · '+name,number:h<0?0:2,parentId:null,subterranean:h<0,x:X+dx+xx,height:Y+h,width,baseHeight:Y,top:Z+dz+top,bottom:Z+dz+bottom,...deck,decks:[deck],rooms:[],area:(x1-x0)*(z1-z0),obstacles:[]};
+   const deck={x0:X+dx+x0,x1:X+dx+x1,z0:Z+dz+z0,z1:Z+dz+z1},g={id,building:room.b,wc02:true,name:'Stillwick \u00b7 '+name,number:h<0?0:2,parentId:null,subterranean:h<0,x:X+dx+xx,height:Y+h,width,baseHeight:Y,top:Z+dz+top,bottom:Z+dz+bottom,...deck,decks:[deck],rooms:[],area:(x1-x0)*(z1-z0),obstacles:[]};
    g.entry={...loc(xx,bottom+1.12),y:Y};g.landing={...loc(xx,top-.92),level:id,y:g.height};g.target={...g.landing};
    GALLERIES.push(g);result.decks.push({id,entry:g.entry,landing:g.landing,...deck,height:g.height,obstacles:g.obstacles});
    hit(xx,(bottom+top)/2,width,bottom-top,0,id);
@@ -10527,15 +10527,15 @@ const WC04=(()=>{DF_FIN.doors["foundation/WC04"]={c:{place:()=>place,keeper:()=>
   clue('spring',-2.119,-28.697,'The little landing','Spring trough','An old log catches the water. A row of pebbles breaks the surface, each one just wide enough to hold a honeybee.',
    'Cut into the rim','A dry foot for the smallest visitor.','The keeper set out stepping stones for the bees at the spring behind Stillwick.',1.815);
   clue('recess',12.299,-20.396,'A draught behind the jars','Slide the shelf','The worn boards slide left along a shallow groove. Six little candle ends lie behind them, each with a twist of blue thread. Under the last one is a drawing of a brass key.',
-   'A child’s handwriting','Da, look beside the striped rug in the honey room. The blue thread always gives it away.','The hidden shelf in the cellar holds a hint about the floorboard key.',1.779);
+   'A child\u2019s handwriting','Da, look beside the striped rug in the honey room. The blue thread always gives it away.','The hidden shelf in the cellar holds a hint about the floorboard key.',1.779);
   clue('pillow',-13.12,-14.034,'A missing corner','Blue thread','A square has been cut from the blue blanket. The loose yarn winds around a little brass needle. Someone has been practising letters in the dust on the chest.',
    'In a crooked hand','Da always forgets where he put it. Blue tail under the board. West of the ladder, by the striped rug.','A child marked a loose board west of the ladder.',2.081);
   clue('board',-15.781,1.372,'The loose board','Pull the thread','One plank lifts at a touch. In a square of old blue wool lies a little key. A flake of yellow beeswax clings to one tooth.',
    'Scratched on its bow','For the winter box.','I found the winter box key beneath a loose floorboard. The pantry stairs lead down to the honey cellar.');
   clue('locked',5.904,-18.409,'The winter box','Locked box','A brass lock, small enough to cover with your thumb. A loop of blue wool is caught in the clasp.',
-   'A label inside the handle','If you’ve lost it again, look on my sewing chest in the loft.','The keeper left a clue in the loft.',2.023);
+   'A label inside the handle','If you\u2019ve lost it again, look on my sewing chest in the loft.','The keeper left a clue in the loft.',2.023);
   clue('keepsake',5.904,-18.409,'A light to carry','Use the little key','The key turns easily. Inside is a small honeycomb of amber in a brass frame. Hold it to the candle and six little windows shine on your palm. You put it back beside the folded letter.',
-   'In the same careful hand','I’ve got a room at the inn now, Da. I can see your light between the trees. If you ever come down the hill, look for mine.','The keeper’s daughter made a little copy of the round window. She lights her own at the inn.',2.023);
+   'In the same careful hand','I\u2019ve got a room at the inn now, Da. I can see your light between the trees. If you ever come down the hill, look for mine.','The keeper\u2019s daughter made a little copy of the round window. She lights her own at the inn.',2.023);
   EP_LORE.stories.push({id:'wc02-winter',t:'The Winter Box',steps:['wc02-pillow','wc02-board','wc02-keepsake'],end:'On the back of the letter the keeper has drawn two windows, with a dotted line of footprints between them.'});
   clue('up',-11.985,-5.48,'Above the hearth','Sleeping loft','The rungs are worn pale down the middle. A thread of blue wool has caught on the rail.',null,null,null,1.312);
   clue('down',-11.985,-10.13,'The ladder','Return downstairs','The scent of supper rises through the boards.',null,null,null,1.237);
@@ -10557,10 +10557,10 @@ const WC04=(()=>{DF_FIN.doors["foundation/WC04"]={c:{place:()=>place,keeper:()=>
    'A tally on the beam','Six for the inn. Four for the ferryman. Two for the round window.',
    'The keeper sets aside the slowest-burning pair for the loft.');
   trace('wc01-book',place(3.737,.849),1.91,'The round window','Open ledger',
-   'A dried blossom holds the ledger open. The last page is written in a child’s heavy hand.',
-   'Folded inside the back cover','Da says thank you for leaving the light on. We could see it from the hollow when we couldn’t see the road. I counted all six sides of it before I fell asleep.',
+   'A dried blossom holds the ledger open. The last page is written in a child\u2019s heavy hand.',
+   'Folded inside the back cover','Da says thank you for leaving the light on. We could see it from the hollow when we couldn\u2019t see the road. I counted all six sides of it before I fell asleep.',
    'A family found their way here by the light in the gable.');
-  EP_LORE.stories.push({id:'wc01-window',t:'The Window Light',steps,end:'Beneath the child’s note, in a thinner hand, someone has changed the two candles to four.'})
+  EP_LORE.stories.push({id:'wc01-window',t:'The Window Light',steps,end:'Beneath the child\u2019s note, in a thinner hand, someone has changed the two candles to four.'})
  }
  return result;
 })();
@@ -10589,11 +10589,11 @@ var EP_LAYOUT = {
  // the walk edges (where the foothills reach 7.5 m), west to east; Catmull-Rom through these points
  north: [[60, 8], [122, 8], [240, 8], [330, 8], [420, 14], [520, 30], [640, 50], [760, 68], [880, 82], [1000, 92], [1100, 98], [1150, 100], [1216, 90]],
  // (M047's south edge: [60,302] [160,308] [240,314] [300,318] [420,330] [560,332] [700,322] [820,305] [940,282] [1040,258]
- //  [1110,240] [1150,236] [1216,246]; M048 keeps its two ends — the Haven strip and the Wildwood gate)
+ //  [1110,240] [1150,236] [1216,246]; M048 keeps its two ends \u2014 the Haven strip and the Wildwood gate)
  // (M048's: [60,302] [110,306] [128,360] [145,460] [170,580] [210,690] [270,780] [350,845] [450,878] [560,888] [650,876]
  //  [740,830] [820,755] [900,655] [970,548] [1030,435] [1075,332] [1110,262] [1150,236] [1216,246]; M049: no south-west
  //  range, the plains open to the forest, the forest's own south edge from the Wildwood gate to the moat)
-// (M063: the Wildwood's south runs ~80 m further, its border big grass hills; M064: ~50 m more, a straight edge — Raven Crag gone)
+// (M063: the Wildwood's south runs ~80 m further, its border big grass hills; M064: ~50 m more, a straight edge \u2014 Raven Crag gone)
  south: [[60, 860], [150, 874], [250, 884], [350, 888], [450, 890], [560, 888], [650, 878], [740, 852], [820, 812], [900, 752], [980, 676], [1050, 600], [1110, 540], [1160, 506], [1205, 540], [1260, 590], [1350, 618], [1500, 626], [1650, 626], [1800, 625], [1900, 624], [1980, 616], [2050, 596], [2105, 560], [2145, 495], [2168, 410], [2182, 330], [2192, 278], [2199, 260]],
  downs: { x: 540, z: 640 },
  // finished sections keep their ground exactly (x0, z0, x1, z1): the East Gate slice, the road east, the road south and
@@ -10605,15 +10605,15 @@ var EP_LAYOUT = {
  pond: { x: 336, z: 289, r: 8.5 }, fen: { x: 652, z: 280, rx: 16, rz: 9 },
  beacon: { x: 466, z: 34 },
  routes: [
-  { name: 'The Shepherd’s Climb', width: 3.2, points: [[222, 36], [250, 33], [285, 30], [320, 28], [355, 28], [390, 30], [420, 34], [440, 40], [453, 45], [461, 40], [466, 36]] },
+  { name: 'The Shepherd\u2019s Climb', width: 3.2, points: [[222, 36], [250, 33], [285, 30], [320, 28], [355, 28], [390, 30], [420, 34], [440, 40], [453, 45], [461, 40], [466, 36]] },
   { name: 'The Ridge Path', width: 2.8, points: [[466, 36], [480, 41], [510, 50], [545, 58], [585, 66], [630, 74], [680, 84], [730, 90], [780, 96], [830, 100], [860, 100], [880, 99], [898, 101], [915, 108], [932, 118], [946, 130], [955, 146], [962, 160], [964, 166]] },
   { name: 'The Millstream Way', width: 3.0, points: [[244, 157], [252, 175], [262, 198], [272, 222], [286, 246], [304, 263], [320, 266], [336, 268], [346, 276], [350, 286], [353, 294], [362, 299], [380, 302], [430, 307], [480, 309], [530, 307], [580, 303], [620, 296], [640, 286], [652, 268], [660, 244], [665, 220], [665, 199]] }
  ],
  places: [
-  { id: 'eastern-plains-old-beacon', name: 'Eastern Plains · The Old Beacon', short: 'The Old Beacon', x: 466, z: 36 },
-  { id: 'eastern-plains-millford', name: 'Eastern Plains · Millford', short: 'Millford', x: 338, z: 269 },
-  { id: 'eastern-plains-willow-fen', name: 'Eastern Plains · Willow Fen', short: 'Willow Fen', x: 646, z: 288 },
-  { id: 'eastern-plains-southern-downs', name: 'Eastern Plains · The Southern Downs', short: 'The Southern Downs', x: 540, z: 640 }
+  { id: 'eastern-plains-old-beacon', name: 'Eastern Plains \u00b7 The Old Beacon', short: 'The Old Beacon', x: 466, z: 36 },
+  { id: 'eastern-plains-millford', name: 'Eastern Plains \u00b7 Millford', short: 'Millford', x: 338, z: 269 },
+  { id: 'eastern-plains-willow-fen', name: 'Eastern Plains \u00b7 Willow Fen', short: 'Willow Fen', x: 646, z: 288 },
+  { id: 'eastern-plains-southern-downs', name: 'Eastern Plains \u00b7 The Southern Downs', short: 'The Southern Downs', x: 540, z: 640 }
  ],
  tables: null, oldLattice: null,
  stats: { shiftedVertices: 0, removedTriangles: 0, removedSolids: 0, removedShadows: 0, removedTrees: 0, wallPieces: 0, renamed: 0 }
@@ -10629,7 +10629,7 @@ var EP_LAYOUT = {
 
 ;
 
-// (M048) distance beyond the south edge, square to it (signed: < 0 inside the plains), on a 4 m grid; clamped to ±CAP
+// (M048) distance beyond the south edge, square to it (signed: < 0 inside the plains), on a 4 m grid; clamped to \u00b1CAP
 // (further than that nothing depends on it: the foothills start 35 m inside, the mountains go back to the old ground
 // 90-150 m beyond). The side comes from the edge table (single-valued in x), the distance from the edge's own polyline.
 
@@ -10688,9 +10688,9 @@ var EP_LAYOUT = {
 
 // (M063) Mark, Dec 10: "extend the zone another 20% further south ... make it a bunch of the large hills as a border to
 // the south and mountains as a border to the north. add 1 or 2 cave locations in the north. one of them goes pretty deep."
-// South of the Wildwood (x 1236-2165): rounded grass hills instead of the range — separate summits (16-26 m) along a
+// South of the Wildwood (x 1236-2165): rounded grass hills instead of the range \u2014 separate summits (16-26 m) along a
 // line 40-65 m beyond the walk edge, low saddles between them; never higher than the old range at the same distance (the
-// camera looks over them from the south). (M064: no crag — Mark: "take away ravens craig, flatten out the hills".)
+// camera looks over them from the south). (M064: no crag \u2014 Mark: "take away ravens craig, flatten out the hills".)
 
 ;
 
@@ -10802,7 +10802,7 @@ var EP_NORTH_CAVES = [];
 
 ;
 
-// M050 — paths and geography for the new south (Mark, Dec 8: "before we do the graphics start mapping out some interesting
+// M050 \u2014 paths and geography for the new south (Mark, Dec 8: "before we do the graphics start mapping out some interesting
 // paths for these areas and geography ... you could put a lake in the forest"). The proposal Mark answered
 // (docs/maps/proposal-south-M050.jpg): every path drawn, one river linking the two areas, the lake large as drawn.
 //
@@ -10819,13 +10819,13 @@ var EP_NORTH_CAVES = [];
 //           the land mask (z > LAND.maxZ) a path is drawn as a dirt ribbon lying on the ground (the mask cannot carry it).
 //   Places  Wendhead, Wendford (a hamlet), the Nine Barrows, Kingsbridge, the Shepherd's Hut, Wendwatch (a ruined tower by
 //           the water gate), Greystone Quarry, the Southern Pass, Chapel Isle, Ravenfall, Charcoal Hollow, the Elder Oak,
-//           Oakhanger Wood — stand-ins of the M015 kit (the graphics pass builds them properly).
+//           Oakhanger Wood \u2014 stand-ins of the M015 kit (the graphics pass builds them properly).
 // All of it is drawn from epActivate() (16b) after the switch; the ground through epGeoHeight(), called by epHeight().
 var EP_GEO = {
  lakeLevel: .35,
  lake: { x: 1640, z: 380, rx: 172, rz: 66 },
  isle: { x: 1676, z: 372, r: 22 },
- causeway: [[1684, 304], [1683, 322], [1681, 340], [1679, 356], [1678, 363]],     // (M051: on to the isle's shore — M050's ended a metre short of it)
+ causeway: [[1684, 304], [1683, 322], [1681, 340], [1679, 356], [1678, 363]],     // (M051: on to the isle's shore \u2014 M050's ended a metre short of it)
  rivers: {
   wend: { w: 3.0, pts: [[255, 862], [285, 820], [325, 775], [380, 735], [440, 705], [470, 692], [520, 684], [580, 676], [650, 670], [720, 662], [760, 646], [810, 630], [860, 606], [910, 576], [955, 546], [1000, 516], [1050, 488], [1100, 462], [1150, 442], [1200, 437], [1280, 430], [1350, 418], [1420, 402], [1478, 390], [1500, 388]] },
   gloam: { w: 2.2, pts: [[1790, 384], [1830, 380], [1870, 378], [1940, 362], [2010, 342], [2075, 320], [2125, 302], [2165, 284], [2186, 270], [2200, 264]], from: 'lake' },
@@ -10840,7 +10840,7 @@ var EP_GEO = {
  elderOak: { x: 1960, z: 428 },
  oakhanger: [[850, 395], [905, 372], [965, 385], [985, 430], [960, 478], [905, 492], [860, 470], [838, 430]],
  routes: [
-  { id: 'drove', name: 'The Drovers’ Road', width: 4.0, pts: [[349, 290], [352, 320], [362, 370], [380, 430], [405, 490], [430, 545], [448, 600], [462, 650], [470, 692], [482, 740], [500, 800], [513, 850], [520, 876]], snap: [true, false], ford: true },
+  { id: 'drove', name: 'The Drovers\u2019 Road', width: 4.0, pts: [[349, 290], [352, 320], [362, 370], [380, 430], [405, 490], [430, 545], [448, 600], [462, 650], [470, 692], [482, 740], [500, 800], [513, 850], [520, 876]], snap: [true, false], ford: true },
   { id: 'quarry', name: 'The Quarry Track', width: 3.4, pts: [[354, 318], [320, 350], [280, 400], [245, 460], [215, 530], [195, 600], [182, 670], [176, 730], [176, 790], [176, 838]], snap: [true, false] },
   { id: 'barrow', name: 'The Barrow Way', width: 2.8, pts: [[652, 292], [648, 330], [640, 390], [624, 450], [604, 512], [590, 548], [568, 566], [530, 572], [490, 582], [452, 596]], snap: [true, true] },
   { id: 'wend', name: 'The Wend Path', width: 2.8, pts: [[474, 678], [520, 671], [580, 663], [650, 657], [720, 649], [752, 632], [800, 616], [850, 594], [900, 564], [945, 534], [990, 504], [1040, 476], [1080, 452], [1104, 438]], snap: [true, false] },
@@ -10851,20 +10851,20 @@ var EP_GEO = {
   { id: 'gloam', name: 'The Gloam Path', width: 2.6, pts: [[1838, 360], [1880, 360], [1950, 344], [2020, 324], [2078, 304], [2105.9,294.65],[2110,278],[2103,257],[2098,240],[2098.52,216.85],[2096,202],[2100.6,181],[2105.9,167.66]], snap: [true, true] }
  ],
  places: [
-  { id: 'eastern-plains-wendhead', name: 'Eastern Plains · Wendhead', short: 'Wendhead', x: 258, z: 856 },
-  { id: 'eastern-plains-wendford', name: 'Eastern Plains · Wendford', short: 'Wendford', x: 472, z: 680 },
-  { id: 'eastern-plains-nine-barrows', name: 'Eastern Plains · The Nine Barrows', short: 'The Nine Barrows', x: 570, z: 586 },
-  { id: 'eastern-plains-kingsbridge', name: 'Eastern Plains · Kingsbridge', short: 'Kingsbridge', x: 762, z: 646 },
-  { id: 'eastern-plains-wool-hall', name: 'Eastern Plains · Long Down Wool Hall', short: 'Wool Hall', x: 791.56, z: 721.83 },
-  { id: 'eastern-plains-wendwatch', name: 'Eastern Plains · Wendwatch', short: 'Wendwatch', x: 1108, z: 428 },
-  { id: 'eastern-plains-greystone-quarry', name: 'Eastern Plains · Greystone Quarry', short: 'Greystone Quarry', x: 176, z: 846 },
-  { id: 'eastern-plains-southern-pass', name: 'Eastern Plains · The Southern Pass (closed)', short: 'The Southern Pass', x: 520, z: 872 },
-  { id: 'eastern-plains-oakhanger-wood', name: 'Eastern Plains · Oakhanger Wood', short: 'Oakhanger Wood', x: 912, z: 432 },
-  { id: 'wildwood-wildmere', name: 'Shattered Wildwood · Wildmere', short: 'Wildmere', x: 1600, z: 296 },
-  { id: 'wildwood-chapel-isle', name: 'Shattered Wildwood · Chapel Isle', short: 'Chapel Isle', x: 1676, z: 372 },
-  { id: 'wildwood-ravenfall', name: 'Shattered Wildwood · Ravenfall', short: 'Ravenfall', x: 1708, z: 470 },
-  { id: 'wildwood-charcoal-hollow', name: 'Shattered Wildwood · Charcoal Hollow', short: 'Charcoal Hollow', x: 1300, z: 342 },
-  { id: 'wildwood-elder-oak', name: 'Shattered Wildwood · The Elder Oak', short: 'The Elder Oak', x: 1960, z: 436 }
+  { id: 'eastern-plains-wendhead', name: 'Eastern Plains \u00b7 Wendhead', short: 'Wendhead', x: 258, z: 856 },
+  { id: 'eastern-plains-wendford', name: 'Eastern Plains \u00b7 Wendford', short: 'Wendford', x: 472, z: 680 },
+  { id: 'eastern-plains-nine-barrows', name: 'Eastern Plains \u00b7 The Nine Barrows', short: 'The Nine Barrows', x: 570, z: 586 },
+  { id: 'eastern-plains-kingsbridge', name: 'Eastern Plains \u00b7 Kingsbridge', short: 'Kingsbridge', x: 762, z: 646 },
+  { id: 'eastern-plains-wool-hall', name: 'Eastern Plains \u00b7 Long Down Wool Hall', short: 'Wool Hall', x: 791.56, z: 721.83 },
+  { id: 'eastern-plains-wendwatch', name: 'Eastern Plains \u00b7 Wendwatch', short: 'Wendwatch', x: 1108, z: 428 },
+  { id: 'eastern-plains-greystone-quarry', name: 'Eastern Plains \u00b7 Greystone Quarry', short: 'Greystone Quarry', x: 176, z: 846 },
+  { id: 'eastern-plains-southern-pass', name: 'Eastern Plains \u00b7 The Southern Pass (closed)', short: 'The Southern Pass', x: 520, z: 872 },
+  { id: 'eastern-plains-oakhanger-wood', name: 'Eastern Plains \u00b7 Oakhanger Wood', short: 'Oakhanger Wood', x: 912, z: 432 },
+  { id: 'wildwood-wildmere', name: 'Shattered Wildwood \u00b7 Wildmere', short: 'Wildmere', x: 1600, z: 296 },
+  { id: 'wildwood-chapel-isle', name: 'Shattered Wildwood \u00b7 Chapel Isle', short: 'Chapel Isle', x: 1676, z: 372 },
+  { id: 'wildwood-ravenfall', name: 'Shattered Wildwood \u00b7 Ravenfall', short: 'Ravenfall', x: 1708, z: 470 },
+  { id: 'wildwood-charcoal-hollow', name: 'Shattered Wildwood \u00b7 Charcoal Hollow', short: 'Charcoal Hollow', x: 1300, z: 342 },
+  { id: 'wildwood-elder-oak', name: 'Shattered Wildwood \u00b7 The Elder Oak', short: 'The Elder Oak', x: 1960, z: 436 }
  ],
  noCarve: false, ready: false, stats: {}
 };
@@ -10977,7 +10977,7 @@ var EP_GEO = {
 
 
 // the places: stand-ins in the M015 kit (the graphics pass builds them properly)
-// RW05 · Riverways. New materials are local to these buildings.
+// RW05 \u00b7 Riverways. New materials are local to these buildings.
 // Draw in world metres. The same seed, palette and mark size continue across each room.
 const RW05=(()=>{DF_FIN.doors["foundation/RW05"]={c:{stats:()=>stats},v:{}};/*door*/
  const {cos,sin,abs,PI,hypot,ceil,min,max,floor,sqrt}=Math, tau=PI*2;
@@ -11875,7 +11875,7 @@ const RW05=(()=>{DF_FIN.doors["foundation/RW05"]={c:{stats:()=>stats},v:{}};/*do
  }
  return {surface,makers,space,textile,finish,slate,straw,stats,pathQuad,deckQuad,cornerPath}
 })();
-// The River Wend · ruined crofts on both sides of the drove. Static mesh generation at world build.
+// The River Wend \u00b7 ruined crofts on both sides of the drove. Static mesh generation at world build.
 // House plans use local coordinates, +v facing the entrance. No changes to the gameplay random stream.
 // Riverways. Build at world creation, using existing wood, metal, ceramic and textile materials.
 
@@ -11894,7 +11894,7 @@ const RW05=(()=>{DF_FIN.doors["foundation/RW05"]={c:{stats:()=>stats},v:{}};/*do
 ;
 
 
-// GP02 · The broken watch above the Wend. Local +v looks down the Wend Path.
+// GP02 \u00b7 The broken watch above the Wend. Local +v looks down the Wend Path.
 const WW01={x:1108,z:428,a:-.381,span:1.645,rise:1.37,groups:[]};
 
 ;
@@ -11903,7 +11903,7 @@ const WW01={x:1108,z:428,a:-.381,span:1.645,rise:1.37,groups:[]};
 ;
 
 
-// SH06 · South Haven. Keep the original house, its pose and the three saved reading keys.
+// SH06 \u00b7 South Haven. Keep the original house, its pose and the three saved reading keys.
 const SH01={x:-43,z:104,a:-.16,flock:[],groups:[]};
 
 ;
@@ -11920,7 +11920,7 @@ const SH01={x:-43,z:104,a:-.16,flock:[],groups:[]};
 
 
 
-// SH06 · Long Down Wool Hall. Coordinates in the old Oakhanger Lane terrace.
+// SH06 \u00b7 Long Down Wool Hall. Coordinates in the old Oakhanger Lane terrace.
 // Two local atlases for slate, masonry, timber, reed and flax.
 const SH_HALL={x:792,z:713,a:-.095,parts:[],faces:0};
 
@@ -12206,7 +12206,7 @@ const CH01=(()=>{DF_FIN.doors["foundation/CH01"]={c:{S:()=>S},v:{button:[()=>but
   const [kx,kz]=X(4,-14);S.vent=[kx,groundY(kx,kz)+1.94*1.10,kz];const [ox,oz]=X(-8,10);S.warm=[ox,groundY(ox,oz)+1.35,oz];
   S.man=[1307.35,328.75,-.62,.78];
   if(typeof EP_LORE!=='undefined'){
-   EP_LORE.entries['ch02-burner']={t:'Wilf Cole',s:'The charcoal burner',d:'He leans on his rake and talks to the smoke more than to you. “White smoke’s only water. When it runs blue, she’s done, and I can sleep.” He nods at the smoking mound. “She’s been awake four days. So have I.”',note:{h:'About the girl with the lantern',b:'“I offered to carry it for her. She wouldn’t let go. Never looked back, that one, not once, all the way to the tower.”'}};
+   EP_LORE.entries['ch02-burner']={t:'Wilf Cole',s:'The charcoal burner',d:'He leans on his rake and talks to the smoke more than to you. \u201cWhite smoke\u2019s only water. When it runs blue, she\u2019s done, and I can sleep.\u201d He nods at the smoking mound. \u201cShe\u2019s been awake four days. So have I.\u201d',note:{h:'About the girl with the lantern',b:'\u201cI offered to carry it for her. She wouldn\u2019t let go. Never looked back, that one, not once, all the way to the tower.\u201d'}};
    S.spot={x:S.man[0]-.9,z:S.man[1]+1.5,r:2.7};if(EP_LORE.extra)EP_LORE.extra['ch02-burner']=S.spot
   }
  }
@@ -12444,11 +12444,11 @@ const CH01=(()=>{DF_FIN.doors["foundation/CH01"]={c:{S:()=>S},v:{button:[()=>but
   const SPARKS=Array.from({length:16},()=>R3()),COALS=Array.from({length:18},(_,j)=>[...R3(),j]),MOTHS=Array.from({length:6},()=>R3());
   function build(){
    built=true;N=DF_NEXT;T=N.THREE;const nz=noise(),v=()=>new T.Vector3(1,1,1);
-   smoke=batch(52,SMOKE,{map:{value:nz},uT:{value:0},uSun:{value:v()},uShade:{value:v()}},false,5400,'Charcoal Hollow • smoke');
-   light=batch(80,LIGHT,{map:{value:nz},uT:{value:0}},true,5450,'Charcoal Hollow • light');
+   smoke=batch(52,SMOKE,{map:{value:nz},uT:{value:0},uSun:{value:v()},uShade:{value:v()}},false,5400,'Charcoal Hollow \u2022 smoke');
+   light=batch(80,LIGHT,{map:{value:nz},uT:{value:0}},true,5450,'Charcoal Hollow \u2022 light');
    const e=S.ember,g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(e.p),3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(e.u),2));g.setIndex(e.i);
    const im=new Image(),tx=new T.Texture(im);tx.wrapS=T.RepeatWrapping;tx.anisotropy=4;im.onload=()=>{tx.needsUpdate=true};im.src='assets/bank/eee5ca22a5e481dada59.webp';
-   ember=new T.Mesh(g,new T.ShaderMaterial({name:'Charcoal Hollow • embers',vertexShader:CRACK_V,fragmentShader:CRACK,uniforms:{map:{value:tx},noise:{value:nz},uT:{value:0},uK:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,toneMapped:false}));
+   ember=new T.Mesh(g,new T.ShaderMaterial({name:'Charcoal Hollow \u2022 embers',vertexShader:CRACK_V,fragmentShader:CRACK,uniforms:{map:{value:tx},noise:{value:nz},uT:{value:0},uK:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,toneMapped:false}));
    ember.frustumCulled=false;ember.matrixAutoUpdate=false;ember.renderOrder=5300;ember.visible=false;N.scene.add(ember);
    plan();crow=crows();
    const [lx,ly,lz]=S.lamp,[vx,vy,vz]=S.vent;
@@ -12513,7 +12513,7 @@ const CH01=(()=>{DF_FIN.doors["foundation/CH01"]={c:{S:()=>S},v:{button:[()=>but
   // ---- crows. They sit on the log pile, the roof, the unfinished clamp and the broken crown, and leave when someone comes too close
   function crows(){
    const MAX=1500,g=new T.BufferGeometry(),P=new Float32Array(MAX*3),C=new Float32Array(MAX*3),pa=new T.BufferAttribute(P,3).setUsage(T.DynamicDrawUsage),ca=new T.BufferAttribute(C,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',pa);g.setAttribute('color',ca);
-   const m=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:true,toneMapped:false}));m.name='Charcoal Hollow • crows';m.frustumCulled=false;m.visible=false;N.scene.add(m);
+   const m=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:true,toneMapped:false}));m.name='Charcoal Hollow \u2022 crows';m.frustumCulled=false;m.visible=false;N.scene.add(m);
    const birds=[1,2,3,5].map((i,j)=>({at:i,mode:'sit',t0:-j*3,yaw:S.perch[i]?.[3]||0,face:S.perch[i]?.[3]||0,head:0,peck:9,next:2+j*1.7,s:rnd()}));let n=0,then=null;
    const tri=(a,b,c,k)=>{if(n+3>MAX)return;const u=sub(b,a),v=sub(c,a),q=norm(cross(u,v)),s=(.62+.38*abs(q[1]))*k;for(const p of [a,b,c]){P.set(p,n*3);C[n*3]=.052*s;C[n*3+1]=.056*s;C[n*3+2]=.074*s;n++}};
    function draw(b,x,y,z,size,fly,flap,bank,pitch){
@@ -12622,14 +12622,14 @@ const CH01=(()=>{DF_FIN.doors["foundation/CH01"]={c:{S:()=>S},v:{button:[()=>but
 
 ;
 
-// M051 — the exploration layout for the new south (docs/EXPLORATION-XP001.md, step 1: "layout and slots"). Mark, Dec 8:
+// M051 \u2014 the exploration layout for the new south (docs/EXPLORATION-XP001.md, step 1: "layout and slots"). Mark, Dec 8:
 // "make the paths more interesting leaving space for us to insert interesting landmarks to explore ... some areas
 // developed off the beaten path"; then "Fallout 3 and New Vegas are some of my favorite games because of the
 // exploration"; then "creating some interesting terrain like hills somewhere you can walk up. let's use the game's
 // beautiful view and camera angles to our advantage. caves. etc..."
 //
-//   Ways     A hierarchy the eye can read: the roads (M050) → footpaths (narrower, draped) → crest walks and the stair →
-//            deer trails / sheep tracks (broken, faint, not on the map) → secret ways (the ledge, the Rootway). Plank
+//   Ways     A hierarchy the eye can read: the roads (M050) \u2192 footpaths (narrower, draped) \u2192 crest walks and the stair \u2192
+//            deer trails / sheep tracks (broken, faint, not on the map) \u2192 secret ways (the ledge, the Rootway). Plank
 //            boardwalks over the fen and to the stilt house; stepping stones over the Wend; the Holloway (the Drovers'
 //            Road sunk between banks under thorns) and the Sunken Way in the Wildwood.
 //   Slots    26 places (EP_XP.slots): each a cleared, shaped footprint with a stand-in of the kit (the graphics pass
@@ -12649,11 +12649,11 @@ var EP_XP = {
  // the map), plank (a boardwalk; the ground under it raised to the deck), stones (stepping stones over a river)
  ways: [
   { id: 'xp-crest', name: 'The Crest Walk', kind: 'crest', width: 2.2, pts: [[568, 566], [592, 556], [620, 551], [650, 553], [676, 548], [700, 546], [724, 546], [744, 556], [752, 580], [756, 606], [754, 628]], snap: [true, true] },
-  { id: 'xp-stair', name: 'The Giant’s Stair', kind: 'crest', width: 2.0, pts: [[620, 660], [604, 650], [594, 640], [606, 630], [596, 620], [606, 609], [618, 601], [626, 596], [622, 584], [618, 568], [619, 556]], snap: [true, true] },
+  { id: 'xp-stair', name: 'The Giant\u2019s Stair', kind: 'crest', width: 2.0, pts: [[620, 660], [604, 650], [594, 640], [606, 630], [596, 620], [606, 609], [618, 601], [626, 596], [622, 584], [618, 568], [619, 556]], snap: [true, true] },
   { id: 'xp-aqueduct', name: 'The Aqueduct Walk', kind: 'foot', width: 2.2, pts: [[346, 300], [342, 330], [336, 380], [328, 440], [320, 500], [312, 560], [306, 620], [304, 680], [308, 740], [316, 784], [312, 806], [296, 826], [276, 846], [262, 854]], snap: [true, false], ford: true },
-  { id: 'xp-hart', name: 'deer trail (Hart’s Glade)', kind: 'trace', width: 1.5, pts: [[929, 404], [941, 418], [950, 434], [957, 447]], snap: [true, false] },
+  { id: 'xp-hart', name: 'deer trail (Hart\u2019s Glade)', kind: 'trace', width: 1.5, pts: [[929, 404], [941, 418], [950, 434], [957, 447]], snap: [true, false] },
   { id: 'xp-fen', name: 'The Fen Boardwalk', kind: 'plank', width: 1.8, pts: [[650, 302], [664, 306], [678, 311], [690, 316], [700, 320], [705, 321]], snap: [true, false] },
-  { id: 'xp-stones', name: 'stepping stones (Tinkers’ Hollow)', kind: 'stones', width: 1.6, pts: [[606, 662], [607, 672], [609, 684], [612, 697]], snap: [true, false], ford: true },
+  { id: 'xp-stones', name: 'stepping stones (Tinkers\u2019 Hollow)', kind: 'stones', width: 1.6, pts: [[606, 662], [607, 672], [609, 684], [612, 697]], snap: [true, false], ford: true },
   { id: 'xp-sheep-w', name: 'sheep track (the Kettle, west)', kind: 'trace', width: 1.5, pts: [[207, 565], [220, 585], [234, 600]], snap: [true, false] },
   { id: 'xp-sheep-e', name: 'sheep track (the Kettle, east)', kind: 'trace', width: 1.5, pts: [[306, 616], [288, 614], [272, 613]], snap: [true, false] },
   { id: 'xp-toll', name: 'path to the Toll Tower', kind: 'foot', width: 1.8, pts: [[512, 846], [504, 850], [499, 853]], snap: [true, false] },
@@ -12674,41 +12674,41 @@ var EP_XP = {
  // --- the places (numbers as on docs/maps/exploration-XP001.jpg; T1/T2 the hills, new in M051) -----------------------
  // r: the footprint kept clear (no trees, no scatter); reach: how the way in works; heroes: who has a way of their own
  slots: [
-  { id: 'chalk-giant', n: '1', name: 'The Chalk Giant', kind: 'W', x: 628, z: 616, r: 24, reach: 'the Giant’s Stair from the Wend Path', hint: 'a white figure cut into Barrow Down’s south face, seen from the whole Wend valley', hook: 'the stone seat in its eye looks north; from there the Nine Barrows line up into a sword — the way into the Barrow Tomb', heroes: 'Caster: reads the runes on the seat' },
-  { id: 'wyrms-rest', n: '2', name: 'Wyrm’s Rest', kind: 'W', x: 402, z: 480, r: 16, reach: 'on the Drovers’ Road', hint: 'giant ribs arching over the road', hook: 'a bone-collector camps in the skull’s jaw; the missing fang', heroes: '' },
-  { id: 'holloway', n: '3', name: 'The Holloway', kind: 'P', x: 368, z: 392, r: 0, reach: 'the Drovers’ Road south of Millford', hint: 'the road sinks between banks under thorns, then climbs out onto Barrow Down with the whole south in view', hook: 'bandits like it (an ambush on the road)', heroes: '' },
+  { id: 'chalk-giant', n: '1', name: 'The Chalk Giant', kind: 'W', x: 628, z: 616, r: 24, reach: 'the Giant\u2019s Stair from the Wend Path', hint: 'a white figure cut into Barrow Down\u2019s south face, seen from the whole Wend valley', hook: 'the stone seat in its eye looks north; from there the Nine Barrows line up into a sword \u2014 the way into the Barrow Tomb', heroes: 'Caster: reads the runes on the seat' },
+  { id: 'wyrms-rest', n: '2', name: 'Wyrm\u2019s Rest', kind: 'W', x: 402, z: 480, r: 16, reach: 'on the Drovers\u2019 Road', hint: 'giant ribs arching over the road', hook: 'a bone-collector camps in the skull\u2019s jaw; the missing fang', heroes: '' },
+  { id: 'holloway', n: '3', name: 'The Holloway', kind: 'P', x: 368, z: 392, r: 0, reach: 'the Drovers\u2019 Road south of Millford', hint: 'the road sinks between banks under thorns, then climbs out onto Barrow Down with the whole south in view', hook: 'bandits like it (an ambush on the road)', heroes: '' },
   { id: 'windmill', n: '4', name: 'The Windmill', kind: 'W', x: 694, z: 562, r: 9, reach: 'the Crest Walk along Barrow Down', hint: 'the tallest thing on the plains', hook: 'the miller wants his stolen millstone back', heroes: '' },
-  { id: 'barrow-tomb', n: '5', name: 'The Barrow Tomb', kind: 'S', x: 528, z: 596, r: 6, reach: 'the forecourt below the great barrow', hint: 'a sealed stone door on the biggest of the Nine Barrows', hook: 'Hollow Skeletons and the giant’s sword inside', heroes: 'Fighter: forces the door' },
+  { id: 'barrow-tomb', n: '5', name: 'The Barrow Tomb', kind: 'S', x: 528, z: 596, r: 6, reach: 'the forecourt below the great barrow', hint: 'a sealed stone door on the biggest of the Nine Barrows', hook: 'Hollow Skeletons and the giant\u2019s sword inside', heroes: 'Fighter: forces the door' },
   { id: 'drowned-bell', n: '6', name: 'The Drowned Bell', kind: 'P', x: 708, z: 322, r: 14, reach: 'the Fen Boardwalk from Willow Fen', hint: 'a belfry leaning out of the fen; it rings when it rains', hook: 'who rings it?', heroes: '' },
-  { id: 'tinkers-hollow', n: '7', name: 'Tinkers’ Hollow', kind: 'P', x: 616, z: 710, r: 15, reach: 'stepping stones across the Wend from the Wend Path', hint: 'painted wagons in a dell, a fire at night', hook: 'the tinkers sell goods and rumours (each points at a secret)', heroes: '' },
-  { id: 'kettle', n: '8', name: 'The Kettle', kind: 'P', x: 250, z: 612, r: 21, reach: 'sheep tracks from the Quarry Track and the Aqueduct Walk; down the ramp on the east side', hint: 'a sinkhole ringed with thorn; a cave at its bottom', hook: 'the shepherd’s vanished flock: the Blackweb Broodmother’s lair', heroes: 'Warden: follows the sheep track' },
-  { id: 'old-aqueduct', n: '9', name: 'The Old Aqueduct', kind: 'W', x: 306, z: 796, r: 0, reach: 'the Aqueduct Walk from Millford to Wendhead; Arch Ford under it', hint: 'ruined arches striding from the southern hills to Millford', hook: 'why does Millford’s water come from the mountains?', heroes: '' },
-  { id: 'greystone-quarry', n: '10', name: 'Greystone Quarry', kind: 'P', x: 176, z: 858, r: 0, reach: 'the Quarry Track', hint: 'a flooded pool, a hermit’s cell in the rock and the Unfinished King, a colossal face half in the stone', hook: 'the hermit carved it', heroes: '' },
-  { id: 'toll-tower', n: '11', name: 'The Toll Tower', kind: 'P', x: 494, z: 856, r: 7, reach: 'a path from the Drovers’ Road at the Southern Pass', hint: 'a ruined toll house and its tower at the pass', hook: 'the toll-keeper’s ledger hints at what lies beyond the pass (the future lands)', heroes: '' },
+  { id: 'tinkers-hollow', n: '7', name: 'Tinkers\u2019 Hollow', kind: 'P', x: 616, z: 710, r: 15, reach: 'stepping stones across the Wend from the Wend Path', hint: 'painted wagons in a dell, a fire at night', hook: 'the tinkers sell goods and rumours (each points at a secret)', heroes: '' },
+  { id: 'kettle', n: '8', name: 'The Kettle', kind: 'P', x: 250, z: 612, r: 21, reach: 'sheep tracks from the Quarry Track and the Aqueduct Walk; down the ramp on the east side', hint: 'a sinkhole ringed with thorn; a cave at its bottom', hook: 'the shepherd\u2019s vanished flock: the Blackweb Broodmother\u2019s lair', heroes: 'Warden: follows the sheep track' },
+  { id: 'old-aqueduct', n: '9', name: 'The Old Aqueduct', kind: 'W', x: 306, z: 796, r: 0, reach: 'the Aqueduct Walk from Millford to Wendhead; Arch Ford under it', hint: 'ruined arches striding from the southern hills to Millford', hook: 'why does Millford\u2019s water come from the mountains?', heroes: '' },
+  { id: 'greystone-quarry', n: '10', name: 'Greystone Quarry', kind: 'P', x: 176, z: 858, r: 0, reach: 'the Quarry Track', hint: 'a flooded pool, a hermit\u2019s cell in the rock and the Unfinished King, a colossal face half in the stone', hook: 'the hermit carved it', heroes: '' },
+  { id: 'toll-tower', n: '11', name: 'The Toll Tower', kind: 'P', x: 494, z: 856, r: 7, reach: 'a path from the Drovers\u2019 Road at the Southern Pass', hint: 'a ruined toll house and its tower at the pass', hook: 'the toll-keeper\u2019s ledger hints at what lies beyond the pass (the future lands)', heroes: '' },
   { id: 'kingsbridge-shrine', n: '12', name: 'Kingsbridge Shrine', kind: 'S', x: 772, z: 654, r: 3, reach: 'east of Kingsbridge on the south bank', hint: 'three bells above the ferry stair', hook: 'Who answered the call?', heroes: '' },
-  { id: 'harts-glade', n: '13', name: 'Hart’s Glade', kind: 'S', x: 960, z: 452, r: 9, reach: 'a deer trail from Oakhanger Lane', hint: 'a spring and a white stone hart in the heart of the wood', hook: 'dire wolves hunt the wood at night', heroes: 'Warden: the trail shows when the Warden leads' },
-  { id: 'wendhead-grotto', n: '14', name: 'Wendhead Grotto', kind: 'S', x: 247, z: 870, r: 8, reach: 'behind the spring at Wendhead', hint: 'a cave under the mountains where the river rises', hook: 'the river’s lady', heroes: '' },
-  { id: 'hobs-tor', n: 'T1', name: 'Hob’s Tor', kind: 'W', x: 958, z: 616, r: 12, reach: 'the Tor Path, over a footbridge from the Wend Path, winding to the top', hint: 'a rocky hill south of the Wend; the view over the plains from its summit', hook: 'the cairn on top: each traveller adds a stone (and something is buried under it)', heroes: '' },
-  { id: 'hollow-king', n: 'W1', name: 'The Hollow King', kind: 'W', x: 1960, z: 430, r: 18, reach: 'the Lakeshore Loop’s east end, or the Rootway', hint: 'the Elder Oak, grown over the whole wood', hook: 'a bear sleeps in its hollow on the relic', heroes: 'Warden: calms the bear' },
-  { id: 'ravens-gallery', n: 'W2', name: 'The Ravens’ Gallery', kind: 'S', x: 1731, z: 481, r: 7, reach: 'the ledge from the Lakeshore Loop, beside Ravenfall', hint: 'a cave behind the falls; Gravewing nests', hook: '', heroes: '' },
-  { id: 'stilt-house', n: 'W3', name: 'The Stilt House', kind: 'P', x: 1494, z: 402, r: 6, reach: 'a plank walk from the Lakeshore Loop', hint: 'a crooked house on stilts in Wildmere’s reed bay', hook: 'its owner trades in curses and the Fairy Ring’s mushrooms', heroes: '' },
+  { id: 'harts-glade', n: '13', name: 'Hart\u2019s Glade', kind: 'S', x: 960, z: 452, r: 9, reach: 'a deer trail from Oakhanger Lane', hint: 'a spring and a white stone hart in the heart of the wood', hook: 'dire wolves hunt the wood at night', heroes: 'Warden: the trail shows when the Warden leads' },
+  { id: 'wendhead-grotto', n: '14', name: 'Wendhead Grotto', kind: 'S', x: 247, z: 870, r: 8, reach: 'behind the spring at Wendhead', hint: 'a cave under the mountains where the river rises', hook: 'the river\u2019s lady', heroes: '' },
+  { id: 'hobs-tor', n: 'T1', name: 'Hob\u2019s Tor', kind: 'W', x: 958, z: 616, r: 12, reach: 'the Tor Path, over a footbridge from the Wend Path, winding to the top', hint: 'a rocky hill south of the Wend; the view over the plains from its summit', hook: 'the cairn on top: each traveller adds a stone (and something is buried under it)', heroes: '' },
+  { id: 'hollow-king', n: 'W1', name: 'The Hollow King', kind: 'W', x: 1960, z: 430, r: 18, reach: 'the Lakeshore Loop\u2019s east end, or the Rootway', hint: 'the Elder Oak, grown over the whole wood', hook: 'a bear sleeps in its hollow on the relic', heroes: 'Warden: calms the bear' },
+  { id: 'ravens-gallery', n: 'W2', name: 'The Ravens\u2019 Gallery', kind: 'S', x: 1731, z: 481, r: 7, reach: 'the ledge from the Lakeshore Loop, beside Ravenfall', hint: 'a cave behind the falls; Gravewing nests', hook: '', heroes: '' },
+  { id: 'stilt-house', n: 'W3', name: 'The Stilt House', kind: 'P', x: 1494, z: 402, r: 6, reach: 'a plank walk from the Lakeshore Loop', hint: 'a crooked house on stilts in Wildmere\u2019s reed bay', hook: 'its owner trades in curses and the Fairy Ring\u2019s mushrooms', heroes: '' },
   { id: 'chapel-crypt', n: 'W4', name: 'The Chapel Crypt', kind: 'S', x: 1677, z: 371, r: 0, reach: 'the stepping stones to Chapel Isle', hint: 'a stair under the drowned chapel; candles in its window at night', hook: 'skeletons below', heroes: '' },
-  { id: 'lantern-grove', n: 'W5', name: 'Lantern Grove', kind: 'P', x: 1418, z: 252, r: 15, reach: 'a faint trail from the Charcoal Road', hint: 'old yews round a ring of stones; lights drift there at night', hook: 'a spirit tells the Wildwood’s history', heroes: 'Caster: lights the stones' },
-  { id: 'mirewatch', n: 'W6', name: 'Mirewatch', kind: 'W', x: 1580, z: 482, r: 7, reach: 'a path from the Lakeshore Loop', hint: 'an overgrown watchtower on a knoll by the south shore', hook: 'the last watchman’s journal points to the Moat Mill', heroes: '' },
+  { id: 'lantern-grove', n: 'W5', name: 'Lantern Grove', kind: 'P', x: 1418, z: 252, r: 15, reach: 'a faint trail from the Charcoal Road', hint: 'old yews round a ring of stones; lights drift there at night', hook: 'a spirit tells the Wildwood\u2019s history', heroes: 'Caster: lights the stones' },
+  { id: 'mirewatch', n: 'W6', name: 'Mirewatch', kind: 'W', x: 1580, z: 482, r: 7, reach: 'a path from the Lakeshore Loop', hint: 'an overgrown watchtower on a knoll by the south shore', hook: 'the last watchman\u2019s journal points to the Moat Mill', heroes: '' },
   { id: 'rootbridge', n: 'W7', name: 'The Rootbridge', kind: 'S', x: 1913, z: 369, r: 0, reach: 'the Rootway from the Gloam Path', hint: 'a fallen giant over the Gloam', hook: 'the short way to the Hollow King', heroes: '' },
-  { id: 'moat-mill', n: 'W8', name: 'The Moat Mill', kind: 'P', x: 2148, z: 304, r: 7, reach: 'a path and a footbridge from the Gloam Path', hint: 'the castle’s old waterworks where the Gloam meets the moat', hook: 'open the old sluice: the moat’s south end drains and shows a forgotten postern into the castle', heroes: 'Fighter: turns the wheel' },
+  { id: 'moat-mill', n: 'W8', name: 'The Moat Mill', kind: 'P', x: 2148, z: 304, r: 7, reach: 'a path and a footbridge from the Gloam Path', hint: 'the castle\u2019s old waterworks where the Gloam meets the moat', hook: 'open the old sluice: the moat\u2019s south end drains and shows a forgotten postern into the castle', heroes: 'Fighter: turns the wheel' },
   { id: 'watchers', n: 'W9', name: 'The Watchers', kind: 'P', x: 1488, z: 258, r: 0, reach: 'the Sunken Way', hint: 'moss-covered stone heads along the lane, all facing the lake', hook: '', heroes: '' },
   { id: 'fairy-ring', n: 'W10', name: 'The Fairy Ring', kind: 'S', x: 1752, z: 256, r: 9, reach: 'a faint trail from the Fernbank Traverse', hint: 'pale mushrooms in a hidden glade, glowing at night', hook: 'pick them at night only', heroes: '' },
   { id: 'owl-knoll', n: 'T2', name: 'Owl Knoll', kind: 'W', x: 1832, z: 262, r: 11, reach: 'the Knoll Path from the Fernbank Traverse', hint: 'a wooded hill above Wildmere with a bald top', hook: 'the owl stone', heroes: '' }
  ],
  // --- viewpoints: stand still and the camera eases low and wide toward the view (dir: where it looks, x/z) -----------
  vistas: [
-  { id: 'hobs-tor', name: 'Hob’s Tor', x: 958, z: 616, r: 7, dir: [-.55, -.83], pitch: 17, zoom: 21 },
+  { id: 'hobs-tor', name: 'Hob\u2019s Tor', x: 958, z: 616, r: 7, dir: [-.55, -.83], pitch: 17, zoom: 21 },
   { id: 'owl-knoll', name: 'Owl Knoll', x: 1832, z: 262, r: 5.5, dir: [-.35, .94], pitch: 18, zoom: 19 },
   { id: 'giant', name: 'The Chalk Giant', x: 622, z: 659, r: 5, dir: [.05, -1], pitch: 20, zoom: 22 },
-  { id: 'giants-eye', name: 'The Giant’s Eye', x: 626.32, z: 600.65, r: 1.52, dir: [-.989, -.148], pitch: 20, zoom: 20 },
+  { id: 'giants-eye', name: 'The Giant\u2019s Eye', x: 626.32, z: 600.65, r: 1.52, dir: [-.989, -.148], pitch: 20, zoom: 20 },
   { id: 'windmill', name: 'Barrow Down', x: 700, z: 546, r: 6, dir: [-.42, .91], pitch: 19, zoom: 32, orthoZoom: 38 },
-  { id: 'crest', name: 'The Drovers’ Crest', x: 448, z: 598, r: 6, dir: [.25, .97], pitch: 18, zoom: 20 },
+  { id: 'crest', name: 'The Drovers\u2019 Crest', x: 448, z: 598, r: 6, dir: [.25, .97], pitch: 18, zoom: 20 },
   { id: 'toll', name: 'The Southern Pass', x: 512, z: 858, r: 6, dir: [.1, -.99], pitch: 19, zoom: 22 }
  ],
  // --- the ground: shapes added by epXpHeight (x0..z1: where each can act) --------------------------------------------
@@ -12731,11 +12731,11 @@ var EP_XP = {
  knolls: [{ id: 'mirewatch', x: 1580, z: 482, r: 10, h: 1.6 }],
  caves: [
   { id: 'xp-cave-kettle', name: 'The Kettle', room: 'the cave', x: 250, z: 616.5, rx: 4.4, rz: 4.2, face: [0, -1], h: 3.4, bowl: 'kettle' },
-  { id: 'xp-cave-grotto', name: 'Wendhead Grotto', room: 'the river’s cave', x: 247, z: 870, rx: 4.8, rz: 3.6, face: [.55, -.83], h: 3.6, pad: 'grotto' },
-  { id: 'xp-cave-gallery', name: 'The Ravens’ Gallery', room: 'behind the falls', x: 1731, z: 481, rx: 4.6, rz: 3.4, face: [-.45, -.89], h: 3.4, pad: 'gallery' }
+  { id: 'xp-cave-grotto', name: 'Wendhead Grotto', room: 'the river\u2019s cave', x: 247, z: 870, rx: 4.8, rz: 3.6, face: [.55, -.83], h: 3.6, pad: 'grotto' },
+  { id: 'xp-cave-gallery', name: 'The Ravens\u2019 Gallery', room: 'behind the falls', x: 1731, z: 481, rx: 4.6, rz: 3.4, face: [-.45, -.89], h: 3.4, pad: 'gallery' }
  ]
 };
-// BT03 · The Barrow Tomb, very old (it takes the place of BT01 and BT02). u, v are metres from the middle of the mound: u east, v south.
+// BT03 \u00b7 The Barrow Tomb, very old (it takes the place of BT01 and BT02). u, v are metres from the middle of the mound: u east, v south.
 // One switch, Menu > Camera "Barrow Tomb: new / original" (kept on this device, read at the start: it shapes the land; ?barrow=new | original).
 // original = IN30 to the last stone. new:
 //   outside   a mound 53 m wide and 12 m high, slumped and overgrown, behind a front of great stones that is coming down; two stone keepers, one of them
@@ -12856,7 +12856,7 @@ var BT01=(()=>{DF_FIN.doors["foundation/BT01"]={c:{pad:()=>pad,STONES:()=>STONES
  const api={on,X,Z,FL,HV,KEY,want,pad,arc,dome,lumps,edge,envelope,outline,STONES,AVENUE,HUTS,ROCKS,WALL,POSES,HOLE,pose:-1,swing:-1,lit:0,PATH,WAY,WALLS,FLOORS,SILLS,KEEPERS,GREAT,SHELF,at,room,near,height,under,inside,blocks,door,fallen,hide,lamps,glow,here:false,buried:true,wight:{x:X,z:Z-9.2,y:()=>pad.y+FL,facing:0}};
  return api
 })();
-// NB01 · The Nine Barrows: the country round the Barrow Tomb. It stands on BT03 and needs it (BT01.on).
+// NB01 \u00b7 The Nine Barrows: the country round the Barrow Tomb. It stands on BT03 and needs it (BT01.on).
 // One switch, Menu > Camera "Nine Barrows: new / original" (kept on this device, read at the start: it shapes the land; ?nine=new | original).
 //   eight barrows   each with a shape of its own, real ground that can be walked on. Three lie open to the sky: robbed, long, and waiting
 //   the old road    paving under the grass of the Barrow Way, leaning waymarks, a gateway
@@ -12899,7 +12899,7 @@ var NB01=(()=>{
  if(on){
   EP_GEO.barrows.splice(0,EP_GEO.barrows.length,...Object.values(G).map(([x,z,r])=>[x,z,r*.8,0]),[BT01.X,BT01.Z,1,0]);                                                    // nine still; their ground comes from shape()
   EP_XP.bowls.push({id:'nb-pool',x:571,z:510,d:1.35,r:9,w:6,water:true});EP_XP.pads.push({id:'nb-quarry',x:696,z:597,r:6.5,w:3.5,lx:697,lz:600});
-  EP_XP.vistas.push({id:'keepers-eye',name:'The Keepers’ Eye',x:634.2,z:588.2,r:4.5,dir:[-.955,.30],pitch:19,zoom:30,orthoZoom:38});
+  EP_XP.vistas.push({id:'keepers-eye',name:'The Keepers\u2019 Eye',x:634.2,z:588.2,r:4.5,dir:[-.955,.30],pitch:19,zoom:30,orthoZoom:38});
  }
  const lane=()=>{const p=epGeoSpline(LANE,3);return {id:'nb-lane',line:epGeoLine(p),n:p.length,d:1.15,core:1.5,bank:3.9,ramp:4}};
  // who may come at night, once the game knows them (the names are looked for; nothing happens while there are none)
@@ -12999,7 +12999,7 @@ for (const w of EP_XP.ways) {
 
 ;
 
-// 2 Wyrm's Rest • WR01. The vertebrae follow the drove, then curl onto its east bank.
+// 2 Wyrm's Rest \u2022 WR01. The vertebrae follow the drove, then curl onto its east bank.
 
 ;
 
@@ -13028,8 +13028,8 @@ const RW_RUN={
 
 ;
 
-// Barrow Down. The sail brake and the empty upper stone bed belong to The Miller’s Stone.
-// WM02 · Barrow Down. Only this mill uses the five embedded painted sheets.
+// Barrow Down. The sail brake and the empty upper stone bed belong to The Miller\u2019s Stone.
+// WM02 \u00b7 Barrow Down. Only this mill uses the five embedded painted sheets.
 // They ride the existing two-worker terrain loader and have local fallbacks.
 
 ;
@@ -13048,7 +13048,7 @@ const RW_RUN={
 
 ;
 
-// DB01 · Willow Fen. All dimensions below are in metres from the waterline.
+// DB01 \u00b7 Willow Fen. All dimensions below are in metres from the waterline.
 // Cut the banks into the height lattice so the water meets soil, even on the low side.
 
 ;
@@ -13124,13 +13124,13 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
    const g={...stairs[1],id:ridge13,x,top,bottom,side,baseHeight:groundY(x,bottom+.49),entry,landing:pt(x,top-1.4),target:pt(crowned(top-2.6),top-2.6)};
    stairs.push(g);GALLERIES.push(g);
    rooms.push({l:x-1.611,a:59.54,b:top,north:true},{l:382.7,a:192,b:210,roost:true});
-   LOCATIONS.push({...entry,id:'aq-foot-2',name:'Old Aqueduct · Beacon stair',category:'plains',short:'Beacon stair'});
+   LOCATIONS.push({...entry,id:'aq-foot-2',name:'Old Aqueduct \u00b7 Beacon stair',category:'plains',short:'Beacon stair'});
    for(const [k,z,label,u] of [[0,65,'Beacon Gate',5],[1,207,'The Crooked Toll',10]]){
-     LOCATIONS.push({...pt(offset13(z,u),z),id:'aq-ridge13-'+k,name:'The High Walk · '+label,short:label,category:'upper',gallery:stairs[0]})
+     LOCATIONS.push({...pt(offset13(z,u),z),id:'aq-ridge13-'+k,name:'The High Walk \u00b7 '+label,short:label,category:'upper',gallery:stairs[0]})
    }
    const key='aq-high-coffer13';
    EP_LORE.extra[key]={x:383.23,z:201.1,r:3.06};
-   EP_LORE.entries[key]={t:'The Crooked Toll',s:'Ironbound pay chest',d:'A royal seal hangs from a bent nail. Under it a second ledger lists the same wagons again. The last line reads “Tie the basket below the western arch. No fires after dawn.”',log:'Bandits have been collecting a second toll on the Beacon road.'};
+   EP_LORE.entries[key]={t:'The Crooked Toll',s:'Ironbound pay chest',d:'A royal seal hangs from a bent nail. Under it a second ledger lists the same wagons again. The last line reads \u201cTie the basket below the western arch. No fires after dawn.\u201d',log:'Bandits have been collecting a second toll on the Beacon road.'};
    EP_HAPPEN.deeds['aq13-toll']={at:key,role:'party',act:'Open the pay chest',done:'The pay chest is empty.',toast:'The Crooked Toll'};
    notes.push({id:key,x:383.23,z:201.1});
  }
@@ -13292,11 +13292,11 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
        entry:{x:g.x,z:g.bottom+1.32,y:groundY(g.x,g.bottom+1.32)},landing:pt(g.x,g.top-1.4),target:pt(mid(g.top-2.6),g.top-2.6)});
      if(i){g.endLevel=id;g.connectorOnly=true}
      GALLERIES.push(g);
-     LOCATIONS.push({...g.entry,id:'aq-foot-'+i,name:'Old Aqueduct · '+g.side+' stair',category:'plains',short:g.side+' stair'})
+     LOCATIONS.push({...g.entry,id:'aq-foot-'+i,name:'Old Aqueduct \u00b7 '+g.side+' stair',category:'plains',short:g.side+' stair'})
    }
    for(const [i,z,n] of [[0,311.7,'Millford sluice'],[1,552,'The timber breach'],[2,841,'Wendhead watch']]){
      const p=pt(mid(z),z);
-     LOCATIONS.push({...p,id:'aq-walk-'+i,name:'The High Walk · '+n,short:n,category:'upper',gallery:stairs[0]})
+     LOCATIONS.push({...p,id:'aq-walk-'+i,name:'The High Walk \u00b7 '+n,short:n,category:'upper',gallery:stairs[0]})
    }
  }
  function tap(e){
@@ -13468,7 +13468,7 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
    return true
  }
  let rung=-Infinity;
- const lock=id=>id==='aq-vault-door'&&!DF_HAPPEN.done('aq09-knell')?'Ring the keeper’s bell at Millford between eight at night and five in the morning.':id==='aq-lock-store'&&ROAM.on&&!DF_HAPPEN.done('aq09-brass')?'The Last Tollkeeper carries the key. Find him on the High Walk outside.':'';
+ const lock=id=>id==='aq-vault-door'&&!DF_HAPPEN.done('aq09-knell')?'Ring the keeper\u2019s bell at Millford between eight at night and five in the morning.':id==='aq-lock-store'&&ROAM.on&&!DF_HAPPEN.done('aq09-brass')?'The Last Tollkeeper carries the key. Find him on the High Walk outside.':'';
  function peal(mark){
    const hr=rhBakeHour();
    if(hr<20&&hr>=5)return false;
@@ -13498,7 +13498,7 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
    note('aq-pump-back',well,334.5,285.61,2.14,'The guide rope','Back to daylight',
     'The rope jerks against the post with every stroke of the wheel.','Return to the bank',outside);
    note('aq-pump-lock',well,336.1,290.37,2.22,'A sealed pay tin','Seven dry coins',
-    'A list of tollmen is tucked into the lid. Beside each name a child has drawn the same crooked little house. A tally on the back reads “Two bells south. Use the chain walk when the men above start marching.”',
+    'A list of tollmen is tucked into the lid. Beside each name a child has drawn the same crooked little house. A tally on the back reads \u201cTwo bells south. Use the chain walk when the men above start marching.\u201d',
     'Take the mill wages',null,7);
    for(const [i,z] of [544.45,561.6].entries()){
      const x=W.center(z);
@@ -13510,34 +13510,34 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
        'Climb to the High Walk',here(W.id,x-1.48,z))
    }
    note('aq-link',walk,W.mid(553)+.91,553,2.44,'A name cut into oak','The last shift',
-    'One plank has a line of deep cuts. Each ends with the same name, Iven. A second hand has scratched below it, “I waited here all night. You walked across me six times.”',
-    'Recover the tollman’s purse',null,5);
+    'One plank has a line of deep cuts. Each ends with the same name, Iven. A second hand has scratched below it, \u201cI waited here all night. You walked across me six times.\u201d',
+    'Recover the tollman\u2019s purse',null,5);
       const bunk='aq-bunks',rise='aq-crown',below='aq-store',vault='aq-culvert',nest='aq-roost';
    zone(bunk,'Wendhead barracks',749.27,758.73,DF_FIN.mk('axis08',[2]),4.14,15.65,W.id);
    zone(rise,'The split crown',751.21,756.79,DF_FIN.mk('axis08',[3]),2.77,24.65,W.id);
    zone(below,'The iron store',750.13,757.87,DF_FIN.mk('axis08',[4]),3.53,10.48,W.id);
    zone(vault,'The thirteenth sluice',747.37,760.57,DF_FIN.mk('axis08',[5]),2.62,5.67,W.id);
-   zone(nest,'The crow’s roost',237.38,241.74,DF_FIN.mk('axis08',[6]),2.32,groundY(361.8,239.56)+5.37,null);
+   zone(nest,'The crow\u2019s roost',237.38,241.74,DF_FIN.mk('axis08',[6]),2.32,groundY(361.8,239.56)+5.37,null);
    for(const [id,at] of [['aq09-knell','aq-high-call'],['aq09-brass','aq-high-ward']])EP_HAPPEN.deeds[id]={at,act:'Keep watch',role:'party',done:'The watch is over.',toast:'Wendhead'};
    const door=(id,f,x,z,k,name,s,act,to,u,v,r=1.96)=>note(id,f,x,z,r,k,name,s,act,here(to,u,v));
-   door('aq-high-ward',W.id,294.71,754,'A fire door','Wendhead Watch','Three sets of hobnails lead in. On the threshold somebody has scratched a warning. “Leave your hooks outside. He still knows the shape of them.”','Enter the barracks',bunk,292.59,754,2.46);
+   door('aq-high-ward',W.id,294.71,754,'A fire door','Wendhead Watch','Three sets of hobnails lead in. On the threshold somebody has scratched a warning. \u201cLeave your hooks outside. He still knows the shape of them.\u201d','Enter the barracks',bunk,292.59,754,2.46);
    door('aq-bunks-leave',bunk,292.89,754,'An iron latch','The gatehouse','There is a hole in the latch where the watchman used to tie a bell.','Step onto the High Walk',W.id,295.26,754);
    door('aq-spiral',bunk,286.04,754,'Broken spiral','A rope through the gap','Six steps are missing. A thick hawser leads past the splinters to the upper walk.','Climb the broken stair',rise,285.43,754);
    door('aq-crest-down',rise,285.39,754,'A frayed hawser','The bell stair','Below the broken treads the old shift room is empty.','Descend to the barracks',bunk,286.47,754);
-   note('aq-crest-eye',rise,281.74,753.51,1.65,'A sighting tube','Three cuts on the bank','A trail leads west from the hoist to three buried watchmen. From here you can see their iron badges catching the light. Somebody pushed a few coins into the cracked brass.','Take the lookout’s fee',null,3);
+   note('aq-crest-eye',rise,281.74,753.51,1.65,'A sighting tube','Three cuts on the bank','A trail leads west from the hoist to three buried watchmen. From here you can see their iron badges catching the light. Somebody pushed a few coins into the cracked brass.','Take the lookout\u2019s fee',null,3);
    door('aq-lock-store',bunk,289.11,750.34,'A sealed trapdoor','The iron store','The key plate shows a bell carried in two hands. The wood is worn where soldiers knelt to take their pay.','Open the supply room',below,289.11,751.28);
    door('aq-up-store',below,289.19,751.07,'Tarred steps','Through the floor','The ladder is wet down one side.','Return to the barracks',bunk,289.11,750.96);
-   note('aq-ironbox',below,290.05,756.88,2.16,'The missing shipment','The thirteenth turn','Under the quarrels is the missing seal. A boat hook has split the wax. “We took the flour, shut the keepers below and hauled up the chain for the silver. Something hauled back.”','Recover the intercepted pay',null,17);
+   note('aq-ironbox',below,290.05,756.88,2.16,'The missing shipment','The thirteenth turn','Under the quarrels is the missing seal. A boat hook has split the wax. \u201cWe took the flour, shut the keepers below and hauled up the chain for the silver. Something hauled back.\u201d','Recover the intercepted pay',null,17);
    const crank=here(null,280.62,762.32);
    door('aq-winch',bunk,288.86,757.81,'The supply sling','Down to the reed beds','The rope leads to a landing beneath the western buttress. The counterweight still holds.','Ride the sling down',null,crank.x,crank.z);
    door('aq-winch-base',null,crank.x,crank.z,'The supply sling','A way up','A strip of oxblood rag shows where to pull. The windlass turns one tooth at a time.','Ride up to the barracks',bunk,288.89,757.37,2.52);
    door('aq-vault-door',null,289.86,762.43,'A chained grate','The night sluice','The bar is tied to the old signal line. Someone has scratched a bell and a crescent into its socket.','Follow the channel inside',vault,289.79,759.61,2.68);
    door('aq-hole-back',vault,289.78,759.82,'The outer grille','The south grate','Outside, the reeds sweep the stone.','Climb out by the sling',null,289.86,762.43);
    door('aq-vault-back',vault,289.66,748.23,'Roots through the mortar','The hollow culvert','A long slit in the bank leads away from the barracks. You can see a faint path through the marsh.','Slip out into the marsh',null,289.79,745.23);
-   note('aq-chain-seal',vault,291.07,753.44,2.2,'Thirteen names','The ones who answered','Thirteen names in a child’s hand. Eleven crossed out. The last two are repeated on the soles of the boots standing in the water. A bronze tube holds the families’ ransom.','Take back the ransom',null,23);
-   door('aq-roost-up',null,361.79,242.67,'A stolen ladder','Above Broken Wheel','The rungs are old measuring rods. Every one bears the seal of the keeper’s office.','Climb to the lookout',nest,361.73,240.88,2.19);
+   note('aq-chain-seal',vault,291.07,753.44,2.2,'Thirteen names','The ones who answered','Thirteen names in a child\u2019s hand. Eleven crossed out. The last two are repeated on the soles of the boots standing in the water. A bronze tube holds the families\u2019 ransom.','Take back the ransom',null,23);
+   door('aq-roost-up',null,361.79,242.67,'A stolen ladder','Above Broken Wheel','The rungs are old measuring rods. Every one bears the seal of the keeper\u2019s office.','Climb to the lookout',nest,361.73,240.88,2.19);
    door('aq-roost-down',nest,361.74,241.09,'Lashed rungs','The camp below','The stakes point south towards the bell and away from the road.','Climb down',null,361.79,242.67,1.55);
-   note('aq-roost-chart',nest,361.48,238.22,1.43,'A torn bill','No fire after dark','“He counts us when the lamps are lit. Keep the bell quiet and the cages covered.” The last man on watch left his stake on the board.','Take the stake',null,4);
+   note('aq-roost-chart',nest,361.48,238.22,1.43,'A torn bill','No fire after dark','\u201cHe counts us when the lamps are lit. Keep the bell quiet and the cages covered.\u201d The last man on watch left his stake on the board.','Take the stake',null,4);
    for(const [id,x,z,title,short,desc,gold] of [
     ['aq-bars',375.36,225.42,'The bent bars','Two heel marks','The keepers twisted a spoke until the staples came out. One set of bare feet crosses the cart track towards the mill. The other stops at the watch ladder.',5],
     ['aq-split-axle',312.51,389.36,'The tipped watch','A satchel under the roots','A map of the underground locks has been sewn into the lining. The last lock has no number. A crescent hangs above a bell.',6],
@@ -13545,8 +13545,8 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
     ['aq-stranded',346.24,725.91,'The intercepted wagons','A nail through a waybill','Thirteen sacks of grain for Millford. Three sacks of iron for Wendhead. No receipt. The raiders left their white hook carved in the axle.',9]
    ])note(id,null,x,z,2.67,short,title,desc,'Search the remains',null,gold);
    EP_LORE.stories.push({id:'aq-after',t:'What rose at Wendhead',steps:['aq-bars','aq-stranded','aq-ironbox','aq-chain-seal'],end:'The bandits stole the relief shipment. They chained the keepers in the sluice and drew something back out when they tried to lift the lock. The watch still answers at night.'});
-   record('aq-high-vigil',W.mid(739)-1.77,739,2.11,'A toll in the dark','A watch order','“Millford rings after nightfall. Eight until five. Face the sound and stand to your station. When the chain falls, the south grate opens below the barracks.”','Ring the keeper’s bell at Millford after dark. Follow the sling down at Wendhead.');
-   LOCATIONS.push({...W.pt(W.mid(759.2),759.2),id:'aq-wend',name:'The High Walk · Wendhead Watch',short:'Wendhead gate',category:'upper',gallery:W.stairs[0]});
+   record('aq-high-vigil',W.mid(739)-1.77,739,2.11,'A toll in the dark','A watch order','\u201cMillford rings after nightfall. Eight until five. Face the sound and stand to your station. When the chain falls, the south grate opens below the barracks.\u201d','Ring the keeper\u2019s bell at Millford after dark. Follow the sling down at Wendhead.');
+   LOCATIONS.push({...W.pt(W.mid(759.2),759.2),id:'aq-wend',name:'The High Walk \u00b7 Wendhead Watch',short:'Wendhead gate',category:'upper',gallery:W.stairs[0]});
 
    note('aq-cache',null,W.center(366.55)-1.21,366.55,2.23,'A painted spoke','Below the broken arch',
     'The wheel mark is almost lost under the lime. Someone has hidden a toll chest here, with the keys still in the lock. Its false bottom holds a sketch of the pump house behind the mill wheel.',
@@ -13568,7 +13568,7 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
        stamp++;closeModal();
        if(o.prize){
          mark('aq08-'+id);DF_STATS.bankLoot(o.prize);tone(369,true,1.12);
-         toast(EP_LORE.entries[id].t+' · '+o.prize+' gold')
+         toast(EP_LORE.entries[id].t+' \u00b7 '+o.prize+' gold')
        }else{
          movePartyTo(o.dest);
          tone(o.dest.level===walk?147:196,false,.85);
@@ -13623,7 +13623,7 @@ const AQ_SUN=(()=>{
    if(i>=0){
      panes.read(i);
      const c=clueIds.filter(k=>DF_LORE.has(k)).length;
-     return '<p class="lore-deed done">'+guide[i]+'</p><p class="lore-deed hint">'+(panes.lit()?'The broken window catches the sun.':c+' of 3 tracings · Follow the High Walk south from the belfry. Turn west at the broken tower to enter the Suncourt.')+'</p>'
+     return '<p class="lore-deed done">'+guide[i]+'</p><p class="lore-deed hint">'+(panes.lit()?'The broken window catches the sun.':c+' of 3 tracings \u00b7 Follow the High Walk south from the belfry. Turn west at the broken tower to enter the Suncourt.')+'</p>'
    }
    if(id!==site)return '';
    return panes.markup()+(panes.lit()?'<p class="lore-deed done">Thirteen teeth from the mill keys lie among the coins. The bandits broke one off for each ransom paid.</p>':'<p class="lore-deed hint">A ring clicks into place when it lines up. Each of the three places named above holds a tracing that will set one ring for you.</p>')
@@ -13634,7 +13634,7 @@ const AQ_SUN=(()=>{
      return modalOpen&&p?.hp>0&&!DF_HAPPEN.done(deed)&&p.level===AQ01.id&&!p.stair&&dist(p,q)<q.r
    },i=>tone([293.66,369.99,440][i],false,.93),()=>{
      mark(deed);DF_STATS.bankLoot(13);tone(587.33,true,3.1);
-     closeModal();toast('The Sun Window · 13 gold from the keepers’ coffer')
+     closeModal();toast('The Sun Window \u00b7 13 gold from the keepers\u2019 coffer')
    })
  }
  function lights(set){
@@ -13681,7 +13681,7 @@ const AQ_SUN=(()=>{
 
 ;
 
-// GQ03. Greystone Quarry, the water boy’s climb. Coordinates are metres from the
+// GQ03. Greystone Quarry, the water boy\u2019s climb. Coordinates are metres from the
 // last straight on the track, positive u to the right when facing the king.
 
 ;
@@ -13778,7 +13778,7 @@ const GQ03_WATCH=(()=>{
 })();
 
 // 11 the Toll Tower and the ruined toll house at the pass
-// RW06 — The King's Road. Standalone scenery, no changes to the combat or save state.
+// RW06 \u2014 The King's Road. Standalone scenery, no changes to the combat or save state.
 const RW06=(()=>{DF_FIN.doors["foundation/RW06"]={c:{records:()=>records},v:{}};/*door*/
  const {sin,cos,abs,PI,hypot,max,min,floor}=Math,T=2*PI;
  const oak='hamletHewn',pine='hamletBoards',brass='smithBronze',iron='smithIron',stone='hamletRubble',slate='hamletSplitStone',ash='smithCoal',bone='m051Bone',cream='furnLinen',red='furnWoolRed',ink='#211d21',gold='#dab169';
@@ -14137,7 +14137,7 @@ const RW06=(()=>{DF_FIN.doors["foundation/RW06"]={c:{records:()=>records},v:{}};
    for(let j=0;j<4;j++){let x=j*2.79-4.83;chips(x,6.99*t,12,1.21)}
    g.bloom(t*12.15,.02,3.15,1.31,4)
   }
-  interior('rw06-hart','The King’s Lodge',[['The hunting book',8,13,-8,0],['The game larder',-13,-8,0,8],['The hunting hall',-13,13,-8,8]],[[0,5.97,1.63],[-.63,-2.44,.95],[9.82,-6.21,.77]]);
+  interior('rw06-hart','The King\u2019s Lodge',[['The hunting book',8,13,-8,0],['The game larder',-13,-8,0,8],['The hunting hall',-13,13,-8,8]],[[0,5.97,1.63],[-.63,-2.44,.95],[9.82,-6.21,.77]]);
   for(let i=0;i<4;i++){
    let q=-4.33+i*2.81,X=16.79,h=bed(X,q);
    B(X,h-.21,q,1.92,.32,2.58,pine);
@@ -14363,7 +14363,7 @@ const RW06=(()=>{DF_FIN.doors["foundation/RW06"]={c:{records:()=>records},v:{}};
  return {site,lodge,toll,grove,cleft,records}
 })();
 
-// RW07 · The Bay Mare. The camp and the old timber yard share the same carving.
+// RW07 \u00b7 The Bay Mare. The camp and the old timber yard share the same carving.
 // All of the meshes below bake once. The wind in the loose hem is in the cut of the cloth.
 // WT01. Wat's Hut and his timber yard, rebuilt. The game's own colliders, rooms, notes, rugs, bed, table and toys stay where they are.
 // The old walls, roofs and floors keep their place in the world and are hidden through the game's own hidden set, so the Menu can swap the two at once.
@@ -14920,8 +14920,8 @@ const WT01=(()=>{DF_FIN.doors["foundation/WT01"]={c:{S:()=>S},v:{button:[()=>but
   const MOTES=Array.from({length:26},(_,j)=>[...R3(),j]);
   function build(){
    built=true;N=DF_NEXT;T=N.THREE;const nz=noise(),v=()=>new T.Vector3(1,1,1);
-   smoke=batch(30,SMOKE,{map:{value:nz},uT:{value:0},uSun:{value:v()},uShade:{value:v()}},false,5402,'Wat’s Hut • mist');
-   light=batch(110,LIGHT,{map:{value:nz},uT:{value:0}},true,5452,'Wat’s Hut • light');plan();
+   smoke=batch(30,SMOKE,{map:{value:nz},uT:{value:0},uSun:{value:v()},uShade:{value:v()}},false,5402,'Wat\u2019s Hut \u2022 mist');
+   light=batch(110,LIGHT,{map:{value:nz},uT:{value:0}},true,5452,'Wat\u2019s Hut \u2022 light');plan();
    for(const b of S.beams)b.push(rnd());S.owl2=S.perch[S.shedPerch]||S.owl;crow=crows();
    const [x,y,z]=S.candle;lamps=[{x:x+.05,y:y+.75,z:z+1.75,r:6.6,k:.34,color:[1,.62,.27],flicker:.9,phase:3.3,roofId:'wt01-live'},{x:S.hut[0]+6.0,y:S.hut[1]+1.7,z:S.hut[2]-3.4,r:4.6,k:.20,color:[.32,1,.66],flicker:.08,phase:1.1,roofId:'wt01-live'}];
    halo={x,y:y+.16,z,wall:false,rad:.60}
@@ -14960,7 +14960,7 @@ const WT01=(()=>{DF_FIN.doors["foundation/WT01"]={c:{S:()=>S},v:{button:[()=>but
   // ---- jackdaws by day, a barn owl by night, leaves coming down, a few butterflies over the garden
   function crows(){
    const MAX=3000,g=new T.BufferGeometry(),P=new Float32Array(MAX*3),C=new Float32Array(MAX*3),pa=new T.BufferAttribute(P,3).setUsage(T.DynamicDrawUsage),ca=new T.BufferAttribute(C,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',pa);g.setAttribute('color',ca);
-   const m=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:true,toneMapped:false}));m.name='Wat’s Hut • birds and leaves';m.frustumCulled=false;m.visible=false;N.scene.add(m);
+   const m=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:true,toneMapped:false}));m.name='Wat\u2019s Hut \u2022 birds and leaves';m.frustumCulled=false;m.visible=false;N.scene.add(m);
    const birds=[0,1,4,6,8].filter(i=>S.perch[i]).map((i,j)=>({at:i,mode:'sit',t0:-j*3,yaw:S.perch[i]?.[3]||0,face:S.perch[i]?.[3]||0,head:0,peck:9,next:2+j*1.7,s:rnd()}));let n=0,then=null,TI=[.052,.056,.074],GA=1;const INK=[.050,.054,.070],NAPE=[.150,.160,.172];
    const tri=(a,b,c,k)=>{if(n+3>MAX)return;const u=sub(b,a),v=sub(c,a),q=norm(cross(u,v)),s=(.62+.38*abs(q[1]))*k;for(const p of [a,b,c]){P.set(p,n*3);C[n*3]=TI[0]*s*GA;C[n*3+1]=TI[1]*s*GA;C[n*3+2]=TI[2]*s*GA;n++}};
    function draw(b,x,y,z,size,fly,flap,bank,pitch){
@@ -15053,8 +15053,8 @@ const WT01=(()=>{DF_FIN.doors["foundation/WT01"]={c:{S:()=>S},v:{button:[()=>but
   return h
  };
  function set(on){S.on=!!on;try{localStorage.setItem(KEY,S.on?'1':'0')}catch(_){}try{DF_NEXT.shadow?.invalidate();sceneDirty97=true}catch(_){}label()}
- let button=null;const label=()=>{if(button){button.textContent='Wat’s Hut: '+(S.on?'new':'before');button.classList.toggle('active',S.on);button.setAttribute('aria-pressed',String(S.on))}};
- function mount(){const row=document.getElementById('resetCam')?.parentElement;if(!row||button)return;button=document.createElement('button');button.id='dfWatsHut01';button.type='button';button.title='Compare Wat’s Hut and the timber yard with the version before the rebuild';button.onclick=()=>{set(!S.on);if(typeof toast==='function')toast(button.textContent)};row.appendChild(button);label()}
+ let button=null;const label=()=>{if(button){button.textContent='Wat\u2019s Hut: '+(S.on?'new':'before');button.classList.toggle('active',S.on);button.setAttribute('aria-pressed',String(S.on))}};
+ function mount(){const row=document.getElementById('resetCam')?.parentElement;if(!row||button)return;button=document.createElement('button');button.id='dfWatsHut01';button.type='button';button.title='Compare Wat\u2019s Hut and the timber yard with the version before the rebuild';button.onclick=()=>{set(!S.on);if(typeof toast==='function')toast(button.textContent)};row.appendChild(button);label()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(mount));else setTimeout(mount);
  return {hut,shed,yard,dress,set,state:S,fx:FX}
 })();
@@ -15401,14 +15401,14 @@ const RW07=(()=>{
   for(let j=0;j<2;j++){let v=-1+2*j;
    B(v*10.28,.03,v*.37,1.08,.061,1.01,wood,1.09,.079)
   }
-  interior('rw07-fair','Tinkers’ Hollow',[['The wheelwright',-12,-2,-8.5,-2],['The dye stall',2,12,-8.5,-2],['The copper stalls',-12,-2,2,8.5],['The loom',2,12,2,8.5],['The cloth hall',-12,12,-8.5,8.5]],[[-4.37,-6.68,1.08],[10.83,2.37,.87],[-6.8,6,.78],[5.5,6.43,.81]]);
+  interior('rw07-fair','Tinkers\u2019 Hollow',[['The wheelwright',-12,-2,-8.5,-2],['The dye stall',2,12,-8.5,-2],['The copper stalls',-12,-2,2,8.5],['The loom',2,12,2,8.5],['The cloth hall',-12,12,-8.5,8.5]],[[-4.37,-6.68,1.08],[10.83,2.37,.87],[-6.8,6,.78],[5.5,6.43,.81]]);
   // A weather-stained marker at each lane mouth. The blue wagon's old clue stays at the wagon.
   for(let [x,z] of [[13.73,-2.48],[13.8,2.78],[-13.12,2.51],[-12.96,-2.72]]){
    F.lantern(x,z,x>0?2.31:1.46);scatter(x,z,1.01,7)
   }
   cut(()=>bunting(F,[11.64,3.26,-2.4],[11.64,3.23,2.43],8));
   for(let [u,v,d]of [[-8.14,-9.37,2.85],[6.03,-9.53,2.27],[-8.61,9.58,2.36],[10.77,9.87,2.75],[12.65,6.87,1.49],[-12.94,-6.45,2.39]])scatter(u,v,d,17);
-  // A ribbon of cloth above the lane links the old menders’ caravan to the new market.
+  // A ribbon of cloth above the lane links the old menders\u2019 caravan to the new market.
   for(let [x,z,h]of [[14.32,3.312,3.38],[19.17,1.374,3.71],[23.31,-3.37,3.384]]){
    const v=bed(x,z);
    B(x,v-.201,z,.153,h+.2-v,.149,timber);hit(x,z,.17,.17);
@@ -15547,7 +15547,7 @@ const RW07=(()=>{
   walk([[.08,6.2],[.174,8.41],[-2.66,11.59],[-1.36,15.55]],2.73);
   walk([[8.16,-1.46],[10.19,-2.31],[12.01,-5.22],[13.53,-9.66]],1.91);
   walk([[-8.31,.048],[-10.98,-.68],[-11.64,-4.981],[-12.35,-7.81]],2.417);
-  interior('rw07-wat','Wat’s Hut',[['The little bed',-8.5,-4.79,-6.5,-.994],['The cold hearth',-8.5,8.5,-6.5,6.5]],[[.38,-1.27,.59]]);
+  interior('rw07-wat','Wat\u2019s Hut',[['The little bed',-8.5,-4.79,-6.5,-.994],['The cold hearth',-8.5,8.5,-6.5,6.5]],[[.38,-1.27,.59]]);
   done();WT01.hut(F,{horse})
  }
 
@@ -15607,7 +15607,7 @@ const RW07=(()=>{
   hit(4.081,-3.414,2.84,1.19);
   F.coil(4.14,1.298,-3.277,.469);
   for(let [x,z]of [[-6.23,-3.3],[-6.59,4.93],[4.46,5.27],[5.893,-3.16]])scatter(x,z,1.98,13);
-  interior('rw07-turner','Wat’s timber yard',[['The carving bench',-6,6,-5,5]],[[-3.66,-2.34,.68]]);
+  interior('rw07-turner','Wat\u2019s timber yard',[['The carving bench',-6,6,-5,5]],[[-3.66,-2.34,.68]]);
   walk([[.31,-4.978],[1.429,-7.91],[4.23,-10.516],[7.99,-11.18],[12.29,-9.45],[15.44,-9.98],[19.68,-12.377]],1.97);
   walk([[-.31,4.81],[2.441,7.911],[3.73,12.87],[6.649,15.17],[12.531,13.49],[16.819,16.066]],1.76);
   // An old hurdle points to the narrow path above Hillfoot Way.
@@ -15634,11 +15634,11 @@ const RW07=(()=>{
  // These use exactly the journal's Look, linked story and save/restore paths.
  function story(){
   const items=[
-   ['bay-cloth',598.67,718.09,2.48,'Two lengths of silk','Blue and red thread','A spool rolls under the loom. Two lengths of silk have been cut to the same size. One is blue, the other red.','The weaver’s tally','Two bridles for the wheelwright. He says a good horse should have a name.','Two bridles went to the wheelwright across the hall.'],
-   ['bay-bench',586.92,709.1,2.42,'The red mare','A red horse','The mare is small enough to carry in one hand. A chip in her ear has been fitted with a scrap of pale wood.','On the underside','For Nell. Tell Wat I have her sound again. His bench is past the old hut on Hillfoot Way.','The wheelwright mended a little horse for Wat’s daughter Nell.'],
-   ['bay-shave',1863.17,516.92,2.55,'In the shavings','The carving bench','A half-carved foal stands among curls of applewood. Beside it someone traced a child’s hand, then a second one just a little larger.','Scratched into the bench','Nell says Pip needs a foal. He won’t let her mare race alone.','Wat was carving a foal for Pip.'],
+   ['bay-cloth',598.67,718.09,2.48,'Two lengths of silk','Blue and red thread','A spool rolls under the loom. Two lengths of silk have been cut to the same size. One is blue, the other red.','The weaver\u2019s tally','Two bridles for the wheelwright. He says a good horse should have a name.','Two bridles went to the wheelwright across the hall.'],
+   ['bay-bench',586.92,709.1,2.42,'The red mare','A red horse','The mare is small enough to carry in one hand. A chip in her ear has been fitted with a scrap of pale wood.','On the underside','For Nell. Tell Wat I have her sound again. His bench is past the old hut on Hillfoot Way.','The wheelwright mended a little horse for Wat\u2019s daughter Nell.'],
+   ['bay-shave',1863.17,516.92,2.55,'In the shavings','The carving bench','A half-carved foal stands among curls of applewood. Beside it someone traced a child\u2019s hand, then a second one just a little larger.','Scratched into the bench','Nell says Pip needs a foal. He won\u2019t let her mare race alone.','Wat was carving a foal for Pip.'],
    ['bay-home',1883.49,524.66,2.69,'The starting line','A horse with blue reins','A little horse with blue reins waits on the rug. The floorboards ahead are worn smooth in two narrow lanes.','Chalk on the boards','Pip won four. Nell won four. Last race after supper.','The children raced their wooden horses to the hearth.'],
-   ['bay-parcel',1883.77,506.87,2.43,'A square of blue','A parcel in the roots','A waxed cloth lies folded in the roots past the stump. Its ties have survived the rain.','A note in a child’s hand','We’re at Aunt May’s. Tell Dad we took the finish line. It was only string.','Nell and Pip left word for their father by the stump.']
+   ['bay-parcel',1883.77,506.87,2.43,'A square of blue','A parcel in the roots','A waxed cloth lies folded in the roots past the stump. Its ties have survived the rain.','A note in a child\u2019s hand','We\u2019re at Aunt May\u2019s. Tell Dad we took the finish line. It was only string.','Nell and Pip left word for their father by the stump.']
   ];
   for(const [id,x,z,r,t,s,d,h,b,log]of items){
    EP_LORE.extra[id]={x,z,r}; EP_LORE.entries[id]={t,s,d,note:{h,b},log}
@@ -15874,12 +15874,12 @@ var SP01=(()=>{DF_FIN.doors["foundation/SP01"]={c:{S:()=>S},v:{}};/*door*/
  function climb(){
   const {x,z0,z1,half}=STAIR,n=24,run=z1-z0,foot=z=>H*(z-z0)/run;
   const deck={x0:500.3,x1:540.4,z0:883.72,z1:887.82};
-  const g={id:ID,sp01:true,name:'Southern Pass · Wall-walk',number:2,parentId:null,building:{id:'sp01-wall-room',name:'The Southern Pass',x:520,z:885.8,w:47,d:4.6},
+  const g={id:ID,sp01:true,name:'Southern Pass \u00b7 Wall-walk',number:2,parentId:null,building:{id:'sp01-wall-room',name:'The Southern Pass',x:520,z:885.8,w:47,d:4.6},
    baseHeight:G(x,869.4),height:Y0+H,width:2*half,x,top:z1,bottom:z0,...deck,decks:[deck],rooms:[],area:40*4.1,
    obstacles:[{x:503.4,z:886.9,w:1.1,d:.62},{x:520,z:887.3,w:.5,d:.36},{x:530.6,z:887.1,w:.95,d:.5},{x:539.6,z:886.5,w:.6,d:.6}],
    spiral:{sp01:true,cx:x,entryZ:869.4,approach:.9,arc:run,total:884.62-869.4}};
   g.entry={x,z:869.4,y:g.baseHeight};g.landing={x,z:884.62,level:ID,y:g.height};g.target={x:526.4,z:885.7,level:ID,y:g.height};GALLERIES.push(g);
-  LOCATIONS.push({id:'sp01-walk-place',name:'Eastern Plains · The Southern Pass, wall-walk',short:'Wall-walk',category:'upper',gallery:g,level:ID,x:526.4,z:885.7,y:g.height});
+  LOCATIONS.push({id:'sp01-walk-place',name:'Eastern Plains \u00b7 The Southern Pass, wall-walk',short:'Wall-walk',category:'upper',gallery:g,level:ID,x:526.4,z:885.7,y:g.height});
   const treads=(i0,i1)=>{for(let i=i0;i<i1;i++){const a=z0+run*i/n,b=z0+run*(i+1)/n,h=H*(i+1)/n,h0=H*i/n,t=.86+jit(.16);
    Q(P(x-half,h,b),P(x+half,h,b),P(x+half,h,a),P(x-half,h,a),block,[[0,i*.31],[1.1,i*.31],[1.1,i*.31+.27],[0,i*.31+.27]],t+.1,[0,1,0]);
    Q(P(x-half,h0,a),P(x+half,h0,a),P(x+half,h,a),P(x-half,h,a),block,[[0,0],[1.1,0],[1.1,.15],[0,.15]],t*.72,[0,0,-1])}};
@@ -16080,7 +16080,7 @@ var SP01=(()=>{DF_FIN.doors["foundation/SP01"]={c:{S:()=>S},v:{}};/*door*/
   trestle(5.2,0,5.35,2.2,.6,.62);h(5.2,5.35,2.3,.8);g.chips(6.6,3.4,.03,60,3.4);for(let i=0;i<3;i++)b(8.0,.02+i*.42,4.7-i*.1,1.3,.42,.95,'gardenStraw',.98+jit(.12),jit(.2));h(8.0,4.65,1.4,1.1);
   crate(-7.9,0,-4.9,1.2,.1);crate(-6.6,0,-5.0,1.0,-.15);h(-7.3,-4.95,2.5,1.1);sack(-7.9,.96,-4.9,1);chips(-3,0,22,3);pad(-4.4,2.7,5.2,3.9,1.0,RW05.textile(4),.02,.04);
   for(let i=0;i<9;i++)b(-7.4+jit(2.4),.0,-1.6+jit(3.2),.3+rnd()*.5,.12+rnd()*.2,.28+rnd()*.3,i%3?'hamletSplitStone':slate,.9+jit(.2),rnd()*3);
-  interior('sp01-rest','The Drovers’ Rest',[['The counter',3.1,9,-6,-1],['The stable end',3.1,9,1.4,6],['The common room',-9,9,-6,6]],[[6.6,0,1.35],[-4.4,2.7,.7],[6.2,-3.2,.6]]);
+  interior('sp01-rest','The Drovers\u2019 Rest',[['The counter',3.1,9,-6,-1],['The stable end',3.1,9,1.4,6],['The common room',-9,9,-6,6]],[[6.6,0,1.35],[-4.4,2.7,.7],[6.2,-3.2,.6]]);
   // the sign on its gallows, by the road side
   R([-10.6,-.2,-3.2],[-10.6,4.1,-3.2],.2,oak);R([-10.7,3.85,-3.2],[-10.6,3.85,-1.2],.14,oak);R([-10.6,3.1,-3.2],[-10.6,3.8,-2.3],.1,oak);h(-10.6,-3.2,.4,.4);
   for(const v of [-2.55,-1.45])R([-10.6,3.8,v],[-10.6,3.52,v],.03,iron);
@@ -16243,19 +16243,19 @@ var SP01=(()=>{DF_FIN.doors["foundation/SP01"]={c:{S:()=>S},v:{}};/*door*/
   if(!DF_SP01.on)return;
   const items=[
    ['sp01-bridles',528.4,862.6,2.7,'Eleven bridles','Bridles','Eleven bridles hang on the rail by the salt wagons. The leather has been oiled, all but one. Under the wagons the salt has set as hard as stone.','Chalked on a wagon board','Day 9. Gate shut. Day 30. Gate shut. Day 61. The masons came through with the last of the lime. They would not look at us.','The salt caravan came back to the pass and found it being walled up.'],
-   ['sp01-book',557.0,853.4,2.3,'The Drovers’ Rest','Guest book','The guest book lies open on the counter. The same four names are written every night from the first snow to the thaw.','In the margin','They pay in salt now. I could pickle the whole of Millford. Fed the mules anyway. The girl has named one after me.','The innkeeper kept the salt caravan all winter and was paid in salt.'],
+   ['sp01-book',557.0,853.4,2.3,'The Drovers\u2019 Rest','Guest book','The guest book lies open on the counter. The same four names are written every night from the first snow to the thaw.','In the margin','They pay in salt now. I could pickle the whole of Millford. Fed the mules anyway. The girl has named one after me.','The innkeeper kept the salt caravan all winter and was paid in salt.'],
    ['sp01-field',477.8,861.6,2.6,'The waiting field','A small cairn','Seven cairns under a thorn tree, for travellers who waited here for the gate to open. One is half the size of the others. A mule bell hangs over it.','Scratched on the smallest','BRAMBLE. She carried salt over the mountain nineteen times and never once sat down.','One of the eleven mules lies in the waiting field. Her name was Bramble.'],
-   ['sp01-mason',521.5,881.4,2.5,'The mason’s mark','Fresh mortar','The arch was filled in a hurry, and none of the stones match. By the right-hand jamb a mason has signed his work with a small white fish. It points east.','Written in the mortar while it was wet','Forty courses, by order. The captain came and counted the wall. He never thought to count the hillside.','A mason signed the wall with a fish that points east, toward the hillside.'],
-   ['sp01-cut',573.2,879.7,2.7,'The masons’ cut','Boarded tunnel','A tunnel runs into the hill, propped with good timber and just high enough for a loaded mule. The far end has been closed with care, from the other side. The hoofprints in the mud all go in.','Pinned to the strongbox','For whoever comes looking. Ten mules, three drivers and the girl. We left the toll. They never let us pay it.','The caravan went home through a tunnel the masons left in the hill.'],
-   ['sp01-bell',520,886.4,2.4,'The bell on the wall','A mule bell','A mule bell hangs on the southern parapet, tied with bright ribbon. Only someone on the far side could have put it there. Down on the old road a single lantern is burning.',null,null,'Somebody on the far side hung Bramble’s second bell on the wall, and keeps a lantern lit.']];
+   ['sp01-mason',521.5,881.4,2.5,'The mason\u2019s mark','Fresh mortar','The arch was filled in a hurry, and none of the stones match. By the right-hand jamb a mason has signed his work with a small white fish. It points east.','Written in the mortar while it was wet','Forty courses, by order. The captain came and counted the wall. He never thought to count the hillside.','A mason signed the wall with a fish that points east, toward the hillside.'],
+   ['sp01-cut',573.2,879.7,2.7,'The masons\u2019 cut','Boarded tunnel','A tunnel runs into the hill, propped with good timber and just high enough for a loaded mule. The far end has been closed with care, from the other side. The hoofprints in the mud all go in.','Pinned to the strongbox','For whoever comes looking. Ten mules, three drivers and the girl. We left the toll. They never let us pay it.','The caravan went home through a tunnel the masons left in the hill.'],
+   ['sp01-bell',520,886.4,2.4,'The bell on the wall','A mule bell','A mule bell hangs on the southern parapet, tied with bright ribbon. Only someone on the far side could have put it there. Down on the old road a single lantern is burning.',null,null,'Somebody on the far side hung Bramble\u2019s second bell on the wall, and keeps a lantern lit.']];
   for(const [id,x,z,r,t,s,d,h,b,log] of items){EP_LORE.extra[id]={x,z,r};EP_LORE.entries[id]={t,s,d,...(h?{note:{h,b}}:{}),log}}
-  EP_LORE.stories.push({id:'sp01-salt',t:'Eleven Mules',steps:items.map(q=>q[0]),end:'Ten mules went home through the hill, and Bramble’s bell went with them. Somebody on the southern road still keeps a lantern lit.'});
-  EP_HAPPEN.deeds['sp01-toll']={at:'sp01-cut',role:'party',act:'Take the toll',done:'The strongbox is empty.',toast:'The masons’ cut'};
+  EP_LORE.stories.push({id:'sp01-salt',t:'Eleven Mules',steps:items.map(q=>q[0]),end:'Ten mules went home through the hill, and Bramble\u2019s bell went with them. Somebody on the southern road still keeps a lantern lit.'});
+  EP_HAPPEN.deeds['sp01-toll']={at:'sp01-cut',role:'party',act:'Take the toll',done:'The strongbox is empty.',toast:'The masons\u2019 cut'};
   EP_HAPPEN.sky['sp01-bell']={night:'The lantern swings twice, then hangs still.',rain:'Rain rings the bell very softly.'};
   EP_HAPPEN.sky['sp01-book']={night:'The candle on the counter is new.'}
  }
  // the view over the plains from the wall, and the first sight of the wall from the road
- const views=[{id:'sp01-south',name:'The Southern Pass · the road beyond',x:520,z:885.9,r:2.6,pitch:20,zoom:15,dir:[.14,1]},{id:'sp01-north',name:'The Southern Pass · the Eastern Plains',x:508.6,z:885.6,r:3.2,pitch:15,zoom:20,dir:[-.1,-1]}];
+ const views=[{id:'sp01-south',name:'The Southern Pass \u00b7 the road beyond',x:520,z:885.9,r:2.6,pitch:20,zoom:15,dir:[.14,1]},{id:'sp01-north',name:'The Southern Pass \u00b7 the Eastern Plains',x:508.6,z:885.6,r:3.2,pitch:15,zoom:20,dir:[-.1,-1]}];
  if(DF_SP01.on){const v=EP_XP.vistas.find(v=>v.id==='toll');if(v)Object.assign(v,{x:504.8,z:835.4,r:5.6,dir:[.3,.95],pitch:15,zoom:21})}
  return {S,build,blocks,map,cuts,grade,home,story,views,ID,Y0}
 })();
@@ -16319,7 +16319,7 @@ var SP01=(()=>{DF_FIN.doors["foundation/SP01"]={c:{S:()=>S},v:{}};/*door*/
 
 ;
 
-// the caves: a room (footprint) of the M039 kind — its roof and the walls toward the camera open while a hero is inside
+// the caves: a room (footprint) of the M039 kind \u2014 its roof and the walls toward the camera open while a hero is inside
 
 ;
 
@@ -16383,13 +16383,13 @@ const RW_HALLS={rooms:[],sites:[],keys:['guild-scales','abbey-rope'],doors:[]};
 
 ;
 
-// M053 — small scenes and in-world directions for the new south (docs/EXPLORATION-XP001.md, lessons 5 and 7: "small
-// 'what happened here' scenes everywhere, told in objects, five words not five hundred" — Fallout 3's vignettes;
+// M053 \u2014 small scenes and in-world directions for the new south (docs/EXPLORATION-XP001.md, lessons 5 and 7: "small
+// 'what happened here' scenes everywhere, told in objects, five words not five hundred" \u2014 Fallout 3's vignettes;
 // "in-world directions: signposts, milestones, cairns"). Stand-ins in the kit, like M051's places (the graphics pass
-// replaces them by their tags, `m053-<id>`): nothing to read, nothing marked — things to notice on the way.
+// replaces them by their tags, `m053-<id>`): nothing to read, nothing marked \u2014 things to notice on the way.
 //   Scenes      30 of them between the places (EP_SCENES): an overturned cart and its apples, two skeletons at a cold
 //               fire, a boot in the fen, a scarecrow facing the wrong way, a burnt doll in a ring of stones, a gibbet at
-//               the junction, a hunter's hide, a fallen statue's head, a sword in a stump, a beached boat …
+//               the junction, a hunter's hide, a fallen statue's head, a sword in a stump, a beached boat \u2026
 //   Directions  milestones along the Drovers' Road, the Wend Path and Oakhanger Lane; a fingerpost wherever one of
 //               M051's footpaths or climbs leaves a road (never at a deer trail or a secret way: those stay unsigned).
 // Each is moved a little if its spot lies on a way, in water or on a place's footprint; none blocks a way.
@@ -16417,7 +16417,7 @@ var EP_SCENES = [
 
 // (M054) every fingerpost and milestone, and what it says (read by game/17-lore.js: Look, and the words shown near it)
 const EP_SIGNS = [];
-const EP_SIGN_NAMES = { 'xp-crest': 'The Crest Walk', 'xp-stair': 'The Chalk Giant', 'xp-aqueduct': 'The Old Aqueduct', 'xp-tor': 'Hob’s Tor', 'xp-mirewatch': 'Mirewatch', 'xp-mill': 'The Moat Mill', 'xp-knoll': 'Owl Knoll' };
+const EP_SIGN_NAMES = { 'xp-crest': 'The Crest Walk', 'xp-stair': 'The Chalk Giant', 'xp-aqueduct': 'The Old Aqueduct', 'xp-tor': 'Hob\u2019s Tor', 'xp-mirewatch': 'Mirewatch', 'xp-mill': 'The Moat Mill', 'xp-knoll': 'Owl Knoll' };
 // FT01. Low timber fingerposts with a lime-washed collar. Decorative only.
 
 ;
@@ -16425,8 +16425,8 @@ const EP_SIGN_NAMES = { 'xp-crest': 'The Crest Walk', 'xp-stair': 'The Chalk Gia
 
 ;
 
-// M054 — what there is to read and look at in the new south (docs/EXPLORATION-XP001.md: "small scenes everywhere",
-// "some quests unmarked"; Mark, Dec 9: "rewards later" — the stories come first). Data only; game/17-lore.js shows it.
+// M054 \u2014 what there is to read and look at in the new south (docs/EXPLORATION-XP001.md: "small scenes everywhere",
+// "some quests unmarked"; Mark, Dec 9: "rewards later" \u2014 the stories come first). Data only; game/17-lore.js shows it.
 //
 //   EP_LORE.entries  one per thing you can Look at: the 30 scenes of M053 (by scene id), the 26 places of M051 (by slot
 //                    id), the viewpoints ('vista-' + vista id) and the Southern Pass. t: the title on the card, s: the short
@@ -16437,138 +16437,138 @@ const EP_SIGN_NAMES = { 'xp-crest': 'The Crest Walk', 'xp-stair': 'The Chalk Gia
 //   Signs            fingerposts and milestones are added by world/16e (EP_SIGNS) and read the same way.
 //
 // epLoreBuild() (called from epXpBuild, after the scenes) puts a stone seat at each viewpoint, so it can be noticed.
-// Text: typographic quotes and apostrophes only (’ “ ”), so the strings never need escaping.
+// Text: typographic quotes and apostrophes only (\u2019 \u201c \u201d), so the strings never need escaping.
 const EP_LORE = {
  entries: {
-  'guild-cart':{t:'The empty wagon',s:'Cart book',d:'A greasy thumbprint marks the only row where the weight of the cart never changes, no matter what it carried.',note:{h:'Under the driver’s mark',b:'Turn the brass scale in the east wing of the Exchange. It lifts the grille just north of the counter. You can check the figures for yourself.'},log:'A carter left directions for the brass scales in the east wing of Highmead Exchange.'},
+  'guild-cart':{t:'The empty wagon',s:'Cart book',d:'A greasy thumbprint marks the only row where the weight of the cart never changes, no matter what it carried.',note:{h:'Under the driver\u2019s mark',b:'Turn the brass scale in the east wing of the Exchange. It lifts the grille just north of the counter. You can check the figures for yourself.'},log:'A carter left directions for the brass scales in the east wing of Highmead Exchange.'},
   'guild-scales':{t:'A measure of mercy',s:'Brass scales',d:'Two empty pans hang level. Under the counter a chain runs away north through a cut in the floor.',note:{h:'Stamped on the balance',b:'To open the strongroom, turn both pans to face the grille.'},log:'The scales in the east wing of Highmead operate the strongroom grille to the north.'},
   'guild-register':{t:'A cargo of names',s:'Strongroom ledger',d:'Only three coins lie on the ledger. Someone has entered the same charge a hundred times. One copper for an empty wagon.',note:{h:'Written across the last page',b:'The gate clerks counted the bales. They never thought to count the children underneath. We brought every one of them out.'},log:'The cloth guild hid children under the bales and brought them out through the gate.'},
   'abbey-glass':{t:'The seventh pane',s:'Chapel glass',d:'The window shows a woman holding a bell rope. Her other hand points west, towards a door without a handle.',note:{h:'In the margin of the prayer book',b:'Pull the bell rope in the garden court. Watch the western door at the far end of the nave.'},log:'The bell in the abbey court opens the western reliquary.'},
   'abbey-ink':{t:'Ink from a reed',s:'Lake chart',d:'The ink has run in the shape of a little fleet. Beneath the stains a dozen bearings converge on the abbey.',note:{h:'On the reverse',b:'In fog we could scarcely see the bow. We steered for the sound of the bell until someone on shore caught our line.'},log:'The abbey bell once guided lake boats home through a thick fog.'},
-  'abbey-rope':{t:'The ferryman’s bell',s:'Bell rope',d:'The great bell is green with age. The pull is new hemp, coiled to fit a small hand.',note:{h:'A brass plate',b:'One pull for those on the water. The grille in the west end of the church will rise.'},log:'The bell pull releases a catch at the western end of the nave.'},
-  'abbey-boat':{t:'The boat of lights',s:'Votive boat',d:'Twelve little lanterns line the gunwales. The last one still has a child’s mitten tied to its handle.',note:{h:'Carved into the stern',b:'For the twelve we brought ashore on the last night. We set a lamp here for each of them so the little ones could sleep.'},log:'The abbey kept a lamp for each of the twelve children aboard the last boat.'},
-  'grain-sail':{t:'The miller’s blue cloth',s:'Blue cloth',d:'A strip of sailcloth is folded beside the ledger. Someone has stitched a loaf into one corner with blue thread.',note:{h:'The miller’s ledger',b:'No stone, no flour. Hoist the blue cloth if the ford still needs bread. The boatwoman at the Stilt House knows the signal.'},log:'The windmill on Barrow Down can signal that Wendford needs bread.'},
+  'abbey-rope':{t:'The ferryman\u2019s bell',s:'Bell rope',d:'The great bell is green with age. The pull is new hemp, coiled to fit a small hand.',note:{h:'A brass plate',b:'One pull for those on the water. The grille in the west end of the church will rise.'},log:'The bell pull releases a catch at the western end of the nave.'},
+  'abbey-boat':{t:'The boat of lights',s:'Votive boat',d:'Twelve little lanterns line the gunwales. The last one still has a child\u2019s mitten tied to its handle.',note:{h:'Carved into the stern',b:'For the twelve we brought ashore on the last night. We set a lamp here for each of them so the little ones could sleep.'},log:'The abbey kept a lamp for each of the twelve children aboard the last boat.'},
+  'grain-sail':{t:'The miller\u2019s blue cloth',s:'Blue cloth',d:'A strip of sailcloth is folded beside the ledger. Someone has stitched a loaf into one corner with blue thread.',note:{h:'The miller\u2019s ledger',b:'No stone, no flour. Hoist the blue cloth if the ford still needs bread. The boatwoman at the Stilt House knows the signal.'},log:'The windmill on Barrow Down can signal that Wendford needs bread.'},
   'grain-reed':{t:'The blue lanterns',s:'Lamp oil',d:'Two lanterns hang under the eaves. A blue glass pane slides over each flame. There is just enough oil for one crossing.',note:{h:'A slip tucked under the oil jar',b:'Look for blue at the windmill on Barrow Down. If you see it, light both lamps. The crew at the Moat Mill will know where to land.'},log:'Twin lanterns at the Stilt House on Wildmere mark a safe landing.'},
   'grain-hoist':{t:'The last load',s:'The hoist brake',d:'Under a stiff layer of flour the rope is still sound. The great wheel has seized, but the hand hoist turns freely.',note:{h:'Chalk on a slate',b:'Save these sacks for Wendford. When the lamps are lit on Wildmere, put the flour on the wharf. The netters will do the baking.'},log:'There is one last load of flour on the hand hoist at the Moat Mill.'},
-  'grain-loaf':{t:'Six loaves and a heel',s:'The netter’s table',d:'Six loaves cool beneath a blue cloth. The smallest has already lost its heel. Floury fingertips have left a trail to the edge of the table.',note:{h:'In a child’s hand',b:'I kept you the first bit. It is the best bit.'},log:'Six loaves have reached the landing, one for each family that fled.'},
+  'grain-loaf':{t:'Six loaves and a heel',s:'The netter\u2019s table',d:'Six loaves cool beneath a blue cloth. The smallest has already lost its heel. Floury fingertips have left a trail to the edge of the table.',note:{h:'In a child\u2019s hand',b:'I kept you the first bit. It is the best bit.'},log:'Six loaves have reached the landing, one for each family that fled.'},
 
   'wake-weavers': {t:'The seventh strip',s:'A frayed ribbon',d:'Six straight cuts across the red wool. Below them, a seventh strip torn off by hand. A few white threads are twisted together on the bench.',note:{h:'On the back of a pattern',b:'Mara, take this to the washhouse. We need one more light.'},log:'The weaver tore a seventh strip of wool and sent Mara to the washhouse.'},
   'wake-wash': {t:'By the wash tubs',s:'A plait of linen',d:'White linen and a single red thread have been woven into a wick. The loose end is stiff with yellow wax.',note:{h:'A message for Mara',b:'The last jar of tallow is in the byre, across the ford. Mind the current.'},log:'The washerwoman made a new wick. Its one red thread would be easy to recognise.'},
-  'wake-byre': {t:'An empty stall',s:'A stable receipt',d:'A circle of tallow stains the receipt. Straw and a blue chip of paint cling to it.',note:{h:'Carriage paid',b:'One small lamp, one jar of fat. The blue wagon at Tinkers’ Hollow will mend the broken catch.'},log:'The lamp went east to the blue wagon at Tinkers’ Hollow.'},
-  'wake-tinker': {t:'The price of a latch',s:'A brass catch',d:'Under a tray of spare hinges lies a strip of copper punched with a tiny seven. The same mark appears on a bill.',note:{h:'Paid in kind',b:'Mara of Wendford. One catch fitted. In return, bring me a sack of coal from the burners in Charcoal Hollow.'},log:'A tinker repaired Mara’s lantern for a sack of charcoal.'},
-  'wake-coals': {t:'A coal burner’s favour',s:'A red thread',d:'A line of lampblack runs across the ledger. A red thread has caught in the binding.',note:{h:'The last delivery',b:'Sent the coal back with the carter. Walked the girl out to Mirewatch myself. She means to keep the light there until he comes.'},log:'A charcoal burner walked Mara to the watchtower beyond Wildmere.'},
-  'wake-watch': {t:'The light in the breach',s:'The seventh lamp',d:'A crooked brass seven glints on the lantern. A thread of red runs through the spent wick. In a fold of the letter beside it lies a boatman’s copper token.',note:{h:'In the ferryman’s hand',b:'Mara, I counted all six strips before the rope broke. By the time I reached the lake I could barely hold an oar. I saw your light.'},log:'The ferryman’s token lay beside a lamp in the breach at Mirewatch.'},
+  'wake-byre': {t:'An empty stall',s:'A stable receipt',d:'A circle of tallow stains the receipt. Straw and a blue chip of paint cling to it.',note:{h:'Carriage paid',b:'One small lamp, one jar of fat. The blue wagon at Tinkers\u2019 Hollow will mend the broken catch.'},log:'The lamp went east to the blue wagon at Tinkers\u2019 Hollow.'},
+  'wake-tinker': {t:'The price of a latch',s:'A brass catch',d:'Under a tray of spare hinges lies a strip of copper punched with a tiny seven. The same mark appears on a bill.',note:{h:'Paid in kind',b:'Mara of Wendford. One catch fitted. In return, bring me a sack of coal from the burners in Charcoal Hollow.'},log:'A tinker repaired Mara\u2019s lantern for a sack of charcoal.'},
+  'wake-coals': {t:'A coal burner\u2019s favour',s:'A red thread',d:'A line of lampblack runs across the ledger. A red thread has caught in the binding.',note:{h:'The last delivery',b:'Sent the coal back with the carter. Walked the girl out to Mirewatch myself. She means to keep the light there until he comes.'},log:'A charcoal burner walked Mara to the watchtower beyond Wildmere.'},
+  'wake-watch': {t:'The light in the breach',s:'The seventh lamp',d:'A crooked brass seven glints on the lantern. A thread of red runs through the spent wick. In a fold of the letter beside it lies a boatman\u2019s copper token.',note:{h:'In the ferryman\u2019s hand',b:'Mara, I counted all six strips before the rope broke. By the time I reached the lake I could barely hold an oar. I saw your light.'},log:'The ferryman\u2019s token lay beside a lamp in the breach at Mirewatch.'},
 
-  'fv06-cot':{t:'Under the raider’s knife',s:'Three red cuts',d:'Three slits in a scrap of sail. The knife has gone straight through to the lid of the chest.',note:{h:'The watch list',b:'Three knocks at the byre. Wake me when it rings. I owe that boatman a swim.'}},
+  'fv06-cot':{t:'Under the raider\u2019s knife',s:'Three red cuts',d:'Three slits in a scrap of sail. The knife has gone straight through to the lid of the chest.',note:{h:'The watch list',b:'Three knocks at the byre. Wake me when it rings. I owe that boatman a swim.'}},
   'fv06-rag':{t:'The wash bench',s:'A little red square',d:'The laundress has sewn three loops of linen into a square of red wool. The loops are just wide enough for a small leather strap.',note:{h:'A scrap pinned beneath it',b:'Slip this over the tongue. Leave the strap in place.'}},
   'fv06-bell':{t:'The silent bell',s:'A bell in the straw',d:'A cowbell on a broken cart. There is a red muffler around the clapper. Someone took the time to pack the rest with hay.',note:{h:'Scratched into the shaft',b:'Three knocks. No sound. Row.'}},
-  'fv02-catch':{t:'The netter’s shares',s:'A split tally',d:'Six fish are cut into the rail. A child has given each one a different face. Beneath them, a fresh knife cut runs the length of the wood.',note:{h:'On the back of the tally',b:'One string to each hearth. Leave the little ones in the water.'}},
-  'fv02-toll':{t:'The Pike’s toll',s:'A nailed order',d:'Someone has pulled the ferry’s fare board off its hinges and nailed a new order over the prices.',note:{h:'Under the red pike',b:'Two strings in three to the fire. Take their oars at dusk. Count the boats again.'}},
-  'fv02-skiff':{t:'A seventh boat',s:'An oar under the net',d:'The blade is wrapped in scraps of wool to quiet it against the gunwale. The thole pins are freshly greased.',note:{h:'Charcoal on a thwart',b:'Old slip. When the watch changes, push off. I’ll have the other oar.'}},
+  'fv02-catch':{t:'The netter\u2019s shares',s:'A split tally',d:'Six fish are cut into the rail. A child has given each one a different face. Beneath them, a fresh knife cut runs the length of the wood.',note:{h:'On the back of the tally',b:'One string to each hearth. Leave the little ones in the water.'}},
+  'fv02-toll':{t:'The Pike\u2019s toll',s:'A nailed order',d:'Someone has pulled the ferry\u2019s fare board off its hinges and nailed a new order over the prices.',note:{h:'Under the red pike',b:'Two strings in three to the fire. Take their oars at dusk. Count the boats again.'}},
+  'fv02-skiff':{t:'A seventh boat',s:'An oar under the net',d:'The blade is wrapped in scraps of wool to quiet it against the gunwale. The thole pins are freshly greased.',note:{h:'Charcoal on a thwart',b:'Old slip. When the watch changes, push off. I\u2019ll have the other oar.'}},
   'ford-ferry': { t:'The ferry book', s:'Ferry book', d:'Six households are listed in a neat hand. On the final page every fare has been crossed out.', note:{h:'In the margin',b:'The ford is under. Bring them over in pairs. No coin tonight.'}, log:'The ferryman took no fares on the night the Wend rose.' },
-  'ford-netters': { t:'A mended net', s:'The netter’s tally', d:'The bottom line is missing from the big net. Its cords lie spliced together beside the tally. A fresh boot print cuts through the dried silt.', note:{h:'A pencilled tally',b:'Nine lengths to the ash tree across the Wend. We have eleven.'}, log:'The netters made a guide rope long enough to reach the far bank.' },
-  'ford-farbank': { t:'The last dye book', s:'Dye book', d:'Six red strips hang beside the dye book. The same wool now flies over the raiders’ fire, painted with a pike picked clean to the bone.', note:{h:'A different hand',b:'One strip for each family that came across. Hang them high so he can count them from the boat.'}, log:'Six red strips marked the families safely ashore.' },
+  'ford-netters': { t:'A mended net', s:'The netter\u2019s tally', d:'The bottom line is missing from the big net. Its cords lie spliced together beside the tally. A fresh boot print cuts through the dried silt.', note:{h:'A pencilled tally',b:'Nine lengths to the ash tree across the Wend. We have eleven.'}, log:'The netters made a guide rope long enough to reach the far bank.' },
+  'ford-farbank': { t:'The last dye book', s:'Dye book', d:'Six red strips hang beside the dye book. The same wool now flies over the raiders\u2019 fire, painted with a pike picked clean to the bone.', note:{h:'A different hand',b:'One strip for each family that came across. Hang them high so he can count them from the boat.'}, log:'Six red strips marked the families safely ashore.' },
   // ---- the places (M051 slots) ----
   'chalk-giant': { t: 'The Chalk Giant', d: 'The turf has been cut away down to chalk. At every turn of the year the keepers cleared it again so a sentry could find the watch seat even in moonlight. Nine marks circle the shield. At the head of the Giant, two fires still burn.', log: 'Follow the chalk up to the watch seat. Its keeper watched the Nine Barrows to the west.' },
-  'wyrms-rest': { t: 'Wyrm’s Rest', d: 'Ribs of something vast arch over the road like the beams of a burnt hall. The skull lies further on, half sunk in the turf. One fang is missing — the socket is cut clean, not broken.', log: 'At Wyrm’s Rest one fang was cut from the skull, cleanly.' },
-  'holloway': { t: 'The Holloway', d: 'The Drovers’ Road sinks here between banks of thorn higher than a rider’s head. Ten thousand hooves wore it down. It is a good place for an ambush, and someone has thought so: the bank tops are trodden flat.' },
-  'windmill': { t: 'The Windmill', d: 'The sails creak against the brake but do not turn, and no grain comes. The door hangs open and the millstone is gone. A furrow in the turf shows where it was rolled out and away to the south.', log: 'The windmill’s millstone was rolled away south.' },
-  'barrow-tomb': { t: 'The Barrow Tomb', d: 'The mound at the sword’s point has a door: one slab of grey stone, fitted so close a knife would not go in. Scratched into the lintel: HE KEEPS IT STILL.', log: 'At the sword’s point, a sealed door. On the lintel: “He keeps it still.”' },
+  'wyrms-rest': { t: 'Wyrm\u2019s Rest', d: 'Ribs of something vast arch over the road like the beams of a burnt hall. The skull lies further on, half sunk in the turf. One fang is missing \u2014 the socket is cut clean, not broken.', log: 'At Wyrm\u2019s Rest one fang was cut from the skull, cleanly.' },
+  'holloway': { t: 'The Holloway', d: 'The Drovers\u2019 Road sinks here between banks of thorn higher than a rider\u2019s head. Ten thousand hooves wore it down. It is a good place for an ambush, and someone has thought so: the bank tops are trodden flat.' },
+  'windmill': { t: 'The Windmill', d: 'The sails creak against the brake but do not turn, and no grain comes. The door hangs open and the millstone is gone. A furrow in the turf shows where it was rolled out and away to the south.', log: 'The windmill\u2019s millstone was rolled away south.' },
+  'barrow-tomb': { t: 'The Barrow Tomb', d: 'The mound at the sword\u2019s point has a door: one slab of grey stone, fitted so close a knife would not go in. Scratched into the lintel: HE KEEPS IT STILL.', log: 'At the sword\u2019s point, a sealed door. On the lintel: \u201cHe keeps it still.\u201d' },
   'drowned-bell': { t: 'The Drowned Bell', d: 'Beyond the leaning tower a skiff rocks at its mooring. The crown of a second bell breaks the black water to the left of the boardwalk. The rope tied to it is new.', log: 'The Drowned Bell has a new rope. Someone comes to ring it.' },
-  'tinkers-hollow': { t: 'Tinkers’ Hollow', d: 'A hollow among thorn trees where the tinkers camp: a cold hearth, a painted wagon with its shafts down, wares hanging from the branches. A price board is nailed to the wagon.', note: { h: 'The tinkers’ price board', b: 'Pots mended · a penny. Knives ground · two pence. Charms against the walking dead · ask. One wyrm’s fang, polished — SOLD, to the lady in the house on legs.' }, log: 'The tinkers sold a polished wyrm’s fang to “the lady in the house on legs”.' },
-  'kettle': { t: 'The Kettle', d: 'The ground drops into a round pit, and a cave runs in under its far side. The air coming out is cold and smells of wet wool. Grey threads hang across the dark, too thick for any spider you have seen.', log: 'Wool hangs in the webs of the Kettle’s cave.' },
+  'tinkers-hollow': { t: 'Tinkers\u2019 Hollow', d: 'A hollow among thorn trees where the tinkers camp: a cold hearth, a painted wagon with its shafts down, wares hanging from the branches. A price board is nailed to the wagon.', note: { h: 'The tinkers\u2019 price board', b: 'Pots mended \u00b7 a penny. Knives ground \u00b7 two pence. Charms against the walking dead \u00b7 ask. One wyrm\u2019s fang, polished \u2014 SOLD, to the lady in the house on legs.' }, log: 'The tinkers sold a polished wyrm\u2019s fang to \u201cthe lady in the house on legs\u201d.' },
+  'kettle': { t: 'The Kettle', d: 'The ground drops into a round pit, and a cave runs in under its far side. The air coming out is cold and smells of wet wool. Grey threads hang across the dark, too thick for any spider you have seen.', log: 'Wool hangs in the webs of the Kettle\u2019s cave.' },
   'old-aqueduct': { t: 'The Old Aqueduct', d: 'The raiders collected a toll at the stair west of the cistern. Every stake above it points south. Someone was trying to keep the dead out of Millford.' },
-  'greystone-quarry': { t: 'Greystone Quarry', d: 'Cut blocks lie where they were dropped. In the quarry face a king is half freed from the rock: head, shoulders, one hand on a sword. On his head sits a crown that is really a millstone, half dressed. A hermit’s chisels lie in a dry niche, still sharp.', log: 'The hermit of the quarry is carving the stolen millstone into his stone king’s crown.' },
-  'toll-tower': { t: 'The Toll Tower', d: 'A square tower over the road where it climbs toward the pass. The door is barred from the outside. Through a slit you can see a table, and on it a ledger left open.', note: { h: 'The toll ledger, the last page', b: 'Spring. A salt caravan, eleven mules, paid in coin of a mint I do not know. They asked whether the road north was safe. — Summer: none. — Autumn: none. — The captain says the pass is shut by order, and I am to keep the tower anyway.' }, log: 'The toll ledger: the last caravan came over the pass in spring. Then the pass was shut, by order.' },
-  'kingsbridge-shrine': { t: 'Kingsbridge Shrine', d: 'A small shrine by the bridge, its niche empty. The stone below it is carved with a bell and a column of names. The last name, Edda, was cut by a less practised hand than the rest.', log: 'At Kingsbridge, Edda’s name was added to the bell-ringers last — by someone else.' },
-  'harts-glade': { t: 'Hart’s Glade', d: 'A clearing where the grass is cropped short and the bark is rubbed raw at the height of a stag’s shoulder. Among the hoof-prints are other prints, bigger than any hound’s. They are always fresher.' },
-  'wendhead-grotto': { t: 'Wendhead Grotto', d: 'The River Wend begins here, rising cold and clear from under a lip of rock. On the ledge above the pool lie small gifts: a comb, a ribbon, a coin bent double. Offerings to the river’s lady.' },
-  'hobs-tor': { t: 'Hob’s Tor', d: 'The top of the tor is crowned with a great cairn of carried stones. From here the whole south lies open. Under the newest stones the oldest ones are scratched with the same mark, over and over: an eye.', log: 'On Hob’s Tor the oldest cairn stones are scratched with an eye.' },
+  'greystone-quarry': { t: 'Greystone Quarry', d: 'Cut blocks lie where they were dropped. In the quarry face a king is half freed from the rock: head, shoulders, one hand on a sword. On his head sits a crown that is really a millstone, half dressed. A hermit\u2019s chisels lie in a dry niche, still sharp.', log: 'The hermit of the quarry is carving the stolen millstone into his stone king\u2019s crown.' },
+  'toll-tower': { t: 'The Toll Tower', d: 'A square tower over the road where it climbs toward the pass. The door is barred from the outside. Through a slit you can see a table, and on it a ledger left open.', note: { h: 'The toll ledger, the last page', b: 'Spring. A salt caravan, eleven mules, paid in coin of a mint I do not know. They asked whether the road north was safe. \u2014 Summer: none. \u2014 Autumn: none. \u2014 The captain says the pass is shut by order, and I am to keep the tower anyway.' }, log: 'The toll ledger: the last caravan came over the pass in spring. Then the pass was shut, by order.' },
+  'kingsbridge-shrine': { t: 'Kingsbridge Shrine', d: 'A small shrine by the bridge, its niche empty. The stone below it is carved with a bell and a column of names. The last name, Edda, was cut by a less practised hand than the rest.', log: 'At Kingsbridge, Edda\u2019s name was added to the bell-ringers last \u2014 by someone else.' },
+  'harts-glade': { t: 'Hart\u2019s Glade', d: 'A clearing where the grass is cropped short and the bark is rubbed raw at the height of a stag\u2019s shoulder. Among the hoof-prints are other prints, bigger than any hound\u2019s. They are always fresher.' },
+  'wendhead-grotto': { t: 'Wendhead Grotto', d: 'The River Wend begins here, rising cold and clear from under a lip of rock. On the ledge above the pool lie small gifts: a comb, a ribbon, a coin bent double. Offerings to the river\u2019s lady.' },
+  'hobs-tor': { t: 'Hob\u2019s Tor', d: 'The top of the tor is crowned with a great cairn of carried stones. From here the whole south lies open. Under the newest stones the oldest ones are scratched with the same mark, over and over: an eye.', log: 'On Hob\u2019s Tor the oldest cairn stones are scratched with an eye.' },
   'hollow-king': { t: 'The Hollow King', d: 'The greatest oak of the Wildwood, its heart rotted out into a room. A bear sleeps in there, curled around something long, pale and curved.', log: 'In the Hollow King a bear sleeps curled around a long, pale, curved tooth.' },
-  'ravens-gallery': { t: 'The Ravens’ Gallery', d: 'A long cave in the cliff, its mouth streaked white. Ravens sit on every ledge inside and watch you come in. Not one of them makes a sound.' },
-  'stilt-house': { t: 'The Stilt House', d: 'A house on legs over the black water, reached by a sagging boardwalk. The shelves hold dried toads, knotted cords and little bags of mushrooms. One stand is empty, shaped for something long and curved. A tag hangs from it.', note: { h: 'A tag on the empty stand', b: 'Fang. Paid for in honey, by the one who sleeps in the hollow tree. Collected.' }, log: 'The Stilt House sold the fang on — to “the one who sleeps in the hollow tree”, for honey.' },
+  'ravens-gallery': { t: 'The Ravens\u2019 Gallery', d: 'A long cave in the cliff, its mouth streaked white. Ravens sit on every ledge inside and watch you come in. Not one of them makes a sound.' },
+  'stilt-house': { t: 'The Stilt House', d: 'A house on legs over the black water, reached by a sagging boardwalk. The shelves hold dried toads, knotted cords and little bags of mushrooms. One stand is empty, shaped for something long and curved. A tag hangs from it.', note: { h: 'A tag on the empty stand', b: 'Fang. Paid for in honey, by the one who sleeps in the hollow tree. Collected.' }, log: 'The Stilt House sold the fang on \u2014 to \u201cthe one who sleeps in the hollow tree\u201d, for honey.' },
   'chapel-crypt': { t: 'The Chapel Crypt', d: 'Under the ruined chapel on Chapel Isle, steps go down into the dark. The air is dry and very old. Scratches on the inside of the crypt door say the dead here did not stay where they were put.' },
   'lantern-grove': { t: 'Lantern Grove', d: 'Stones stand in a ring under the trees, each with a hollow cut for a lamp. The wax in them is years old. When the wind drops you could swear someone is talking, just too quietly to hear.', log: 'The stones of Lantern Grove once held lamps; a voice still speaks there, too quietly to hear.' },
-  'mirewatch': { t: 'Mirewatch', d: 'A watchtower on the only firm ground in the mire, its stair rotten, its beacon cold. In a dry corner, wrapped in leather, the last watchman’s journal.', note: { h: 'The watchman’s journal, the last entry', b: 'Three hundred days and some. The castle lamps have been out a year. The night it fell silent they shut the sluice at the moat mill, and the moat rose over the little door on the south side. No one but me remembers there was a door.' }, log: 'The last watchman wrote of a little door on the castle’s south side, drowned when the mill’s sluice was shut.' },
+  'mirewatch': { t: 'Mirewatch', d: 'A watchtower on the only firm ground in the mire, its stair rotten, its beacon cold. In a dry corner, wrapped in leather, the last watchman\u2019s journal.', note: { h: 'The watchman\u2019s journal, the last entry', b: 'Three hundred days and some. The castle lamps have been out a year. The night it fell silent they shut the sluice at the moat mill, and the moat rose over the little door on the south side. No one but me remembers there was a door.' }, log: 'The last watchman wrote of a little door on the castle\u2019s south side, drowned when the mill\u2019s sluice was shut.' },
   'rootbridge': { t: 'The Rootbridge', d: 'A fallen tree spans the gorge, its roots still gripping the far side. The moss on its back has grown thick enough to walk on. It is the short way to the Hollow King, if you trust it.' },
-  'moat-mill': { t: 'The Moat Mill', d: 'The mill’s great wheel is seized with rust, and its sluice gate is chained shut. Beyond it the moat lies high and still against the castle’s south wall.', log: 'At the Moat Mill the sluice is chained shut and the moat stands high against the south wall.' },
+  'moat-mill': { t: 'The Moat Mill', d: 'The mill\u2019s great wheel is seized with rust, and its sluice gate is chained shut. Beyond it the moat lies high and still against the castle\u2019s south wall.', log: 'At the Moat Mill the sluice is chained shut and the moat stands high against the south wall.' },
   'watchers': { t: 'The Watchers', d: 'Figures of oak, taller than men, stand in a line facing the castle. Their faces have been carved away, but their hands still grip their spears.', log: 'The Watchers stand facing the castle. Someone cut their faces away.' },
-  'fairy-ring': { t: 'The Fairy Ring', d: 'A ring of pale mushrooms in the moss, perfectly round. Nothing grows inside it. The lady of the Stilt House would pay for these — but only, they say, if they are picked at night.' },
-  'owl-knoll': { t: 'Owl Knoll', d: 'A mound in the forest, and on top of it a standing stone carved with an owl. Under the owl, old letters: WE KEPT THE WOOD. WHO KEEPS IT NOW?', log: 'On Owl Knoll an old stone asks: “We kept the wood. Who keeps it now?”' },
+  'fairy-ring': { t: 'The Fairy Ring', d: 'A ring of pale mushrooms in the moss, perfectly round. Nothing grows inside it. The lady of the Stilt House would pay for these \u2014 but only, they say, if they are picked at night.' },
+  'owl-knoll': { t: 'Owl Knoll', d: 'A mound in the forest, and on top of it a standing stone carved with an owl. Under the owl, old letters: WE KEPT THE WOOD. WHO KEEPS IT NOW?', log: 'On Owl Knoll an old stone asks: \u201cWe kept the wood. Who keeps it now?\u201d' },
   // ---- the scenes (M053) ----
   'cart': { t: 'An overturned cart', s: 'A cart', d: 'A cart on its side, apples spilled across the grass. Its bed is gouged by something round and very heavy, and the traces were cut, not broken. The apples were only cover.', log: 'An overturned cart had carried something round and very heavy, hidden under apples.' },
   'skeletons': { t: 'Two at a dead fire', s: 'A dead fire', d: 'Two skeletons sit back to back by a fire that went out long ago, swords across their knees. They were keeping watch. It did not help.' },
-  'boot': { t: 'A boot in the fen', s: 'A boot', d: 'A riding boot stands upright in the fen, still laced. Tucked inside it, wrapped in oilcloth, is a letter.', note: { h: 'A letter, water-stained', b: '…they will not have the bell. Tonight we row it out past the reeds and let the water keep it, as the water keeps everything. If the bell ever rings again, Edda, it will not be one of us ringing it.' }, log: 'A letter in a boot: the bell was sunk in the fen to keep it from raiders. “If it rings again, it will not be one of us.”' },
+  'boot': { t: 'A boot in the fen', s: 'A boot', d: 'A riding boot stands upright in the fen, still laced. Tucked inside it, wrapped in oilcloth, is a letter.', note: { h: 'A letter, water-stained', b: '\u2026they will not have the bell. Tonight we row it out past the reeds and let the water keep it, as the water keeps everything. If the bell ever rings again, Edda, it will not be one of us ringing it.' }, log: 'A letter in a boot: the bell was sunk in the fen to keep it from raiders. \u201cIf it rings again, it will not be one of us.\u201d' },
   'scarecrow': { t: 'A scarecrow', s: 'A scarecrow', d: 'A scarecrow on its pole, turned away from the field to face the road. Its painted face has been painted again, recently.' },
   'doll': { t: 'A burnt doll', s: 'A doll', d: 'A rag doll, burnt black, set in a ring of small white stones. Someone made a careful thing out of an awful one.' },
   'gibbet': { t: 'An empty gibbet', s: 'A gibbet', d: 'An empty gibbet by the road. Its chains were cut, not unlocked. A warning once; now only iron creaking in the wind.' },
-  'hide': { t: 'A hunter’s hide', s: 'A hide', d: 'A hide of woven branches looking out over the valley. Inside: a bedroll, a cold pipe, and tally marks for deer — and a second tally beside it, marked with a different sign.' },
+  'hide': { t: 'A hunter\u2019s hide', s: 'A hide', d: 'A hide of woven branches looking out over the valley. Inside: a bedroll, a cold pipe, and tally marks for deer \u2014 and a second tally beside it, marked with a different sign.' },
   'cairn': { t: 'A cairn of ribbons', s: 'A cairn', d: 'A cairn with rags of coloured ribbon tied to a stick at its top. Travellers tie one for each person they have lost on the road. There are a great many.' },
-  'horse': { t: 'A horse’s bones', s: 'Bones', d: 'The bones of a horse, still saddled. The saddlebags were cut open and emptied, but the rider’s cloak pin lies in the grass. It bears the royal crown.' },
+  'horse': { t: 'A horse\u2019s bones', s: 'Bones', d: 'The bones of a horse, still saddled. The saddlebags were cut open and emptied, but the rider\u2019s cloak pin lies in the grass. It bears the royal crown.' },
   'wheel': { t: 'A lost wheel', s: 'A wheel', d: 'A cart wheel, alone, a long way from any road. It rolled here, or something carried it.' },
-  'antlers': { t: 'Antlers on a stone', s: 'Antlers', d: 'A great pair of antlers laid carefully on a flat stone — an offering, or a trophy. The stone is worn smooth where many others have lain.' },
-  'toy': { t: 'A child’s toy', s: 'A toy', d: 'A wooden sheep, worn smooth with carrying, left at the very lip of the sinkhole.', log: 'A child’s wooden sheep lies at the lip of the Kettle.' },
-  'creel': { t: 'A fisherman’s creel', s: 'A creel', d: 'A fisherman’s creel, its lid open, empty. A row of tally marks is cut into the handle. The last one is only half cut.' },
+  'antlers': { t: 'Antlers on a stone', s: 'Antlers', d: 'A great pair of antlers laid carefully on a flat stone \u2014 an offering, or a trophy. The stone is worn smooth where many others have lain.' },
+  'toy': { t: 'A child\u2019s toy', s: 'A toy', d: 'A wooden sheep, worn smooth with carrying, left at the very lip of the sinkhole.', log: 'A child\u2019s wooden sheep lies at the lip of the Kettle.' },
+  'creel': { t: 'A fisherman\u2019s creel', s: 'A creel', d: 'A fisherman\u2019s creel, its lid open, empty. A row of tally marks is cut into the handle. The last one is only half cut.' },
   'head': { t: 'A fallen head', s: 'A stone head', d: 'A crowned stone head as big as a cart, toppled with its face to the sky. It fell from something much bigger. The moss is slowly drawing it back into the ground.' },
   'fold': { t: 'An open sheepfold', s: 'A sheepfold', d: 'A sheepfold with its roof fallen in and its gate standing open. Tufts of wool hang on the thorns, and every one is on the side toward the Kettle.', log: 'The sheepfold stands open; wool on the thorns leads toward the Kettle.' },
   'skeps': { t: 'Empty bee skeps', s: 'Bee skeps', d: 'Old straw beehives on a bench. The bees are long gone, but the skeps have been mended. Someone means to bring them back.' },
   'well': { t: 'A lonely well', s: 'A well', d: 'A stone well with no village around it. Drop a pebble and it falls for a long time, then splashes into water that is running fast.' },
-  'eyestone': { t: 'A holed stone', s: 'A holed stone', d: 'A tall stone with a hole worn clean through it. Look through the hole and Hob’s Tor sits exactly in the ring.', log: 'The holed stone frames Hob’s Tor, like an eye.' },
-  'pilgrims': { t: 'A pilgrims’ cairn', s: 'A cairn', d: 'A cairn at the foot of the tor, every stone carried here by hand. A weathered post beside it is carved: ONE STONE UP · ONE QUESTION ASKED.', log: 'At the foot of Hob’s Tor: carry one stone up, ask one question.' },
+  'eyestone': { t: 'A holed stone', s: 'A holed stone', d: 'A tall stone with a hole worn clean through it. Look through the hole and Hob\u2019s Tor sits exactly in the ring.', log: 'The holed stone frames Hob\u2019s Tor, like an eye.' },
+  'pilgrims': { t: 'A pilgrims\u2019 cairn', s: 'A cairn', d: 'A cairn at the foot of the tor, every stone carried here by hand. A weathered post beside it is carved: ONE STONE UP \u00b7 ONE QUESTION ASKED.', log: 'At the foot of Hob\u2019s Tor: carry one stone up, ask one question.' },
   'arrows': { t: 'Spent arrows', s: 'Arrows', d: 'Spent arrows stand in the turf in a ragged line, all pointing the same way. The archers stood here. Whatever came at them from the other side left no arrows.' },
   'sword': { t: 'A sword in a stump', s: 'A sword', d: 'A sword driven into an old stump up to the guard, moss on the blade. Not a challenge. A grave marker.' },
   'camp': { t: 'A cold camp', s: 'A camp', d: 'A ring of stones, a bedroll, a pot with something dried black inside. Whoever slept here left in a hurry, and in the dark.' },
   'logs': { t: 'A woodpile', s: 'Logs', d: 'A stack of cut logs, neat and weathered grey. The woodcutters never came back for them.' },
   'snares': { t: 'A snare line', s: 'Snares', d: 'A line of snares across a deer path, all sprung, all empty. Whatever they caught, something else took first.' },
   'lantern': { t: 'A lantern post', s: 'A lantern', d: 'A lantern on a post in the middle of the forest, far from any road. Its glass has been wiped clean.' },
-  'skullpost': { t: 'A skull on a post', s: 'A skull', d: 'A wolf’s skull wired to a post with copper, at the edge of the deep wood. A boundary mark. Somebody else’s.' },
+  'skullpost': { t: 'A skull on a post', s: 'A skull', d: 'A wolf\u2019s skull wired to a post with copper, at the edge of the deep wood. A boundary mark. Somebody else\u2019s.' },
   'mossywell': { t: 'A mossy well', s: 'A well', d: 'A well half swallowed by moss and roots. The forest is taking it back, stone by stone.' },
   'forestcart': { t: 'A broken cart', s: 'A cart', d: 'A charcoal cart on the old forest track, one wheel smashed. Its load spilled and was trodden into the moss.' },
   'grave': { t: 'A fresh grave', s: 'A grave', d: 'A grave with a sword for a cross. The earth is still loose. Someone buried a friend here, and not long ago.' },
   'boat': { t: 'A boat on the shore', s: 'A boat', d: 'A boat drawn up on the shore of Wildmere, oars shipped, the bottom dry. Someone means to use it again soon.' },
   // ---- the viewpoints (M051 vistas) and the pass ----
-  'vista-hobs-tor': { t: 'The view from Hob’s Tor', s: 'The view', d: 'The whole south lies below: the long green downs, the River Wend shining as it winds away, and far off the dark line of the Wildwood.' },
+  'vista-hobs-tor': { t: 'The view from Hob\u2019s Tor', s: 'The view', d: 'The whole south lies below: the long green downs, the River Wend shining as it winds away, and far off the dark line of the Wildwood.' },
   'vista-owl-knoll': { t: 'The view from Owl Knoll', s: 'The view', d: 'Through a gap in the trees, Wildmere lies flat and grey, Chapel Isle riding on it like an anchored ship.' },
   'vista-giant': { t: 'The Giant, from the Wend Path', s: 'The view', d: 'From down here the Chalk Giant stands upright on the down, the way he was cut to be seen.' },
-  'vista-giants-eye': { t: 'From the Giant’s Eye', s: 'The view', d: 'The stone face watches the crossing. The seat beneath it is polished smooth on one side, where the keeper turned west. Along that ridge the Nine Barrows form a sword. Its point rests on the mound nearest the road.', log: 'From the Giant’s Eye the Nine Barrows make a sword. Its point marks one mound.' },
-  'vista-windmill': { t: 'The view from the windmill', s: 'The view', d: 'From the windmill’s hill the Drovers’ Road runs south like a thread, all the way to the mountains and the pass.' },
+  'vista-giants-eye': { t: 'From the Giant\u2019s Eye', s: 'The view', d: 'The stone face watches the crossing. The seat beneath it is polished smooth on one side, where the keeper turned west. Along that ridge the Nine Barrows form a sword. Its point rests on the mound nearest the road.', log: 'From the Giant\u2019s Eye the Nine Barrows make a sword. Its point marks one mound.' },
+  'vista-windmill': { t: 'The view from the windmill', s: 'The view', d: 'From the windmill\u2019s hill the Drovers\u2019 Road runs south like a thread, all the way to the mountains and the pass.' },
   'vista-crest': { t: 'The view from the crest', s: 'The view', d: 'Along the crest the downs roll away in long green swells, the barrows dotted on them like knuckles.' },
   'vista-toll': { t: 'The view up the toll road', s: 'The view', d: 'From the toll road you can see the walled notch of the pass, and nothing beyond it but cloud.' },
-  'pass': { t: 'The Southern Pass', d: 'The road ends at a wall of fitted stone across the notch. Beyond it the mountains climb into cloud. Old cart ruts run under the wall and out the other side.', log: 'The Southern Pass is walled up — but the old road runs on beyond it.' },
+  'pass': { t: 'The Southern Pass', d: 'The road ends at a wall of fitted stone across the notch. Beyond it the mountains climb into cloud. Old cart ruts run under the wall and out the other side.', log: 'The Southern Pass is walled up \u2014 but the old road runs on beyond it.' },
  },
  // the stories: entries in the order they make sense (any order counts); end: the Journal's closing line when all are read
  stories: [
-  { id: 'sword', t: 'The Giant’s Sword', steps: ['chalk-giant', 'vista-giants-eye', 'barrow-tomb'], end: 'Whatever the giant keeps lies behind that door.' },
-  { id: 'fang', t: 'The Missing Fang', steps: ['wyrms-rest', 'tinkers-hollow', 'stilt-house', 'hollow-king'], end: 'The wyrm’s fang is in the Hollow King, under a sleeping bear.' },
-  { id: 'stone', t: 'The Miller’s Stone', steps: ['windmill', 'cart', 'greystone-quarry'], end: 'The millstone became a crown for a stone king.' },
+  { id: 'sword', t: 'The Giant\u2019s Sword', steps: ['chalk-giant', 'vista-giants-eye', 'barrow-tomb'], end: 'Whatever the giant keeps lies behind that door.' },
+  { id: 'fang', t: 'The Missing Fang', steps: ['wyrms-rest', 'tinkers-hollow', 'stilt-house', 'hollow-king'], end: 'The wyrm\u2019s fang is in the Hollow King, under a sleeping bear.' },
+  { id: 'stone', t: 'The Miller\u2019s Stone', steps: ['windmill', 'cart', 'greystone-quarry'], end: 'The millstone became a crown for a stone king.' },
   { id: 'bell', t: 'The Drowned Bell', steps: ['boot', 'drowned-bell', 'kingsbridge-shrine'], end: 'Edda is gone, and someone still rings her bell.' },
-  { id: 'flock', t: 'The Shepherd’s Flock', steps: ['fold', 'toy', 'kettle'], end: 'The flock went into the Kettle, and something in there keeps it.' },
+  { id: 'flock', t: 'The Shepherd\u2019s Flock', steps: ['fold', 'toy', 'kettle'], end: 'The flock went into the Kettle, and something in there keeps it.' },
   { id: 'toll', t: 'The Last Toll', steps: ['toll-tower', 'pass'], end: 'What lies beyond the pass is a question for another day.' },
-  { id: 'tor', t: 'Hob’s Cairn', steps: ['pilgrims', 'hobs-tor', 'eyestone'], end: 'The stone eye watches the tor, and the tor watches the south.' },
-  { id: 'keepers', t: 'The Wildwood’s Keepers', steps: ['lantern-grove', 'watchers', 'owl-knoll'], end: 'The old keepers of the Wildwood are gone. Their stones still ask.' },
+  { id: 'tor', t: 'Hob\u2019s Cairn', steps: ['pilgrims', 'hobs-tor', 'eyestone'], end: 'The stone eye watches the tor, and the tor watches the south.' },
+  { id: 'keepers', t: 'The Wildwood\u2019s Keepers', steps: ['lantern-grove', 'watchers', 'owl-knoll'], end: 'The old keepers of the Wildwood are gone. Their stones still ask.' },
   { id: 'watchman', t: 'The Last Watchman', steps: ['mirewatch', 'moat-mill'], end: 'Somewhere under that water is a forgotten door into the castle.' },
  ],
  // the Southern Pass is not a place of M051; its spot (16c's LOCATIONS entry) and how near counts
  extra: { pass: { x: 520, z: 866, r: 16 } },
 };
 
-// BT01 · what there is to read at the Barrow Tomb. "The Ninth Cup" stands beside "The Giant's Sword", which is unchanged.
+// BT01 \u00b7 what there is to read at the Barrow Tomb. "The Ninth Cup" stands beside "The Giant's Sword", which is unchanged.
 if(BT01&&BT01.on){
  const at=(u,v,r)=>({x:BT01.X+u,z:BT01.Z+v,r});
  Object.assign(EP_LORE.entries,{
-  'barrow-tomb':{t:'The Barrow Tomb',d:'The door was not cut for men. One slab, four times your height, still fits its frame so close that a knife would not go in. Everything round it is coming down. The lintel has cracked through, the wall has spilled out into the grass, and of the two hooded keepers one has lost half his face. You can just read what was cut over the door: HE KEEPS IT STILL.',log:'At the sword’s point, a sealed door as high as a barn, in a front of stones that is falling. On the lintel: “He keeps it still.”'},
+  'barrow-tomb':{t:'The Barrow Tomb',d:'The door was not cut for men. One slab, four times your height, still fits its frame so close that a knife would not go in. Everything round it is coming down. The lintel has cracked through, the wall has spilled out into the grass, and of the two hooded keepers one has lost half his face. You can just read what was cut over the door: HE KEEPS IT STILL.',log:'At the sword\u2019s point, a sealed door as high as a barn, in a front of stones that is falling. On the lintel: \u201cHe keeps it still.\u201d'},
   'bt01-court':{t:'The nine stones',s:'Nine stones',d:'Nine stones for nine barrows. The eight in the ring are leaning, one has split, and one is down in the grass, but you can find old carving on most of them. The ninth lies broken outside the ring, and it was never carved at all. The earth at its foot has been turned over, not long ago.',log:'Eight old stones ring the court, and time has not spared them. The ninth is broken, bare, and freshly dug around.'},
   'bt01-homes':{t:'Where they lived',s:'Old footings',d:'A ring of stones, knee high at best, with a gap where a door was. There is another beyond it, and others past the mound. By the hearth a grinding stone is worn right through. Whoever lived here could see the tomb from every door.',log:'Rings of old footings lie in the grass round the Barrow Tomb. Every doorway faced it.'},
   'bt01-axes':{t:'The sharpening rock',s:'A grooved rock',d:'Five grooves run side by side across the rock, smooth as the inside of a bowl. A great many axes were ground here, for a great many years. Under the moss you can find where a sixth was begun.',log:'The people of the barrow ground their axes on a rock beside it, and stopped halfway through a groove.'},
-  'bt01-bier':{t:'The giant’s sword',s:'The sword',d:'White as chalk from point to pommel, and as long as three men lying head to foot. The slab under it is scored in two lines, side by side, where the blade has been lifted and set down again. Many times.',log:'The giant’s sword has been lifted from its bier and put back, many times.'},
+  'bt01-bier':{t:'The giant\u2019s sword',s:'The sword',d:'White as chalk from point to pommel, and as long as three men lying head to foot. The slab under it is scored in two lines, side by side, where the blade has been lifted and set down again. Many times.',log:'The giant\u2019s sword has been lifted from its bier and put back, many times.'},
   'bt01-cups':{t:'Nine stone cups',s:'Stone cups',d:'Nine stone cups stand on a shelf, each as deep as a helmet. Eight are furred with grey ash. The ninth is clean, and when you turn it over there is a thumbprint worn into the base.',log:'Eight of the nine cups hold ash. The ninth is clean and worn with use.'},
-  'bt01-seat':{t:'The keeper’s seat',s:'An empty seat',d:'Eight keepers stand round the hall in stone, and every one of them faces the sword. The ninth had a chair. Its arms are hollowed where hands have rested. There is dust on everything here except the seat.',log:'Eight stone keepers watch the sword. The ninth keeper’s seat is empty, and there is no dust on it.'},
-  'bt01-gifts':{t:'What they gave him',s:'Grave gifts',d:'A cauldron, shields, five spears, a banded chest, jars sealed with wax. The bones among them are laid out with care, and they are far too small to be his.',log:'Someone else is buried among the keeper’s gifts.'}
+  'bt01-seat':{t:'The keeper\u2019s seat',s:'An empty seat',d:'Eight keepers stand round the hall in stone, and every one of them faces the sword. The ninth had a chair. Its arms are hollowed where hands have rested. There is dust on everything here except the seat.',log:'Eight stone keepers watch the sword. The ninth keeper\u2019s seat is empty, and there is no dust on it.'},
+  'bt01-gifts':{t:'What they gave him',s:'Grave gifts',d:'A cauldron, shields, five spears, a banded chest, jars sealed with wax. The bones among them are laid out with care, and they are far too small to be his.',log:'Someone else is buried among the keeper\u2019s gifts.'}
  });
  Object.assign(EP_LORE.extra,{'bt01-court':at(9.6,44.2,4.2),'bt01-homes':at(24.2,46.8,4.4),'bt01-axes':at(-24.6,33,3.8),'bt01-bier':at(0,1.1,3.1),'bt01-cups':at(-10.2,-2,2.4),'bt01-seat':at(0,-10.7,2.2),'bt01-gifts':at(10.1,-2,2.4)});
  EP_LORE.stories.push({id:'ninth-cup',t:'The Ninth Cup',steps:['bt01-court','bt01-cups','bt01-seat'],end:'Eight are dead and accounted for. The ninth still comes home to drink.'});
 }
-// NB01 · what there is to read round the Nine Barrows. "The Eight Keepers" is told by three graves; it goes with BT03's "The Ninth Cup".
+// NB01 \u00b7 what there is to read round the Nine Barrows. "The Eight Keepers" is told by three graves; it goes with BT03's "The Ninth Cup".
 if(NB01&&NB01.on){
  const at=(x,z,r)=>({x,z,r}),G=NB01.G;
  Object.assign(EP_LORE.entries,{
@@ -16587,7 +16587,7 @@ if(NB01&&NB01.on){
   'nb01-quarry':{t:'The barrow quarry',s:'A stone still in the rock',d:'So this is where they came from. There is one more in the rock face, cut free down both sides and across the top, and still fast at the foot. The wedge holes are as sharp as the day they were made. Further down the slope another got as far as its rollers.',log:'The great stones came from a quarry east of the giant. One is still in the rock. That would have been the tenth.'},
   'nb01-landing':{t:'The old landing',s:'Steps to the river',d:'The steps are hollow in the middle. Just off the bank lies a boat cut from a single stone, as long as three men, and it has sunk, as you would expect. The benches inside are worn. People sat in it.',log:'Steps go down to the Wend below the tomb. A stone boat lies in the water beside them.'},
   'nb01-flock':{t:'The flock',s:'Some sheep',d:'They will eat right up to one line in the grass and no further. You could mark it with a string. On the far side of it, toward the court, the grass is long and sweet and nothing has ever bitten it.',log:'The sheep by the barrows will not graze near the nine stones.'},
-  'vista-keepers-eye':{t:'Through the Keepers’ Eye',s:'The view',d:'Someone stood here for so long that there are two hollows in the ground for the feet. Look through the stone and the mounds line up, one behind another, with the great tomb at the end of them. The giant lies below with grass in his lines. You count the barrows twice, and one is missing. It is the empty one. It is right behind you.',log:'From the holed stone above the giant the barrows line up, all the way to the tomb. The empty one is behind you.'}
+  'vista-keepers-eye':{t:'Through the Keepers\u2019 Eye',s:'The view',d:'Someone stood here for so long that there are two hollows in the ground for the feet. Look through the stone and the mounds line up, one behind another, with the great tomb at the end of them. The giant lies below with grass in his lines. You count the barrows twice, and one is missing. It is the empty one. It is right behind you.',log:'From the holed stone above the giant the barrows line up, all the way to the tomb. The empty one is behind you.'}
  });
  Object.assign(EP_LORE.extra,{'nb01-gate':at(594.5,536,5),'nb01-drowned':at(570,517.5,6.5),'nb01-long':at(542,540.5,4.6),'nb01-robbed':at(491.8,604.6,4),'nb01-waiting':at(670,600.6,4),'nb01-split':at(587.6,609.5,5),'nb01-ring':at(470.5,621.2,4.2),'nb01-cairn':at(596.5,585.2,4.6),
   'nb01-bell':at(644,582.6,5),'nb01-well':at(568.6,660.6,3),'nb01-lane':at(648.2,637,4),'nb01-field':at(674,642.6,5),'nb01-quarry':at(697,595.5,5.5),'nb01-landing':at(544.2,673.4,4.2),'nb01-flock':at(588.5,636,5)});
@@ -16597,7 +16597,7 @@ if(NB01&&NB01.on){
 
 ;
 
-// M055 — things that happen only at certain times, and the heroes' own ways in (docs/EXPLORATION-XP001.md: "the
+// M055 \u2014 things that happen only at certain times, and the heroes' own ways in (docs/EXPLORATION-XP001.md: "the
 // world changes with the hour and the weather"; "hero-specific ways in": the Fighter forces, the Warden reads the wild,
 // the Caster reads and kindles). Data and the few pieces of world they need; game/18-happenings.js runs them.
 //
@@ -16612,45 +16612,45 @@ if(NB01&&NB01.on){
 const EP_HAPPEN = {
  sky: {
   'drowned-bell': { rain: 'In the rain the new rope jerks and sways, though no one holds it, and under the water the bell speaks: one deep stroke, then another.' },
-  'lantern-grove': { night: 'At night the voice is louder — almost words. It seems to be asking for light.' },
+  'lantern-grove': { night: 'At night the voice is louder \u2014 almost words. It seems to be asking for light.' },
   'fairy-ring': { night: 'By night the mushrooms glow a pale green, and the air inside the ring is as warm as a kitchen.', mist: 'In the mist the ring glows faintly, as if it were lit from underneath.' },
   'harts-glade': { night: 'Eyes, low among the trees at the edge of the glade. They do not come closer while you stand in the open.' },
-  'wendhead-grotto': { mist: 'In the mist something stands in the pool: a woman’s shape, made of the mist itself. Look straight at her and she is only fog.' },
+  'wendhead-grotto': { mist: 'In the mist something stands in the pool: a woman\u2019s shape, made of the mist itself. Look straight at her and she is only fog.' },
   'eyestone': { dusk: 'The low sun shines through the hole and lays a coin of light on the cairn at the top of the tor.' },
-  'owl-knoll': { night: 'An owl calls from the top of the stone — then again, from somewhere behind you.' },
+  'owl-knoll': { night: 'An owl calls from the top of the stone \u2014 then again, from somewhere behind you.' },
   'chapel-crypt': { night: 'Below, something scrapes stone on stone, slowly, as if it were counting.' },
   'chalk-giant': { night: 'By moonlight the chalk glows, and the giant can be seen for miles. Perhaps that was the point of him.' },
-  'watchers': { dusk: 'At dusk the Watchers’ shadows stretch toward the castle, all the way to the moat.' },
+  'watchers': { dusk: 'At dusk the Watchers\u2019 shadows stretch toward the castle, all the way to the moat.' },
   'well': { rain: 'In the rain the well hums: one low note, rising from far below.' },
   'boat': { mist: 'In the mist the boat looks further up the shore than you remember.' },
   'vista-hobs-tor': { dusk: 'At dusk the downs turn gold and the river burns like a wire. Far off, no lamps are lit in the castle.' },
  },
  deeds: {
-  'guild-scales':{grand:true,at:'guild-scales',role:'party',act:'Turn the brass pans',done:'The chain winds tight. The strongroom grille to the north slides up.',toast:'Highmead · The strongroom is open'},
-  'abbey-rope':{grand:true,at:'abbey-rope',role:'party',act:'Pull the bell rope',done:'The bell sounds once. Four lamps catch under the arch, and the western grille rises.',toast:'Rainbell · The western reliquary is open'},
+  'guild-scales':{grand:true,at:'guild-scales',role:'party',act:'Turn the brass pans',done:'The chain winds tight. The strongroom grille to the north slides up.',toast:'Highmead \u00b7 The strongroom is open'},
+  'abbey-rope':{grand:true,at:'abbey-rope',role:'party',act:'Pull the bell rope',done:'The bell sounds once. Four lamps catch under the arch, and the western grille rises.',toast:'Rainbell \u00b7 The western reliquary is open'},
   'grain-sail':{at:'grain-sail',role:'party',act:'Hoist the blue cloth',done:'The line catches once, then slides. A long strip of blue flies above the mill.',toast:'Blue cloth raised over Barrow Down'},
   'grain-reed':{at:'grain-reed',role:'party',act:'Fill and light the lamps',done:'The oil catches. Two lamps shine through blue glass over the boardwalk.',toast:'The Wildmere landing is lit'},
   'grain-hoist':{at:'grain-hoist',role:'party',act:'Lower the flour to the wharf',done:'You ease off the brake. The sling settles onto the planks below the hoist.',toast:'Flour lowered to the wharf'},
 
-  'tomb-door': { at: 'barrow-tomb', role: 'fighter', act: 'Force the door', hint: 'The slab is fitted tight. It would take a strong shoulder to shift it — the Fighter’s, perhaps.',
+  'tomb-door': { at: 'barrow-tomb', role: 'fighter', act: 'Force the door', hint: 'The slab is fitted tight. It would take a strong shoulder to shift it \u2014 the Fighter\u2019s, perhaps.',
    done: 'The Fighter sets a shoulder to the slab and heaves until it grinds aside. Beyond, the dark goes down into the barrow. In the light from the door you can make out a stone bier, and on it a sword as long as a man is tall, its blade as white as chalk. Nothing stirs. Not yet.',
    toast: 'The Fighter forces the Barrow Tomb' },
-  'bear-calm': { at: 'hollow-king', role: 'warden', act: 'Calm the bear', hint: 'The bear sleeps lightly. Someone who knows the wild — the Warden — might get close.',
-   done: 'The Warden hums low and steady until the bear sighs and rolls over in its sleep. Under it lies the fang: yellow, curved, longer than your arm. You leave it where it is. It is the bear’s now.',
+  'bear-calm': { at: 'hollow-king', role: 'warden', act: 'Calm the bear', hint: 'The bear sleeps lightly. Someone who knows the wild \u2014 the Warden \u2014 might get close.',
+   done: 'The Warden hums low and steady until the bear sighs and rolls over in its sleep. Under it lies the fang: yellow, curved, longer than your arm. You leave it where it is. It is the bear\u2019s now.',
    toast: 'The Warden calms the bear of the Hollow King' },
-  'grove-lit': { at: 'lantern-grove', role: 'caster', act: 'Light the stones', hint: 'The wax is cold and very old. An ordinary flame will not take — a Caster’s might.',
-   done: 'The Caster touches each hollow in turn, and the old wax catches with a pale flame that gives no smoke. In their light the voice is clear at last: “We kept the wood until the castle went dark. Since then, the wood has kept us.”',
+  'grove-lit': { at: 'lantern-grove', role: 'caster', act: 'Light the stones', hint: 'The wax is cold and very old. An ordinary flame will not take \u2014 a Caster\u2019s might.',
+   done: 'The Caster touches each hollow in turn, and the old wax catches with a pale flame that gives no smoke. In their light the voice is clear at last: \u201cWe kept the wood until the castle went dark. Since then, the wood has kept us.\u201d',
    toast: 'The Caster lights the stones of Lantern Grove' },
-  'giant-runes': { at: 'vista-giants-eye', role: 'caster', act: 'Read the runes', hint: 'Worn runes run round the seat. A scholar — the Caster — could read them.',
-   done: '“HERE SAT THE KEEPER, AND THE SWORD SLEPT.” The Giant opens one eye. Nine sparks answer on the shield below. Follow the ridge west to the Barrow Tomb.',
-   toast: 'The Giant opens one eye · Follow the ridge west' },
-  'hart-tracks': { at: 'harts-glade', role: 'warden', act: 'Read the tracks', hint: 'The ground is a mess of prints. A tracker — the Warden — could read them.',
-   done: 'The Warden kneels and reads the ground. A hart comes every morning to drink. Wolves come every night from the east — four of them, one lame. They are patient. They have not caught it yet.',
-   toast: 'The Warden reads the tracks of Hart’s Glade' },
+  'giant-runes': { at: 'vista-giants-eye', role: 'caster', act: 'Read the runes', hint: 'Worn runes run round the seat. A scholar \u2014 the Caster \u2014 could read them.',
+   done: '\u201cHERE SAT THE KEEPER, AND THE SWORD SLEPT.\u201d The Giant opens one eye. Nine sparks answer on the shield below. Follow the ridge west to the Barrow Tomb.',
+   toast: 'The Giant opens one eye \u00b7 Follow the ridge west' },
+  'hart-tracks': { at: 'harts-glade', role: 'warden', act: 'Read the tracks', hint: 'The ground is a mess of prints. A tracker \u2014 the Warden \u2014 could read them.',
+   done: 'The Warden kneels and reads the ground. A hart comes every morning to drink. Wolves come every night from the east \u2014 four of them, one lame. They are patient. They have not caught it yet.',
+   toast: 'The Warden reads the tracks of Hart\u2019s Glade' },
  },
  ends: {
-  sword: { deed: 'tomb-door', end: 'The giant’s sword lies on its bier in the open tomb. Whatever kept it has not come back — yet.' },
-  fang: { deed: 'bear-calm', end: 'The fang lies under the Hollow King’s bear, and the Warden has left it there.' },
+  sword: { deed: 'tomb-door', end: 'The giant\u2019s sword lies on its bier in the open tomb. Whatever kept it has not come back \u2014 yet.' },
+  fang: { deed: 'bear-calm', end: 'The fang lies under the Hollow King\u2019s bear, and the Warden has left it there.' },
   keepers: { deed: 'grove-lit', end: 'Lit again, Lantern Grove has spoken: the old keepers became the wood itself.' },
  },
  // where the timed happenings show (game/18): the bell's ripples, the ring's lights, the eyes at the glade, the lady
@@ -16659,39 +16659,39 @@ const EP_HAPPEN = {
 
 // GQ01. The original cart and windmill story remains independent.
 Object.assign(EP_LORE.entries,{
- 'gq01-tally':{t:'Six shares',s:'A pay slate',d:'Five men drew a cutter’s wage on the last day. A sixth share went to a boy for carrying their water.',note:{h:'In a smaller hand',b:'Father says I can have his old hammer when the next stone comes up.'},log:'Five cutters and a water boy worked the last shift.'},
- 'gq01-cell':{t:'A hand for the king',s:'The carver’s bench',d:'A chisel lies in a hollow worn smooth by a thumb. Beside it the hermit has drawn a hand with the tip of one finger missing.',note:{h:'On the back',b:'They sent me a likeness of the king. I gave him my father’s hand.'},log:'The water boy grew up to carve the king.'},
+ 'gq01-tally':{t:'Six shares',s:'A pay slate',d:'Five men drew a cutter\u2019s wage on the last day. A sixth share went to a boy for carrying their water.',note:{h:'In a smaller hand',b:'Father says I can have his old hammer when the next stone comes up.'},log:'Five cutters and a water boy worked the last shift.'},
+ 'gq01-cell':{t:'A hand for the king',s:'The carver\u2019s bench',d:'A chisel lies in a hollow worn smooth by a thumb. Beside it the hermit has drawn a hand with the tip of one finger missing.',note:{h:'On the back',b:'They sent me a likeness of the king. I gave him my father\u2019s hand.'},log:'The water boy grew up to carve the king.'},
  'gq01-winch':{t:'The winding brake',s:'The winding brake',d:'A loaded skip sits half under water. The oak has worn smooth beneath the handle. Someone has oiled the brake this morning.',log:'The last load still hangs from the crane.'},
- 'gq01-water':{t:'Five hammers',s:'The tool rack',d:'The path passes behind the falling water. Five hammers lean against the rock, each handle dark where a hand held it. The smallest has a fresh leather binding.',note:{h:'Scored into the wall',b:'I got these back. I could go no deeper.'},log:'The carver brought the men’s hammers out of the flooded cut.'},
- 'gq01-names':{t:'The cutters’ register',s:'Five copper cups',d:'Below the sword, five crossed picks mark the stone. Someone has kept the copper bright enough to read the names around each rim.',note:{h:'The last shift',b:'Bram. Iven. Oswin. Tam. Merrit, my father.'},log:'The five dead cutters are named beneath the sword.'}
+ 'gq01-water':{t:'Five hammers',s:'The tool rack',d:'The path passes behind the falling water. Five hammers lean against the rock, each handle dark where a hand held it. The smallest has a fresh leather binding.',note:{h:'Scored into the wall',b:'I got these back. I could go no deeper.'},log:'The carver brought the men\u2019s hammers out of the flooded cut.'},
+ 'gq01-names':{t:'The cutters\u2019 register',s:'Five copper cups',d:'Below the sword, five crossed picks mark the stone. Someone has kept the copper bright enough to read the names around each rim.',note:{h:'The last shift',b:'Bram. Iven. Oswin. Tam. Merrit, my father.'},log:'The five dead cutters are named beneath the sword.'}
 });
 EP_LORE.stories.push({id:'gq01-shift',t:'The Last Shift',steps:['gq01-tally','gq01-winch','gq01-water','gq01-cell','gq01-names'],end:'Every morning he carried water to five men. For the rest of his life he carried oil to five lamps.'});
 SP01.story();
-EP_HAPPEN.deeds['gq01-winch']={grand:true,at:'gq01-winch',role:'party',act:'Wind up the last load',done:'The skip rises. A gate rattles open behind the falls. Five small flames catch beneath the king’s sword.',toast:'A gate opens behind the falls'};
+EP_HAPPEN.deeds['gq01-winch']={grand:true,at:'gq01-winch',role:'party',act:'Wind up the last load',done:'The skip rises. A gate rattles open behind the falls. Five small flames catch beneath the king\u2019s sword.',toast:'A gate opens behind the falls'};
 EP_HAPPEN.ends['gq01-shift']={deed:'gq01-winch',end:'The carver never finished the king. He finished the five names first.'};
 EP_HAPPEN.sky['gq01-cell']={rain:'Rain drums on the roof of rock. The tools are bone dry.',night:'The pillow is still warm.'};
 Object.assign(EP_LORE.entries,{
- 'gq01-hand':{t:'The short finger',s:'A cut above the crown yard',d:'The first finger stops a joint short. Under its nail the sculptor cut a mason’s mark, a pair of crossed picks.',note:{h:'In the plank below',b:'Father never lost his grip. He taught me to finish a cut with three fingers.'},log:'The king’s stone hand carries a cutter’s scar.'},
+ 'gq01-hand':{t:'The short finger',s:'A cut above the crown yard',d:'The first finger stops a joint short. Under its nail the sculptor cut a mason\u2019s mark, a pair of crossed picks.',note:{h:'In the plank below',b:'Father never lost his grip. He taught me to finish a cut with three fingers.'},log:'The king\u2019s stone hand carries a cutter\u2019s scar.'},
  'gq01-drain':{t:'The drowned drift',s:'A chain under the spring',d:'A wet chain runs through a groove in the lintel, over the lip of the pool and up to the winding brake. The dry ledge bends round the rock beyond it.',log:'The brake on the shore also lifts the sluice.'},
- 'gq01-grasp':{t:'The Stonecutter’s Grasp',s:'A case bound in copper',d:'An open case holds a pair of oil-wrapped gloves. One finger is folded over and stitched twice with cord. A child has pressed his thumb into the wax seal.',log:'Merrit’s gloves were laid up where he left them.'}
+ 'gq01-grasp':{t:'The Stonecutter\u2019s Grasp',s:'A case bound in copper',d:'An open case holds a pair of oil-wrapped gloves. One finger is folded over and stitched twice with cord. A child has pressed his thumb into the wax seal.',log:'Merrit\u2019s gloves were laid up where he left them.'}
 });
-EP_LORE.stories.push({id:'gq02-grip',t:'Merrit’s hand',steps:['gq01-hand','gq01-drain','gq01-grasp'],end:'A glove cut short, a hand carved in stone. Both belonged to Merrit.'});
-EP_HAPPEN.deeds['gq01-grasp']={grand:true,at:'gq01-grasp',role:'party',act:'Take the gloves',done:'The Stonecutter’s Grasp is in the party’s equipment. Open Character → Gloves to equip it on one hero.',toast:'The Stonecutter’s Grasp  ·  +1 Might and +2 Resolve'};
+EP_LORE.stories.push({id:'gq02-grip',t:'Merrit\u2019s hand',steps:['gq01-hand','gq01-drain','gq01-grasp'],end:'A glove cut short, a hand carved in stone. Both belonged to Merrit.'});
+EP_HAPPEN.deeds['gq01-grasp']={grand:true,at:'gq01-grasp',role:'party',act:'Take the gloves',done:'The Stonecutter\u2019s Grasp is in the party\u2019s equipment. Open Character \u2192 Gloves to equip it on one hero.',toast:'The Stonecutter\u2019s Grasp  \u00b7  +1 Might and +2 Resolve'};
 
 Object.assign(EP_LORE.entries,{
  'gq01-rail':{t:'The brake pin',s:'Flooded haulage road',d:'The empty skip has run off the rails. Someone drove a chisel through its brake to keep it there. The wheel marks stop a handspan short of the split pillar.',log:'The cart held back the flood long enough for someone to get out.'},
- 'gq01-refuge':{t:'The sixth place',s:'Cutters’ refuge',d:'Five bowls, and a little cup made from the heel of a horn. There are wet footprints under the bench, too small for a cutter.',note:{h:'Scratched into the table',b:'When the light comes through, follow the water up.'},log:'The water boy sheltered with the cutters.'},
+ 'gq01-refuge':{t:'The sixth place',s:'Cutters\u2019 refuge',d:'Five bowls, and a little cup made from the heel of a horn. There are wet footprints under the bench, too small for a cutter.',note:{h:'Scratched into the table',b:'When the light comes through, follow the water up.'},log:'The water boy sheltered with the cutters.'},
  'gq01-spring':{t:'The white spring',s:'A seam open to the sky',d:'Pale mineral rings mark the old waterline. Above the highest one a row of handholds leads along the wall towards the shaft.',log:'The water boy got above the flood.'},
  'gq01-shaft':{t:'The forgotten shaft',s:'Oak steps inside the rock',d:'A small boot left a print in the lime on the first step. On the second, a broad thumb has drawn a crooked crown.',log:'There is a way up from the spring to the scaffold.'},
- 'gq01-face':{t:'Within arm’s reach',s:'The high scaffold',d:'From the yard the king looks stern. Up here the crow’s feet are deep, and the left eye is creased with laughter.',note:{h:'In charcoal',b:'Father says nobody will ever be close enough to tell.'},log:'The boy recognised the face.'},
- 'gq01-summit':{t:'The last sitting',s:'A drawing above the crown',d:'The same hand, the same broken finger. In the margin a boy has drawn a crown on his father’s head.',note:{h:'On the back of the drawing',b:'I brought water to five men. I came back to draw the one I remembered best. Merrit, my father, as he was before the flood.'},log:'Merrit’s son came back to finish his portrait.'}
+ 'gq01-face':{t:'Within arm\u2019s reach',s:'The high scaffold',d:'From the yard the king looks stern. Up here the crow\u2019s feet are deep, and the left eye is creased with laughter.',note:{h:'In charcoal',b:'Father says nobody will ever be close enough to tell.'},log:'The boy recognised the face.'},
+ 'gq01-summit':{t:'The last sitting',s:'A drawing above the crown',d:'The same hand, the same broken finger. In the margin a boy has drawn a crown on his father\u2019s head.',note:{h:'On the back of the drawing',b:'I brought water to five men. I came back to draw the one I remembered best. Merrit, my father, as he was before the flood.'},log:'Merrit\u2019s son came back to finish his portrait.'}
 });
 EP_LORE.stories.push({id:'gq03-sitting',t:'The water boy',steps:['gq01-rail','gq01-refuge','gq01-spring','gq01-shaft','gq01-face','gq01-summit'],end:'The last sculptor of Greystone was the boy who carried the water.'});
 
 // DB01. These records are independent of Edda's three existing entries.
 Object.assign(EP_LORE.entries,{
- 'db01-book':{t:'The vestry book',s:'A damp ledger',d:'Whole years have bled through the paper. One line remains legible beside the drawing of a skiff.',note:{h:'In Edda’s hand',b:'When the fog takes the far bank, give the high bell one stroke. Wait for the low one before you push off.'},log:'Edda told the boatman to wait for a second bell.'},
- 'db01-keel':{t:'The ferryman’s skiff',s:'A moored skiff',d:'A pole has been laid across the seats. Under it, two wet handprints face the wrong way. Someone climbed in from the water.',note:{h:'Scratched on the thwart',b:'The name Edda is cut into the oak. The cuts still show pale wood.'},log:'Someone came aboard from the water.'},
+ 'db01-book':{t:'The vestry book',s:'A damp ledger',d:'Whole years have bled through the paper. One line remains legible beside the drawing of a skiff.',note:{h:'In Edda\u2019s hand',b:'When the fog takes the far bank, give the high bell one stroke. Wait for the low one before you push off.'},log:'Edda told the boatman to wait for a second bell.'},
+ 'db01-keel':{t:'The ferryman\u2019s skiff',s:'A moored skiff',d:'A pole has been laid across the seats. Under it, two wet handprints face the wrong way. Someone climbed in from the water.',note:{h:'Scratched on the thwart',b:'The name Edda is cut into the oak. The cuts still show pale wood.'},log:'Someone came aboard from the water.'},
  'db01-rope':{t:'The high bell',s:'A new bell rope',d:'A dry loop of hemp hangs within reach. The fibres are worn smooth just where your fingers close.',log:'A new rope hangs beneath the high bell.'},
  'db01-bronze':{t:'The lower bell',s:'Green bronze',d:'A length of fresh hemp runs from the mooring post to the crown of a bell. Beneath the weed, the same little leaves curl through the bronze as on the bell overhead.',log:'The two bells were cast from the same mould.'}
 });
@@ -16702,14 +16702,14 @@ EP_HAPPEN.ends['db01-crossing']={deed:'db01-rope',end:'The lamps burn again. Som
 // KS01. Edda's other three clues remain independent of the ferry rite.
 EP_LORE.entries['kingsbridge-shrine']={
  t:'Kingsbridge Shrine',s:'The three bells',
- d:'Before the bridge, the ferry crossed the Wend here. The keepers cut their names into the stone. Someone added Edda’s in a shaky hand.',
- note:{h:'Cut into the ferry stair',b:'The smallest calls the boat. Wait for the river’s answer. Pull the red cord when the last soul steps ashore.'},
- log:'At Kingsbridge, Edda’s name comes last. The little bell called the ferry. The red cord meant everyone was home.'
+ d:'Before the bridge, the ferry crossed the Wend here. The keepers cut their names into the stone. Someone added Edda\u2019s in a shaky hand.',
+ note:{h:'Cut into the ferry stair',b:'The smallest calls the boat. Wait for the river\u2019s answer. Pull the red cord when the last soul steps ashore.'},
+ log:'At Kingsbridge, Edda\u2019s name comes last. The little bell called the ferry. The red cord meant everyone was home.'
 };
 EP_LORE.entries['ks01-knot']={
  t:'The old ferry stair',s:'The red mooring line',
  d:'A red line runs through the last post. The rope is rotten, but the knot is firm. A tally hangs from it, wrapped in oilskin.',
- note:{h:'Last boat, in Edda’s hand',b:'Eleven fares. Twelve ashore. I wore the little one under my coat.'},
+ note:{h:'Last boat, in Edda\u2019s hand',b:'Eleven fares. Twelve ashore. I wore the little one under my coat.'},
  log:'Edda brought a child across the Wend under her coat.'
 };
 EP_LORE.extra['ks01-knot']={x:775.621,z:647.259,r:2.32};
@@ -16719,10 +16719,10 @@ EP_HAPPEN.sky['kingsbridge-shrine']={
  night:'One candle has barely begun to burn. Someone was here after dark.'
 };
 EP_HAPPEN.deeds['ks01-home']={at:'kingsbridge-shrine',role:'party',act:'Ring home',done:'The ferry lamps are lit. Follow them to the red line beside the skiff.'};
-EP_HAPPEN.deeds['ks01-knot']={at:'ks01-knot',role:'party',act:'Learn Edda’s Knot',done:'Edda’s Knot · A fallen hero now rallies with 50% of maximum health after 15 seconds, while another hero stands.'};
+EP_HAPPEN.deeds['ks01-knot']={at:'ks01-knot',role:'party',act:'Learn Edda\u2019s Knot',done:'Edda\u2019s Knot \u00b7 A fallen hero now rallies with 50% of maximum health after 15 seconds, while another hero stands.'};
 
 if(BT01&&BT01.on){                                                       // BT01
- EP_HAPPEN.deeds['tomb-cups']={at:'bt01-cups',role:'caster',act:'Light the cups',hint:'The ash is older than the castle. An ordinary spark will not wake it. A Caster’s might.',
+ EP_HAPPEN.deeds['tomb-cups']={at:'bt01-cups',role:'caster',act:'Light the cups',hint:'The ash is older than the castle. An ordinary spark will not wake it. A Caster\u2019s might.',
   done:'Eight cups take the flame, one after another, and burn pale and without smoke. The ninth will not light. Round the hall eight pairs of eyes open in the stone hoods. Over the empty seat nine rings begin to shine, and the outermost is the brightest.',toast:'The Caster lights eight cups of nine'};
  EP_HAPPEN.deeds['tomb-door'].done='The Fighter sets a shoulder to the slab and heaves. For a long breath nothing happens. Then the whole stone turns on its heel, as if it had been waiting to be asked. Cold air comes up out of the dark. A passage goes down into the barrow, wide enough for a cart. Nothing stirs. Not yet.';
  EP_HAPPEN.ends['ninth-cup']={deed:'tomb-cups',end:'Eight keepers burn on the shelf and eight barrows are full. The ninth ring shines brightest, and the ninth keeper is not in his grave.'};
@@ -16735,18 +16735,18 @@ if(NB01&&NB01.on){                                                       // NB01
 
 ;
 
-// M063 — the Wildwood's south: eight new spots (docs/EXPLORATION-XP002.md). Mark, Dec 10: "should we add some cool spots
-// around this zone before adding detail?" … "I like the idea of stone hedge type structure that's kind of broken down.
-// make the lone house something you can enter. another broken down shack somewhere" … "go for it. remember my
-// inspiration for exploring — fallout 3 and new vegas … red dead".
+// M063 \u2014 the Wildwood's south: eight new spots (docs/EXPLORATION-XP002.md). Mark, Dec 10: "should we add some cool spots
+// around this zone before adding detail?" \u2026 "I like the idea of stone hedge type structure that's kind of broken down.
+// make the lone house something you can enter. another broken down shack somewhere" \u2026 "go for it. remember my
+// inspiration for exploring \u2014 fallout 3 and new vegas \u2026 red dead".
 //
-// The empty south-west becomes a loop of faint trails (XP002 lesson 14, loops not dead ends): the Charcoal Road → the
-// Broken Ring → stepping stones over the Wend → the Mossy Saint → the Poacher's Hide → over the Beavers' Dam → back
+// The empty south-west becomes a loop of faint trails (XP002 lesson 14, loops not dead ends): the Charcoal Road \u2192 the
+// Broken Ring \u2192 stepping stones over the Wend \u2192 the Mossy Saint \u2192 the Poacher's Hide \u2192 over the Beavers' Dam \u2192 back
 // through the Hollow Log. The Gallows Oak stands by the road above it, Wat's Hut in the south-east, and the Stilt House
 // (M051's stand-in) becomes a house you walk into. Every spot answers "what happened here?" (XP002 lesson 13); three new
 // stories tie them (16f's EP_LORE gets them below), each hero gets a way in (lesson 17), some change with the sky.
 // Stand-ins in the game's own kit, as M051's places (tags `m063-<id>`): the graphics pass builds them properly.
-// Data and art only; discovery, Look, the Journal and deeds are the M052–M055 systems reading EP_XP.slots and EP_LORE.
+// Data and art only; discovery, Look, the Journal and deeds are the M052\u2013M055 systems reading EP_XP.slots and EP_LORE.
 (function () {DF_FIN.doors["foundation/anon"]={c:{X:()=>X,G:()=>G,ways:()=>ways},v:{}};/*door*/
  const X = EP_XP, G = EP_GEO;
  // --- the ways (M051's kinds: trace = faint, not on the map; stones = stepping stones at a ford) ---------------------
@@ -16756,36 +16756,36 @@ if(NB01&&NB01.on){                                                       // NB01
   // the south bank: from the saint past the hide, over the beavers' dam and up to the Charcoal Road's end
   { id: 'xp-southbank', name: 'the south-bank trail', kind: 'trace', width: 1.6, pts: [[1194, 465], [1226, 471], [1258, 470], [1284, 468], [1316, 459], [1346, 450], [1374, 447], [1393, 435], [1400, 421], [1398, 398], [1400, 378]], snap: [false, true], bridge: 'dam' },
   // the woodsmen's shortcut from Charcoal Hollow through the Hollow Log to the dam
-  { id: 'xp-log', name: 'the woodsmen’s way (the Hollow Log)', kind: 'trace', width: 1.6, pts: [[1316, 345], [1323, 362], [1329, 374], [1336, 386], [1343, 398], [1362, 404], [1384, 402]], snap: [true, true] },
-  { id: 'xp-wat', name: 'faint trail (Wat’s Hut)', kind: 'trace', width: 1.5, pts: [[1950, 424], [1940, 448], [1928, 474], [1912, 498], [1898, 516], [1893, 524]], snap: [true, false] },
+  { id: 'xp-log', name: 'the woodsmen\u2019s way (the Hollow Log)', kind: 'trace', width: 1.6, pts: [[1316, 345], [1323, 362], [1329, 374], [1336, 386], [1343, 398], [1362, 404], [1384, 402]], snap: [true, true] },
+  { id: 'xp-wat', name: 'faint trail (Wat\u2019s Hut)', kind: 'trace', width: 1.5, pts: [[1950, 424], [1940, 448], [1928, 474], [1912, 498], [1898, 516], [1893, 524]], snap: [true, false] },
   // (Mark, Dec 10: "extend the zone another 20% further south ... adjust the routes in the area") the Hillfoot Way runs
   // along the new southern strip under the hills, west and east of Ravenfall (the falls and the Gallery stay a secret
-  // off the Lakeshore Loop): south-bank trail → the Poacher's brush → the cairns → Mirewatch → the Lakeshore Loop, and
-  // the Lakeshore Loop → the den → Wat's Hut → over the Gloam on a footbridge → the Gloam Path. Two new loops.
+  // off the Lakeshore Loop): south-bank trail \u2192 the Poacher's brush \u2192 the cairns \u2192 Mirewatch \u2192 the Lakeshore Loop, and
+  // the Lakeshore Loop \u2192 the den \u2192 Wat's Hut \u2192 over the Gloam on a footbridge \u2192 the Gloam Path. Two new loops.
   // (M064, Mark: "connect the two south paths") one Hillfoot Way under the hills from the south-bank trail to the Gloam
   // Path: through Greyhollow's street, past the Cleft, over Ravenfall's stream at a ford, by Wat's Hut. Two traces join it
   // to the Lakeshore Loop (from Mirewatch, and past the den), so it is a loop, not a long dead end.
   { id: 'xp-hillfoot', name: 'The Hillfoot Way', kind: 'foot', width: 1.9, pts: [[1258, 470], [1263, 490], [1278, 512], [1302, 532], [1340, 550], [1385, 562], [1425, 569], [1450, 571], [1475, 572], [1500, 572], [1540, 571], [1590, 568], [1640, 566], [1690, 566], [1724, 566], [1760, 568], [1800, 566], [1840, 556], [1870, 543], [1900, 540], [1935, 548], [1980, 560], [2030, 560], [2070, 542], [2098, 508], [2108, 462], [2100, 414], [2090, 372], [2084, 336], [2080, 310]], snap: [true, true] },
   { id: 'xp-mire-south', name: 'faint trail (Mirewatch)', kind: 'trace', width: 1.5, pts: [[1582, 490], [1584, 512], [1586, 538], [1588, 566]], snap: [false, true] },
   { id: 'xp-den-way', name: 'faint trail (the den)', kind: 'trace', width: 1.5, pts: [[1792, 466], [1806, 496], [1818, 530], [1828, 564]], snap: [true, true] },
-  // (Mark: "add 1 or 2 cave locations in the north. one of them goes pretty deep") — short spurs off the old trails
-  { id: 'xp-delve', name: 'path to the King’s Delve', kind: 'foot', width: 1.8, pts: [[1600, 110], [1612, 104], [1622, 100], [1627, 97]], snap: [true, false] },
-  { id: 'xp-cell', name: 'faint trail (the Hermit’s Cell)', kind: 'trace', width: 1.4, pts: [[1968, 110], [1965, 103], [1963, 97]], snap: [true, false], secret: true }
+  // (Mark: "add 1 or 2 cave locations in the north. one of them goes pretty deep") \u2014 short spurs off the old trails
+  { id: 'xp-delve', name: 'path to the King\u2019s Delve', kind: 'foot', width: 1.8, pts: [[1600, 110], [1612, 104], [1622, 100], [1627, 97]], snap: [true, false] },
+  { id: 'xp-cell', name: 'faint trail (the Hermit\u2019s Cell)', kind: 'trace', width: 1.4, pts: [[1968, 110], [1965, 103], [1963, 97]], snap: [true, false], secret: true }
  ];
  for (const w of ways) { X.ways.push(w); G.routes.push({ ...w, xp: true }) }
  // --- the places (XP001's kinds: W landmark, P pocket, S secret; r = the footprint kept clear) ------------------------
  X.slots.push(
-  {id:'highmead',n:'P30',name:'Highmead Exchange',kind:'W',x:508,z:412,r:45,reach:'east of the Drovers’ Road',hint:'a hipped roof above a square of coloured awnings',hook:'the scales of the cloth guild',heroes:''},
+  {id:'highmead',n:'P30',name:'Highmead Exchange',kind:'W',x:508,z:412,r:45,reach:'east of the Drovers\u2019 Road',hint:'a hipped roof above a square of coloured awnings',hook:'the scales of the cloth guild',heroes:''},
   {id:'rainbell',n:'W30',name:'Rainbell Abbey',kind:'W',x:1650,z:517,r:34,reach:'south of Wildmere',hint:'a bell hanging among the cypresses',hook:'a boat of lights',heroes:''},
   { id: 'broken-ring', n: 'W11', name: 'The Broken Ring', kind: 'W', x: 1212, z: 393, r: 12, reach: 'a faint trail from the Charcoal Road', hint: 'nine great stones on a rise above the Wend, most of them fallen', hook: 'what the old people kept under the lintel', heroes: 'fighter: lift the fallen lintel' },
-  { id: 'wats-hut', n: 'W12', name: 'Wat’s Hut', kind: 'P', x: 1888, z: 527, r: 6, reach: 'a faint trail from the Elder Oak', hint: 'a woodsman’s hut whose roof fell in', hook: 'where Wat went, the winter the castle went dark', heroes: 'warden: read the hut' },
-  { id: 'beaver-dam', n: 'W13', name: 'The Beavers’ Dam', kind: 'P', x: 1399, z: 408, r: 0, reach: 'the south-bank trail crosses on it', hint: 'a dam of sticks where the old ford was; a drowned wood behind it', hook: 'the drowned ford', heroes: '' },
-  { id: 'gallows-oak', n: 'W14', name: 'The Gallows Oak', kind: 'W', x: 1263, z: 303, r: 5, reach: 'beside the Charcoal Road', hint: 'a huge dead oak with old rope on its limbs', hook: 'the king’s law on deer', heroes: 'caster: read the notice' },
-  { id: 'hollow-log', n: 'W15', name: 'The Hollow Log', kind: 'P', x: 1334, z: 382, r: 0, reach: 'the woodsmen’s way from Charcoal Hollow', hint: 'a fallen giant you can walk through', hook: '', heroes: '' },
-  { id: 'poachers-hide', n: 'W16', name: 'The Poacher’s Hide', kind: 'S', x: 1288, z: 578, r: 3.5, reach: 'in the brush under the hills, off the Hillfoot Way', hint: 'a lean-to hidden in the brush', hook: 'Wat’s last winter', heroes: 'warden: read the snares' },
-  { id: 'kings-delve', n: 'W18', name: 'The King’s Delve', kind: 'W', x: 1627, z: 92, r: 6, reach: 'a path from the Pineveil Glade trail, under the northern mountains', hint: 'an old silver dig cut deep into the mountain, closed by the king', hook: 'what the miners heard', heroes: '' },
-  { id: 'black-door', n: 'W19', name: 'The Black Door', kind: 'S', x: 1631, z: 18, r: 6, reach: 'the bottom of the King’s Delve', hint: 'a door of black stone at the end of the dig, chained shut', hook: 'what knocks behind it', heroes: 'caster: read the marks' },
-  { id: 'hermits-cell', n: 'W20', name: 'The Hermit’s Cell', kind: 'P', x: 1962, z: 88, r: 5, reach: 'a faint trail from the Ravenwood Pilgrim Trail', hint: 'a cave a hermit lived in, a map scratched on its wall', hook: 'what the hermit marked', heroes: 'warden: read the map' },
+  { id: 'wats-hut', n: 'W12', name: 'Wat\u2019s Hut', kind: 'P', x: 1888, z: 527, r: 6, reach: 'a faint trail from the Elder Oak', hint: 'a woodsman\u2019s hut whose roof fell in', hook: 'where Wat went, the winter the castle went dark', heroes: 'warden: read the hut' },
+  { id: 'beaver-dam', n: 'W13', name: 'The Beavers\u2019 Dam', kind: 'P', x: 1399, z: 408, r: 0, reach: 'the south-bank trail crosses on it', hint: 'a dam of sticks where the old ford was; a drowned wood behind it', hook: 'the drowned ford', heroes: '' },
+  { id: 'gallows-oak', n: 'W14', name: 'The Gallows Oak', kind: 'W', x: 1263, z: 303, r: 5, reach: 'beside the Charcoal Road', hint: 'a huge dead oak with old rope on its limbs', hook: 'the king\u2019s law on deer', heroes: 'caster: read the notice' },
+  { id: 'hollow-log', n: 'W15', name: 'The Hollow Log', kind: 'P', x: 1334, z: 382, r: 0, reach: 'the woodsmen\u2019s way from Charcoal Hollow', hint: 'a fallen giant you can walk through', hook: '', heroes: '' },
+  { id: 'poachers-hide', n: 'W16', name: 'The Poacher\u2019s Hide', kind: 'S', x: 1288, z: 578, r: 3.5, reach: 'in the brush under the hills, off the Hillfoot Way', hint: 'a lean-to hidden in the brush', hook: 'Wat\u2019s last winter', heroes: 'warden: read the snares' },
+  { id: 'kings-delve', n: 'W18', name: 'The King\u2019s Delve', kind: 'W', x: 1627, z: 92, r: 6, reach: 'a path from the Pineveil Glade trail, under the northern mountains', hint: 'an old silver dig cut deep into the mountain, closed by the king', hook: 'what the miners heard', heroes: '' },
+  { id: 'black-door', n: 'W19', name: 'The Black Door', kind: 'S', x: 1631, z: 18, r: 6, reach: 'the bottom of the King\u2019s Delve', hint: 'a door of black stone at the end of the dig, chained shut', hook: 'what knocks behind it', heroes: 'caster: read the marks' },
+  { id: 'hermits-cell', n: 'W20', name: 'The Hermit\u2019s Cell', kind: 'P', x: 1962, z: 88, r: 5, reach: 'a faint trail from the Ravenwood Pilgrim Trail', hint: 'a cave a hermit lived in, a map scratched on its wall', hook: 'what the hermit marked', heroes: 'warden: read the map' },
   { id: 'mossy-saint', n: 'W17', name: 'The Mossy Saint', kind: 'S', x: 1189, z: 467, r: 3, reach: 'stepping stones across the Wend below the Broken Ring', hint: 'a saint grown over with moss, candle stubs at her feet', hook: 'who still lights the candles', heroes: 'caster: read the prayer' }
  );
  X.knolls.push({ id: 'ring', x: 1212, z: 393, r: 12, h: 1.3 });
@@ -16931,13 +16931,13 @@ epXpStilt=function(S){
 // this list: rooms and the necks between them, a little lower each room on). The whole cave is ONE room of the M039
 // kind, so walking in anywhere opens the whole roof (a closed roof behind the hero would hide him from the camera).
 EP_NORTH_CAVES.push(
- { id: 'kings-delve', name: 'The King’s Delve', neck: 3.4, rooms: [
+ { id: 'kings-delve', name: 'The King\u2019s Delve', neck: 3.4, rooms: [
   { x: 1627, z: 90, rx: 6.6, rz: 6.2, y: .7, name: 'the delve mouth' },
   { x: 1623, z: 73, rx: 6.2, rz: 6.2, y: .2, name: 'the shoring' },
   { x: 1630, z: 56, rx: 7.2, rz: 6.8, y: -.6, name: 'the bone hall' },
   { x: 1625, z: 38.5, rx: 6.2, rz: 6.4, y: -1.8, name: 'the drowned stair' },
   { x: 1631, z: 20, rx: 7.6, rz: 7.0, y: -3.0, name: 'the black door' }] },
- { id: 'hermits-cell', name: 'The Hermit’s Cell', neck: 3.0, rooms: [{ x: 1962, z: 88, rx: 6.2, rz: 5.8, y: .35, name: 'the hermit’s cell' }] }
+ { id: 'hermits-cell', name: 'The Hermit\u2019s Cell', neck: 3.0, rooms: [{ x: 1962, z: 88, rx: 6.2, rz: 5.8, y: .35, name: 'the hermit\u2019s cell' }] }
 );
 for (const C of EP_NORTH_CAVES) { const R = C.rooms; C.box = [Math.min(...R.map(r => r.x - r.rx)) - 9, Math.max(...R.map(r => r.x + r.rx)) + 9, Math.min(...R.map(r => r.z - r.rz)) - 9, Math.max(...R.map(r => r.z + r.rz)) + 9] }
 // the cave's outline: rooms and necks as one polygon (the chain runs north into the mountain; its mouth faces south)
@@ -16975,28 +16975,28 @@ Object.assign(EP_SCENE_BUILD, {
  saw(x, z, a) { const y = groundY(x, z), ca = Math.cos(a), sa = Math.sin(a); beam(V(x - ca * 2.2, y + .45, z - sa * 2.2), V(x + ca * 2.2, y + .45, z + sa * 2.2), .9, .85, 'northBark', .6); box(x + ca * .4, y + .55, z + sa * .4, .05, .9, 1.6, 'smithSteel', .45, -a); for (const s of [-1, 1]) beam(V(x + ca * .4 - sa * .85 * s, y + .9, z + sa * .4 + ca * .85 * s), V(x + ca * .4 - sa * 1.05 * s, y + 1.2, z + sa * .4 + ca * 1.05 * s), .05, .05, 'darkwood', .8); box(x - ca * 1.3, y + .85, z - sa * 1.3, .5, .12, .9, 'gardenStraw', .7, -a) }
 });
 
-Object.assign(EP_SIGN_NAMES, { 'xp-hillfoot': 'The Hillfoot Way', 'xp-delve': 'The King’s Delve', 'xp-kingswatch': 'Kingswatch' });
+Object.assign(EP_SIGN_NAMES, { 'xp-hillfoot': 'The Hillfoot Way', 'xp-delve': 'The King\u2019s Delve', 'xp-kingswatch': 'Kingswatch' });
 
 // --- what you read and see (16f's EP_LORE) ------------------------------------------------------------------------------
 Object.assign(EP_LORE.entries, {
- 'kings-delve': { t: 'The King’s Delve', d: 'A silver dig driven straight into the mountain, its rails still running in. A board by the mouth carries the king’s seal: THE DELVE IS CLOSED · BY ORDER. Under it someone has scratched: not by us.' },
+ 'kings-delve': { t: 'The King\u2019s Delve', d: 'A silver dig driven straight into the mountain, its rails still running in. A board by the mouth carries the king\u2019s seal: THE DELVE IS CLOSED \u00b7 BY ORDER. Under it someone has scratched: not by us.' },
  'black-door': { t: 'The Black Door', d: 'At the bottom of the dig the miners broke into something that was here before them: a door of black stone, set square in the rock. They chained it. Round it, scratched over and over at the height of a kneeling man: WE HEARD IT KNOCK.' },
- 'hermits-cell': { t: 'The Hermit’s Cell', d: 'A dry cave with a straw bed, a ring of hearth stones and jars on a ledge. On the back wall a map of the Wildwood is scratched in charcoal: the lake, the river, the road — and small marks where nothing is shown on any map.' },
+ 'hermits-cell': { t: 'The Hermit\u2019s Cell', d: 'A dry cave with a straw bed, a ring of hearth stones and jars on a ledge. On the back wall a map of the Wildwood is scratched in charcoal: the lake, the river, the road \u2014 and small marks where nothing is shown on any map.' },
  'broken-ring': { t: 'The Broken Ring', d: 'Nine stones stood here once, each taller than a rider, and two pairs carried lintels like doorways into nothing. Four still stand. The rest lie where they fell, furred with moss. In the middle an altar stone has split clean in two, and the crack is black, as if something burned along it.', log: 'At the Broken Ring the altar stone is split, and the crack is scorched.' },
- 'wats-hut': { t: 'Wat’s Hut', d: 'A woodsman’s hut whose roof fell in long ago. One wall still stands, with a window that looks at nothing. The hearth is cold, the axe still bitten into the block, and on the floor lies a little wooden horse, carved with care. Whoever lived here left in a hurry and meant to come back.', note: { h: 'Burnt into the lintel', b: 'WAT · HIS HOUSE · BUILT IN THE OLD KING’S DAY' }, log: 'Wat the woodsman left his hut in a hurry — his axe still in the block, his child’s toy on the floor.' },
- 'beaver-dam': { t: 'The Beavers’ Dam', d: 'Beavers have dammed the Wend where the old ford was, and the river has risen behind it into a still black pool. The trees that stood there are drowned — grey trunks standing in the water with no leaves. You cross on the top of the dam, where the sticks are packed hard as a road.', log: 'Beavers drowned the old ford on the Wend. You cross on their dam now.' },
- 'gallows-oak': { t: 'The Gallows Oak', d: 'A huge oak, long dead, its limbs grey and bare. Old rope hangs from the lowest limb — one length cut, one still tied in a loop. A board is nailed to the trunk on the road side, the writing almost lost under moss.', note: { h: 'The board on the trunk', b: 'BY THE KING’S LAW · THE DEER OF THIS WOOD ARE THE KING’S · WHO TAKES ONE HANGS · HERE' }, log: 'At the Gallows Oak the king’s foresters hanged men for taking deer.' },
- 'hollow-log': { t: 'The Hollow Log', d: 'An oak so big that when it fell the woodsmen simply walked through it. The heart has rotted out into a tunnel, and the floor is worn smooth by boots. Initials are cut into the wood inside — dozens of them, and one, W, cut deeper than the rest.', log: 'Inside the Hollow Log the woodsmen cut their initials. One W is cut deeper than the rest.' },
- 'poachers-hide': { t: 'The Poacher’s Hide', d: 'A lean-to of poles and a stiff old deer hide, hidden in the brush where no path would bring you. A bow-stave leans against a pole. Snares are set in a line toward the water. On a log, someone has scratched tallies: one for every day — forty-one of them, and then no more.', log: 'In a hidden lean-to someone counted forty-one days, and then stopped.' },
- 'mossy-saint': { t: 'The Mossy Saint', d: 'A saint in a stone robe, her hands folded, moss over her shoulders like a shawl. She faces the Broken Ring across the water, as if keeping it. At her feet are candle stubs — and a red ribbon and a coin that have not been there long.', note: { h: 'Worn into the plinth', b: '…SHE STOOD IN THE RING’S PLACE · THAT THE OLD STONES SLEEP · LIGHT FOR HER…' }, log: 'The Mossy Saint was set up to keep the Broken Ring asleep. Someone still brings her gifts.' },
- basket: { t: 'A spilled basket', d: 'A forager’s basket, dropped and rolled. Pale mushrooms lie scattered from it in a line, as if whoever dropped it ran.' },
- boundary: { t: 'A boundary stone', d: 'A stone post carved with a crown, half swallowed by the tree that grew beside it. The forest has been eating the king’s borders for a long time.' },
- rustaxe: { t: 'An axe in a stump', d: 'An axe bitten into a stump and left there until the handle silvered and the head rusted through. Nobody leaves a good axe.', log: 'Near Wat’s Hut an axe was left in a stump to rust. Nobody leaves a good axe.' },
- clamp: { t: 'A fallen charcoal clamp', d: 'A charcoal burner’s mound, collapsed and cold. The turf cap has caved in on half-burnt wood. No one has tended a clamp here in years.' },
- woodsword: { t: 'A wooden sword', d: 'A child’s sword of two sticks lashed together, lying in the grass by the water. The lashing is fresh.' },
+ 'wats-hut': { t: 'Wat\u2019s Hut', d: 'A woodsman\u2019s hut whose roof fell in long ago. One wall still stands, with a window that looks at nothing. The hearth is cold, the axe still bitten into the block, and on the floor lies a little wooden horse, carved with care. Whoever lived here left in a hurry and meant to come back.', note: { h: 'Burnt into the lintel', b: 'WAT \u00b7 HIS HOUSE \u00b7 BUILT IN THE OLD KING\u2019S DAY' }, log: 'Wat the woodsman left his hut in a hurry \u2014 his axe still in the block, his child\u2019s toy on the floor.' },
+ 'beaver-dam': { t: 'The Beavers\u2019 Dam', d: 'Beavers have dammed the Wend where the old ford was, and the river has risen behind it into a still black pool. The trees that stood there are drowned \u2014 grey trunks standing in the water with no leaves. You cross on the top of the dam, where the sticks are packed hard as a road.', log: 'Beavers drowned the old ford on the Wend. You cross on their dam now.' },
+ 'gallows-oak': { t: 'The Gallows Oak', d: 'A huge oak, long dead, its limbs grey and bare. Old rope hangs from the lowest limb \u2014 one length cut, one still tied in a loop. A board is nailed to the trunk on the road side, the writing almost lost under moss.', note: { h: 'The board on the trunk', b: 'BY THE KING\u2019S LAW \u00b7 THE DEER OF THIS WOOD ARE THE KING\u2019S \u00b7 WHO TAKES ONE HANGS \u00b7 HERE' }, log: 'At the Gallows Oak the king\u2019s foresters hanged men for taking deer.' },
+ 'hollow-log': { t: 'The Hollow Log', d: 'An oak so big that when it fell the woodsmen simply walked through it. The heart has rotted out into a tunnel, and the floor is worn smooth by boots. Initials are cut into the wood inside \u2014 dozens of them, and one, W, cut deeper than the rest.', log: 'Inside the Hollow Log the woodsmen cut their initials. One W is cut deeper than the rest.' },
+ 'poachers-hide': { t: 'The Poacher\u2019s Hide', d: 'A lean-to of poles and a stiff old deer hide, hidden in the brush where no path would bring you. A bow-stave leans against a pole. Snares are set in a line toward the water. On a log, someone has scratched tallies: one for every day \u2014 forty-one of them, and then no more.', log: 'In a hidden lean-to someone counted forty-one days, and then stopped.' },
+ 'mossy-saint': { t: 'The Mossy Saint', d: 'A saint in a stone robe, her hands folded, moss over her shoulders like a shawl. She faces the Broken Ring across the water, as if keeping it. At her feet are candle stubs \u2014 and a red ribbon and a coin that have not been there long.', note: { h: 'Worn into the plinth', b: '\u2026SHE STOOD IN THE RING\u2019S PLACE \u00b7 THAT THE OLD STONES SLEEP \u00b7 LIGHT FOR HER\u2026' }, log: 'The Mossy Saint was set up to keep the Broken Ring asleep. Someone still brings her gifts.' },
+ basket: { t: 'A spilled basket', d: 'A forager\u2019s basket, dropped and rolled. Pale mushrooms lie scattered from it in a line, as if whoever dropped it ran.' },
+ boundary: { t: 'A boundary stone', d: 'A stone post carved with a crown, half swallowed by the tree that grew beside it. The forest has been eating the king\u2019s borders for a long time.' },
+ rustaxe: { t: 'An axe in a stump', d: 'An axe bitten into a stump and left there until the handle silvered and the head rusted through. Nobody leaves a good axe.', log: 'Near Wat\u2019s Hut an axe was left in a stump to rust. Nobody leaves a good axe.' },
+ clamp: { t: 'A fallen charcoal clamp', d: 'A charcoal burner\u2019s mound, collapsed and cold. The turf cap has caved in on half-burnt wood. No one has tended a clamp here in years.' },
+ woodsword: { t: 'A wooden sword', d: 'A child\u2019s sword of two sticks lashed together, lying in the grass by the water. The lashing is fresh.' },
  bowls: { t: 'Three bowls', d: 'Three wooden bowls set out round a cold fire, as if for a meal. Nobody ever came to eat it.' },
  lanternbank: { t: 'A drowned lantern', d: 'A lantern and a boot washed up on the bank, both black with river mud. They came down from where the ford used to be.', log: 'A drowned lantern on the bank came down from the old ford.' },
- marktree: { t: 'A hunter’s mark', d: 'Antlers nailed high on a tree, and two arrows crossed beneath them. A sign for those who know it: the hunting is good here — and the foresters do not come.' },
+ marktree: { t: 'A hunter\u2019s mark', d: 'Antlers nailed high on a tree, and two arrows crossed beneath them. A sign for those who know it: the hunting is good here \u2014 and the foresters do not come.' },
  cairns: { t: 'Three small cairns', d: 'Three heaps of stones in a row, the middle one smallest. Someone took care to make them neat.' },
  den: { t: 'A den', d: 'A dark hole under a heap of rock, and the ground in front of it scattered with gnawed bones. The smell says it is not empty.' },
  strongbox: { t: 'A pried-open box', d: 'An iron-bound box, its lid wrenched back. A broken knife lies beside it. Whatever was inside, the thief left the box and took the trouble to bring the knife.' },
@@ -17009,10 +17009,10 @@ EP_LORE.stories.push(
  {id:'bread-run',t:'The Bread Run',steps:['grain-sail','grain-reed','grain-hoist','grain-loaf'],end:'The windmill had no stone and the waterwheel never turned. Six families ate warm bread anyway.'},
  {id:'the-long-wick',t:'The Long Wick',steps:['wake-weavers','wake-wash','wake-byre','wake-tinker','wake-coals','wake-watch'],end:'The seventh lamp was for the boatman. He followed it home.'},
  {id:'fv06-watch',t:'Three Knocks',steps:['fv06-cot','fv06-rag','fv06-bell'],end:'The Pike had a bell to warn them when the boatman came. The laundress made sure they slept through it.'},
- {id:'fv02-river',t:'The Pike’s Share',steps:['fv02-catch','fv02-toll','fv02-skiff'],end:'The crew missed one boat. On its next run it can carry all six families’ shares.'},
+ {id:'fv02-river',t:'The Pike\u2019s Share',steps:['fv02-catch','fv02-toll','fv02-skiff'],end:'The crew missed one boat. On its next run it can carry all six families\u2019 shares.'},
  { id:'wendford-crossing',t:'Six Strips of Red',steps:['ford-ferry','ford-netters','ford-farbank'],end:'The Wend took the houses. By dawn, every family was on the far bank.' },
- { id: 'delve', t: 'What the Miners Heard', steps: ['kings-delve', 'black-door', 'hermits-cell'], end: 'The miners chained the door and the king closed the Delve. The hermit went to live at the mountain’s foot, to listen for it.' },
- { id: 'wat', t: 'Old Wat’s Last Winter', steps: ['wats-hut', 'rustaxe', 'hollow-log', 'gallows-oak', 'poachers-hide'], end: 'Wat fed his children from the king’s deer for forty-one days. Then the foresters found his hide.' },
+ { id: 'delve', t: 'What the Miners Heard', steps: ['kings-delve', 'black-door', 'hermits-cell'], end: 'The miners chained the door and the king closed the Delve. The hermit went to live at the mountain\u2019s foot, to listen for it.' },
+ { id: 'wat', t: 'Old Wat\u2019s Last Winter', steps: ['wats-hut', 'rustaxe', 'hollow-log', 'gallows-oak', 'poachers-hide'], end: 'Wat fed his children from the king\u2019s deer for forty-one days. Then the foresters found his hide.' },
  { id: 'ring', t: 'The Ninefold Ring', steps: ['broken-ring', 'mossy-saint', 'fairy-ring'], end: 'The saint keeps the old stones asleep. The mushrooms in the Fairy Ring remember what they were for.' },
  { id: 'ford', t: 'The Drowned Ford', steps: ['beaver-dam', 'lanternbank', 'hollow-log'], end: 'The beavers drowned the ford, and the woodsmen went through the log instead.' }
 );
@@ -17020,54 +17020,54 @@ EP_LORE.stories.push(
 Object.assign(EP_HAPPEN.sky, {
  'black-door': { night: 'At night, from behind the black door, three slow knocks. Then nothing.' },
  'kings-delve': { rain: 'In the rain water runs down the rails into the dark, and far below you hear it fall.' },
- 'broken-ring': { mist: 'In the mist the standing stones hum, very low — a note you feel in your teeth more than hear.' },
+ 'broken-ring': { mist: 'In the mist the standing stones hum, very low \u2014 a note you feel in your teeth more than hear.' },
  'mossy-saint': { night: 'At night the candle stubs at her feet are burning. There is no one here, and no tracks but yours.' },
  'beaver-dam': { rain: 'In the rain the pool rises and water spills over the dam in a dozen little falls.' },
  'gallows-oak': { dusk: 'At dusk the crows come in to the dead oak, one by one, and sit along the limb where the rope hangs.' },
  'stilt-house': { night: 'At night a candle burns in the Stilt House window, and the boardwalk creaks as if someone had just stepped off it.' }
 });
 Object.assign(EP_HAPPEN.deeds, {
- 'door-marks': { at: 'black-door', role: 'caster', act: 'Read the door', hint: 'There are older marks on the black stone itself, under the miners’ scratching. A scholar — the Caster — might read them.',
-  done: 'The Caster traces the old marks with a finger. Not a warning: a promise. “Shut until the crown is lost.” The Caster takes the hand away quickly.',
+ 'door-marks': { at: 'black-door', role: 'caster', act: 'Read the door', hint: 'There are older marks on the black stone itself, under the miners\u2019 scratching. A scholar \u2014 the Caster \u2014 might read them.',
+  done: 'The Caster traces the old marks with a finger. Not a warning: a promise. \u201cShut until the crown is lost.\u201d The Caster takes the hand away quickly.',
   toast: 'The Caster reads the Black Door' },
- 'cell-map': { at: 'hermits-cell', role: 'warden', act: 'Read the map', hint: 'The map is a woodsman’s map. Someone who knows the Wildwood — the Warden — could tell what the marks mean.',
-  done: 'The Warden reads the marks: a ring of nine dots across the river from the road; a saint’s cross below it; a snare where the hills begin — and at the mountain’s foot, a door, struck through twice.',
-  toast: 'The Warden reads the hermit’s map' },
- 'ring-lintel': { at: 'broken-ring', role: 'fighter', act: 'Lift the lintel', hint: 'One great lintel lies fallen across the ring. Something is wedged beneath it. It would take real strength to shift — the Fighter’s.',
+ 'cell-map': { at: 'hermits-cell', role: 'warden', act: 'Read the map', hint: 'The map is a woodsman\u2019s map. Someone who knows the Wildwood \u2014 the Warden \u2014 could tell what the marks mean.',
+  done: 'The Warden reads the marks: a ring of nine dots across the river from the road; a saint\u2019s cross below it; a snare where the hills begin \u2014 and at the mountain\u2019s foot, a door, struck through twice.',
+  toast: 'The Warden reads the hermit\u2019s map' },
+ 'ring-lintel': { at: 'broken-ring', role: 'fighter', act: 'Lift the lintel', hint: 'One great lintel lies fallen across the ring. Something is wedged beneath it. It would take real strength to shift \u2014 the Fighter\u2019s.',
   done: 'The Fighter gets a shoulder under the lintel and heaves it up and over. Beneath it the turf is cut into a square hollow, and in the hollow lies a twisted collar of green bronze. You leave it where it lies. It was put there for someone, a very long time ago.',
   toast: 'The Fighter lifts the lintel of the Broken Ring' },
- 'hut-read': { at: 'wats-hut', role: 'warden', act: 'Read the hut', hint: 'The hut has stood empty a long time, but someone who reads signs — the Warden — might see how it was left.',
+ 'hut-read': { at: 'wats-hut', role: 'warden', act: 'Read the hut', hint: 'The hut has stood empty a long time, but someone who reads signs \u2014 the Warden \u2014 might see how it was left.',
   done: 'The Warden walks the floor slowly. The pegs by the door: a bow and a quiver hung here, and they are gone. The axe was left. A man who goes for wood takes his axe; a man who goes for deer takes his bow. Wat went hunting, in winter, and did not come home.',
-  toast: 'The Warden reads Wat’s Hut' },
- 'hide-snares': { at: 'poachers-hide', role: 'warden', act: 'Read the snares', hint: 'The snares are old and fouled. A trapper — the Warden — could tell how they were set.',
-  done: 'The Warden crouches by the line of snares. They were set by someone good at it, and then cut — every one, with a knife, in a hurry. Not sprung by an animal. Cut by a man who wanted no one to know they were here.',
-  toast: 'The Warden reads the poacher’s snares' },
- 'oak-notice': { at: 'gallows-oak', role: 'caster', act: 'Read the notice', hint: 'Below the king’s law there are more words, under the moss. A scholar — the Caster — could make them out.',
-  done: 'The Caster scrapes back the moss with care. Under the king’s law a later hand has burnt in: HANGED HERE · WAT OF THE WOOD · WHO FED HIS OWN · THE WINTER THE CASTLE WENT DARK.',
+  toast: 'The Warden reads Wat\u2019s Hut' },
+ 'hide-snares': { at: 'poachers-hide', role: 'warden', act: 'Read the snares', hint: 'The snares are old and fouled. A trapper \u2014 the Warden \u2014 could tell how they were set.',
+  done: 'The Warden crouches by the line of snares. They were set by someone good at it, and then cut \u2014 every one, with a knife, in a hurry. Not sprung by an animal. Cut by a man who wanted no one to know they were here.',
+  toast: 'The Warden reads the poacher\u2019s snares' },
+ 'oak-notice': { at: 'gallows-oak', role: 'caster', act: 'Read the notice', hint: 'Below the king\u2019s law there are more words, under the moss. A scholar \u2014 the Caster \u2014 could make them out.',
+  done: 'The Caster scrapes back the moss with care. Under the king\u2019s law a later hand has burnt in: HANGED HERE \u00b7 WAT OF THE WOOD \u00b7 WHO FED HIS OWN \u00b7 THE WINTER THE CASTLE WENT DARK.',
   toast: 'The Caster reads the notice on the Gallows Oak' },
  'saint-prayer': { at: 'mossy-saint', role: 'caster', act: 'Read the prayer', hint: 'Old words are worn into the plinth, too faint for most eyes. The Caster might read them.',
-  done: 'The Caster reads it aloud: “She stood in the Ring’s place, that the old stones sleep. Light for her, and they will not wake.” Someone has been lighting the candles every night. Someone is afraid of what happens if they stop.',
-  toast: 'The Caster reads the Mossy Saint’s prayer' }
+  done: 'The Caster reads it aloud: \u201cShe stood in the Ring\u2019s place, that the old stones sleep. Light for her, and they will not wake.\u201d Someone has been lighting the candles every night. Someone is afraid of what happens if they stop.',
+  toast: 'The Caster reads the Mossy Saint\u2019s prayer' }
 });
 
 // =====================================================================================================================
-// M064 — Mark, Dec 10: "take away ravens craig, flatten out the hills to the south there and make it deeper another 10% in
+// M064 \u2014 Mark, Dec 10: "take away ravens craig, flatten out the hills to the south there and make it deeper another 10% in
 // the south. dont move the lake area south just extend under there 10% and remove the indenting area where ravens craig
 // is. connect the two south paths. add some more really cool sights a places to travel through like kings delve, not
 // necessarily caves but cool spots like that that are more than just something you glance at".
 // The south edge is straight and ~50 m further (16b); Ravenfall now comes down out of the hills, its Gallery cut into the
 // hillside where the stream leaves them; the Hillfoot Way is one way (above). Three places you go through:
-//   Greyhollow — a woodsmen's village under the hills, emptied at supper; the Hillfoot Way is its street.
-//   The Cleft and the King's Lodge — a gorge cut through the southern hills into a hidden dell with the old king's
+//   Greyhollow \u2014 a woodsmen's village under the hills, emptied at supper; the Hillfoot Way is its street.
+//   The Cleft and the King's Lodge \u2014 a gorge cut through the southern hills into a hidden dell with the old king's
 //     hunting lodge in it.
-//   The Beacon Stair and Kingswatch — steps cut up the northern range to a ledge, a broken signal tower and a view.
+//   The Beacon Stair and Kingswatch \u2014 steps cut up the northern range to a ledge, a broken signal tower and a view.
 // =====================================================================================================================
 (function () {DF_FIN.doors["foundation/anon#2"]={c:{pad:()=>pad,slot:()=>slot,ways:()=>ways},v:{}};/*door*/
  const X = EP_XP, G = EP_GEO, DX = 17, DZ = 131;
  // Ravenfall: from the hills (no crag now) down to the lake; the old lower course kept
  G.rivers.raven.pts = [[1742, 642], [1738, 624], [1734, 606], [1730, 588], [1726, 566], [1720, 540], [1716, 516], [1712, 492], [1708, 470], [1704, 456], [1700, 444], [1697, 434], [1692, 424]];
  const pad = X.pads.find(p => p.id === 'gallery'); pad.x += DX; pad.z += DZ; pad.lx += DX; pad.lz += DZ;
- const cave = X.caves.find(c => c.id === 'xp-cave-gallery'); cave.x += DX; cave.z += DZ; cave.name = 'The Ravens’ Gallery';
+ const cave = X.caves.find(c => c.id === 'xp-cave-gallery'); cave.x += DX; cave.z += DZ; cave.name = 'The Ravens\u2019 Gallery';
  const slot = X.slots.find(q => q.id === 'ravens-gallery'); slot.x += DX; slot.z += DZ; slot.reach = 'the ledge off the Hillfoot Way, beside Ravenfall';
  const ledge = [[1757, 568], [1758, 580], [1755, 593], [1750, 604]];
  for (const w of [X.ways.find(q => q.id === 'xp-ledge'), G.routes.find(q => q.id === 'xp-ledge')]) { w.pts = ledge.map(p => p.slice()); w.snap = [true, false] }
@@ -17075,16 +17075,16 @@ Object.assign(EP_HAPPEN.deeds, {
  // the carved ways: the Cleft into the dell behind the hills; the Beacon Stair up the range (16b carves them)
  EP_NORTH_CAVES.push(
   { id: 'cleft', name: 'The Cleft', south: true, rock: true, open: true, vs: 1.5, neck: 2.6, rooms: [
-   { x: 1621, z: 604, rx: 5.2, rz: 5.5, y: 1.3, name: 'the Cleft’s mouth' },
+   { x: 1621, z: 604, rx: 5.2, rz: 5.5, y: 1.3, name: 'the Cleft\u2019s mouth' },
    { x: 1616, z: 628, rx: 4.6, rz: 5.0, y: 2.6, name: 'the Cleft' },
-   { x: 1625, z: 651, rx: 4.8, rz: 5.2, y: 3.9, name: 'the king’s gate' },
+   { x: 1625, z: 651, rx: 4.8, rz: 5.2, y: 3.9, name: 'the king\u2019s gate' },
    { x: 1619, z: 673, rx: 4.6, rz: 5.0, y: 5.0, name: 'the Cleft' },
    { x: 1630, z: 704, rx: 22, rz: 19, y: 6.0, name: 'the dell', grass: true }] },
   { id: 'beacon-stair', name: 'The Beacon Stair', rock: true, open: true, vs: 1.0, neck: 2.4, rooms: [   // (straight up a ravine: the camera looks up it)
-   { x: 1332, z: 92, rx: 4.6, rz: 4.6, y: 1.0, name: 'the stair’s foot' },
+   { x: 1332, z: 92, rx: 4.6, rz: 4.6, y: 1.0, name: 'the stair\u2019s foot' },
    { x: 1329, z: 78, rx: 4.3, rz: 4.3, y: 3.5, name: 'the Beacon Stair' },
    { x: 1335, z: 64, rx: 4.3, rz: 4.3, y: 6.0, name: 'the Beacon Stair' },
-   { x: 1329, z: 50, rx: 4.6, rz: 4.4, y: 8.5, name: 'the watchers’ niche' },
+   { x: 1329, z: 50, rx: 4.6, rz: 4.4, y: 8.5, name: 'the watchers\u2019 niche' },
    { x: 1335, z: 37, rx: 4.3, rz: 4.3, y: 11.0, name: 'the Beacon Stair' },
    { x: 1330, z: 26, rx: 4.3, rz: 4.2, y: 13.4, name: 'the Beacon Stair' },
    { x: 1332, z: 15, rx: 10.5, rz: 6.2, y: 15.6, name: 'Kingswatch' }] }
@@ -17097,10 +17097,10 @@ Object.assign(EP_HAPPEN.deeds, {
  for (const w of ways) { X.ways.push(w); G.routes.push({ ...w, xp: true }) }
  X.slots.push(
   {id:'keel-hall',n:'W31',name:'Keel Hall',kind:'W',x:1460,z:500,r:23,reach:'north of Greyhollow on the lane to Wildmere',hint:'a ferry and a cradle of oak ribs under one long roof',hook:'six lanterns on the gunwales',heroes:''},
-  { id: 'greyhollow', n: 'W21', name: 'Greyhollow', kind: 'W', x: 1463, z: 571, r: 34, reach: 'the Hillfoot Way runs through it', hint: 'a woodsmen’s village under the hills, every door open', hook: 'the supper nobody finished', heroes: '' },
-  { id: 'nailed-house', n: 'W22', name: 'The Nailed House', kind: 'S', x: 1481, z: 553, r: 0, reach: 'in Greyhollow, round the back', hint: 'the one house nailed shut — from the outside', hook: 'who was shut in', heroes: 'fighter: pry the boards' },
+  { id: 'greyhollow', n: 'W21', name: 'Greyhollow', kind: 'W', x: 1463, z: 571, r: 34, reach: 'the Hillfoot Way runs through it', hint: 'a woodsmen\u2019s village under the hills, every door open', hook: 'the supper nobody finished', heroes: '' },
+  { id: 'nailed-house', n: 'W22', name: 'The Nailed House', kind: 'S', x: 1481, z: 553, r: 0, reach: 'in Greyhollow, round the back', hint: 'the one house nailed shut \u2014 from the outside', hook: 'who was shut in', heroes: 'fighter: pry the boards' },
   { id: 'the-cleft', n: 'W23', name: 'The Cleft', kind: 'P', x: 1620, z: 628, r: 7, reach: 'a faint trail off the Hillfoot Way, into the hills', hint: 'a gorge through the hills with an iron gate in it', hook: 'what the gate kept in', heroes: '' },
-  { id: 'kings-lodge', n: 'W24', name: 'The King’s Lodge', kind: 'W', x: 1630, z: 706, r: 18, reach: 'through the Cleft, in a dell behind the hills', hint: 'the old king’s hunting lodge, roofless, in a hidden dell', hook: 'the hunting book', heroes: 'warden: read the kennels · caster: read the book' },
+  { id: 'kings-lodge', n: 'W24', name: 'The King\u2019s Lodge', kind: 'W', x: 1630, z: 706, r: 18, reach: 'through the Cleft, in a dell behind the hills', hint: 'the old king\u2019s hunting lodge, roofless, in a hidden dell', hook: 'the hunting book', heroes: 'warden: read the kennels \u00b7 caster: read the book' },
   { id: 'kingswatch', n: 'W25', name: 'Kingswatch', kind: 'W', x: 1332, z: 15, r: 10, reach: 'the Beacon Stair, cut up the northern range', hint: 'a broken signal tower on a ledge high above the Wildwood', hook: 'the beacon that was never lit', heroes: 'caster: light the beacon' }
  );
  EP_SCENES.push({ id: 'shoe', x: 1446, z: 566, a: .4 }, { id: 'swing', x: 1404, z: 580, a: 0, r: 2 }, { id: 'treestand', x: 1644, z: 694, a: -.6, r: 2.5 });
@@ -17134,53 +17134,53 @@ Object.assign(EP_SCENE_BUILD, {
  treestand(x, z, a) { const y = groundY(x, z); for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) beam(V(x + dx * .9, y - .2, z + dz * .9), V(x + dx * .7, y + 3.0, z + dz * .7), .14, .14, 'darkwood', .5); box(x, y + 3.0, z, 1.8, .12, 1.8, 'hamletBoards', .55, a); for (let k = 0; k < 7; k++) beam(V(x - .4, y + k * .43, z + 1.0), V(x + .4, y + k * .43, z + 1.0), .05, .05, 'darkwood', .6) }
 });
 Object.assign(EP_LORE.entries, {
- 'greyhollow': { t: 'Greyhollow', d: 'A woodsmen’s village under the hills, six houses and a chapel along one street. Every door stands open but one. In every house the table is laid — bowls, spoons, a loaf gone to stone. Whatever happened here happened at supper, and nobody stopped to shut a door behind them.' },
- 'nailed-house': { t: 'The Nailed House', d: 'The one door in Greyhollow that is shut: boarded across, the nails driven from the outside. Round the back the wall has fallen in. Inside, a bed, a cradle — and scratches on the inside of the door, low down, where a child would reach.' },
- 'the-cleft': { t: 'The Cleft', d: 'A gorge cut through the hills, too straight to be the water’s work. Halfway in, an iron gate under a lintel with a crown on it: one leaf rusted shut, the other swung back. Whatever the gate was for, it was meant to keep people out of what lies beyond — or something in.' },
- 'kings-lodge': { t: 'The King’s Lodge', d: 'In a dell nobody would find, the old king’s hunting lodge: a long hall of stone, its roof gone, antlers still on the walls. The long table is laid for twelve and the king’s chair stands at its head. On a lectern, swollen with rain, the hunting book — every deer, and every poacher, written down.' },
- 'kingswatch': { t: 'Kingswatch', d: 'A signal tower on a ledge high in the range, half fallen. Beside it the beacon: an iron basket on a stone platform, the wood laid ready under a rotten cover. It was built to be lit the night the castle fell. It never was. From here you see the whole Wildwood — and, far to the east, the castle.' },
- shoe: { t: 'A child’s shoe', d: 'A small leather shoe in the middle of the street, laces still tied.' },
+ 'greyhollow': { t: 'Greyhollow', d: 'A woodsmen\u2019s village under the hills, six houses and a chapel along one street. Every door stands open but one. In every house the table is laid \u2014 bowls, spoons, a loaf gone to stone. Whatever happened here happened at supper, and nobody stopped to shut a door behind them.' },
+ 'nailed-house': { t: 'The Nailed House', d: 'The one door in Greyhollow that is shut: boarded across, the nails driven from the outside. Round the back the wall has fallen in. Inside, a bed, a cradle \u2014 and scratches on the inside of the door, low down, where a child would reach.' },
+ 'the-cleft': { t: 'The Cleft', d: 'A gorge cut through the hills, too straight to be the water\u2019s work. Halfway in, an iron gate under a lintel with a crown on it: one leaf rusted shut, the other swung back. Whatever the gate was for, it was meant to keep people out of what lies beyond \u2014 or something in.' },
+ 'kings-lodge': { t: 'The King\u2019s Lodge', d: 'In a dell nobody would find, the old king\u2019s hunting lodge: a long hall of stone, its roof gone, antlers still on the walls. The long table is laid for twelve and the king\u2019s chair stands at its head. On a lectern, swollen with rain, the hunting book \u2014 every deer, and every poacher, written down.' },
+ 'kingswatch': { t: 'Kingswatch', d: 'A signal tower on a ledge high in the range, half fallen. Beside it the beacon: an iron basket on a stone platform, the wood laid ready under a rotten cover. It was built to be lit the night the castle fell. It never was. From here you see the whole Wildwood \u2014 and, far to the east, the castle.' },
+ shoe: { t: 'A child\u2019s shoe', d: 'A small leather shoe in the middle of the street, laces still tied.' },
  swing: { t: 'A swing', d: 'A plank on two ropes between two posts. When the wind comes down off the hills it moves a little, as if someone had just got off.' },
- treestand: { t: 'A hunting stand', d: 'A platform on four posts at the edge of the dell, a ladder up to it. From up there the king’s archers could see every deer that came down to drink.' }
+ treestand: { t: 'A hunting stand', d: 'A platform on four posts at the edge of the dell, a ladder up to it. From up there the king\u2019s archers could see every deer that came down to drink.' }
 });
 EP_LORE.entries['ravens-gallery'] && (EP_LORE.entries['ravens-gallery'].d = EP_LORE.entries['ravens-gallery'].d.replace('A long cave in the cliff', 'A long cave in the hillside beside the falls'));
 EP_LORE.stories.push(
  { id: 'supper', t: 'The Supper at Greyhollow', steps: ['greyhollow', 'nailed-house', 'black-door'], end: 'Greyhollow left its supper on the table the night the castle went dark. Someone nailed one door shut on the way out. From under the mountain, something has been knocking ever since.' },
- { id: 'kingsforest', t: 'The King’s Forest', steps: ['gallows-oak', 'the-cleft', 'kings-lodge', 'kingswatch'], end: 'The king hunted his forest from a hidden lodge, hanged its poachers on an oak, and set a beacon on the mountain to call for help. When the castle fell there was nobody left to light it.' }
+ { id: 'kingsforest', t: 'The King\u2019s Forest', steps: ['gallows-oak', 'the-cleft', 'kings-lodge', 'kingswatch'], end: 'The king hunted his forest from a hidden lodge, hanged its poachers on an oak, and set a beacon on the mountain to call for help. When the castle fell there was nobody left to light it.' }
 );
 Object.assign(EP_HAPPEN.sky, {
  'greyhollow': { night: 'In each house you visit, a light burns on the step. You can see the glow from the lane.' },
  'kings-lodge': { dusk: 'At dusk the deer come down into the dell and stand at the edge of the trees, looking at the lodge. They do not run when you come.' },
- 'kingswatch': { mist: 'In mist the ledge stands above a white sea. The whole Wildwood is gone under it; only the castle’s towers show, far to the east.' }
+ 'kingswatch': { mist: 'In mist the ledge stands above a white sea. The whole Wildwood is gone under it; only the castle\u2019s towers show, far to the east.' }
 });
 Object.assign(EP_HAPPEN.deeds, {
  'nailed-door': { at: 'nailed-house', role: 'fighter', act: 'Pry the boards', hint: 'The boards on the door are nailed from the outside. It would take real strength to tear them off.',
   done: 'The Fighter wrenches the boards away one by one. On the back of the last one, scratched into the wood: FORGIVE US. WE HEARD IT TOO.', toast: 'The Fighter pries open the Nailed House' },
- 'lodge-kennels': { at: 'kings-lodge', role: 'warden', act: 'Read the kennels', hint: 'The kennels are empty, the chains still on their pegs. Someone who knows hounds — the Warden — might read how they were left.',
-  done: 'The Warden looks at the chains. Every collar was slipped, not broken — the hounds were let go, all of them, on the same day. A huntsman does that when he knows he is not coming back for them.', toast: 'The Warden reads the King’s kennels' },
- 'beacon-light': { at: 'kingswatch', role: 'caster', act: 'Light the beacon', hint: 'The beacon’s wood is laid and dry under its cover. A spark from the Caster would do it.',
-  done: 'The Caster sets a spark to the stack. It catches at once, as if it had been waiting, and for a moment the whole Wildwood is lit gold. Then, far to the east, on the castle’s highest tower, a light answers.', toast: 'The Caster lights the beacon at Kingswatch' }
+ 'lodge-kennels': { at: 'kings-lodge', role: 'warden', act: 'Read the kennels', hint: 'The kennels are empty, the chains still on their pegs. Someone who knows hounds \u2014 the Warden \u2014 might read how they were left.',
+  done: 'The Warden looks at the chains. Every collar was slipped, not broken \u2014 the hounds were let go, all of them, on the same day. A huntsman does that when he knows he is not coming back for them.', toast: 'The Warden reads the King\u2019s kennels' },
+ 'beacon-light': { at: 'kingswatch', role: 'caster', act: 'Light the beacon', hint: 'The beacon\u2019s wood is laid and dry under its cover. A spark from the Caster would do it.',
+  done: 'The Caster sets a spark to the stack. It catches at once, as if it had been waiting, and for a moment the whole Wildwood is lit gold. Then, far to the east, on the castle\u2019s highest tower, a light answers.', toast: 'The Caster lights the beacon at Kingswatch' }
 });
 // =====================================================================================================================
 for(const [i,h] of RW_GREY.homes.entries()){
  const [n,,,,,,,title,scene,line]=h;
- EP_LORE.entries[RW_GREY.id(i)]={t:title,s:n,d:scene,note:{h:'A scrap at the supper table',b:line},log:n+' · '+line}
+ EP_LORE.entries[RW_GREY.id(i)]={t:title,s:n,d:scene,note:{h:'A scrap at the supper table',b:line},log:n+' \u00b7 '+line}
 }
 Object.assign(EP_LORE.entries,{
- 'wake-chapel':{t:'A prayer for the crossing',s:'The chapel register',d:'Six spaces for family names. Someone has drawn a flame above each one.',note:{h:'The ferryman’s rule',b:'Stop at every supper table and read what was left. Each house will light a lantern on the old boat. For the boarded house, try the gap behind it.'},log:'Six houses kept a lamp for the boat in Keel Hall.'},
- 'wake-ferry':{t:'The last one out',s:'Ferryman’s seat',d:'There is a dried half apple under a blue patch of sail. Beside it, a much smaller hand has added two names to the roll of passengers.',note:{h:'On the back of the roll',b:'We counted everyone twice, even the little one. Then we carried the six lamps to the lake. He stayed at the oars until morning.'},log:'The girl from the Nailed House and the baby both made it aboard.'},
- 'keel-hall':{t:'Keel Hall',s:'The ferry yard',d:'A half-built ferry rests between two slipways. Six bronze sockets line the rails.',note:{h:'The shipwright’s chalk marks',b:'Read the notes on all six supper tables in Greyhollow, south of here. When all the lanterns are alight, return to the middle of the boat.'}}
+ 'wake-chapel':{t:'A prayer for the crossing',s:'The chapel register',d:'Six spaces for family names. Someone has drawn a flame above each one.',note:{h:'The ferryman\u2019s rule',b:'Stop at every supper table and read what was left. Each house will light a lantern on the old boat. For the boarded house, try the gap behind it.'},log:'Six houses kept a lamp for the boat in Keel Hall.'},
+ 'wake-ferry':{t:'The last one out',s:'Ferryman\u2019s seat',d:'There is a dried half apple under a blue patch of sail. Beside it, a much smaller hand has added two names to the roll of passengers.',note:{h:'On the back of the roll',b:'We counted everyone twice, even the little one. Then we carried the six lamps to the lake. He stayed at the oars until morning.'},log:'The girl from the Nailed House and the baby both made it aboard.'},
+ 'keel-hall':{t:'Keel Hall',s:'The ferry yard',d:'A half-built ferry rests between two slipways. Six bronze sockets line the rails.',note:{h:'The shipwright\u2019s chalk marks',b:'Read the notes on all six supper tables in Greyhollow, south of here. When all the lanterns are alight, return to the middle of the boat.'}}
 });
 EP_LORE.stories.push({id:'six-windows',t:'Six Windows',steps:[...RW_GREY.homes.map((_,i)=>RW_GREY.id(i)),'wake-ferry'],end:'The boards went up before supper. The children escaped through the broken wall. Six families carried their lights down to Wildmere.'});
 
 RW07.story();
-// M072 — lights in the world.
-// Mark, Dec 10–11, after the glow look (M065–M068): "i like it a lot and i think its a good direction, i wonder if we
-// should go further in this style" → my route: give the glow something to glow on → "start on lighting the world".
+// M072 \u2014 lights in the world.
+// Mark, Dec 10\u201311, after the glow look (M065\u2013M068): "i like it a lot and i think its a good direction, i wonder if we
+// should go further in this style" \u2192 my route: give the glow something to glow on \u2192 "start on lighting the world".
 // Every light has a reason (the rule of 50-light-pools.js): a fire someone keeps, candles someone leaves, a lantern
 // someone hung. They are made of the game's own parts, so the renderer finds them by itself:
-//   fire / candles — 'smithFlame' triangles (unlit): every cluster of 4 or more becomes a warm light with a flicker
-//   lantern        — a lit 'light' box in an iron frame, pushed to SKY_LAMPS: a lantern light and its night halo
+//   fire / candles \u2014 'smithFlame' triangles (unlit): every cluster of 4 or more becomes a warm light with a flicker
+//   lantern        \u2014 a lit 'light' box in an iron frame, pushed to SKY_LAMPS: a lantern light and its night halo
 // The fireflies and the marsh lights over the fens are drawn by the renderer (src/next/94-fireflies.js) from
 // EP_FIREFLY_PLACES below. Tags m072-<id>.
 // =====================================================================================================================
@@ -17218,8 +17218,8 @@ var EP_FIREFLY_PLACES = [
 
 // what you read about them
 if (EP_LORE.entries['kings-lodge']) EP_LORE.entries['kings-lodge'].d += ' In the great hearth a fire is burning. There is nobody here.';
-if (EP_LORE.entries['poachers-hide']) EP_LORE.entries['poachers-hide'].d += ' Close by, a small fire, banked low — not cold. Whoever set the snares has not gone far.';
-if (EP_LORE.entries['mossy-saint']) EP_LORE.entries['mossy-saint'].d += ' Candles burn at the saint’s feet. Someone still comes.';
+if (EP_LORE.entries['poachers-hide']) EP_LORE.entries['poachers-hide'].d += ' Close by, a small fire, banked low \u2014 not cold. Whoever set the snares has not gone far.';
+if (EP_LORE.entries['mossy-saint']) EP_LORE.entries['mossy-saint'].d += ' Candles burn at the saint\u2019s feet. Someone still comes.';
 // The two zones own their sites. Each row is one exposed bed and its loose
 // fragments, fitted to the ground at each rock, with no new gameplay solids.
 // [shape, x, z, yaw (radians), scale, height correction before model sink]
@@ -17252,7 +17252,7 @@ const WILDWOOD={sites:[],triangles:0,roots:0,plants:0,ruinBlocks:0,tarnBoundary:
 
 registerFurnitureMaterials();
 
-// 3D042 — the Wildwood Verge. Irregular copses become larger approaching the gate;
+// 3D042 \u2014 the Wildwood Verge. Irregular copses become larger approaching the gate;
 // rooted trees, fallen timber and brush cluster away from the running lane.
 const WILDWOOD_VERGE={trees:[],stones:[],plants:0,logs:[],triangles:0,colliders:0};
 
@@ -17260,7 +17260,7 @@ const WILDWOOD_VERGE={trees:[],stones:[],plants:0,logs:[],triangles:0,colliders:
 
 
 
-// 3D044 — two restrained roadside landmarks give the long Wildwood road a sense of
+// 3D044 \u2014 two restrained roadside landmarks give the long Wildwood road a sense of
 // passage. Keep all existing distances and the established tree and ruin locations.
 const WOODLAND_JOURNEY={sites:[],triangles:0,plants:0,colliders:0};
 
@@ -18357,7 +18357,7 @@ const DF_FACES=(()=>{
  function restart07(reason){
    if(!free07.on||free07.leaving)return !!free07.leaving;
    try{sessionStorage.setItem(KEEP07,'1')}catch(_){return false}
-   free07.leaving=true;console.warn('HF07: starting again with every record · '+reason);
+   free07.leaving=true;console.warn('HF07: starting again with every record \u00b7 '+reason);
    location.reload();return true
  }
  async function archive47(){

@@ -20,11 +20,25 @@
   const off = /(?:^|[?&#])sw=0(?:&|$)/.test(location.search + '&' + location.hash.replace(/^#/, '&'));
   if (off || !('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
   navigator.serviceWorker.getRegistration().then(reg => {
-    if (!reg || !reg.waiting || reg.scope !== new URL('./', location.href).href) return;
-    log.early = 'switching';
-    let once = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!once) { once = true; location.reload(); } });
+    if (!reg || reg.scope !== new URL('./', location.href).href) return;
+    // IN70. The old version's helper only steps aside when it has nothing to do, and a page that loads gives it work all the time. So the switch came
+    // much later (a reload in the middle of the game) or this start was still the old version. Now the page stops loading and starts again at once.
+    // That second page may still be the old one, handed out while the helpers changed: then once more, and it is the new version.
+    // The note in sessionStorage: a time (a switch is being tried) or 'done'. No note possible: as before, but never a reload during the game
+    const KEY = 'df-switch70'; let note = null;
+    try { note = sessionStorage.getItem(KEY) || ''; sessionStorage.setItem(KEY, note); } catch (e) { note = null; }
+    const put = v => { try { sessionStorage.setItem(KEY, v); } catch (e) { /* no storage */ } }, trying = !!note && Date.now() - note < 60000;
+    let once = false, held = false;
+    const again = () => { if (!once) { once = true; location.reload(); } };
+    if (!reg.waiting) { if (trying) { log.early = 'switched'; put('done'); again(); } return; }
+    log.early = 'switching'; put(String(Date.now()));
+    navigator.serviceWorker.addEventListener('controllerchange', () => { put('done'); const l = document.getElementById('loading'); if (held || l && !/hide|failed/.test(l.className)) again(); });
     reg.waiting.postMessage({ type: 'df-activate', early: true });
+    if (note !== null && !trying) {
+      held = true; window.stop();
+      const t = document.getElementById('loadtext'); if (t) t.textContent = 'Switching to the new version';
+      setTimeout(again, 2500);
+    }
   }).catch(e => add('service worker: ' + (e && e.message)));
 })();
 

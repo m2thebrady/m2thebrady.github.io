@@ -738,7 +738,7 @@ function sbMake(b){
     f.rhSoft=bits
    }
  }
- LOCATIONS.push({id:b.id,name:'Royal Plains · '+b.name,short:b.name,category:'plains',...b.entry,objectX:b.x,objectZ:b.z,radius:5.3});
+ LOCATIONS.push({id:b.id,name:'Royal Plains \u00b7 '+b.name,short:b.name,category:'plains',...b.entry,objectX:b.x,objectZ:b.z,radius:5.3});
  b.triangles=geometry.length-n0;b.colliders=solids.length-s0;
  b.approach={x:b.x,z:b.z+11};b.exit=b.entry;b.mouth={x:b.x,z:b.z};b.threshold={x:b.x,z:b.z-1.1};
  b.chamber={x:b.x,z:b.z-(b.big?18:10)};b.inner={x:b.x,z:b.z-(b.big?49:25)}
@@ -1013,7 +1013,7 @@ function viewUpdate(){
  const V=DF_VIEW;let s=(V.PERSP-camera.pitch)/(V.PERSP-V.LOW);s=s<0?0:s>1?1:s;
  const k=viewPerspectiveAllowed()?s*s*(3-2*s):0;V.k=k;
  if(k<=0){V.g=0;V.fov=0;V.shift=0;V.dist=Infinity;V.zn=90;V.zf=-90;V.eye[0]=camera.x;V.eye[1]=camera.y;V.eye[2]=camera.z;return}
- // M042: below 25° the field of view widens a little more (FOV -> FOV2 at 15°); at 25° and above nothing changes
+ // M042: below 25\u00b0 the field of view widens a little more (FOV -> FOV2 at 15\u00b0); at 25\u00b0 and above nothing changes
  let d=(V.LOW-camera.pitch)/(V.LOW-15*Math.PI/180);d=d<0?0:d>1?1:d;d=d*d*(3-2*d);
  V.fov=k*V.FOV+(d>0?d*(V.FOV2-V.FOV):0);V.shift=k*(V.SHIFT-.086*V.cave);V.g=Math.tan(V.fov/2)/camera.halfHeight;V.dist=1/V.g;
  const B=camera.back;V.eye[0]=camera.x+B[0]*V.dist;V.eye[1]=camera.y+B[1]*V.dist;V.eye[2]=camera.z+B[2]*V.dist;
@@ -1127,9 +1127,9 @@ function marketStall(id,name,x,z,w,d,canopy='cloth',face='S'){
  LOCATIONS.push({id,name,category:'market',x:inside.x,z:inside.z,short:name,stall:b});
 }
 function marketRoofVisible(id){if(!id)return true;if(camera.plan)return false;let b=MARKET_STALLS.find(o=>o.id===id),p=(typeof player==='function')?player():null;if(!p||!b)return true;
- let living=party.filter(a=>a.hp>0);
+ let living=party.filter(alive);
  // M039 (Mark): the canopy opens only while a hero stands inside the stall (under it). M015 also opened it when a hero
- // walked behind it (a screen-space test) — removed.
+ // walked behind it (a screen-space test) \u2014 removed.
  if(living.some(a=>Math.abs(a.x-b.x)<b.w*.5&&Math.abs(a.z-b.z)<b.d*.5))return false;
  return true;
 }
@@ -1591,7 +1591,7 @@ function havenRH016Gate(id,axis,fixed,u,width,depth,height,grand=false){
  let hz=axis==='z',r=width/2,shoulder=height-r*.62,peak=height,post=grand?2.45:1.7;
  const south=id==='haven-south-gate',east=id==='east-plains-gate',west=id==='ridge-west-gate',north=!south&&!east;
  const masonry=north?'royalFortRidge':'royalFortWall',trim='royalFortDressed',wood='royalOak';
- let type=south?'South · crown battlement':east?'East · slate watch chamber':west?'Northwest · low stone postern':'Northeast · high roofed postern';
+ let type=south?'South \u00b7 crown battlement':east?'East \u00b7 slate watch chamber':west?'Northwest \u00b7 low stone postern':'Northeast \u00b7 high roofed postern';
  const P=(d,y,o=0)=>hz?V(u+d,y,fixed+o):V(fixed+o,y,u+d);
  const B=(d,y,w,h,z,mat,t=1,o=0,coll=false)=>{let p=P(d,y,o);box(p[0],y,p[2],hz?w:z,h,hz?z:w,mat,t,0,coll)};
  const Q=(pts,mat,t,normal,uv)=>{
@@ -1713,8 +1713,8 @@ function districtBounds(){// Actual expanded perimeter leaves a broad, open sout
  splitWall(TOWN.minX,122,60,'x',[{center:0,width:13.6}],1.03,.76,'stone');
  areaRect(0,60,17,5.2,'stone',.015,1.06,2.4);
  areaRect(-8.4,60,2.7,4.4,'brick',.017,1.09,1.3);areaRect(8.4,60,2.7,4.4,'brick',.017,1.09,1.3);
- LOCATIONS.push({id:'east-plains-gate',name:'East Gate · Royal Plains',category:'outdoors',x:122,z:20.6,short:'East Gate'});
- LOCATIONS.push({id:'forest-gate',name:'South Gate · Royal Plains road',category:'outdoors',x:0,z:60,short:'South Gate'});
+ LOCATIONS.push({id:'east-plains-gate',name:'East Gate \u00b7 Royal Plains',category:'outdoors',x:122,z:20.6,short:'East Gate'});
+ LOCATIONS.push({id:'forest-gate',name:'South Gate \u00b7 Royal Plains road',category:'outdoors',x:0,z:60,short:'South Gate'});
 }
 function addGallery(b){
  const castle=b.id==='castle',wide=b.id==='caster-guild';
@@ -1725,7 +1725,7 @@ function addGallery(b){
   // The old level-3 foot stood just 1.56m from the railing. This adds a 13.7 x 6.6m lobby.
   decks.push({x0:b.x-4.55,x1:b.x+9.15,z0:top,z1:top+6.60,stairVestibule:true});
  }
- let g={id:b.id+'-upper',building:b,number:2,parentId:null,baseHeight:0,x,top,bottom,height,width,x0,x1,z0,z1,decks,name:castle?'Royal Castle · upper great hall':wide?'Caster Guild · upper library':'Hall of Truth · upper assembly floor'};
+ let g={id:b.id+'-upper',building:b,number:2,parentId:null,baseHeight:0,x,top,bottom,height,width,x0,x1,z0,z1,decks,name:castle?'Royal Castle \u00b7 upper great hall':wide?'Caster Guild \u00b7 upper library':'Hall of Truth \u00b7 upper assembly floor'};
  g.area=decks.reduce((n,r)=>n+(r.x1-r.x0)*(r.z1-r.z0),0);
  g.entry={x,z:bottom+1.15};g.landing={x,z:top-.8,level:g.id,y:height};
  g.target={x:b.x+b.w*.14,z:(z0+top)/2,level:g.id,y:height};
@@ -1780,8 +1780,8 @@ function addGallery(b){
  }
  for(let i=start;i<geometry.length;i++){geometry[i].roofId=g.id;if(!castle){geometry[i].archOwner=b.id;geometry[i].archInterior=true}}
  LOCATIONS.push({id:g.id,name:g.name,category:'upper',short:'Upper floor',x:g.target.x,z:g.target.z,y:height,level:g.id,gallery:g});
- if(castle)LOCATIONS.push({id:'castle-crown-stair-lobby',name:'Royal Castle · crown stair landing',category:'upper',short:'Crown stair landing',gallery:g,level:g.id,y:height,x:g.vestibule.target.x,z:g.vestibule.target.z});
- if(castle)for(let [i,rr] of decks.slice(1,3).entries())LOCATIONS.push({id:g.id+'-wing-'+i,name:'Royal Castle · '+(i?'east':'west')+' upper wing',short:(i?'East':'West')+' wing',category:'upper',gallery:g,level:g.id,y:height,x:(rr.x0+rr.x1)/2,z:rr.z1-2.15});
+ if(castle)LOCATIONS.push({id:'castle-crown-stair-lobby',name:'Royal Castle \u00b7 crown stair landing',category:'upper',short:'Crown stair landing',gallery:g,level:g.id,y:height,x:g.vestibule.target.x,z:g.vestibule.target.z});
+ if(castle)for(let [i,rr] of decks.slice(1,3).entries())LOCATIONS.push({id:g.id+'-wing-'+i,name:'Royal Castle \u00b7 '+(i?'east':'west')+' upper wing',short:(i?'East':'West')+' wing',category:'upper',gallery:g,level:g.id,y:height,x:(rr.x0+rr.x1)/2,z:rr.z1-2.15});
 }
 function galleryWalk(g,x,z,r=.34){
  if(g.aq08)return AQ08.where(g,x,z,r);
@@ -3436,7 +3436,7 @@ function rhCrownWater(){
     gl_FragColor=vec4(color*look*(1.-.09*wet),opacity);
    }`});
   const m=new T.Mesh(geo,mat);
-  m.name='Royal Square • Crown Fountain water';m.position.set(0,0,-1.35);
+  m.name='Royal Square \u2022 Crown Fountain water';m.position.set(0,0,-1.35);
   m.renderOrder=4600;m.frustumCulled=false;m.userData.lite=lite;
   m.updateMatrix();m.matrixAutoUpdate=false;return m
  }
@@ -3928,7 +3928,7 @@ function build(){
 
  // Continuous playable ground extends south into a small rural segment of the future open world.
  let baseStart=geometry.length;for(let x=-144;x<144;x+=16)for(let z=-144;z<224;z+=16)ground(x+8,z+8,16,16,'grass',-.035,4.0,.95);for(let i=baseStart;i<geometry.length;i++)geometry[i].fallbackSkip=true;let fbStart=geometry.length;ground(0,40,288,368,'grass',-.035,4.0,.95);for(let i=fbStart;i<geometry.length;i++)geometry[i].gpuSkip=true;
- // Thin different ground layers—a land-use and street material pass, not a finished asset pass.
+ // Thin different ground layers\u2014a land-use and street material pass, not a finished asset pass.
  ar(7,-7.5,107,74,'earth',-.020,.97,5.8);
  ar(-31,21,26,13,'grass',-.012,.89,4.9);
  ar(45,21,31,16,'grass',-.012,.92,4.2);
@@ -3936,8 +3936,8 @@ function build(){
  ar(1,-25,30,10,'earth',-.011,.83,5);
  ar(-39.9,-23.2,5.6,13.6,'grass',-.010,.93,3.7);
  ar(34.6,-23.8,8.2,10.7,'grass',-.010,.84,3.7);
- // Strong original orientation: castle axis north–south, two commercial cross streets.
- rd('King’s Way',0,5.6,6.4,49.4,'cobble',.003);
+ // Strong original orientation: castle axis north\u2013south, two commercial cross streets.
+ rd('King\u2019s Way',0,5.6,6.4,49.4,'cobble',.003);
  rd('Market Street',-3,-5,86,5.0,'cobble',.004);
  rd('Service Row',-3,10.3,86,4.6,'cobble',.0045);
  rd('North Walk',-5,-15.8,78,4.3,'cobble',.005);
@@ -3947,7 +3947,7 @@ function build(){
  ar(0,-.2,18.0,17.0,'cobble',.008,1.03,4.4);
  ar(0,-.2,14.6,13.3,'paver',.010,1.01,3.5);
  ar(0,-.2,11.0,9.7,'cobble',.011,.94,3.9);
- // Empty central fountain foundation—no obstacle yet.
+ // Empty central fountain foundation\u2014no obstacle yet.
  ar(0,-.2,3.8,3.8,'paver',.012,1.08,1.8);
  // Inlaid weathered stone border and civic compass, all flush with the walking surface.
  let cx=0,cz=-.4;for(let sign of [-1,1]){ground(cx+sign*14.5,cz,.48,25.5,'stone',.015,1.8,.94);ground(cx,cz+sign*13.1,28.9,.48,'stone',.015,1.8,.94)}
@@ -3986,9 +3986,9 @@ function build(){
  // Southwest future guild, outdoor training yard and a small relaxed public garden.
  bl('guild','Hall of Truth','landmark',-12.5,20.8,10.8,8.1,{side:'N',floor:'paver',partition:'rear',short:'Hall of Truth',front:'Assembly hall',rear:'Store',door:2.6});
  rd('Hall of Truth approach',-12.5,13.6,3.4,6.2,'cobble',.006);
- rs('west-garden','West Commons • garden reserve',-32.5,20.8,16.5,13,'grass',.92,'West Commons');
+ rs('west-garden','West Commons \u2022 garden reserve',-32.5,20.8,16.5,13,'grass',.92,'West Commons');
  rd('Commons approach',-32.5,14.6,2.9,6.6,'dirt',.007);
- rs('east-garden','East Courtyard • former inn reserve',12.8,19.8,10.5,12.5,'grass',.96,'Garden reserve');
+ rs('east-garden','East Courtyard \u2022 former inn reserve',12.8,19.8,10.5,12.5,'grass',.96,'Garden reserve');
  rd('Garden approach',12.8,14.5,2.6,5.3,'dirt',.007);
  rs('east-market','Eastern Market Square',28.6,20.6,15.0,13.4,'cobble',.95,'Market Square');
  // Three scaled pavilions share an open central market lane.
@@ -4024,7 +4024,7 @@ function build(){
  road('North court walk',0,-106.9,69.8,5.6,'cobble',.011);
  areaRect(0,-104.0,42.0,13.8,'paver',.012,.98,3.2);
  road('Royal postern walk',-14.2,-100.4,4.5,12.2,'paver',.0125);
- LOCATIONS.push({id:'castle-rear-court',name:'Royal Castle · northern court',short:'North Court',category:'outdoors',x:-12.2,z:-104.7});
+ LOCATIONS.push({id:'castle-rear-court',name:'Royal Castle \u00b7 northern court',short:'North Court',category:'outdoors',x:-12.2,z:-104.7});
  road('Chapel forecourt',0,-100.3,8.0,9.1,'paver',.012);
  block('castle-chapel','Royal Chapel','landmark',0,-111.0,20.0,19.5,{floor:'paver',short:'Royal Chapel',door:4.0});
 
@@ -4036,19 +4036,19 @@ function build(){
  ar(0,34,7.8,8,'grass',-.010,.92,4.0);
  ar(-22,47,22.5,15.5,'grass',-.007,.85,5);
  areaRect(TRAINING.x,TRAINING.z,15.8*S,10.6*S,'earth',.005,.95,4.5);
- rs('meadow','Open World • southern meadow',15.8,47.2,22,19,'grass',.93,'Southern meadow');
+ rs('meadow','Open World \u2022 southern meadow',15.8,47.2,22,19,'grass',.93,'Southern meadow');
  rd('Training access',-10.7,43.8,18.6,2.6,'dirt',.006);
- LOCATIONS.push({id:'training-yard',name:'Outskirts • combat testing field',category:'outdoors',x:TRAINING.x,z:TRAINING.z,short:'Test field'});
- LOCATIONS.push({id:'plains-preview',name:'East Road · East Gate link',category:'outdoors',x:72.5,z:89.2,short:'East road'});
- LOCATIONS.push({id:'south-crossroads',name:'South Haven · Three Roads crossroads',category:'outdoors',x:1.2,z:81.2,short:'Three Roads'});
- LOCATIONS.push({id:'south-road',name:'South Road · Market approach',category:'outdoors',x:8.4,z:120.8,short:'South road'});
- LOCATIONS.push({id:'west-road',name:'West Road · open outskirts',category:'outdoors',x:-59.7,z:96.2,short:'West road'});
- LOCATIONS.push({id:'east-foothill-turn',name:'Royal Plains · Foothill road',category:'plains',x:140.6,z:35,short:'Foothill Road'});
- LOCATIONS.push({id:'plains-wayside-rest',name:'Royal Plains · Wayside rest',category:'plains',x:141.2,z:69.1,short:'Wayside Rest'});
- LOCATIONS.push({id:'plains-junction',name:'Royal Plains · Forest road junction',category:'plains',x:135,z:132.85,short:'Forest road junction'});
- LOCATIONS.push({id:'plains-meadow-loop',name:'Royal Plains · southern meadow',category:'plains',x:105,z:163,short:'Southern Meadow'});
- for(let [id,name,x,z] of [['eastfield-crossroads','Eastfield crossroads',177,124],['crownstone','Crownstone hill',177,98],['old-farmstead','Abandoned farmstead',164,157],['watch-hill','Old watch hill',205,148]])LOCATIONS.push({id,name:'Royal Plains · '+name,category:'plains',x,z,short:name});
- LOCATIONS.push({id:'wildwood-approach',name:'Royal Plains · Shattered Wildwood approach (closed)',category:'plains',x:215.5,z:130.15,short:'Wildwood approach'});
+ LOCATIONS.push({id:'training-yard',name:'Outskirts \u2022 combat testing field',category:'outdoors',x:TRAINING.x,z:TRAINING.z,short:'Test field'});
+ LOCATIONS.push({id:'plains-preview',name:'East Road \u00b7 East Gate link',category:'outdoors',x:72.5,z:89.2,short:'East road'});
+ LOCATIONS.push({id:'south-crossroads',name:'South Haven \u00b7 Three Roads crossroads',category:'outdoors',x:1.2,z:81.2,short:'Three Roads'});
+ LOCATIONS.push({id:'south-road',name:'South Road \u00b7 Market approach',category:'outdoors',x:8.4,z:120.8,short:'South road'});
+ LOCATIONS.push({id:'west-road',name:'West Road \u00b7 open outskirts',category:'outdoors',x:-59.7,z:96.2,short:'West road'});
+ LOCATIONS.push({id:'east-foothill-turn',name:'Royal Plains \u00b7 Foothill road',category:'plains',x:140.6,z:35,short:'Foothill Road'});
+ LOCATIONS.push({id:'plains-wayside-rest',name:'Royal Plains \u00b7 Wayside rest',category:'plains',x:141.2,z:69.1,short:'Wayside Rest'});
+ LOCATIONS.push({id:'plains-junction',name:'Royal Plains \u00b7 Forest road junction',category:'plains',x:135,z:132.85,short:'Forest road junction'});
+ LOCATIONS.push({id:'plains-meadow-loop',name:'Royal Plains \u00b7 southern meadow',category:'plains',x:105,z:163,short:'Southern Meadow'});
+ for(let [id,name,x,z] of [['eastfield-crossroads','Eastfield crossroads',177,124],['crownstone','Crownstone hill',177,98],['old-farmstead','Abandoned farmstead',164,157],['watch-hill','Old watch hill',205,148]])LOCATIONS.push({id,name:'Royal Plains \u00b7 '+name,category:'plains',x,z,short:name});
+ LOCATIONS.push({id:'wildwood-approach',name:'Royal Plains \u00b7 Shattered Wildwood approach (closed)',category:'plains',x:215.5,z:130.15,short:'Wildwood approach'});
 }
 function isStreet(x,z){for(let r of STREET_RECTS)if(Math.abs(x-r.x)<r.w*.5&&Math.abs(z-r.z)<r.d*.5)return true;for(let t of TRAILS){const P=t.points,h=t.width*.5,x0=x-h,x1=x+h,z0=z-h,z1=z+h;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],ax=a[0],az=a[1],bx=b[0],bz=b[1];if(ax<x0&&bx<x0||ax>x1&&bx>x1||az<z0&&bz<z0||az>z1&&bz>z1)continue;const vx=bx-ax,vz=bz-az,k=clamp(((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz),0,1);if(Math.hypot(x-ax-k*vx,z-az-k*vz)<h)return true}}return false}
 function insideBuilding(x,z){return BUILDINGS.find(b=>b.footprint?pointInPoly(b.footprint,x,z):Math.abs(x-b.x)<b.w/2-.14&&Math.abs(z-b.z)<b.d/2-.14)||null}
@@ -4057,33 +4057,33 @@ function insideRoom(b,x,z){return b?.rooms.find(r=>Math.abs(x-r.x)<r.w/2&&Math.a
 function groundDistrict(x,z){
  if(x>765&&x<841&&z>691&&z<743){
   const [u,v]=shHallLocal(x,z);
-  if(u>18&&shWithinFold05(u,v))return 'Long Down · The Empty Fold';
-  if(u>20.35&&u<43.95&&v> -1.38&&v<24.11)return 'Long Down · The Empty Fold';
-  if(u< -9.35&&u> -20.5&&v> -5.9&&v<16.85)return 'Long Down · Weaving shed';
-  if(u>9.35&&u<19.95&&v> -14.09&&v<3.55)return 'Long Down · Dye works';
-  if(Math.abs(u)<9.35&&Math.abs(v)<5.72)return u< -3?'Long Down · Counting room':'Long Down · Weighing floor';
-  if(Math.hypot(u-15,v-9.2)<7.61)return 'Long Down · Cart yard';
-  if(Math.hypot(u,v)<21.87||u> -23&&u< -6&&v> -9&&v<19.6||u>6&&u<22&&v> -16.6&&v<8)return 'Long Down · Wool Hall';
+  if(u>18&&shWithinFold05(u,v))return 'Long Down \u00b7 The Empty Fold';
+  if(u>20.35&&u<43.95&&v> -1.38&&v<24.11)return 'Long Down \u00b7 The Empty Fold';
+  if(u< -9.35&&u> -20.5&&v> -5.9&&v<16.85)return 'Long Down \u00b7 Weaving shed';
+  if(u>9.35&&u<19.95&&v> -14.09&&v<3.55)return 'Long Down \u00b7 Dye works';
+  if(Math.abs(u)<9.35&&Math.abs(v)<5.72)return u< -3?'Long Down \u00b7 Counting room':'Long Down \u00b7 Weighing floor';
+  if(Math.hypot(u-15,v-9.2)<7.61)return 'Long Down \u00b7 Cart yard';
+  if(Math.hypot(u,v)<21.87||u> -23&&u< -6&&v> -9&&v<19.6||u>6&&u<22&&v> -16.6&&v<8)return 'Long Down \u00b7 Wool Hall';
  }
  if(x> -59&&x< -18&&z>91&&z<121){
   const [u,v]=shLocal(x,z);
-  if(inCroft(u,v))return u> -3.43?'South Haven · Hearth Room':v<.31?'South Haven · Weaving Room':'South Haven · Box Bed';
-  if(Math.hypot(x+30,z-112)<8.42)return 'South Haven · The Sheepfold';
-  if(Math.hypot(x+43,z-104)<15.43)return 'South Haven · The Shepherd’s Hut';
+  if(inCroft(u,v))return u> -3.43?'South Haven \u00b7 Hearth Room':v<.31?'South Haven \u00b7 Weaving Room':'South Haven \u00b7 Box Bed';
+  if(Math.hypot(x+30,z-112)<8.42)return 'South Haven \u00b7 The Sheepfold';
+  if(Math.hypot(x+43,z-104)<15.43)return 'South Haven \u00b7 The Shepherd\u2019s Hut';
  }
- if(x>727&&x<765&&z>138&&z<177&&Math.hypot(x-746,z-157.23)<18.65)return 'The Wayfarer’s Oak · East Road';
- if(x>1097&&x<1119&&z>417&&z<439&&Math.hypot(x-1108,z-428)<10.7)return 'Wendwatch · The Water Gate';
+ if(x>727&&x<765&&z>138&&z<177&&Math.hypot(x-746,z-157.23)<18.65)return 'The Wayfarer\u2019s Oak \u00b7 East Road';
+ if(x>1097&&x<1119&&z>417&&z<439&&Math.hypot(x-1108,z-428)<10.7)return 'Wendwatch \u00b7 The Water Gate';
  if(x>886&&x<943&&z>232&&z<280){
   const room=HT_ROOMS.find(k=>Math.abs(x-924-k.x)<k.w*.5&&Math.abs(z-264-k.z)<k.d*.5);
-  if(room)return 'Hollow Toll · '+room.name;
+  if(room)return 'Hollow Toll \u00b7 '+room.name;
   if(x>888&&x<941&&z>248&&z<277)return 'Hollow Toll Hideout';
  }
  if(x>=TOWN.minX&&x< -207&&z>=-125&&z<=60){
-  if(z< -61)return x> -239?'Westfold · Juniper Bend':'Westfold · Crown Rise';
-  if(z< -26)return x> -246?'Westfold · Foxglove Pool':x< -274?'Westfold · Long Hollow':'Westfold · The Saddle';
-  return z<12?'Westfold · Larkspur Way':x< -256?'Westfold · Heather Spur':'Westfold · High Meadow'
+  if(z< -61)return x> -239?'Westfold \u00b7 Juniper Bend':'Westfold \u00b7 Crown Rise';
+  if(z< -26)return x> -246?'Westfold \u00b7 Foxglove Pool':x< -274?'Westfold \u00b7 Long Hollow':'Westfold \u00b7 The Saddle';
+  return z<12?'Westfold \u00b7 Larkspur Way':x< -256?'Westfold \u00b7 Heather Spur':'Westfold \u00b7 High Meadow'
  }
- if(x>=TOWN.minX&&x< -113&&z>=-125&&z<=60)return z< -62?'Hawthorn Ward · Orchard Rise':z< -16?'Hawthorn Ward · Scribes’ Walk':z<16?'Hawthorn Ward · Bell Green':z<30?'Hawthorn Ward · Potter’s Row':'Hawthorn Ward · Honey Lane';if(z>100&&z<=300&&x<78)return z<113?'South Haven · Market approach':z<190?(x< -20?'South Haven · Linden Lane':'South Haven · Market Green'):z>279?'South Haven · The Downs':x>19?'Barleycross · East fields':z>242?'Barleycross · Mill Lane':'South Haven · Barleycross Farm';if(innApron15(x,z))return 'South Gate · Copper Stag Inn';if(EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest)return x<CASTLE_GROUNDS.moatEast?"Stone moat bridge · Castle approach":x<2409?"Castle grounds · Outer bailey":"Castle grounds · Inner courtyard";let civic=CIVIC_AREAS.find(a=>Math.abs(a.x-x)<a.w/2&&Math.abs(a.z-z)<a.d/2);if(civic)return civic.name;if(x<-40.8&&x>-50.0&&Math.abs(z+297)<3.1)return 'Slate Vein Mine · timber gallery';if(z<-264)return 'Greywatch · mountain settlement';if(z<-232)return 'Frostgate · northern frontier';if(z<-207&&z>-223)return 'High Pass · wayfarer shelter';if(z<-176)return 'High Pass · mountain road';if(z<-125)return z<-153&&Math.abs(x)<39?'Royal Ridge · elevated terrace':'Northern highlands';if(x>-68&&x<-38&&z>-120&&z<-86)return 'Royal Gardens';if(x>38&&x<69&&z>-119&&z<-86)return 'Royal Bailey';if(x>=expandedX(357)&&z>=110&&z<=159)return 'Shattered Wildwood · Stronghold courtyard';if(x>=expandedX(222)&&z>=84&&z<=easternSouthEdge(x)){let p=WILDWOOD.sites.find(q=>Math.hypot(x-q.objectX,z-q.objectZ)<q.radius+1.1);return 'Shattered Wildwood'+(p?' · '+p.short:'')}if(x>=280&&x<=282+EAST_REACH.extra&&z>=84&&z<=181.5)return 'Eastern Plains · East Reach';if(x>122&&x<plainsEastLimit(z)&&z>=4||x>78&&z>60&&x<plainsEastLimit(z))return 'Eastern Plains · '+(z<64?'Eastern foothills':x>expandedX(152)?'Eastfield Downs':x>140&&z<95?'Kingsward Meadows':'Open grasslands');if(z>60&&Math.hypot(x-1.2,z-81.2)<12)return 'South Haven · Three Roads';if(z>60&&x>45)return 'East Road · Eastern Plains approach';x/=LAYOUT_SCALE;z/=LAYOUT_SCALE;if(z>30)return 'South Haven · open outskirts';if(x>41)return 'East Haven';if(z<-16)return 'High Quarter';if(z>14)return 'South Haven';if(z>=-1&&z<=9&&Math.abs(x)<10)return 'Royal Square';return 'Trade Quarter'}
+ if(x>=TOWN.minX&&x< -113&&z>=-125&&z<=60)return z< -62?'Hawthorn Ward \u00b7 Orchard Rise':z< -16?'Hawthorn Ward \u00b7 Scribes\u2019 Walk':z<16?'Hawthorn Ward \u00b7 Bell Green':z<30?'Hawthorn Ward \u00b7 Potter\u2019s Row':'Hawthorn Ward \u00b7 Honey Lane';if(z>100&&z<=300&&x<78)return z<113?'South Haven \u00b7 Market approach':z<190?(x< -20?'South Haven \u00b7 Linden Lane':'South Haven \u00b7 Market Green'):z>279?'South Haven \u00b7 The Downs':x>19?'Barleycross \u00b7 East fields':z>242?'Barleycross \u00b7 Mill Lane':'South Haven \u00b7 Barleycross Farm';if(innApron15(x,z))return 'South Gate \u00b7 Copper Stag Inn';if(EAST_EXTENSION.ready&&x>=CASTLE_GROUNDS.moatWest)return x<CASTLE_GROUNDS.moatEast?"Stone moat bridge \u00b7 Castle approach":x<2409?"Castle grounds \u00b7 Outer bailey":"Castle grounds \u00b7 Inner courtyard";let civic=CIVIC_AREAS.find(a=>Math.abs(a.x-x)<a.w/2&&Math.abs(a.z-z)<a.d/2);if(civic)return civic.name;if(x<-40.8&&x>-50.0&&Math.abs(z+297)<3.1)return 'Slate Vein Mine \u00b7 timber gallery';if(z<-264)return 'Greywatch \u00b7 mountain settlement';if(z<-232)return 'Frostgate \u00b7 northern frontier';if(z<-207&&z>-223)return 'High Pass \u00b7 wayfarer shelter';if(z<-176)return 'High Pass \u00b7 mountain road';if(z<-125)return z<-153&&Math.abs(x)<39?'Royal Ridge \u00b7 elevated terrace':'Northern highlands';if(x>-68&&x<-38&&z>-120&&z<-86)return 'Royal Gardens';if(x>38&&x<69&&z>-119&&z<-86)return 'Royal Bailey';if(x>=expandedX(357)&&z>=110&&z<=159)return 'Shattered Wildwood \u00b7 Stronghold courtyard';if(x>=expandedX(222)&&z>=84&&z<=easternSouthEdge(x)){let p=WILDWOOD.sites.find(q=>Math.hypot(x-q.objectX,z-q.objectZ)<q.radius+1.1);return 'Shattered Wildwood'+(p?' \u00b7 '+p.short:'')}if(x>=280&&x<=282+EAST_REACH.extra&&z>=84&&z<=181.5)return 'Eastern Plains \u00b7 East Reach';if(x>122&&x<plainsEastLimit(z)&&z>=4||x>78&&z>60&&x<plainsEastLimit(z))return 'Eastern Plains \u00b7 '+(z<64?'Eastern foothills':x>expandedX(152)?'Eastfield Downs':x>140&&z<95?'Kingsward Meadows':'Open grasslands');if(z>60&&Math.hypot(x-1.2,z-81.2)<12)return 'South Haven \u00b7 Three Roads';if(z>60&&x>45)return 'East Road \u00b7 Eastern Plains approach';x/=LAYOUT_SCALE;z/=LAYOUT_SCALE;if(z>30)return 'South Haven \u00b7 open outskirts';if(x>41)return 'East Haven';if(z<-16)return 'High Quarter';if(z>14)return 'South Haven';if(z>=-1&&z<=9&&Math.abs(x)<10)return 'Royal Square';return 'Trade Quarter'}
 function landMaterial(name){
  const c=document.createElement('canvas'),N=512;c.width=c.height=N;let g=c.getContext('2d');
  let base=colour(palette[name]).map(v=>v*255),rgb=(n)=>'rgb('+base.map((v,i)=>Math.round(clamp(v+n+(i===2?-n*.09:0),0,255))).join(',')+')';
@@ -4304,7 +4304,7 @@ function archHidden(a){
   return a.rhPanelIDs?all().concat(a.rhPanelIDs):all()
  }
  // M039 (Mark): a building opens only while a hero is INSIDE it (its footprint, no margin). M015 also opened the whole
- // building when a hero walked behind it (a camera-ray test, "occluded") — removed: walking past or behind, the
+ // building when a hero walked behind it (a camera-ray test, "occluded") \u2014 removed: walking past or behind, the
  // building stays solid and may hide the party for a moment.
  let living=party.filter(o=>o.hp>0),within=q=>b.footprint?pointInPoly(b.footprint,q.x,q.z):Math.abs(q.x-b.x)<b.w/2&&Math.abs(q.z-b.z)<b.d/2;
  let indoors=living.some(within);
@@ -4497,7 +4497,7 @@ function addSmithy(b){
  for(let q of [{x:ax,z:az,rx:1.2,rz:.65},{x:fx,z:fz,rx:2.0,rz:1.5},{x:cx,z:cz,rx:2.6,rz:.90},{x:tx,z:tz,rx:.80,rz:1.9}])shadows.push({...q,alpha:.20});
  for(let i=interiorBegin;i<geometry.length;i++)geometry[i].smithInterior=true;
  a.features=[{name:'Forge',x:fx,z:fz+2.9},{name:'Anvil',x:ax+1.65,z:az},{name:'Weapon counter',x:cx,z:cz+1.7}];
- LOCATIONS.push({id:'smithy-street',name:'Weapon Smith · exterior view',short:'Smithy view',category:'outdoors',x,z:front+3.9,architecture:a});
+ LOCATIONS.push({id:'smithy-street',name:'Weapon Smith \u00b7 exterior view',short:'Smithy view',category:'outdoors',x,z:front+3.9,architecture:a});
 }
 // WM58. Derive the original tints on demand. Capture the exact source
 // and colour at registration. A dependent tint can use the earlier recipe
@@ -4634,7 +4634,7 @@ function tradeShell(b,cfg){
   quad(V(sx-.62,sy+.26,sz+.076),V(sx+.62,sy+.26,sz+.076),V(sx+.62,sy-1.00,sz+.076),V(sx-.62,sy-1.00,sz+.076),cfg.sign,1,1,1,true);
   quad(V(sx+.62,sy+.26,sz-.076),V(sx-.62,sy+.26,sz-.076),V(sx-.62,sy-1.00,sz-.076),V(sx+.62,sy-1.00,sz-.076),cfg.sign,1,1,1,true)
  });
- LOCATIONS.push({id:b.id+'-street',name:b.name+' · exterior view',short:b.short+' view',category:'outdoors',x,z:front+3.8,architecture:a});
+ LOCATIONS.push({id:b.id+'-street',name:b.name+' \u00b7 exterior view',short:b.short+' view',category:'outdoors',x,z:front+3.8,architecture:a});
  return a
 }
 function interiorTag(a,fn){let start=geometry.length;fn();for(let i=start;i<geometry.length;i++){geometry[i].archOwner=a.building.id;geometry[i].archInterior=true}}
@@ -5481,7 +5481,7 @@ function irregularShop(id,name,category,x,z,w,d,opts){
  });
  // Entry threshold and external paved apron; no colliders in the recessed court.
  areaRect(q.x,q.z,q.width,1.08,'brick',.020,1.10,1.8);
- LOCATIONS.push({id,name,category,x:target.x,z:target.z,building:b,short:b.short});LOCATIONS.push({id:id+'-street',name:name+' · exterior view',short:b.short+' view',category:'outdoors',x:doorX,z:doorZ+3.8,architecture:a});
+ LOCATIONS.push({id,name,category,x:target.x,z:target.z,building:b,short:b.short});LOCATIONS.push({id:id+'-street',name:name+' \u00b7 exterior view',short:b.short+' view',category:'outdoors',x:doorX,z:doorZ+3.8,architecture:a});
  interiorTag(a,()=>{
   if(id==='general'){
    let sx=x-w*.32,sz=z-d*.34;cabinet(sx,sz,w*.22,1.0,1.2,cfg.wood);for(let j=0;j<4;j++){rh08ShopCrate(x-w*.39+j*.90,z-d*.39,0,.66);if(j===0)rhMerchant08(sx,sz,1.315,'general')}
@@ -6299,7 +6299,7 @@ function rcRead11(e,p){
  if(crown){
   if(Math.hypot(p.x+18.985,p.z+75.231)<4.663&&at(-18.985,getGallery(p.level).height+1.268,-75.231,.893,1.264))
    return pages('Private dressing chamber','A letter under the pearls',[
-    'Aldren, the clasp has gone again. If I lend you my blue ribbon to mend it, promise you won’t wear it to council.',
+    'Aldren, the clasp has gone again. If I lend you my blue ribbon to mend it, promise you won\u2019t wear it to council.',
     'I counted seventeen pearls on the way up the pass. By the time we reached the fire I had sixteen. You went out again with a kitchen sieve and a lantern.',
     'A seventeenth pearl, duller than the others, hangs beside the sapphire. A thread of blue silk still runs through it.'
    ]);
@@ -6307,10 +6307,10 @@ function rcRead11(e,p){
  }
  if(high){
   if(Math.hypot(p.x+20.806,p.z+69.42)<4.8&&at(-20.806,getGallery(p.level).height+1.249,-69.42,.763,1.546))
-   return pages('Royal library · Winter rolls','The year of the broken lock',[
+   return pages('Royal library \u00b7 Winter rolls','The year of the broken lock',[
     'First snow. The grain was dry, the locks were oiled and the key was three valleys away on the belt of a man who could not come home.',
     'At the seventh bell the Queen gave the order. One sword was entered against the cost of opening the granary. A child was sent to fetch the scales.',
-    'On the last page every household has a measure of grain beside its name. The royal household is crossed out. In its place, in a second hand, someone has written “the watch”.'
+    'On the last page every household has a measure of grain beside its name. The royal household is crossed out. In its place, in a second hand, someone has written \u201cthe watch\u201d.'
    ]);
   return false
  }
@@ -6320,13 +6320,13 @@ function rcRead11(e,p){
 function rcBrief11(){
  const hour=DF_NEXT.hawthornHour??12,evening=hour>=16,night=hour<6||hour>=21;
  const notes=[
-  [11,43,'West gate','If the last cart misses the gate, we’ll lose a whole watch to the climb.','Send the empty mules ahead. Let the loaded ones set their own pace.','The stable has counted every bridle but one. A rider is still out on the west road.'],
+  [11,43,'West gate','If the last cart misses the gate, we\u2019ll lose a whole watch to the climb.','Send the empty mules ahead. Let the loaded ones set their own pace.','The stable has counted every bridle but one. A rider is still out on the west road.'],
   [48,55,'River ford','The water is up to the axle at the bend. I can take the horsemen across.','Then take two. Put the rest on the bridge to keep the wagons moving.','Water over the lower stones. Leave a lamp at the head of the bridge and keep the crossing clear.'],
   [88,36,'East tower','Smoke above the trees. It comes and goes, just below the ridge.','Hold the horn until we hear from the tower. Send a pair along the tree line.','The east tower answered at dusk. Two scouts will bring the watch book down at first light.']
  ];
  const pos=RC01.pin11??(night?2:evening?0:1);
  const pin=([x,y,name],i)=>'<button aria-label="'+name+'" id="rcPin11'+i+'" style="position:absolute;left:'+x+'%;top:'+y+'%;transform:translate(-50%,-50%);padding:0;margin:0;width:38px;min-width:0;height:38px;border-radius:50%;border:2px solid #f7d590;font:bold 17px Georgia;box-shadow:0 2px 5px #261409aa">'+(i+1)+'</button>';
- openModal('<section style="max-width:35rem;margin:auto"><small>WAR COUNCIL  ·  '+(night?'Night dispatches':evening?'Evening relief':'Morning watch')+'</small><h2 id="rcArea11"></h2><div style="width:100%;position:relative;aspect-ratio:1.78;box-shadow:0 0 0 2px #96734c"><img id="rcCloth11" alt="The high road across the river" style="display:block;width:100%;height:100%">'+notes.map(pin).join('')+'</div><div id="rcWords11" aria-live="polite" style="font:17px/1.38 Georgia,serif;color:#f8e6c4;margin:14px 0"></div><button id="rcNext11">Next report</button><button id="close">Leave the table</button></section>');
+ openModal('<section style="max-width:35rem;margin:auto"><small>WAR COUNCIL  \u00b7  '+(night?'Night dispatches':evening?'Evening relief':'Morning watch')+'</small><h2 id="rcArea11"></h2><div style="width:100%;position:relative;aspect-ratio:1.78;box-shadow:0 0 0 2px #96734c"><img id="rcCloth11" alt="The high road across the river" style="display:block;width:100%;height:100%">'+notes.map(pin).join('')+'</div><div id="rcWords11" aria-live="polite" style="font:17px/1.38 Georgia,serif;color:#f8e6c4;margin:14px 0"></div><button id="rcNext11">Next report</button><button id="close">Leave the table</button></section>');
  $('rcCloth11').src=RC01.chart11;
  function read(i){
   RC01.pin11=i;
@@ -6351,7 +6351,7 @@ function rcTap(e){
   const edge=down?g.landing:g.entry,label=project(V(edge.x,edge.y+.12,edge.z));
   const outline=[[1,0],[1,1],[-1,1],[-1,0]].map(([s,t])=>project(V(g.x+s*1.92,(t?g.height:g.baseHeight)+.08,t?g.top:g.bottom)));
   if(Math.hypot(label[0]-e.clientX,label[1]-e.clientY)>23&&(!pointInPoly(outline,e.clientX,e.clientY)||dist(p,edge)>19))continue;
-  setDestination(down?g.entry:g.landing,down?(getGallery(g.parentId)?.name||'Royal Castle · Court'):g.name);return true
+  setDestination(down?g.entry:g.landing,down?(getGallery(g.parentId)?.name||'Royal Castle \u00b7 Court'):g.name);return true
  }
  return false
 }
@@ -6387,7 +6387,7 @@ function rcCrown04(K,b,a,g){
  const B=box,C=cylinder,L=beam,F=furnitureFrame,fr='rcFoundation',block='rcBlock',st='rcStone',p='rcPale',aged='rcRain',sl='rcCover',br='rcBronze',gold='rcBrass',oak='rcOak',iron='smithIron';
  const H=g.height,base=rcPlinth(),R=localRandom(904132),rand=(l,h)=>l+R()*(h-l);
  const grouped=(id,fn)=>{const start=geometry.length;fn();for(let j=start;j<geometry.length;j++)if(!geometry[j].roofId)geometry[j].roofId=id};
- const route=(id,name,x,z,high=false)=>LOCATIONS.push({id,name:'Hawthorn Crown · '+name,short:name,x,z,category:high?'upper':'royal-ground',...(high?{gallery:g,y:H,level:g.id}:{})});
+ const route=(id,name,x,z,high=false)=>LOCATIONS.push({id,name:'Hawthorn Crown \u00b7 '+name,short:name,x,z,category:high?'upper':'royal-ground',...(high?{gallery:g,y:H,level:g.id}:{})});
  const rail=(x,z,X,Z,y,cren=true,step=2.39)=>{
   const d=Math.hypot(X-x,Z-z),n=Math.max(1,Math.round(d/step)),l=d/n,k=Math.atan2(z-Z,X-x),{B}=F((X+x)/2,(Z+z)/2,y,k);
   B(0,-.22,0,d+.08,.84,.62,st,.92);B(0,.565,0,d+.11,.17,.76,aged,1.14);
@@ -6585,7 +6585,7 @@ function rcCrown04(K,b,a,g){
   cap(tx,y+10.66,tz,5.13,9.3,8);
   flag(tx,y+19.94,tz,4.91,-1)
  });
- route('rc-keepers','Keepers’ passage',tx,tz,true);
+ route('rc-keepers','Keepers\u2019 passage',tx,tz,true);
  // Scree and thin soil catch on shelves on the sunny side. The crown of
  // the old tree overhangs the parapet so it reads from the street below.
  function planter(x,z,w,d){
@@ -6792,7 +6792,7 @@ function rcCrown04(K,b,a,g){
   B(-37.37,.23,-52.13,2.62,.06,.41,'gardenWater',1.04);
   for(let i=0;i<6;i++)B(-36.14-i*.126,.319,-52.13,.041,.063,.48,iron)
  });
- route('rc-weir','The King’s spring',-36.13,-53.83);
+ route('rc-weir','The King\u2019s spring',-36.13,-53.83);
  // The lower bowl receives the spring by conduit. One open side of the
  // approach is kept clear for the Royal Haven market crossing.
  const fx=-10.96,fz=-33.98,fy=groundY(fx,fz);
@@ -7259,7 +7259,7 @@ grouped('rc05-iron',()=>{
   }
   B(0,base+11.016,-47.228,3.47,.191,1.03,br);
  });
- // Broad worn treads on the graded King’s Way. The upper and lower
+ // Broad worn treads on the graded King\u2019s Way. The upper and lower
  // edges converge to the paving. Each flank returns into the old kerb.
  {
    const origin=-28.99,n=19,len=.614,J=localRandom(31345);
@@ -7712,7 +7712,7 @@ grouped('rc05-iron',()=>{
     L(at(j),at(j+1),.036,.039,br)
   }
  }
- // King’s Way. The coping follows the exact edge of the two planted terraces.
+ // King\u2019s Way. The coping follows the exact edge of the two planted terraces.
  const compact07=typeof innerWidth==='number'&&Math.min(innerWidth,innerHeight)<700;
  const bank7=localRandom(497103);
  for(let s of [-1,1]){
@@ -8155,7 +8155,7 @@ grouped('rc05-iron',()=>{
     }
   });
   ground(-29.925,z,5.95,3.56,oak,H+.02,2.1);
-  route('rc-galley','Scribes’ passage',U,z,true)
+  route('rc-galley','Scribes\u2019 passage',U,z,true)
  }
  // The royal balcony projects over the west front on a fan of painted corbels.
  deck06(-19.93,-13.97,-51.05,-47.27);
@@ -8264,7 +8264,7 @@ grouped('rc05-iron',()=>{
    L(bird(.013,.036,.074),bird(.084,.092,.093),.057,.023,ivory8)
   }
  });
- route('rc-balcony','King’s balcony',-16.951,-48.79,true);
+ route('rc-balcony','King\u2019s balcony',-16.951,-48.79,true);
  // Three spans meet the preexisting west garden gateposts. Their bases are
  // narrower than the posts. The garden and north pass stay open underneath.
  deck06(-40.26,-35.74,-121.762,-94.35);
@@ -8405,7 +8405,7 @@ async function rcBuild(b){
   const [x0,x1,z0,z1]=area,target=g?{x,z,y:g.height,level:g.id}:{x,z};
   const room={id,name,x0,x1,z0,z1,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,target};
   (g||b).rooms.push(room);
-  LOCATIONS.push({id,name:'Royal Castle · '+name,category:g?'upper':'landmark',short:name,...target,...(g?{gallery:g}:{room})});
+  LOCATIONS.push({id,name:'Royal Castle \u00b7 '+name,category:g?'upper':'landmark',short:name,...target,...(g?{gallery:g}:{room})});
   if(!g)a.features.push({name,x,z});
   return room
  };
@@ -8423,7 +8423,7 @@ async function rcBuild(b){
  function storey(parent,id,title,x,top,bottom,height,shape){
   const number=parent?parent.number+1:2,y=parent?.height||0,width=4;
   const gap=rect(x-2.43,x+2.43,top,bottom+.53);
-  const decks=shape.flatMap(r=>subtractOneHole(r,gap)),g={building:b,id,name:'Royal Castle · '+title,number,rc01:true,parentId:parent?.id||null,baseHeight:y,height,x,top,bottom,width,x0:-27.05,x1:27.05,z0:-94.35,z1:-51.05,decks,obstacles:[],rooms:[]};
+  const decks=shape.flatMap(r=>subtractOneHole(r,gap)),g={building:b,id,name:'Royal Castle \u00b7 '+title,number,rc01:true,parentId:parent?.id||null,baseHeight:y,height,x,top,bottom,width,x0:-27.05,x1:27.05,z0:-94.35,z1:-51.05,decks,obstacles:[],rooms:[]};
   g.area=decks.reduce((n,r)=>n+(r.x1-r.x0)*(r.z1-r.z0),0);
   g.entry={x,z:bottom+1.4,level:g.parentId,y};g.landing={x,z:top-1.26,level:id,y:height};
   g.target={x:x+(x<0?3.4:-3.4),z:-89.3,level:id,y:height};
@@ -8436,7 +8436,7 @@ async function rcBuild(b){
  const g3=b.crown=storey(g2,'castle-crown','Royal household',13.5,-83,-69,10.6,[...wing,rect(-9.5,9.5,-59,-51.05)]);
  const g4=b.lookout=storey(g3,'castle-lookout','High watch',-14.5,-85,-71,16,wing.slice(0,2));
  b.target={x:0,z:-62.2};Object.assign(LOCATIONS.find(q=>q.id==='castle'),b.target);
- LOCATIONS.push({id:'castle-front-view',name:'Royal Castle · Hawthorn Gate',short:'Hawthorn Gate',category:'outdoors',x:0,z:-44.7,architecture:a});
+ LOCATIONS.push({id:'castle-front-view',name:'Royal Castle \u00b7 Hawthorn Gate',short:'Hawthorn Gate',category:'outdoors',x:0,z:-44.7,architecture:a});
  const section=(key,build)=>{let k=geometry.length;build();RC01.stats[key]=geometry.length-k};
  await DF43.pause();section('shell',()=>rcExterior(K,b,a));
 
@@ -8788,8 +8788,8 @@ function rcAvenue(K,b,a){
   else{mark(0,.71,0,1.3);mark(-.21,1.11,.21,1.11)}
   havenCourtLantern(x,y+1.68,z,.73)
  }
- for(const [id,short,x,z] of [['rc-rise','King’s Rise',.78,-31.42],['rc-hawthorn','Hawthorn terrace',-14.75,-43.88],['rc-west-walk','West garden walk',-32.16,-57.9],['rc-east-walk','Bailey walk',32.22,-69.28]]){
-  LOCATIONS.push({id,name:'Royal Castle · '+short,category:'royal-ground',short,x,z})
+ for(const [id,short,x,z] of [['rc-rise','King\u2019s Rise',.78,-31.42],['rc-hawthorn','Hawthorn terrace',-14.75,-43.88],['rc-west-walk','West garden walk',-32.16,-57.9],['rc-east-walk','Bailey walk',32.22,-69.28]]){
+  LOCATIONS.push({id,name:'Royal Castle \u00b7 '+short,category:'royal-ground',short,x,z})
  }
  // Gate watch. A spare heater and ash-shafted polearms on stone standards.
  function post(s){
@@ -11694,7 +11694,7 @@ function rcUpper(K,g){
   room('castle-library','Royal archive',[-27,-17,-84,-66],-22.295,-76.3);
   room('castle-scriptorium','Public scriptorium',[-27,-9.5,-66,-51],-18.4,-58);
   room('castle-portraits','Long gallery',[17,27,-84,-66],21.1,-73.8);
-  room('castle-envoys','Envoys’ suite',[9.5,27,-66,-51],15.1,-58.5);
+  room('castle-envoys','Envoys\u2019 suite',[9.5,27,-66,-51],15.1,-58.5);
   // A ladder reaches the high archival bank. The registers opposite are
   // lower and set apart, leaving an aisle through to the south desks.
   for(const [z,w,h] of [[-81.35,3.69,3.64],[-77.38,3.87,3.64],[-73.386,3.691,3.64],[-69.33,3.981,3.64]])bank(-26.151,z,w,half,h);
@@ -11750,7 +11750,7 @@ function rcUpper(K,g){
  room('castle-bedchamber','Royal bedchamber',[-27,-9.5,-66,-51],-19.779,-57.477);
  room('castle-crown-library','Crown study',[17,27,-84,-66],21.69,-75.013);
  room('castle-audience','Family solar and supper room',[9.5,27,-66,-51],16.214,-59.728);
- room('castle-musicians','Musicians’ gallery',[-9.5,9.5,-59,-51],.6,-55.219);
+ room('castle-musicians','Musicians\u2019 gallery',[-9.5,9.5,-59,-51],.6,-55.219);
  function bath(x,z){
   const {P}=frame(x,z,-.134),n=22;
   foot(x,z,2.373,3.649,-.134);
@@ -11951,7 +11951,7 @@ function rcFrame(v){
  return Math.min(gate?56:32,v.zoom*Math.max(1,(gate?1.2:1.09)/aspect))
 }
 function rcVisits(){
- return '<h3>Royal Castle · Hawthorn Crown</h3><div class="places">'+RC01_VIEWS.map(v=>'<button data-rc-stop="'+v.id+'"><span>'+v.label+'</span><small>'+v.hint+'</small></button>').join('')+'</div>'
+ return '<h3>Royal Castle \u00b7 Hawthorn Crown</h3><div class="places">'+RC01_VIEWS.map(v=>'<button data-rc-stop="'+v.id+'"><span>'+v.label+'</span><small>'+v.hint+'</small></button>').join('')+'</div>'
 }
 function rcVisit(btn,canJump){
  const v=RC01_VIEWS.find(v=>v.id===btn.dataset.rcStop),pt=LOCATIONS.find(l=>l.id===v.id),walk=!canJump||$('rhWalk')?.checked;
@@ -12114,10 +12114,10 @@ function royalCastle(b){
  for(let j=us;j<geometry.length;j++){
   const t=geometry[j];t.roofId=t.roofId||g.id;t.archOwner='castle';t.archInterior=true;
  }
- let sites=[{id:'castle-throne',name:'Royal Castle · throne dais',short:'Throne',category:'landmark',x,z:throneZ+2.9},{id:'castle-council',name:'Royal Castle · council chamber',short:'Council',category:'landmark',...west.target},{id:'castle-guard',name:'Royal Castle · guard chamber',short:'Guard',category:'landmark',...east.target},
- {id:'castle-library',name:'Royal Castle · upper record gallery',short:'Records',category:'upper',gallery:g,level:g.id,y,x:ux+1.0,z:uz},
- {id:'castle-strategy',name:'Royal Castle · upper strategy gallery',short:'Strategy',category:'upper',gallery:g,level:g.id,y,x:ex-2.4,z:ez},
- {id:'castle-front-view',name:'Royal Castle · grand entrance view',short:'Castle entrance',category:'outdoors',x,z:S+7.1,architecture:a}];LOCATIONS.push(...sites);
+ let sites=[{id:'castle-throne',name:'Royal Castle \u00b7 throne dais',short:'Throne',category:'landmark',x,z:throneZ+2.9},{id:'castle-council',name:'Royal Castle \u00b7 council chamber',short:'Council',category:'landmark',...west.target},{id:'castle-guard',name:'Royal Castle \u00b7 guard chamber',short:'Guard',category:'landmark',...east.target},
+ {id:'castle-library',name:'Royal Castle \u00b7 upper record gallery',short:'Records',category:'upper',gallery:g,level:g.id,y,x:ux+1.0,z:uz},
+ {id:'castle-strategy',name:'Royal Castle \u00b7 upper strategy gallery',short:'Strategy',category:'upper',gallery:g,level:g.id,y,x:ex-2.4,z:ez},
+ {id:'castle-front-view',name:'Royal Castle \u00b7 grand entrance view',short:'Castle entrance',category:'outdoors',x,z:S+7.1,architecture:a}];LOCATIONS.push(...sites);
  // New northern court: broad garden-like terrace behind the keep. The postern is a true doorway.
  for(let sx of [-1,1]){let xx=sx*(sx>0?15.9:17),zz=-106.0;box(xx,.01,zz,4.6,.42,1.0,'royalStone',.98,0,true);box(xx,.43,zz,4.75,.14,1.15,'royalTrim',1.12);for(let k=0;k<2;k++)tree(sx*(sx>0&&k===0?29.0:23.5+k*4.6),sx>0&&k===0?-115.8:-106.7+(k%2)*3.1,1.25)}
 }
@@ -12189,14 +12189,14 @@ function addCrownLevel(b){
  const parent=b.gallery,y=9.20,base=parent.height,x=b.x+.35,z0=b.z-b.d/2+1.10,x0=b.x-b.w/2+1.10,x1=b.x+b.w/2-1.10,top=z0+3.8,bottom=top+10.4,width=4.50,backEnd=parent.top+.90,z1=b.z+b.d/2-2.25;
  const l=x-width/2-.52,r=x+width/2+.52,holeEnd=bottom+.62,west=parent.decks[1].x1-.11,east=parent.decks[2].x0+.11;
  let decks=[{x0,x1,z0,z1:top},{x0,x1:l,z0:top,z1:backEnd},{x0:r,x1,z0:top,z1:backEnd},{x0:l,x1:r,z0:holeEnd,z1:backEnd},{x0,x1:west,z0:backEnd,z1},{x0:east,x1,z0:backEnd,z1}];
- let g={id:'castle-crown',building:b,number:3,parentId:parent.id,baseHeight:base,x,top,bottom,height:y,width,x0,x1,z0,z1,decks,obstacles:[],rooms:[],name:'Royal Castle · crown level'};
+ let g={id:'castle-crown',building:b,number:3,parentId:parent.id,baseHeight:base,x,top,bottom,height:y,width,x0,x1,z0,z1,decks,obstacles:[],rooms:[],name:'Royal Castle \u00b7 crown level'};
  g.area=decks.reduce((n,d)=>n+(d.x1-d.x0)*(d.z1-d.z0),0);
  g.entry={x,z:bottom+1.45,level:parent.id,y:base};g.landing={x,z:top-1.10,level:g.id,y};g.target={x:6.25,z:top+5.5,level:g.id,y};
  GALLERIES.push(g);b.crown=g;
  // The lower gallery is obstructed only by the physical stairs, while the upper floor has a genuine void.
  parent.obstacles.push({x,z:(top+bottom)/2,w:width/2+.15,d:(bottom-top)/2+.15,stair:g.id});parent.nav=null;
  castleStairMesh(g);let start=geometry.length;
- // Floor mosaics, open lounges and palace wings occupy over 1,500 m² without moving the outer walls.
+ // Floor mosaics, open lounges and palace wings occupy over 1,500 m\u00b2 without moving the outer walls.
  for(let d of decks){for(let xx=d.x0;xx<d.x1-.01;xx+=3.05)for(let zz=d.z0;zz<d.z1-.01;zz+=3.05){let w=Math.min(3.05,d.x1-xx),dep=Math.min(3.05,d.z1-zz);ground(xx+w/2,zz+dep/2,w,dep,'royalFloor',y,2.5,1.04)}}
  // The kingfisher runner marks the turn at the top of the stairs.
  const blue='havenCourtCloth',red='havenCourtClaret',gold='havenCourtBrass',
@@ -12226,7 +12226,7 @@ function addCrownLevel(b){
   for(let sign of [-1,1]){let xx=door+sign*(doorW/2+.13);box(xx,y,zz,.27,2.72,.55,'royalTrim',1.04);box(xx,y+2.61,zz,.50,.21,.69,'royalTrim',1.13)}
   ground(door,zz,doorW,.80,'royalTrim',y+.021,1.7,1.09);
  }
- function room(name,id,rect,xx,zz){let q={id,name,x0:rect[0],x1:rect[1],z0:rect[2],z1:rect[3],target:{x:xx,z:zz,level:g.id,y}};g.rooms.push(q);LOCATIONS.push({id,name:'Royal Castle · '+name,short:name.length>17?name.slice(0,17):name,category:'upper',gallery:g,level:g.id,y,x:xx,z:zz});return q}
+ function room(name,id,rect,xx,zz){let q={id,name,x0:rect[0],x1:rect[1],z0:rect[2],z1:rect[3],target:{x:xx,z:zz,level:g.id,y}};g.rooms.push(q);LOCATIONS.push({id,name:'Royal Castle \u00b7 '+name,short:name.length>17?name.slice(0,17):name,category:'upper',gallery:g,level:g.id,y,x:xx,z:zz});return q}
  // Rear gallery and private audience salons: large airy spaces with deliberately wide aisles.
  let leftSalon=(x0+l)/2,rightSalon=(r+x1)/2,salonZ=top+6.30;
  furnRug(leftSalon,salonZ,y+.018,8.9,6.0,'havenCourtRug',0,1.08);
@@ -12504,7 +12504,7 @@ function towerHiddenIds(){let p=typeof player==='function'?player():null,ids=[];
 function addWatchtowers(b){
  const parent=b.crown,R=3.22,h=18.95,base=parent.height,N=58;
  for(let sx of [-1,1]){
-  let cx=b.x+sx*(b.w/2-3.02),cz=b.z+b.d/2-3.02,dir=-sx,r=1.82,approach=1.12,exit=1.10,arc=2*TAU*r,id='castle-'+(sx<0?'west':'east')+'-tower',name='Royal Castle · '+(sx<0?'west':'east')+' watchtower';
+  let cx=b.x+sx*(b.w/2-3.02),cz=b.z+b.d/2-3.02,dir=-sx,r=1.82,approach=1.12,exit=1.10,arc=2*TAU*r,id='castle-'+(sx<0?'west':'east')+'-tower',name='Royal Castle \u00b7 '+(sx<0?'west':'east')+' watchtower';
   const p={cx,cz,r,dir,approach,arc,exit,total:approach+arc+exit};
   const point=(i,rad=R,y=h)=>V(cx+Math.cos(-Math.PI/2+i*TAU/8)*rad,y,cz+Math.sin(-Math.PI/2+i*TAU/8)*rad);
   let floorPolys=[],g={id,name,building:b,number:4,parentId:parent.id,baseHeight:base,height:h,x:cx,z:cz,x0:cx-R,x1:cx+R,z0:cz-R,z1:cz+R,decks:[{x0:cx-R,x1:cx+R,z0:cz-R,z1:cz+R}],floorPolys,obstacles:[],rooms:[],spiral:p,width:2,area:0};
@@ -12697,7 +12697,7 @@ function addGarrisonWing(b){
  }
  function room(id,name,bounds,pt){
   let [x0,x1,z0,z1]=bounds, r={id,name,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,target:{x:pt[0],z:pt[1]}};
-  b.rooms.unshift(r);LOCATIONS.push({id,name:'Royal Castle · '+name,short:name,category:'military',...r.target,room:r,architecture:b.architecture});return r;
+  b.rooms.unshift(r);LOCATIONS.push({id,name:'Royal Castle \u00b7 '+name,short:name,category:'military',...r.target,room:r,architecture:b.architecture});return r;
  }
  tag(null,()=>{
   // Barracks: eight individual bunks, footlockers, an officer's table and clean central aisle.
@@ -12735,7 +12735,7 @@ function addGarrisonWing(b){
  let barracks=room('castle-barracks','Guard barracks',[.23,west-.23,N+.25,PZ-.16],[5.12,N+9.1]);
  let armour=room('castle-armoury','Royal armoury',[east+.23,R-.22,N+.25,PZ-.16],[east+2.42,N+6.13]);
  let training=room('castle-training-hall','Training hall',[train+.23,R-.23,PZ+.24,S-.25],[train+3.4,S-13.9]);
- let guard=LOCATIONS.find(l=>l.id==='castle-guard');Object.assign(guard,corridor.target,{name:'Royal Castle · guard passage',short:'Guard passage',category:'military'});
+ let guard=LOCATIONS.find(l=>l.id==='castle-guard');Object.assign(guard,corridor.target,{name:'Royal Castle \u00b7 guard passage',short:'Guard passage',category:'military'});
  b.architecture.features=b.architecture.features.filter(q=>q.name!=='Guard chamber').concat([corridor,barracks,armour,training].map(r=>({name:r.name,...r.target})));
  b.garrison={barracks,armour,training,corridor,beds:8,racks:5,armourStands:3,trainingStations:4,area:[barracks,armour,training,corridor].reduce((n,r)=>n+r.w*r.d,0)};
 }
@@ -12871,7 +12871,7 @@ function addRoyalHousehold(b){
   furnBed(x,z,0,1.06,2.15,Math.PI/2,'staff',idx+1);
   solid(x,z,2.25,1.16);shade(x,z,1.14,.62,.24)
  }
- function room(id,name,bounds,pt){let [x0,x1,z0,z1]=bounds,r={id,name,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,target:{x:pt[0],z:pt[1]}};b.rooms.unshift(r);LOCATIONS.push({id,name:'Royal Castle · '+name,short:name,category:'household',...r.target,room:r,architecture:b.architecture});return r}
+ function room(id,name,bounds,pt){let [x0,x1,z0,z1]=bounds,r={id,name,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,target:{x:pt[0],z:pt[1]}};b.rooms.unshift(r);LOCATIONS.push({id,name:'Royal Castle \u00b7 '+name,short:name,category:'household',...r.target,room:r,architecture:b.architecture});return r}
  tag(null,()=>{
   // Great dining hall: two 9.8m communal tables, an elevated-status high table, long benches, linen and settings.
   floor(L+.30,aisle-.28,banquetNorth+.24,S-.26,'royalFloor',1.01);
@@ -12963,7 +12963,7 @@ function addRoyalHousehold(b){
  let hall=room('castle-banquet-hall','Royal banquet hall',[L+.25,aisle-.24,banquetNorth+.19,S-.24],[(L+aisle)/2,S-9.50]);
  let kitchen=room('castle-royal-kitchen','Royal kitchen',[L+.23,Q-.24,N+.23,pantry-.19],[-22.27,N+8.81]);
  let store=room('castle-royal-pantry','Royal pantry',[L+.23,Q-.24,pantry+.18,PZ-.17],[-23.48,(pantry+PZ)/2]);
- let servants=room('castle-servants-quarters','Servants’ quarters',[servW+.18,servE-.18,PZ+.18,banquetNorth-.17],[servE-1.62,PZ+4.58]);
+ let servants=room('castle-servants-quarters','Servants\u2019 quarters',[servW+.18,servE-.18,PZ+.18,banquetNorth-.17],[servE-1.62,PZ+4.58]);
  let service=room('castle-service-passage','Service passage',[L+.22,servW-.18,PZ+.19,banquetNorth-.14],[(L+servW)/2,PZ+4.08]);
  b.architecture.features.push(...[hall,kitchen,store,servants,service].map(r=>({name:r.name,...r.target})));
  b.household={hall,kitchen,store,servants,service,seats:38,tables:3,beds:3,area:[hall,kitchen,store,servants,service].reduce((n,r)=>n+r.w*r.d,0)};
@@ -13047,7 +13047,7 @@ function addRoyalChapel(b){
   for(let x of [h.x0-.13,h.x1+.13]){B(x,0,h.z1+.12,.60,1.06,.62,'royalStone',1.02);B(x,1.06,h.z1+.12,.76,.19,.77,'royalTrim',1.09)}
  });
  b.target={x:2,z:b.z+1.45};b.rooms[0].target=b.target;let l=LOCATIONS.find(l=>l.id===b.id);Object.assign(l,b.target);
- LOCATIONS.push({id:'chapel-sanctuary',name:'Royal Chapel · sanctuary',category:'chapel',short:'Sanctuary',x:2,z:N+4.6,architecture:a},{id:'crypt-stair-approach',name:'Royal Chapel · crypt stair approach',category:'chapel',short:'Crypt entrance',x:-6.4,z:-104.35,architecture:a});
+ LOCATIONS.push({id:'chapel-sanctuary',name:'Royal Chapel \u00b7 sanctuary',category:'chapel',short:'Sanctuary',x:2,z:N+4.6,architecture:a},{id:'crypt-stair-approach',name:'Royal Chapel \u00b7 crypt stair approach',category:'chapel',short:'Crypt entrance',x:-6.4,z:-104.35,architecture:a});
  a.features=[{name:'Sanctuary',x:2,z:N+4.6},{name:'Crypt stair',x:-6.4,z:-104.35}];
  addRoyalCrypt(b)
 }
@@ -13089,7 +13089,7 @@ function addRoyalCrypt(b){
   B(2.3,y+.02,-104.23,3.2,.30,1.85,'royalCryptTrim',1.05);B(2.3,y+.32,-104.23,2.11,.67,1.01,'royalCryptStone',.95);B(2.3,y+.99,-104.23,2.32,.17,1.19,'royalCryptTrim',1.08);B(2.3,y+1.16,-104.23,1.07,.58,.60,'royalGold',.83);B(2.3,y+1.74,-104.23,1.19,.11,.71,'royalCryptTrim',1.11);obs(2.3,-104.23,3.25,1.91);
   for(let zz of [-118.0,-114.9,-111.8,-108.1,-105.6])for(let xx of [-3.84,8.68]){if(xx>0&&zz>-115.5&&zz<-110.6)continue;B(xx,y+1.66,zz,.22,.12,.23,'iron',.94);cylinder(xx,y+1.77,zz,.14,.15,'royalGold',6,.10,1.05);let Y=y+1.92;tri(V(xx-.11,Y,zz),V(xx+.11,Y,zz),V(xx+.021,Y+.33,zz),'smithFlame',null,1.19,true);tri(V(xx,Y,zz-.11),V(xx,Y,zz+.11),V(xx,Y+.32,zz+.02),'smithEmber',null,1.19,true);DF_WORLD_FIRE.mark(geometry.length-2,[xx,Y-.004,zz],.218,.382,1);}
  });
- function loc(id,name,x,z,rect){let r={id,name,x0:rect[0],x1:rect[1],z0:rect[2],z1:rect[3],target:{x,z,y,level:g.id}};g.rooms.push(r);LOCATIONS.push({id,name:'Royal Crypt · '+name,short:name,category:'crypt-level',gallery:g,level:g.id,y,x,z});}
+ function loc(id,name,x,z,rect){let r={id,name,x0:rect[0],x1:rect[1],z0:rect[2],z1:rect[3],target:{x,z,y,level:g.id}};g.rooms.push(r);LOCATIONS.push({id,name:'Royal Crypt \u00b7 '+name,short:name,category:'crypt-level',gallery:g,level:g.id,y,x,z});}
  loc('crypt-stair-landing','Stair landing',-6.45,-118.27,[-9.18,-4.25,-119.83,-116.02]);
  loc(g.id,'Burial nave',g.target.x,g.target.z,[-4.25,9.18,-119.83,-110.35]);
  loc('crypt-reliquary','Reliquary chamber',2.30,-106.22,[-4.25,9.18,-110.35,-103.02]);
@@ -13195,7 +13195,7 @@ function extendRoyalVaults(g,B,Tag,obs,wall,loc){
  B(x,.01,h.z0-.14,h.x1-h.x0+.48,.86,.3,'royalStone',.95);B(x,.86,h.z0-.14,h.x1-h.x0+.51,.15,.45,'royalTrim',1.08);sObs(x,h.z0-.14,h.x1-h.x0+.46,.40);
  // Surface paving surrounds but does not blanket the cutout.
  areaRect(x,entryZ+.32,8.15,4.5,'paver',.0122,1.06,2.2);
- LOCATIONS.push({id:'crypt-service-entry',name:'North court · service stair',short:'Service stair',category:'outdoors',x,z:entryZ+.45});
+ LOCATIONS.push({id:'crypt-service-entry',name:'North court \u00b7 service stair',short:'Service stair',category:'outdoors',x,z:entryZ+.45});
 }
 function localRandom(n){let seed=n>>>0;return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 function gardenMaterials(){
@@ -13357,8 +13357,8 @@ function royalDistrict(){
  // Courtyard surfaces blend into actual terrain. Low enclosing walls are distinct from military ramparts.
  areaRect(gx,gz,R-L,S-N,'grass',.0068,1,3.2);
  road('Western garden link',-35.1,gz,6.1,6.5,'paver',.0118);road('Garden south walk',gx,-82.25,6.1,7.5,'paver',.0098);
- road('Fountain north–south aisle',gx,gz,7.0,32.7,'paver',.0119);
- road('Fountain east–west aisle',gx,gz,28.5,7.0,'paver',.0119);
+ road('Fountain north\u2013south aisle',gx,gz,7.0,32.7,'paver',.0119);
+ road('Fountain east\u2013west aisle',gx,gz,28.5,7.0,'paver',.0119);
  areaRect(gx,gz,11.6,11.6,'cobble',.0124,1,3);
  districtWallMesh('garden-west','x',L,N,S,[],.80);
  districtWallMesh('garden-east','x',R,N,S,[{u:gz,w:7.1}],.8);districtGate('garden-east-arch','x',R,gz,7.1,1.45,5.2);
@@ -13370,11 +13370,11 @@ function royalDistrict(){
  // Side seats and open fountain promenade, never on the indicated walking routes.
  gardenBench(-44.3,-103,-Math.PI/2);
  for(let [x,z]of [[-48.05,-104.5],[-58.0,-104.5],[-48.05,-101.5],[-58.0,-101.5]]){if(Math.abs(x-gx)<4)continue;cylinder(x,.015,z,.31,.43,'royalStone',8,.24,1.01);gardenShrub(x,z,1.0,'Rose')}
- G('royal-garden','Royal Gardens · east entrance','Garden entrance',-40.2,-103);
- G('garden-fountain','Royal Gardens · fountain promenade','Fountain',gx,gz+4.25);
- G('garden-north-terrace','Royal Gardens · north terrace','North terrace',gx,-111.7);
- G('garden-west-walk','Royal Gardens · western walk','West walk',-58.0,-103);
- G('garden-south-arch','Royal Gardens · south arch','South garden arch',gx,-87.9);
+ G('royal-garden','Royal Gardens \u00b7 east entrance','Garden entrance',-40.2,-103);
+ G('garden-fountain','Royal Gardens \u00b7 fountain promenade','Fountain',gx,gz+4.25);
+ G('garden-north-terrace','Royal Gardens \u00b7 north terrace','North terrace',gx,-111.7);
+ G('garden-west-walk','Royal Gardens \u00b7 western walk','West walk',-58.0,-103);
+ G('garden-south-arch','Royal Gardens \u00b7 south arch','South garden arch',gx,-87.9);
  // A fortified military bailey with two actual gateway openings; separate use and palette.
  const bl=38,br=69,bn=-119,bs=-86,bx=53.5,bz=-102.5;
  areaRect(bx,bz,br-bl,bs-bn,'earth',.0072,1,4.5);
@@ -13400,15 +13400,15 @@ function royalDistrict(){
  for(let zz of [-110,-103.8,-97.6]){let x=65.2;cylinder(x,.015,zz,.56,.18,'royalStone',8,.50,1);cylinder(x,.19,zz,.16,2.26,'royalOak',7,.15,.91);box(x,1.42,zz,.79,.78,.45,'gardenStraw',.94);box(x,1.56,zz,.84,.11,.48,'royalOak',.85);box(x,2.06,zz,.84,.10,.49,'royalOak',.92);for(let off of [-.24,.24])box(x+off,1.66,zz,.085,.36,.47,'royalOak',.88);cylinder(x,2.20,zz,.24,.39,'gardenStraw',8,.19,.92);beam(V(x-.79,1.84,zz),V(x+.79,1.84,zz),.16,.19,'royalOak',.95);solids.push({x,z:zz,w:.67,d:.45,angle:0});shadows.push({x,z:zz,rx:.73,rz:.51,alpha:.24})}
  for(let x of [43.4,63.1]){gardenBench(x,-90.5,0);for(let i=0;i<2;i++)crate(x+(i-.5)*1.1,-88.4,0,.85)}
  gardenTree(42.0,-116.32,1.0,'Cypress');gardenTree(65.5,-116.3,.95,'Cypress');
- G('bailey-west-gate','Royal Bailey · western gate','Bailey gate',40.8,-103.8);
- G('royal-bailey','Royal Bailey · drill court','Drill court',bx,-102.5);
- G('bailey-archery','Royal Bailey · archery lane','Archery lane',bx,-110.0);
- G('bailey-training','Royal Bailey · practice posts','Practice posts',61.5,-97.6);
- G('bailey-south-gate','Royal Bailey · southern gate','South bailey gate',bx,-88.7);
+ G('bailey-west-gate','Royal Bailey \u00b7 western gate','Bailey gate',40.8,-103.8);
+ G('royal-bailey','Royal Bailey \u00b7 drill court','Drill court',bx,-102.5);
+ G('bailey-archery','Royal Bailey \u00b7 archery lane','Archery lane',bx,-110.0);
+ G('bailey-training','Royal Bailey \u00b7 practice posts','Practice posts',61.5,-97.6);
+ G('bailey-south-gate','Royal Bailey \u00b7 southern gate','South bailey gate',bx,-88.7);
  // Grand avenue gateway: entirely open to walk through, no zone loading or closed gate.
  rcApproach();
  for(let x of [-11.8,11.8]){shiftTerrainAsset(()=>gardenTree(x,-40.1,1.03,'Cypress'),x,-40.1);shiftTerrainAsset(()=>lantern(x,-35.1),x,-35.1)}
- G('royal-avenue-gate','Royal Castle · avenue gateway','Royal gateway',0,-39.75);
+ G('royal-avenue-gate','Royal Castle \u00b7 avenue gateway','Royal gateway',0,-39.75);
 }
 function passCenter(z){for(let i=1;i<PASS_NODES.length;i++){let [a,za]=PASS_NODES[i-1],[b,zb]=PASS_NODES[i];if(z>=zb)return lerp(a,b,smooth01((za-z)/(za-zb)))}return PASS_NODES.at(-1)[0]}
 function passHeight(z){return z>=-176?6.4:z>=-208?6.4+(-z-176)*.1734375:z>=-224?11.95:11.95+Math.min(44,-z-224)*.148}
@@ -13637,7 +13637,7 @@ function stitchLevelCell(p,sides){
 }
 function stitchRidgeCell(p,seams){
  const out=[];
- // Indices 0..3 run SW, SE, NE, NW. Preserve the SW–NE diagonal,
+ // Indices 0..3 run SW, SE, NE, NW. Preserve the SW\u2013NE diagonal,
  // winding and every original corner even when two sides need a split.
  function midpoint(i,j){
   const a=p[i],b=p[j];
@@ -13773,7 +13773,7 @@ function northRidge(){
   havenRH016Gate('ridge-'+n+'-gate','z',-125,x,9.4,2.7,6.6);
   road('North '+n+' postern road',x,-119.25,8.1,12.0,'paver',.012);
   road('North '+n+' approach',x,-127.35,8.2,5.25,'paver',.012);
-  place('ridge-'+n+'-gate',n==='west'?'North ridge · western postern':'North ridge · eastern postern',n==='west'?'West postern':'East postern',x,-125)
+  place('ridge-'+n+'-gate',n==='west'?'North ridge \u00b7 western postern':'North ridge \u00b7 eastern postern',n==='west'?'West postern':'East postern',x,-125)
  }
  // Two wide organic uphill trails; surface material is baked onto the sloping terrain.
  const west=[[-32.6,-128],[-39.1,-135.1],[-39.3,-141],[-31.4,-146.9],[-19.8,-152.2],[-12.7,-158.9]];
@@ -13812,12 +13812,12 @@ function northRidge(){
  let ex=33.1,ez=-159.8,ey=groundY(ex,ez);areaRect(ex,ez,8.5,8.2,'paver',.0125,1.05,2.5);ridgeRail(ex,ez-3.62,7.9);ridgeRail(ex+3.82,ez,4.85,'x');shiftTerrainAsset(()=>gardenBench(ex,ez-1.45,0),ex,ez-1.45);
  // Distinct rest points on the two climbs, so the ridge is worth exploring, not just a slope.
  for(let [x,z]of [[-34.6,-140.8],[36.0,-140.8]]){let yy=groundY(x,z);ridgeBoulder(x-2.4*(x<0?-1:1),z-1.6,1.15,1.08,2253+Math.abs(x)*100,true,true);shiftTerrainAsset(()=>{lantern(x+(.0),z+.7);solids.push({x,z:z+.7,w:.18,d:.18,angle:0})},x,z+.7)}
- place('ridge-west-ascent','North ridge · western hillside','West ascent',-39.1,-139.0);
- place('ridge-east-ascent','North ridge · eastern hillside','East ascent',40.1,-139.3);
- place('ridge-terrace','North ridge · royal overlook','Royal overlook',0,-155.5);
- place('ridge-monument','North ridge · compass monument','Compass monument',0,-161.8);
- place('ridge-belvedere','North ridge · western belvedere','Belvedere',px,pz+.38);
- place('ridge-east-lookout','North ridge · east lookout','East lookout',ex,ez+.40);
+ place('ridge-west-ascent','North ridge \u00b7 western hillside','West ascent',-39.1,-139.0);
+ place('ridge-east-ascent','North ridge \u00b7 eastern hillside','East ascent',40.1,-139.3);
+ place('ridge-terrace','North ridge \u00b7 royal overlook','Royal overlook',0,-155.5);
+ place('ridge-monument','North ridge \u00b7 compass monument','Compass monument',0,-161.8);
+ place('ridge-belvedere','North ridge \u00b7 western belvedere','Belvedere',px,pz+.38);
+ place('ridge-east-lookout','North ridge \u00b7 east lookout','East lookout',ex,ez+.40);
 }
 function mountainPass(){
  const place=(id,name,short,x,z)=>LOCATIONS.push({id,name,short,x,z,y:groundY(x,z),category:'pass'});
@@ -13875,13 +13875,13 @@ function mountainPass(){
   for(let i=0;i<4;i++){let zz=gz+1.4+i*1.16,yy=groundY(xx,zz);box(xx,yy-.09,zz,1.10,.72+(i%3)*.38,1.19,'ridgeRock',.87+(i%2)*.10,0,true)}
   cairn(gx+side*5.9,gz-3.7,1.0,87213+side)
  }
- place('pass-mouth','High Pass · ridge crossing','Pass mouth',-3,-178.0);
- place('pass-bend','High Pass · broken crags','Broken crags',passCenter(-191),-191);
- place('pass-shelf','High Pass · trail junction','Shelter junction',10,-212.0);
- place('pass-shelter','High Pass · wayfarer shelter','Wayfarer shelter',20,-215.25);
- place('pass-upper-road','High Pass · upper ascent','Upper ascent',passCenter(-232),-232);
- place('pass-gate','Frostgate · old frontier arch','Frostgate',gx,gz);
- place('pass-frontier','Frostgate · northern trailhead','Northern trailhead',passCenter(-249),-249);
+ place('pass-mouth','High Pass \u00b7 ridge crossing','Pass mouth',-3,-178.0);
+ place('pass-bend','High Pass \u00b7 broken crags','Broken crags',passCenter(-191),-191);
+ place('pass-shelf','High Pass \u00b7 trail junction','Shelter junction',10,-212.0);
+ place('pass-shelter','High Pass \u00b7 wayfarer shelter','Wayfarer shelter',20,-215.25);
+ place('pass-upper-road','High Pass \u00b7 upper ascent','Upper ascent',passCenter(-232),-232);
+ place('pass-gate','Frostgate \u00b7 old frontier arch','Frostgate',gx,gz);
+ place('pass-frontier','Frostgate \u00b7 northern trailhead','Northern trailhead',passCenter(-249),-249);
 }
 function hamletMaterials(){
  const rng=localRandom(947321),N=512;
@@ -14242,8 +14242,8 @@ function greywatch(){
    Q([u-.71,.71,v+1.16],[u+.71,.71,v+1.16],[u+.69,.50,v+1.28],[u-.69,.50,v+1.28],'canvasRed',.84,1.4,.55)
   };
   const hearth=(u,v,sz=1)=>{B(u,.03,v,1.90*sz,.27,1.42*sz,'hamletRubble',.90,true);B(u,.27,v-.42,1.79*sz,1.66,.59,'hamletRubble',.89);B(u,1.90,v-.38,2.06*sz,.19,.94,'hamletRubble',1.08);B(u,.30,v+.14,.91*sz,.12,.64,'iron',.61);B(u,.42,v+.12,.60*sz,.16,.49,'wood',.76);B(u-.12,.56,v+.14,.22,.15,.20,'light',1.05)};
-  const room=(key,label,u,v,x0,x1,z0,z1)=>{let q=W(u,v);b.rooms.push({key,name:label,x0,x1,z0,z1,target:q});place('grey-'+id+'-'+key,name+' · '+label,label,q.x,q.z,{hamlet:b.id,roomName:label})};
-  const entry=W(0,d/2+1.12);b.entry=entry;const inside=W(0,d/2-1.12);b.inside=inside;place('grey-'+id+'-door',name+' · entrance',name,entry.x,entry.z,{hamlet:b.id});
+  const room=(key,label,u,v,x0,x1,z0,z1)=>{let q=W(u,v);b.rooms.push({key,name:label,x0,x1,z0,z1,target:q});place('grey-'+id+'-'+key,name+' \u00b7 '+label,label,q.x,q.z,{hamlet:b.id,roomName:label})};
+  const entry=W(0,d/2+1.12);b.entry=entry;const inside=W(0,d/2-1.12);b.inside=inside;place('grey-'+id+'-door',name+' \u00b7 entrance',name,entry.x,entry.z,{hamlet:b.id});
   if(kind==='lodge'){
    // Two different spaces separated by a wall with a wide passage through the middle.
    let z0=-1.65,wing=(w-3.15)/2;for(let side of [-1,1]){let u=side*(1.575+wing/2);B(u,.02,z0,wing,.55,.31,'hamletRubble',.89,true);TAG(()=>B(u,.57,z0,wing,2.01,.27,'hamletLime',.96))}
@@ -14345,11 +14345,11 @@ function greywatch(){
  for(let [x,z,k,sz]of [[-16,-267,'Cypress',1.44],[5,-267,'Cypress',1.34],[-33,-277,'Oak',1.34],[23.5,-275,'Cypress',1.42],[-35,-303,'Cypress',1.31],[31,-291,'Cypress',1.43],[-34,-323,'Oak',1.30],[30,-319,'Cypress',1.47],[-27,-334,'Cypress',1.31],[18.5,-337,'Cypress',1.33]])if(ridgeGrade(x,z)<.60)shiftTerrainAsset(()=>gardenTree(x,z,sz,k),x,z);
  let rng=localRandom(192733);for(let i=0;i<34;i++){let z=-265-rng()*71,side=i%2?1:-1,x=passCenter(z)+side*(passWidth(z)+1.2+rng()*4);ridgeBoulder(x,z,1.1+rng()*1.4,1.5+rng()*2.0,7632+i*412,true,true)}
  for(let i=0;i<18;i++){let z=-272-rng()*57,side=i%2?1:-1,x=passCenter(z)+side*(passWidth(z)-4.1-rng()*2.1);if(ridgeGrade(x,z)<.4)shiftTerrainAsset(()=>gardenShrub(x,z,.8+rng()*.5,'Cypress'),x,z)}
- place('grey-arrival','Greywatch · village approach','Greywatch approach',-6,-269);
- place('grey-square','Greywatch · stone square','Stone square',-6,-296.7);
- place('grey-well','Greywatch · old well','Old well',-3.8,-299.5);
- place('grey-shrine','Greywatch · ridge shrine','Ridge shrine',sx,sz+.20);
- place('grey-north','Greywatch · northern trailhead','North trail',-8,-339);
+ place('grey-arrival','Greywatch \u00b7 village approach','Greywatch approach',-6,-269);
+ place('grey-square','Greywatch \u00b7 stone square','Stone square',-6,-296.7);
+ place('grey-well','Greywatch \u00b7 old well','Old well',-3.8,-299.5);
+ place('grey-shrine','Greywatch \u00b7 ridge shrine','Ridge shrine',sx,sz+.20);
+ place('grey-north','Greywatch \u00b7 northern trailhead','North trail',-8,-339);
 }
 function hamletArchitectureMaterials(){for(let [name,col]of Object.entries(HAMLET_ART_PALETTE)){palette[name]=col;worldTexture[name]=makeTexture(name,col)}}
 function put98(key,value){
@@ -14640,9 +14640,9 @@ function slateMine(){
  for(let [xx,zz]of [[-40,-300.6],[-40,-293.1]])shiftTerrainAsset(()=>lantern(xx,zz),xx,zz);
  for(let [xx,zz]of [[-37.7,-300.8],[-39.0,-292.9]])shiftTerrainAsset(()=>crate(xx,zz,0,.85),xx,zz);
  for(let [xx,zz]of [[-38.2,-293.8],[-46.8,-294.95],[-47.7,-299.24]])shiftTerrainAsset(()=>northPlant(xx,zz,.72,'Bracken',.25),xx,zz);
- LOCATIONS.push({id:'mine-yard',name:'Slate Vein Mine · mining yard',short:'Mine yard',x:-36.8,z:-297,y:groundY(-36.8,z),category:'mine'},
- {id:'mine-portal',name:'Slate Vein Mine · timber portal',short:'Mine portal',x:-40.5,z:z,y:groundY(-40.5,z),category:'mine'},
- {id:'mine-chamber',name:'Slate Vein Mine · first gallery',short:'Mine gallery',x:-46.9,z:z+.10,y:groundY(-46.9,z+.10),category:'mine'});
+ LOCATIONS.push({id:'mine-yard',name:'Slate Vein Mine \u00b7 mining yard',short:'Mine yard',x:-36.8,z:-297,y:groundY(-36.8,z),category:'mine'},
+ {id:'mine-portal',name:'Slate Vein Mine \u00b7 timber portal',short:'Mine portal',x:-40.5,z:z,y:groundY(-40.5,z),category:'mine'},
+ {id:'mine-chamber',name:'Slate Vein Mine \u00b7 first gallery',short:'Mine gallery',x:-46.9,z:z+.10,y:groundY(-46.9,z+.10),category:'mine'});
 }
 function greywatchLandscape(){
  const r=localRandom(240531),zStart=-256;
@@ -14722,7 +14722,7 @@ function greywatchLandscape(){
   box(26.2,y+.025,-288.6,.82,.59,.77,'hamletEndGrain',.89,0,true);beam(V(26.02,y+.63,-288.68),V(26.58,y+1.28,-288.57),.095,.10,'hamletHewn',1.08);box(26.03,y+.66,-288.69,.30,.19,.15,'iron',.99,.23);
  }
  trail('Timber court turnout',[[18.8,-290.3],[23.3,-289.0]],3.1,'dirt');
- place('grey-timber-yard','Greywatch · Timber court','Timber court',23.3,-289.0);
+ place('grey-timber-yard','Greywatch \u00b7 Timber court','Timber court',23.3,-289.0);
  // Herb garden extends the old kitchen garden: short stone beds with low colored plants, no tall collision at the arrival point.
  function herbBed(x,z,ww,dd,kind){
    if(!clear(x,z,1.20,.18))return false;
@@ -14748,7 +14748,7 @@ function greywatchLandscape(){
   NORTH_FEATURES.push({type:'rack',x,z})
  }
  trail('Herb garden turnout',[[-29.4,-304],[-32.0,-305.6]],2.8,'dirt');
- place('grey-herbal-terrace','Greywatch · Herbal terrace','Herbal terrace',-32.0,-305.6);
+ place('grey-herbal-terrace','Greywatch \u00b7 Herbal terrace','Herbal terrace',-32.0,-305.6);
  // Wayside rest: old stone milestone with carved arrow, seating and a cleared turnoff.
  trail('Wayside rest',[[-9.4,-273.4],[-15.3,-273.3]],3.1,'dirt');
  areaRect(-16.5,-273.8,5.0,3.8,'cobble',.0115,1,2.4);
@@ -14759,7 +14759,7 @@ function greywatchLandscape(){
   solids.push({x,z,w:.43,d:.36,angle:0});NORTH_FEATURES.push({type:'milestone',x,z});
  }
  if(clear(-17.5,-275.2,.65,.05)){let x=-17.5,z=-275.2,y=groundY(x,z);stone(x,z,0,2.12,.74,.42,0,1.01);box(x,y+.41,z,2.22,.16,.74,'hamletHewn',1.02,0,true)}
- place('grey-wayside-rest','Greywatch · Wayside rest','Wayside rest',-15.3,-273.3);
+ place('grey-wayside-rest','Greywatch \u00b7 Wayside rest','Wayside rest',-15.3,-273.3);
  // Small hanging lanterns at entrances: metal attachment brackets and individual luminous panes.
  for(let b of HAMLET_BUILDINGS){let ss=b.id==='hall'?[-1,1]:[b.id==='smithy'?1:-1],door=b.id==='hall'?4.2:b.id==='lodge'?3.8:b.id==='smithy'?3.2:b.id==='store'?3.4:2.9;
   let P=(u,h,v)=>V(b.x+u*Math.cos(b.rot)+v*Math.sin(b.rot),b.y+h,b.z-u*Math.sin(b.rot)+v*Math.cos(b.rot));
@@ -19094,8 +19094,8 @@ function dressCottages(K){
   rhOpenBook09(rhDeskPoint09(P,-.211,.001,.029,.021),1.08,.79,0);
   rhQuill09(rhDeskPoint09(P,.629,0,-.221,-.045),0);
   candle(3.28,2.87,.96,1.04);
-  chair('Clerk’s chair',4.04,4.62,.14,red);
-  chair('Visitor’s chair',3.82,1.62,pi-.17,moss);
+  chair('Clerk\u2019s chair',4.04,4.62,.14,red);
+  chair('Visitor\u2019s chair',3.82,1.62,pi-.17,moss);
   // One parcel is already opened. A second, red-sealed bundle waits by the entrance.
   place('Freight by the door',5.94,4.85,1.4,1.64,0,()=>{
    K.crate(5.97,4.53,.025,1.10,.8,.72,-.09);
@@ -19112,7 +19112,7 @@ function dressCottages(K){
   desk('Lamp table',-3.55,4.22,1.12,.88,.79,.055,()=>{
    candle(-3.80,4.11,.79,.84);mug(-3.30,4.34,.79,.42);
   });
-  chestOfDrawers('Merchant’s linen press',-2.18,-5.43,1.76,red);
+  chestOfDrawers('Merchant\u2019s linen press',-2.18,-5.43,1.76,red);
   rug(-3.77,-4.21,4.62,3.36,'furnRunner',.02);
   return;
  }
@@ -19132,7 +19132,7 @@ function dressCottages(K){
   chestOfDrawers('Folded blankets',-1.96,-4.56,1.52,blue);
   rug(-3.45,-3.44,3.92,3.72,'furnWoolRed',.045);
   // Bolts tucked against the chest, well away from the heat of the fireplace.
-  place('Dyer’s cloth bolts',3.17,-3.42,2.10,.94,.08,({P,B})=>{
+  place('Dyer\u2019s cloth bolts',3.17,-3.42,2.10,.94,.08,({P,B})=>{
    B(0,0,0,1.98,.18,.75,oak);rhJoinTop('narrow');
    for(let s of [-1,1]){
     B(.962*s,.106,-.048,.114,.331,.718,honey);rhJoinTop('narrow');
@@ -19225,7 +19225,7 @@ function dressCottages(K){
  cloth(3.07,-1.04,.96,.73,.92,flax,-.09);
  artisanLoaf(K.b.x+3.12,K.b.z-1.11,.983,.41,.62,-.38,0);
  mug(4.21,-.77,.96,1.18);
- desk('Joiner’s bench',3.54,1.96,3.15,1.39,.86,-.126,({P,B})=>{
+ desk('Joiner\u2019s bench',3.54,1.96,3.15,1.39,.86,-.126,({P,B})=>{
   // The joiner has inverted a matching ladder-back over the bench lip.
   const seat=(u,h,v)=>P(-.484-u,.512-h,.526+v);
   rh08Seating({P:seat,B:(x,y,z,w,h,d,m,t)=>B(-.484-x,.512-y-h,.526+z,w,h,d,m,t)},'home-4','Worn chair',moss,false);
@@ -19249,7 +19249,7 @@ function dressCottages(K){
    for(let i=0;i<10;i++)quad(curl(i,0),curl(i,.036),curl(i+1,.036),curl(i+1,0),pale,.18,.4,1.36+.1*Math.sin(i))
   }
  });
- chair('Joiner’s stool',2.43,3.59,.21,moss,true);
+ chair('Joiner\u2019s stool',2.43,3.59,.21,moss,true);
  place('Seasoned timber',4.32,-4.45,2.71,1.28,.031,({B,P})=>{
   const R=localRandom(754);
   for(let i of [-1,1]){B(i*.84,0,0,.21,.19,1.16,oak);rh08Grain(4,.76)}
@@ -19318,14 +19318,14 @@ function dressWest(K) {
       rhOpenBook09(rhDeskPoint09(F.P,-.221,.002,0,-.081),1.221,.837,1);
       K.candle(3.24,-2.33,.964,.97);
       K.bundle(5.25,-2.23,.964,.71,.5,.23,'furnHempSack',-.13);
-    })) chair('Clerk’s chair',4.13,-3.55,pi-.15,'furnWoolRed');
+    })) chair('Clerk\u2019s chair',4.13,-3.55,pi-.15,'furnWoolRed');
     K.rug(4.83,3.62,3.41,1.86,'furnRunner',.006);
     return;
   }
 
   if(id==='armorer') {
     // A customer's travel cloak, flared toward the hem over a freestanding oak valet.
-    place('Traveler’s cloak',-4.19,-3.24,1.76,1.02,.35,F=>{
+    place('Traveler\u2019s cloak',-4.19,-3.24,1.76,1.02,.35,F=>{
       const {B,P}=F;
       for(let side of [-1,1]){
        B(side*.405,0,-.079,.165,.093,.726,oak,.91);rh08Grain(3+side,.97);
@@ -19709,7 +19709,7 @@ function dressService(K) {
     beam(pt(len*.595,0,.056),pt(len*.849,0,.037),.012,.013,pale,.94)
    }
   };
-  desk('dyer’s samples',-4.22,-.14,1.63,3.97,.78,-.13,F=>{
+  desk('dyer\u2019s samples',-4.22,-.14,1.63,3.97,.78,-.13,F=>{
    fan(F,0,0,-1.24,.83,.06);fan(F,.04,0,1.06,.8,-.09);
    K.cloth(-3.751,-.128,.791,.939,.819,red,Math.PI/2-.13,.506)
   });
@@ -19870,7 +19870,7 @@ function dressMarket(K) {
   }
   if (id==='item') {
     // Brass celestial rings stand clear of the walls, a landmark visible from the street.
-    const sphere=(x,z)=>K.place('Navigator’s armillary',x,z,1.84,1.82,-.26,F=>{
+    const sphere=(x,z)=>K.place('Navigator\u2019s armillary',x,z,1.84,1.82,-.26,F=>{
       rhOrrery10(F.P,true)
     });
     if (sphere(-3.4,-1.38)||sphere(-3.44,-.99)) K.rug(-3.4,-1.16,3.84,3.13,'furnRoyalRug',-.17);
@@ -19886,7 +19886,7 @@ function dressMarket(K) {
       rhTurn10(jewel,[[0,.146],[.036,.163,2,1.27],[.063,.121,1,1.28],[.05,.078,'hideDark']],8);
       rhQuartz10((x,y,z)=>jewel(x,y+.043,z),.118,.181,.071,4);
     });
-    K.chair('Appraiser’s seat',3.39,-1.144,-.23,red,true);
+    K.chair('Appraiser\u2019s seat',3.39,-1.144,-.23,red,true);
     K.place('Unclaimed case',-6.77,-.62,1.07,2.3,.035,()=>{
       K.crate(-6.77,-.58,.025,.904,1.93,.566,.035);
       K.bundle(-6.77,-.99,.603,.648,.73,.395,red,-.05);
@@ -20037,7 +20037,7 @@ function dressMarket(K) {
     K.pot(9.246,.172,1.11,.214,.42,copper);
     return;
   }
-  // A two-wheel handcart, an open parcel from the merchant’s house and a tally book.
+  // A two-wheel handcart, an open parcel from the merchant\u2019s house and a tally book.
   const trolley=(x,z)=>K.place('Cellar handcart',x,z,2.039,3.814,-.097,F=>{
     const {P,B}=F,freight=rhFreight11();
     B(0,.484,-.46,1.965,.128,.146,'smithIron',.916);
@@ -20131,7 +20131,7 @@ function dressMarket(K) {
     K.bundle(-3.94,-3.193,.75,1.282,.863,.476,'furnHempSack',-.093);
     K.bundle(-2.711,-3.079,.025,.688,1.063,.521,red,.043);
   });
-  K.chair('Clerk’s stool',-3.886,3.248,Math.PI+.171,'furnWoolMoss',true);
+  K.chair('Clerk\u2019s stool',-3.886,3.248,Math.PI+.171,'furnWoolMoss',true);
   K.candle(-5.017,4.561,1.057,.88);
 }
 function dressWindowGarden(K){
@@ -20147,7 +20147,7 @@ function dressWindowGarden(K){
  if(chair('Tea stool',-2.59,-2.24,.07,green,true)){
   mug(-2.56,-2.29,.585,.08);RH_INTERIORS.steam.push({id,x:-2.56,z:-2.29,y:.85,s:.56})
  }
- chair('Gardener’s chair',3.06,-.61,-.23,'furnWoolBlue');
+ chair('Gardener\u2019s chair',3.06,-.61,-.23,'furnWoolBlue');
  place('Blanket rail',-3.66,1.78,2.24,.47,0,({B,P})=>{
   for(let s of [-1,1]){
    B(s*1.015,0,0,.11,1.027,.10,oak,.83);rhJoinFace(geometry.length-8,4,.98,true,true);
@@ -20989,7 +20989,7 @@ function rhPorchLife(){
     C(.236,.48,.372,.164,.044,.164,'royalCopper',1.25);
     C(.236,.524,.372,.133,.005,.133,old,.69);
    }else{
-    label='Joiner’s timber rack and turned legs';
+    label='Joiner\u2019s timber rack and turned legs';
     // The two low cradles keep reclaimed planks off the wet paving.
     for(const x of [-.63,.59]){
      B(x,-.012,.385,.141,.188,.439,old);
@@ -21202,7 +21202,7 @@ function rhHearthPlumes(){
      gl_FragColor=vec4(tint.rgb*(.84+.26*cloud.g),alpha);
     }`
   });
-  const m=new T.Mesh(g,mat);m.name='Royal Haven • woodsmoke';m.frustumCulled=false;
+  const m=new T.Mesh(g,mat);m.name='Royal Haven \u2022 woodsmoke';m.frustumCulled=false;
   m.matrixAutoUpdate=false;m.renderOrder=5490;return m;
  }
  DF_NEXT.onFrame(DF_FIN.mk('FIN_functions_21240',[stacks,stats,visible,budget,steps,order]));
@@ -21244,7 +21244,7 @@ function rhWindowLights(index){
     gl_FragColor=vec4(1.,.566+.067*cos(pane.z),.19,amount*v);
    }`
   });
-  const o=new T.Mesh(geo,mat);o.frustumCulled=false;o.renderOrder=3700;o.name='Royal Haven • window light';return o;
+  const o=new T.Mesh(geo,mat);o.frustumCulled=false;o.renderOrder=3700;o.name='Royal Haven \u2022 window light';return o;
  }
  DF_NEXT.onFrame(DF_FIN.mk('FIN_functions_21324',[index]))
 }
@@ -21406,7 +21406,7 @@ function rhPatina23(g,r,R,tile,rect,ell,wash,path,grad){
   rect(0,0,128,512,grad(0,0,0,512,'#130c0bc9','#140c0500','#e6b7730b','#23120b41'));
   rect(4,5,120,4,'#ebbd7c91')
  });
- // Four finishes. The skirt below the repoussé copper has punched vents.
+ // Four finishes. The skirt below the repouss\u00e9 copper has punched vents.
  for(let j=0;j<4;j++)tile(512+j*128,0,128,512,()=>{
   const dark=['#472217','#27382e','#38281e','#211e1c'][j],base=['#925132','#506f62','#836136','#494840'][j],glint=['#d58c51','#8ba18a','#d8ad60','#927b56'][j];
   rect(0,0,128,512,grad(0,0,120,23,dark,base,glint,base,base,dark));
@@ -21750,7 +21750,7 @@ function rhDaylight(){
    void main(){frameUV=source;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:mote?RH_DUST_INK:RH_DAY_INK});
   const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=mote?3682:3681;
-  o.name=mote?'Royal Haven • lint in the sunlight':'Royal Haven • morning glass';N.scene.add(o);return o
+  o.name=mote?'Royal Haven \u2022 lint in the sunlight':'Royal Haven \u2022 morning glass';N.scene.add(o);return o
  }
  function place(obj,list,day,isDust){
   const a=obj.geometry.attributes,rnd=localRandom(9504);let k=0;
@@ -25300,7 +25300,7 @@ function furnishLandmarks(){
   }
   // Five named side rooms for direct navigation testing.
   let sideRooms=id==='guild'?[['guild-store',west]]:id==='temple'?[['temple-west-chapel',west],['temple-east-chapel',east]]:[['caster-archive',west],['caster-practice',east]];
-  for(let [rid,r] of sideRooms){LOCATIONS.push({id:rid,name:b.name+' · '+r.name,short:r.name,category:'landmark',...r.target,room:r,architecture:a});a.features.push({name:r.name,...r.target})}
+  for(let [rid,r] of sideRooms){LOCATIONS.push({id:rid,name:b.name+' \u00b7 '+r.name,short:r.name,category:'landmark',...r.target,room:r,architecture:a});a.features.push({name:r.name,...r.target})}
   LANDMARK_STATS.push(info)
  }
 }
@@ -25695,7 +25695,7 @@ function civicQuarter(){
   let x=s*14.1;for(let z of [-10.65,10.15])add('square planter',x,z,2.4,1.34,Math.PI/2,()=>civicPlanter(x,z,2.4,1.34,Math.PI/2,s<0?'Rose':'Lavender'));
   for(let z of [-8.15,8.15]){let x=s*10.6;add('street lantern',x,z,.60,.60,0,()=>civicLamp(x,z))}
  }
- if(fountain)civicPlaceName('square-fountain','Royal Square · Crown Fountain','Crown Fountain',0,-5.1);
+ if(fountain)civicPlaceName('square-fountain','Royal Square \u00b7 Crown Fountain','Crown Fountain',0,-5.1);
  // West Commons: two distinct trees, civic paths, planting edges and shaded seats.
  let wx=-65,wz=41.6;
  havenRH018Path('commons-across','x',wx,wz,19.4,2.72,18002);havenRH018Path('commons-long','z',wx,wz,21.8,2.85,18003);civicMosaic(wx,wz,3.15);
@@ -25703,7 +25703,7 @@ function civicQuarter(){
  for(let [x,z,a]of [[-73.9,38.35,0],[-57.3,45.45,0],[-70.3,47.35,Math.PI/2],[-59.7,35.25,Math.PI/2]])add('commons bench',x,z,3.10,.98,a,()=>havenRH018Seat('commons',x,z,a));
  for(let [x,z,w,d,a,k]of [[-74.4,46.8,4.2,1.58,0,'Lavender'],[-55.8,36.1,4.0,1.58,0,'Rose'],[-66.9,51.6,3.1,1.38,0,'Rose'],[-62.8,31.6,3.15,1.38,0,'Lavender']])add('commons flower border',x,z,w,d,a,()=>havenRH018Border('commons',x,z,w,d,a,k));
  for(let [x,z]of [[-68.2,36.8],[-61.8,46.6]])add('commons lantern',x,z,.60,.60,0,()=>civicLamp(x,z));
- civicPlaceName('commons-grove','West Commons · Oak Grove','Oak Grove',-70.7,34.9);
+ civicPlaceName('commons-grove','West Commons \u00b7 Oak Grove','Oak Grove',-70.7,34.9);
  CIVIC_AREAS.push({name:'West Commons',x:wx,z:wz,w:31,d:24});
  // Former inn reserve: compact well garden, no buildings added to the footprint.
  let ex=25.6,ez=39.6;
@@ -25713,17 +25713,17 @@ function civicQuarter(){
  for(let [x,z,k,sz]of [[18.9,48.9,'Copper',.92],[33.0,32.0,'Cypress',1.03]])add('courtyard tree',x,z,1.16,1.16,0,()=>gardenTree(x,z,sz,k));
  for(let [x,z,a]of [[20.6,39.3,Math.PI/2],[31.0,49.1,0]])add('courtyard planter',x,z,2.8,1.37,a,()=>havenRH018Border('well',x,z,2.8,1.37,a,'Lavender'));
  for(let [x,z]of [[28.4,35.5],[22.2,43.5]])add('courtyard lantern',x,z,.60,.60,0,()=>civicLamp(x,z));
- if(well)civicPlaceName('east-well','East Courtyard · Stone Well','Stone Well',31.3,40.85);
+ if(well)civicPlaceName('east-well','East Courtyard \u00b7 Stone Well','Stone Well',31.3,40.85);
  CIVIC_AREAS.push({name:'East Courtyard',x:ex,z:ez,w:19,d:23});
  // Market: freight stays on edge, the wide middle and all three shop doors remain open.
  let cart=add('market freight cart',44.2,44.3,2.34,4.44,.16,()=>civicCart(44.2,44.3,.16,'produce'));
  let cart2=add('market textile cart',69.5,44.3,2.34,4.44,-.21,()=>civicCart(69.5,44.3,-.21,'textiles'));
  for(let [x,z,a]of [[46.3,49.9,Math.PI/2],[68.3,49.9,-Math.PI/2]])add('market seat',x,z,3.10,.98,a,()=>civicSeat(x,z,a));
  for(let [x,z]of [[49.35,43.9],[65.3,43.9]])add('market lantern',x,z,.60,.60,0,()=>civicLamp(x,z));
- if(cart||cart2)civicPlaceName('market-freight','Eastern Market · Freight Lane','Freight Lane',cart?47.2:66.5,44.3);
+ if(cart||cart2)civicPlaceName('market-freight','Eastern Market \u00b7 Freight Lane','Freight Lane',cart?47.2:66.5,44.3);
  CIVIC_AREAS.push({name:'Eastern Market Square',x:57.2,z:41.2,w:28.4,d:24.7});
  // Rename the original reserve destinations without invalidating their IDs.
- for(let [id,name,short]of [['west-garden','West Commons · public garden','West Commons'],['east-garden','East Courtyard · well garden','East Courtyard']]){
+ for(let [id,name,short]of [['west-garden','West Commons \u00b7 public garden','West Commons'],['east-garden','East Courtyard \u00b7 well garden','East Courtyard']]){
   let l=LOCATIONS.find(v=>v.id===id);if(l){l.name=name;l.short=short}
  }
  CIVIC_STATS.triangles=geometry.length-start;
@@ -25953,11 +25953,11 @@ function artisanRH013Roof(b,cfg,a){
   H.details.push({id,kind:'chimney',u,v,height})
  }
  if(id==='herbalist'){
-  kind='Herbalist · hipped timber loft with cross-gable';longRidge(-.95,.12,true);
+  kind='Herbalist \u00b7 hipped timber loft with cross-gable';longRidge(-.95,.12,true);
   crossGable(-2.55,5.85,K+.06,-.90,e+.13,peak+.22,roof,'smithGlass');
   chimney(4.6,-3.7,e+.43,peak+.80,.91);
  }else if(id==='enchanter'){
-  kind='Enchanter · steep stone gable and faceted spire';depthGable(-.45);
+  kind='Enchanter \u00b7 steep stone gable and faceted spire';depthGable(-.45);
   let st=geometry.length,front=K+.025;
   // The upper stone gable has a narrow traceried window with stepped
   // arch stonework. Keep it attached to the actual gable, not a floating roof prop.
@@ -25979,7 +25979,7 @@ function artisanRH013Roof(b,cfg,a){
   H.details.push({id,kind:'faceted spire',height:base+2.63});
   peak=Math.max(peak,base+2.63);
  }else if(id==='fletcher'){
-  kind='Fletcher · deep saltbox carpentry loft';longRidge(-2.25,.22);
+  kind='Fletcher \u00b7 deep saltbox carpentry loft';longRidge(-2.25,.22);
   crossGable(-3.65,5.1,K+.05,-1.92,e+.02,peak-.21,roof,'smithGlass');
   // Flush timber louvre across the secondary gable end of the workshop.
   let u=3.1,y=e+.19,v=K-.58,st=geometry.length;
@@ -25989,18 +25989,18 @@ function artisanRH013Roof(b,cfg,a){
   face(st,1,3.71);H.details.push({id,kind:'ventilated loft'});
   chimney(4.7,-4.3,e+.43,peak+.47,.88);
  }else if(id==='tailor'){
-  kind='Tailor · twin offset cloth-merchant gables';longRidge(-.62,-.12);
+  kind='Tailor \u00b7 twin offset cloth-merchant gables';longRidge(-.62,-.12);
   crossGable(-3.85,5.42,K+.08,-.63,e+.11,peak+.08,roof,'furnTruthGlass');
   crossGable(2.93,4.65,K-.03,-.76,e+.30,peak-.36,roof,'furnHomeWarm');
   chimney(.62,-4.12,e+.53,peak+.76,.81);
  }else if(id==='apothecary'){
-  kind='Apothecary · slate hipped hall with stone gable';longRidge(-.54,.19,true);
+  kind='Apothecary \u00b7 slate hipped hall with stone gable';longRidge(-.54,.19,true);
   crossGable(-2.35,5.0,K+.035,-.26,e+.06,peak-.15,roof,'royalGlass');
   // The existing rear glazed drying lantern is rebuilt on this actual roof
   // by RH008. The chimney is low and away from that volume.
   chimney(-5.52,-3.7,e+.24,peak+.52,.82);
  }else{
-  kind='Bakery · broad clay-tiled hall and stepped oven stack';longRidge(.80,-.20,true);
+  kind='Bakery \u00b7 broad clay-tiled hall and stepped oven stack';longRidge(.80,-.20,true);
   crossGable(2.5,5.6,K+.06,.93,e+.05,peak-.24,roof,'smithGlass');
   // Main masonry oven flue: broader and higher than a domestic stack, with
   // two separate flue mouths and an iron rain cover on one side.
@@ -27753,7 +27753,7 @@ function havenHomesteadRoof(b,c,a){
  }
  let kind='',peak=e+c.rise;
  if((b.roofCraft||id)==='town-home'){
-  kind='Merchant residence · projected stone bay';
+  kind='Merchant residence \u00b7 projected stone bay';
   peak=e+3.18;gableDepth(-.52,peak);
   // Dressed upper-wall gable, deep timber collar and unequal upper windows.
   let st=geometry.length;B(-.52,e+.03,S+.015,w*.79,.12,.17,trim,1.04);
@@ -27783,12 +27783,12 @@ function havenHomesteadRoof(b,c,a){
   H.features.push({id,kind:'projected upper bay',x:x+s*U,z:z+s*(Fv+Back)/2,w:W,d:Fv-Back,height:H0});
   chimney(-4.85,-3.05,e+.50,3.52,1.17)
  }else if((b.roofCraft||id)==='home-1'){
-  kind='Old timber cottage · saltbox workshop';
+  kind='Old timber cottage \u00b7 saltbox workshop';
   peak=e+3.08;gableLong(-1.77,peak,.24);
   crossGable(-2.25,4.55,S+.20,-2.06,e+.04,e+2.80,roof,'furnHomeWarm');
   chimney(3.80,-2.15,e+1.45,2.80,.88);
  }else if((b.roofCraft||id)==='home-2'){
-  kind='Stone cottage · stepped gables';
+  kind='Stone cottage \u00b7 stepped gables';
   peak=e+3.55;gableDepth(.12,peak);
   // The stepped crowning masonry replaces a thin timber roof edge. All steps
   // are narrow parapets on the existing gable and have separate weathered caps.
@@ -27809,7 +27809,7 @@ function havenHomesteadRoof(b,c,a){
   chimney(-4.50,-3.25,e+1.1,3.22,1.18);
   H.features.push({id,kind:'stepped gables',x,z,height:peak+.28});
  }else if((b.roofCraft||id)==='home-3'){
-  kind='Garden cottage · mossed hip roof';
+  kind='Garden cottage \u00b7 mossed hip roof';
   peak=e+2.18;
   // Different hip angles across a skewed short ridge, and a lower green roof
   // extending toward the front garden. Dark moss rather than identical blue tile.
@@ -27824,7 +27824,7 @@ function havenHomesteadRoof(b,c,a){
   Q(P(U,e-.10,V0-dep/2),P(U,e-.10,V0+dep/2),P(U-.85,e-.45,V0+dep/2),P(U-.85,e-.45,V0-dep/2),'royalHavenCopperPatina',.87,1.7);
   frame(P(U-.85,e-.46,V0-dep/2),P(U-.85,e-.46,V0+dep/2),.11,wood,.94);layer(st,3.25);
  }else{
-  kind='Carpenter cottage · off-centre clay wing';
+  kind='Carpenter cottage \u00b7 off-centre clay wing';
   peak=e+2.83;gableLong(.8,peak,-.26);
   crossGable(2.24,4.30,S+.25,-.13,e+.02,e+2.69,roof,'furnHomeLattice');
   chimney(-3.66,1.0,e+1.04,2.53,.97);
@@ -27973,7 +27973,7 @@ function furnishResidences(){
  add('terrace lantern',109.7,-7.0,.60,.60,0,()=>residentialLamp(109.7,-7.0));
  add('residence rain barrel',110.00,-17.6,.99,.99,0,()=>residentialRainBin(110.00,-17.6));
  add('residence log shelter',109.90,-20.0,1.92,.95,0,()=>residentialLogs(109.9,-20.0,0));
- residentialPlaceName('east-garden-terrace','East Haven · Garden Terrace','Garden Terrace',113.7,-5.7);
+ residentialPlaceName('east-garden-terrace','East Haven \u00b7 Garden Terrace','Garden Terrace',113.7,-5.7);
  CIVIC_AREAS.push({name:'East Garden Terrace',x:113.5,z:-5.8,w:11.5,d:11.0});
  // Cottages: keep the crosswalk and named door approaches completely open.
  for(let [x,z]of [[96.9,31.4],[101.4,51.8],[99.25,27.1],[98.15,57.5]])add('cottage lane lantern',x,z,.60,.60,0,()=>residentialLamp(x,z));
@@ -27988,8 +27988,8 @@ function furnishResidences(){
  add('verge lantern',76.2,42.0,.60,.60,0,()=>residentialLamp(76.2,42.0));
  residentialStepping(Array.from({length:16},(_,i)=>[78.75+.40*Math.sin(i*.4),30.6+i*1.53,.95,.76]));
  residentialStepping(Array.from({length:10},(_,i)=>[99.2+.46*Math.sin(i*.61),29.6+i*2.66,.84,.64]));
- residentialPlaceName('cottage-walk','East Haven · Cottage Walk','Cottage Walk',99.2,42.6);
- residentialPlaceName('orchard-verge','East Haven · Orchard Verge','Orchard Verge',78.6,41.8);
+ residentialPlaceName('cottage-walk','East Haven \u00b7 Cottage Walk','Cottage Walk',99.2,42.6);
+ residentialPlaceName('orchard-verge','East Haven \u00b7 Orchard Verge','Orchard Verge',78.6,41.8);
  CIVIC_AREAS.push({name:'East Cottage Walk',x:99.2,z:42.6,w:8.0,d:29.0});
  RESIDENTIAL_STATS.triangles=geometry.length-start
 }
@@ -28587,10 +28587,10 @@ function innBuild15(){
    rooms:[room('Common room',0,1.04,41.5,13.38,0,1.04)]};
  const a={building:b,roof:'stag-high-roof',walls:{N:'stag-N',E:'stag-E',W:'stag-W',S:'stag-S'},height:15.6,features:[],style:'artisan'};
  {b.architecture=a;ARCHITECTURE.push(a);BUILDINGS.push(b)}
- LOCATIONS.push({id,name:'The Copper Stag · Tavern & Inn',short:'Copper Stag',category:b.category,...b.target,building:b});
+ LOCATIONS.push({id,name:'The Copper Stag \u00b7 Tavern & Inn',short:'Copper Stag',category:b.category,...b.target,building:b});
  for(const [k,name,u,v] of [['tap','Taproom',-2.2,-1.16],['hearth','Fireside',-16.5,-1.92]]){
   const location={...point(u,v),name};a.features.push(location);
-  LOCATIONS.push({...location,id:id+'-'+k,name:'Copper Stag · '+name,short:name,category:'landmark',building:b});
+  LOCATIONS.push({...location,id:id+'-'+k,name:'Copper Stag \u00b7 '+name,short:name,category:'landmark',building:b});
  }
  const oak='royalOak',post='smithTimber',lime='royalHavenMerchantLime',stone='smithStone',slate='royalHavenOldSlate',iron='smithIron',brass='smithBronze';
  const random=localRandom(731521);
@@ -28729,7 +28729,7 @@ function innRoof15(b,a){
    oak='royalOak',tar='smithTimber',tile='royalHavenOldSlate',wall='royalHavenMerchantLime',
    stone='smithStone',cup='royalCopper',gold='royalGold',iron='smithIron',rand=localRandom(235012);
   const P=(x,y,z)=>V(b.x+x,y,b.z+z), B=(x,y,z,w,h,d,m,t)=>box(b.x+x,y,b.z+z,w,h,d,m,t);
-  // All façades use right, up, out coordinates when viewed from the street.
+  // All fa\u00e7ades use right, up, out coordinates when viewed from the street.
   function face(nx,nz,u0,f){
    const p=(u,y,v=0)=>P(nz*(u+u0)+nx*(f+v),y,nz*(f+v)-nx*(u+u0));
    const block=(u,y,w,h,d,m=oak,t=1,v=0)=>{
@@ -29418,7 +29418,7 @@ function innHall15(b,K,record){
   }
   for(let s of [-1,1]){let [xx,zz]=at(.122*s,1.30*s);bench(xx,zz,w-.305,a)}
  };
- station('The drovers’ long board',-5.034,3.561,()=>dinner(-5.034,3.561,5.121,1.442,-.052,'supper'));
+ station('The drovers\u2019 long board',-5.034,3.561,()=>dinner(-5.034,3.561,5.121,1.442,-.052,'supper'));
  station('A game of mill',4.673,5.136,()=>dinner(4.673,5.136,3.274,1.325,.032,'mill'));
  station('A corner by the fire',-10.834,4.172,()=>dinner(-10.834,4.172,3.381,1.366,.103,'meal'));
  station('Last throw',-16.62,4.025,()=>dinner(-16.62,4.025,4.136,1.56,-.069,'dice'));
@@ -29541,11 +29541,11 @@ function innSetup16(){
  g.area=decks.reduce((n,r)=>n+(r.x1-r.x0)*(r.z1-r.z0),0);
  GALLERIES.push(g);b.gallery=g;
  solids.push({x,z:(top+bottom)/2,w:1.95,d:(bottom-top)/2+.095,angle:0,stair:id});
- LOCATIONS.push({id,name:'Copper Stag · Guest hall',short:'Guest hall',category:'upper',...g.target,gallery:g,building:b});
- for(const [key,name,u,l,r] of [['wayfarer','Wayfarers’ Room',-16.5,-20.76,-12.20],['merchant','Merchant’s Suite',-8.55,-12.20,-4.9],['scribe','Scribe’s Room',-2.75,-4.9,-.6],['minstrel','Minstrel’s Room',1.55,-.6,3.7],['herbalist','Herbalist’s Room',6.475,3.7,9.25]]){
+ LOCATIONS.push({id,name:'Copper Stag \u00b7 Guest hall',short:'Guest hall',category:'upper',...g.target,gallery:g,building:b});
+ for(const [key,name,u,l,r] of [['wayfarer','Wayfarers\u2019 Room',-16.5,-20.76,-12.20],['merchant','Merchant\u2019s Suite',-8.55,-12.20,-4.9],['scribe','Scribe\u2019s Room',-2.75,-4.9,-.6],['minstrel','Minstrel\u2019s Room',1.55,-.6,3.7],['herbalist','Herbalist\u2019s Room',6.475,3.7,9.25]]){
   const target=point(u,-2);
   g.rooms.push({id:'stag-'+key,name,x0:X+l,x1:X+r,z0:Z-7.88,z1:Z-.2,target});
-  LOCATIONS.push({id:'copper-stag-'+key,name:'Copper Stag · '+name,short:name,category:'upper',...target,gallery:g,building:b})
+  LOCATIONS.push({id:'copper-stag-'+key,name:'Copper Stag \u00b7 '+name,short:name,category:'upper',...target,gallery:g,building:b})
  }
 }
 function innDeck16(g){
@@ -29970,7 +29970,7 @@ function stagStepTap16(e){
  const corners=[[1,0],[1,1],[-1,1],[-1,0]].map(([s,t])=>project(V(g.x+s*1.76,t*g.height+.06,t?g.top:g.bottom)));
  const label=project(V(edge.x,(edge.y||0)+.12,edge.z));
  if(!pointInPoly(corners,e.clientX,e.clientY)&&Math.hypot(label[0]-e.clientX,label[1]-e.clientY)>23)return false;
- return !!setDestination(pt,up?'Copper Stag · Taproom':'Copper Stag · Guest rooms')
+ return !!setDestination(pt,up?'Copper Stag \u00b7 Taproom':'Copper Stag \u00b7 Guest rooms')
 }
 function furnishHospitality(){
  let begin=geometry.length;
@@ -30008,7 +30008,7 @@ function furnishHospitality(){
   function place(key,name,xx,zz){
    const clear=!solids.some(s=>{let c=Math.cos(s.angle||0),v=Math.sin(s.angle||0),u=xx-s.x,q=zz-s.z;return Math.abs(u*c-q*v)<s.w+.48&&Math.abs(u*v+q*c)<s.d+.48});
    if(!clear||!insideBuilding(xx,zz))return false;
-   LOCATIONS.push({id:key,name:b.name+' · '+name,short:name,category:id==='tavern'?'landmark':'trade',x:xx,z:zz,building:b});
+   LOCATIONS.push({id:key,name:b.name+' \u00b7 '+name,short:name,category:id==='tavern'?'landmark':'trade',x:xx,z:zz,building:b});
    a.features.push({name,x:xx,z:zz});HOSPITALITY_STATS.places.push(key);return true
   }
   if(id==='tavern'){
@@ -30092,7 +30092,7 @@ function outlineRoads(){
  trail('South Gate road',[[0,59.7],[.4,68],[1.2,81.2]],9.0,'dirt');
  trail('West road',[[1.2,81.2],[-11.1,83.2],[-24.2,87.7],[-40.2,93.2],[-59.7,96.2],[-83,99.6]],6.3,'dirt');
  trail('South road',[[1.2,81.2],[4.5,91.5],[8.4,109],[8.4,126],[13,144],[9.1,166],[7,179],[4,194],[4,210],[-1,226],[-4,239],[-13,249],[-17,254]],6.9,'dirt');
- trail('East road · Royal Plains',[[1.2,81.2],[18.1,81.9],[39.5,86.7],[59.2,89.2],[78,89.2],[94.5,104],[104.6,119.4],[122.8,126.2],[141.2,137.0],[160,139],[177,124],[194,119],[210,130.15],[222,130.15],[235,121.2],[254,124.4],[273.1,139.1],[293.5,143.8],[310.2,135.0],[324.2,120.7],[339.5,123.1],[357,135.0],[378,135.0]],7.3,'dirt');
+ trail('East road \u00b7 Royal Plains',[[1.2,81.2],[18.1,81.9],[39.5,86.7],[59.2,89.2],[78,89.2],[94.5,104],[104.6,119.4],[122.8,126.2],[141.2,137.0],[160,139],[177,124],[194,119],[210,130.15],[222,130.15],[235,121.2],[254,124.4],[273.1,139.1],[293.5,143.8],[310.2,135.0],[324.2,120.7],[339.5,123.1],[357,135.0],[378,135.0]],7.3,'dirt');
  trail('Plains field track',[[99.4,112],[95,139],[112,153],[134,173]],3.6,'dirt');
  trail('Woodland side path',[[235,121.2],[249,103],[267,94],[282,100]],3.6,'dirt');
  trail('Woodland side path',[[273.1,139.1],[266,161],[290,170]],3.3,'dirt');
@@ -30155,7 +30155,7 @@ function outlineTreeRaw(x,z,sz,kind,seed0){
 }
 function dressWorldOutline(){
  let start=geometry.length;
- // SG01 • one meadow between the two city gates.
+ // SG01 \u2022 one meadow between the two city gates.
  // The long southern and woodland frontier fences are replaced by real hills. Only short gate wings remain.
  districtWallMesh('wildwood-frontier','x',222,104,158,[{u:130.15,w:8.9}],.94);
  campaignBarrier(222,130.15,Math.PI/2,"wood");
@@ -30174,7 +30174,7 @@ function dressWorldOutline(){
   let x=86+59*r(),z=70+112*r();if(insertionStrip(x,3.8)||isStreet(x,z)||LOCATIONS.some(q=>Math.hypot(q.x-x,q.z-z)<2.2))continue;let sz=.82+r()*.40;outlineTree(x,z,sz,'Oak',6200+i);solids.push({x,z,w:.31*sz,d:.31*sz,angle:0,eastTree:true});shadows.push({x:x+.35,z:z-.20,rx:1.3*sz,rz:sz,alpha:.24})
  }
 // @DFZONE-BEGIN forest:exterior-stronghold
- // Sorcerer stronghold — ancient, weathered fortress. Preserve original footprint and main entrance.
+ // Sorcerer stronghold \u2014 ancient, weathered fortress. Preserve original footprint and main entrance.
  let west=357,east=413,north=111,south=159,cx=385,cz=135;
  districtWallMesh('future-castle-west','x',west,north,south,[{u:cz,w:8.1}],4.00);
  districtGate('future-castle-arch','x',west,cz,8.1,2.55,6.10,true);campaignBarrier(west,cz,Math.PI/2,'castle');
@@ -30440,8 +30440,8 @@ function plainsGroundLayout(){
  }
  // Small pullouts, not a new main route or a replacement for the current road.
  trail('Fallen convoy turnout',[[155.4,138.5],[155.3,134.2],[155.5,130.9]],2.8,'dirt');
- LOCATIONS.push({id:'fallen-convoy',name:'Royal Plains · Fallen convoy',category:'plains',x:155.4,z:133.7,short:'Fallen convoy'});
- LOCATIONS.push({id:'eastfield-harvest',name:'Royal Plains · Harvest fields',category:'plains',x:153.1,z:165.7,short:'Harvest fields'});
+ LOCATIONS.push({id:'fallen-convoy',name:'Royal Plains \u00b7 Fallen convoy',category:'plains',x:155.4,z:133.7,short:'Fallen convoy'});
+ LOCATIONS.push({id:'eastfield-harvest',name:'Royal Plains \u00b7 Harvest fields',category:'plains',x:153.1,z:165.7,short:'Harvest fields'});
 }
 function eastfieldWheatArt(){
  // A tiny, deterministic sprite sheet texture, made of hand-directed stalks and seed
@@ -30613,7 +30613,7 @@ function extendEastReach(){
  for(let group of [shadows,SKY_LAMPS,SKY_MIST_PATCHES,ROYAL_GREENERY,LOCATIONS,WORLD_LAYOUT.regions,PLAINS_FEATURES.places,LONG_ROAD.woodlandSites,WILDWOOD.sites,WILDWOOD.footprints,WILDWOOD.tarnBoundary])for(let s of group)pt(s);
  for(let s of STREET_RECTS)rect(s);for(let s of RESERVES)rect(s);for(let t of TRAILS)for(let p of t.points)pt(p);
  // Replace the newly inserted meadow segment with gentle bends. Rest of the road is untouched.
- let main=TRAILS.find(t=>t.name==='East road · Royal Plains'),a=main.points.findIndex(p=>p[0]===274&&p[1]===119),b=main.points.findIndex(p=>p[0]===458&&p[1]===130.15);
+ let main=TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains'),a=main.points.findIndex(p=>p[0]===274&&p[1]===119),b=main.points.findIndex(p=>p[0]===458&&p[1]===130.15);
  if(a>=0&&b>a)main.points.splice(a,b-a+1,...MARCH_ROAD.map(p=>p.slice()));
  let watch=TRAILS.find(t=>t.name==='Watch hill path');watch.points=[[425,131.7],[438,136],[445,142],[453,148]];
  let farm=TRAILS.find(t=>t.name==='Eastfield farm track');farm.points=farm.points.filter(p=>p[0]<=280);
@@ -30625,7 +30625,7 @@ function extendEastReach(){
  WORLD.maxX+=EAST_REACH.extra;LAND.maxX+=EAST_REACH.extra;TERRAIN_CACHE.nx+=EAST_REACH.extra/4;TERRAIN_CACHE.a=new Float64Array(TERRAIN_CACHE.nx*TERRAIN_CACHE.nz).fill(NaN);
  EAST_REACH_READY=true;LAND.tiles.clear();LAND.cachePixels=0;LAND.preview=null;
  EAST_REACH.junction={...EASTERN_LAYOUT.junction};EAST_REACH.gate={...EASTERN_LAYOUT.forestGate};let pr=WORLD_LAYOUT.regions.find(q=>q.short==='Royal Plains');if(pr){pr.x=330;pr.z=91}
- LOCATIONS.push({id:'east-reach',name:'Royal Plains · East Reach',short:'East Reach',category:'plains',x:302,z:124.6});
+ LOCATIONS.push({id:'east-reach',name:'Royal Plains \u00b7 East Reach',short:'East Reach',category:'plains',x:302,z:124.6});
 // @DFZONE-BEGIN plains:extra-meadows
  // A sparse meadow with low outcrops and a wayside marker; preserve a full-width
  // road and long open sightlines to the distant forest gate.
@@ -30658,7 +30658,7 @@ function extendEastReach(){
  if(walkSafe(cx,cz,1.15)&&walkSafe(cx,cz-2.0,.35)){
    let h=groundY(cx,cz);plainsR1Boulder(cx,cz,.85,.56,43097,true,true);
    for(let j=0;j<3;j++){let rr=.62-j*.14;let base=geometry.length;box(cx+.06*j,h+.48+j*.22,cz-.04*j,rr*1.40,.24,rr*1.10,'royalStone',.68+j*.06,j*.37,false)}
-   let loc={id:'windworn-cairn',name:'Royal Plains · Windworn Cairn',short:'Windworn Cairn',category:'plains',x:cx,z:cz-2,objectX:cx,objectZ:cz};
+   let loc={id:'windworn-cairn',name:'Royal Plains \u00b7 Windworn Cairn',short:'Windworn Cairn',category:'plains',x:cx,z:cz-2,objectX:cx,objectZ:cz};
    LOCATIONS.push(loc);EAST_REACH.sites.push(loc);
  }
 
@@ -30718,14 +30718,14 @@ function relocateEastScene(){
  TERRAIN_CACHE.nx+=44;TERRAIN_CACHE.a=new Float64Array(TERRAIN_CACHE.nx*TERRAIN_CACHE.nz).fill(NaN);
  EAST_RELOCATED=true;EASTERN_LAYOUT.mountains=0;FRONTIER.terrainTriangles=0;
  // A long, broad meadow road from the East Gate, two side trails and a woodland clearing.
- LOCATIONS.push({id:'kingsward-meadow',name:'Royal Plains · Kingsward Meadow',short:'Kingsward Meadow',category:'plains',x:172,z:20.6});
+ LOCATIONS.push({id:'kingsward-meadow',name:'Royal Plains \u00b7 Kingsward Meadow',short:'Kingsward Meadow',category:'plains',x:172,z:20.6});
  trail('Kingsward meadow path',[[156,20.6],[158,34],[174,51],[194,63],[213,70]],3.7,'dirt');
  trail('Northern verge footpath',[[179,20.6],[190,13.5],[202,16],[212,20.6]],2.6,'dirt');
- LOCATIONS.push({id:'kingsward-copse',name:'Royal Plains · Kingsward Copse',short:'Kingsward Copse',category:'plains',x:174,z:51});
+ LOCATIONS.push({id:'kingsward-copse',name:'Royal Plains \u00b7 Kingsward Copse',short:'Kingsward Copse',category:'plains',x:174,z:51});
  trail('Longwood northern spur',[[392,142],[398,129],[410,116],[426,108]],3.4,'dirt');
  trail('Longwood southern trail',[[416,143],[425,155],[435,164]],3.5,'dirt');
- LONG_ROAD.woodlandSites.push({id:'longwood-clearing',name:'Shattered Wildwood · Longwood clearing',short:'Longwood clearing',category:'wildwood-expansion',x:410,z:116});
- LONG_ROAD.woodlandSites.push({id:'longwood-south',name:'Shattered Wildwood · Southern glade',short:'Southern glade',category:'wildwood-expansion',x:435,z:164});
+ LONG_ROAD.woodlandSites.push({id:'longwood-clearing',name:'Shattered Wildwood \u00b7 Longwood clearing',short:'Longwood clearing',category:'wildwood-expansion',x:410,z:116});
+ LONG_ROAD.woodlandSites.push({id:'longwood-south',name:'Shattered Wildwood \u00b7 Southern glade',short:'Southern glade',category:'wildwood-expansion',x:435,z:164});
 }
 function dressLongRoad(){
  let before=geometry.length,S=LONG_ROAD,r=localRandom(509332),was=GATE_STATE.wood;GATE_STATE.wood=true;
@@ -31250,7 +31250,7 @@ async function epActivate() {
  const E = EP_LAYOUT; if (E.on) return;
  // 1. the old ground, on groundY()'s own 4 m lattice (exact: groundY interpolates this lattice)
  const x0 = Math.floor(E.x0 / RIDGE_GRID) * RIDGE_GRID - 8, z0 = Math.floor(E.z0 / RIDGE_GRID) * RIDGE_GRID - 8;
- //    (M049: filled as asked — the region now spans the forest too; with the switch off ridgeVertexHeight() is exactly
+ //    (M049: filled as asked \u2014 the region now spans the forest too; with the switch off ridgeVertexHeight() is exactly
  //    ridgeHeightRawM015() at a lattice vertex, so a vertex computed later is the same number)
  const nx = Math.ceil((E.x1 + 16 - x0) / RIDGE_GRID) + 1, nz = Math.ceil((E.z1 + 16 - z0) / RIDGE_GRID) + 1, a = new Float32Array(nx * nz).fill(NaN);
  E.oldLattice = { x0, z0, nx, nz, a };
@@ -31957,7 +31957,7 @@ function buildWendford102(){
   footways.push([curve,w*1.28]);
   epXpRibbon(curve,w*1.28,'dirt',.049,.87);epGeoMarkDrape(n,'trace');
  }
- // FV03 · Damp masonry, silvered wood, split slate and the old flood line.
+ // FV03 \u00b7 Damp masonry, silvered wood, split slate and the old flood line.
  const patina='fv03Weather',willowMat='fv03Willow',peat='fv03Silt',brush=localRandom(35530117);
  const weatherUV=(k,u,v)=>[.006+.988*clamp(u,0,1),.25*k+.006+.238*clamp(v,0,1)];
  const loamUV=(k,u,v)=>[(k%2)*.5+.007+.486*u,(k>>1)*.5+.007+.486*v];
@@ -32033,7 +32033,7 @@ function buildWendford102(){
   palette[key]=palette[base];
   Object.defineProperty(worldTexture,key,{configurable:true,enumerable:true,get:()=>worldTexture[base]});DF_FIN.note?.(key,['A',base])
  }
- // FV04 • Remains of the net fishery. All heights on the lifting rig are above the Wend.
+ // FV04 \u2022 Remains of the net fishery. All heights on the lifting rig are above the Wend.
  const drift04=localRandom(904106),{sin:sn04,cos:cs04}=Math;
  const level04=x=>epGeoLevel(EP_GEO.rivers.wend,epGeoNear(EP_GEO.rivers.wend.line,x,epGeoRiverZAt('wend',x)));
  const edge04=(x,s)=>{
@@ -32153,7 +32153,7 @@ function buildWendford102(){
   bind(first,'lift-net')
  }
 
- // FV04 · The river has cut into the reach above the ford. Extend the sod over the mud,
+ // FV04 \u00b7 The river has cut into the reach above the ford. Extend the sod over the mud,
  // expose the dark roots below it and leave silt in the lee of the old landing posts.
  function banks04(){
   const first=geometry.length,r=drift04,water=level04;
@@ -32354,7 +32354,7 @@ function buildWendford102(){
   }
  }
 
- // FV01 • river trades. Local metres, heights measured from the planks or yard.
+ // FV01 \u2022 river trades. Local metres, heights measured from the planks or yard.
  function gear(F,seed){
   const {pt,floor,block:B,bar:R,hit,foot}=F,{sin,cos,PI,max,min,abs}=Math;
   const toss=localRandom(seed),iron='ridgePlainsR4RustIron',hemp='furnHempSack';
@@ -32639,7 +32639,7 @@ function buildWendford102(){
    }
    ivy(-4.72,e+.03,D+.25,3.2,2.43)
   }else if(h.id==='ferry'){
-   // FV06 • A raised toll loft sits astride the old ridge. Its feet are cut back
+   // FV06 \u2022 A raised toll loft sits astride the old ridge. Its feet are cut back
    // into the slates, and the sill, bell and flag leave with the house cutaway.
    const u=5.95,slate='hamletHallSlate',beamwood='hamletHewn',h=H+1.16;
    for(const s of sides){
@@ -32831,7 +32831,7 @@ function buildWendford102(){
   }
  }
 
- // FV06 • Each fall has a supported high edge, surviving battens and a toe of
+ // FV06 \u2022 Each fall has a supported high edge, surviving battens and a toe of
  // dislodged slates. Save the open centres of all three ruins for movement.
  function fallen06(h,F,L,D,kit){
   const {pt,floor,hit,foot,block:B,bar:R}=F,{id}=h;
@@ -32969,7 +32969,7 @@ function buildWendford102(){
  }
 
  function croft(id,x,z,angle,w,d,e,rise,wall,tiles,accent,damage,chimney,turn){
-  // Relative to GP05 this doubles the outbuildings and gives the main rooms 2.25–2.50 times the floor area.
+  // Relative to GP05 this doubles the outbuildings and gives the main rooms 2.25\u20132.50 times the floor area.
   const scale=[2.15,2.14,2.236,2,2,2][damage];w*=scale;d*=scale;
   const solidStart=solids.length,first=geometry.length,L=w/2,D=d/2,H=e+rise,ruin=damage>=3;
   let base=groundY(x,z);
@@ -33336,7 +33336,7 @@ function buildWendford102(){
    const gap=1.346,cut=.64,thick=.32,cover='m102-wend-'+id+'-roof',head=2.46;
    const room = houses[houses.length-1], side=-chimney;
    const q=(u,v)=>{const [x,,z]=pt(u,0,v);return {x,z}};
-   const label=['Ferryman’s Boathouse','Farbank Dye House','Netter’s House'][damage];
+   const label=['Ferryman\u2019s Boathouse','Farbank Dye House','Netter\u2019s House'][damage];
    const study=['Counting room','Dye room','Net loft'][damage];
    const alcove=damage===0?4.73:damage===1?3.49:4.103, wide=side>0?[alcove,L]:[-L,-alcove];
    const levels=pt(0,0,0)[1];
@@ -34386,7 +34386,7 @@ function buildWendford102(){
   hit(0,0,6.46,.27);foot(0,0,3.45,.67,.37);trap(2.73,floor(2.73,.72),.72,1.1);hit(2.73,.72,.94,.92)
  });
 
- // FV03 · Pollards along the old towpath. Each clump has a downriver lean,
+ // FV03 \u00b7 Pollards along the old towpath. Each clump has a downriver lean,
  // root flares, a sawn limb and sprays attached to the ends of curved boughs.
  function pollard(x,z,size,lean,seed){
   const start=geometry.length,F=frame(x,z,lean),{sin,cos}=Math,rand=localRandom(seed);
@@ -36063,7 +36063,7 @@ function buildCroftSH01(){
    L(p(.568,1.098,.322),p(.699,1.489,.167),.029,pale);
    const [nx,nz]=world(x-.746,z+.194);
    EP_LORE.extra['sh-count']={x:nx,z:nz,r:1.596};
- EP_LORE.entries['sh-count']={t:'The shepherd’s tally',s:'Lambing book',d:'Five neat strokes on a scrap of vellum. Below them, a sixth has been pressed so hard the nib went through.',note:{h:'South Haven, after the storm',b:'Found the little one asleep in the woodpile. I carried her all the way up from the lane. Her mother knew my step before I got the latch up.'},log:'The shepherd carried a lost lamb home to South Haven.'};
+ EP_LORE.entries['sh-count']={t:'The shepherd\u2019s tally',s:'Lambing book',d:'Five neat strokes on a scrap of vellum. Below them, a sixth has been pressed so hard the nib went through.',note:{h:'South Haven, after the storm',b:'Found the little one asleep in the woodpile. I carried her all the way up from the lane. Her mother knew my step before I got the latch up.'},log:'The shepherd carried a lost lamb home to South Haven.'};
    const u=x+1.359,v=z+.128;
    B(u,.493,v,.565,.119,2.445,elm,1.155,a);
    for(let f of [-1,1])B(u+.074*f,.031,v+.935*f,.428,.467,.162,oak,.961,a);
@@ -36121,7 +36121,7 @@ function buildCroftSH01(){
    hit(x,z,3.174,1.494,0,'loom');
    const [lx,lz]=world(x,z+.624);
    EP_LORE.extra['sh-loom']={x:lx,z:lz,r:1.627};
-   EP_LORE.entries['sh-loom']={t:'The red thread',s:'A weaver’s shuttle',d:'A strand of red wool runs from the shuttle to a snag in the floorboards.',note:{h:'Six red cords',b:'Mara wanted a bell on every lamb. I told her we could afford one. She spent the wet afternoon braiding six red cords anyway.'},log:'Mara braided six red cords for the lambs at South Haven.'};
+   EP_LORE.entries['sh-loom']={t:'The red thread',s:'A weaver\u2019s shuttle',d:'A strand of red wool runs from the shuttle to a snag in the floorboards.',note:{h:'Six red cords',b:'Mara wanted a bell on every lamb. I told her we could afford one. She spent the wet afternoon braiding six red cords anyway.'},log:'Mara braided six red cords for the lambs at South Haven.'};
    basket(-4.273,-3.761,.451,.683,cloth);
    basket(-4.279,-.516,.591,.734,blue);
    // Spinning wheel on a low bench by the side light.
@@ -36201,7 +36201,7 @@ function buildCroftSH01(){
    hit(u,v,2.247,1.041,0,'trunk');
    const [sx,sz]=world(u+.849,v-.261);
    EP_LORE.extra['sh-bell']={x:sx,z:sz,r:1.611};
-   EP_LORE.entries['sh-bell']={t:'A little brass bell',s:'A child’s keepsake',d:'Someone has stuffed the bell with wool. A note is tied to the red braid.',note:{h:'For Mara',b:'She’s in the house, close to the fire. You’ll hear her mother calling from the gate. Leave the bell here till morning. Let them both get some sleep.'},log:'The shepherd kept the smallest lamb warm through the night.'};
+   EP_LORE.entries['sh-bell']={t:'A little brass bell',s:'A child\u2019s keepsake',d:'Someone has stuffed the bell with wool. A note is tied to the red braid.',note:{h:'For Mara',b:'She\u2019s in the house, close to the fire. You\u2019ll hear her mother calling from the gate. Leave the bell here till morning. Let them both get some sleep.'},log:'The shepherd kept the smallest lamb warm through the night.'};
    const a=-4.619,b=5.119;
    for(let s of [-1,1])for(let f of [-1,1])B(a+s*.628,.047,b+f*.317,.093,.854,.093,elm);
    B(a,.802,b,1.542,.145,.954,green,1.422);
@@ -37291,7 +37291,7 @@ function buildWoolHall06(){
  clue('wool-cart',bell[0]-.19,bell[2]+.611,2.167,'The muffled bell','Red braid',
   'A little bell hangs from the yoke on a scrap of red braid. Its mouth is packed with wool. Under the boards are six muddy handprints.',
   'Scratched into the tailboard','Wheel broke before we cleared the yard. Took the little ones on foot, each tied to me with red wool. Find us west of Market Green.',
-  'Six red cords marked the way to the shepherd’s new home in South Haven.');
+  'Six red cords marked the way to the shepherd\u2019s new home in South Haven.');
  // A cold fire and stolen purses mark the robbers' last stop.
  const cx=16.041,cz=5.257;
  for(let k=0;k<11;k++){
@@ -37351,7 +37351,7 @@ function buildWoolHall06(){
   D(x,H(x,z)+.028,z,.058,.024,bronze,6,.057,1.534)
  }
  clue('wool-coins',15.506,4.329,1.972,'The cut purses','Cold fire',
-  'Three purses lie open by a dead fire. A bandit’s tally is stitched into the lining of the largest.',
+  'Three purses lie open by a dead fire. A bandit\u2019s tally is stitched into the lining of the largest.',
   'A rough tally','Eight silver. Two bolts. Heard a bell in the yard. Sent Will to look. The dead followed him back to the fire.',
   'The dead followed a robber back to the fire.');
  EP_LORE.stories.push({id:'wh03-silence',t:'Six Red Cords',steps:['wool-roll','wool-coins','wool-cart','sh-loom'],end:'The shepherd could afford only one bell. Mara made six cords anyway. That night, in the dark, every child had something to hold on to.'});
@@ -37746,8 +37746,8 @@ function buildWoolHall06(){
   L([-19.327,.071,12.427],[-17.89,.799,12.169],.168,oak);
   clue('wool-shuttle',-16.811,11.539,2.14,'The cut warp','Bone shuttle',
    'The first blue stripe is tight and even. Halfway through the second, someone cut a fistful of red threads out of the loom.',
-   'Carved into the shuttle','Mara, if you need a length in a hurry, wet the knot. You’ll save your teeth. — Da',
-   'The red yarn came off Mara’s father’s loom.')
+   'Carved into the shuttle','Mara, if you need a length in a hurry, wet the knot. You\u2019ll save your teeth. \u2014 Da',
+   'The red yarn came off Mara\u2019s father\u2019s loom.')
  }
  // Bench, wool baskets, scraps and abandoned cutting shears below the barred window.
  {
@@ -37834,9 +37834,9 @@ function buildWoolHall06(){
   const x=16.026+.411*R(),z=-6.086+.439*R();
   D(x,.054,z,.123,.041,'hamletRedWood',6,.105,.722)
  }
- clue('wool-dye',13.375,-5.449,2.106,'A dyer’s mark','Split tally stick',
+ clue('wool-dye',13.375,-5.449,2.106,'A dyer\u2019s mark','Split tally stick',
   'Six shallow notches on a stick stained blue. The last one is so small it barely breaks the bark.',
-  'Tied to the handle of the dipper','Five coats and a hood for the little one. I put the hood in your satchel, Mara. You’ll have to carry him.',
+  'Tied to the handle of the dipper','Five coats and a hood for the little one. I put the hood in your satchel, Mara. You\u2019ll have to carry him.',
   'The dyer packed a blue hood for the smallest child.')
  // Dark earth plugs missing flags, with silt, damp moss and fallen leaves along the edges.
  for(const [l,r,b,f] of [[-19.991,-9.214,wb,wf],[-9.29,edge,back,front],[edge,de,dn,dy]]){
@@ -38404,7 +38404,7 @@ function buildWoolHall06(){
   }
   clue('wool-fold',26.681,6.911,2.035,'The gate tally','Six notches',
    'The tally is still strapped to the rack. A curl of red yarn has caught under the last cut. The bar was lifted from inside.',
-   'On the back, in chalk','Let them out when you hear the cart. Leave the gate wide. They know the way to the green. I’ll bring the children. — Mara',
+   'On the back, in chalk','Let them out when you hear the cart. Leave the gate wide. They know the way to the green. I\u2019ll bring the children. \u2014 Mara',
    'Mara left the fold open for the flock to find its way west.')
  }
  // Dung-darkened soil, rain grooves and weed islands. The worn routes from the
@@ -39303,7 +39303,7 @@ function cg01Plan(p,lit){
  const pos=p&&Math.hypot(p.x-loc.x,p.z-loc.z)<24?'<circle cx="'+(p.x-loc.x).toFixed(2)+'" cy="'+(p.z-loc.z).toFixed(2)+'" r="1.36" stroke="#201e19" stroke-width=".45" fill="#ed995b"/>':'';
  let marks='';
  if(lit)for(let n=0;n<9;n++)marks+='<circle r=".57" fill="#f9ce79" cx="'+(-12.37+2.57*Math.sin(n*TAU/9))+'" cy="'+(4.1-2.57*Math.cos(n*TAU/9))+'"/>';
- return '<figure style="margin:.3rem auto;text-align:center"><svg viewBox="-26 -36 52 61" style="display:block;width:100%;height:min(34vh,270px)" role="img" aria-label="The chalk warrior seen from above. The diamond marks the watch seat."><g fill="none" stroke="#cdc4a6" stroke-linejoin="round" stroke-linecap="round">'+paths+'</g><path d="M.6 -21.1l2 2.1-2 2.1-2-2.1Z" stroke="#f7d089" stroke-width=".47" fill="'+(lit?'#f7d089':'#362c20')+'"/>'+marks+pos+'</svg><figcaption style="font:13px Georgia;color:#dac69b"><span style="color:#ed995b">●</span> Your party　 <span style="color:#f7d089">◇</span> Watch seat</figcaption></figure>'
+ return '<figure style="margin:.3rem auto;text-align:center"><svg viewBox="-26 -36 52 61" style="display:block;width:100%;height:min(34vh,270px)" role="img" aria-label="The chalk warrior seen from above. The diamond marks the watch seat."><g fill="none" stroke="#cdc4a6" stroke-linejoin="round" stroke-linecap="round">'+paths+'</g><path d="M.6 -21.1l2 2.1-2 2.1-2-2.1Z" stroke="#f7d089" stroke-width=".47" fill="'+(lit?'#f7d089':'#362c20')+'"/>'+marks+pos+'</svg><figcaption style="font:13px Georgia;color:#dac69b"><span style="color:#ed995b">\u25cf</span> Your party\u3000 <span style="color:#f7d089">\u25c7</span> Watch seat</figcaption></figure>'
 }
 function wrIvory(){
  if(worldTexture.wrIvory)return;
@@ -40957,7 +40957,7 @@ function epXpKettle(S) {
  EP_XP.stats.kettleThorns = n;
 }
 function sunWindow04(image,notify){
- const initial=[5,2,4],names=['Rim','River','Heart'],sources=['Broken Wheel','Millford mill','King’s spring'];
+ const initial=[5,2,4],names=['Rim','River','Heart'],sources=['Broken Wheel','Millford mill','King\u2019s spring'];
  let turns=initial.slice(),lit=false,stamp=0,clues=[false,false,false];
  const aligned=()=>turns.every(v=>v===0);
  const save=()=>turns.slice();
@@ -41000,7 +41000,7 @@ function sunWindow04(image,notify){
        $('sunPane04'+i).style.transform='rotate('+degrees[i]+'deg)';
        $('sunSeam04'+i).classList.toggle('set04',turns[i]===0);
        const btn=$('sunKey04'+i);btn.disabled=turns[i]===0;
-       btn.innerHTML=(btn.disabled?'✓ ':'Turn ')+names[i]+'<small>'+(lit?'Restored':clues[i]?'From '+sources[i]:btn.disabled?'In place':sources[i])+'</small>';
+       btn.innerHTML=(btn.disabled?'\u2713 ':'Turn ')+names[i]+'<small>'+(lit?'Restored':clues[i]?'From '+sources[i]:btn.disabled?'In place':sources[i])+'</small>';
      }
      $('sunLight04').hidden=lit||!aligned();
      $('sunNote04').textContent=lit?'The sun shines through.':aligned()?'The latch gives way.':turns.filter(v=>v===0).length+' of 3 rings in place'
@@ -41331,7 +41331,7 @@ function aqRoadworks11(W,first){
    const label='The Fallen Crown';
    LOCATIONS.push({...W.pt(288.03,z),id:'aq-fallen12',name:label,short:label,category:'upper',gallery:W.stairs[0]});
    const key='aq-high-fallen12';
-   EP_LORE.entries[key]={t:label,s:'The mason’s mark',d:'The king’s name has worn away. A narrow line of smaller letters survives beneath his hand. “We set the last arch at dusk. Before the mortar dried, he ordered the names of the drowned cut from the stone.” Below it someone has scratched thirty-one names back in.',log:'Thirty-one lost masons are named on the western overlook.'};
+   EP_LORE.entries[key]={t:label,s:'The mason\u2019s mark',d:'The king\u2019s name has worn away. A narrow line of smaller letters survives beneath his hand. \u201cWe set the last arch at dusk. Before the mortar dried, he ordered the names of the drowned cut from the stone.\u201d Below it someone has scratched thirty-one names back in.',log:'Thirty-one lost masons are named on the western overlook.'};
    EP_LORE.extra[key]={x:left+.432,z:z+2.16,r:3.671};W.notes.push({id:key,x:left+.432,z:z+2.16});
    const deck='aq-terrace12',head='aq-king12',leg='aq-legs12';
    W.cuts.push({tag:deck,x:289,z,r:10.31,base:H-7.36,h:H+1.3},{tag:head,x:wallX,z,r:5.26,base:H-.2,h:H+12.32});
@@ -42957,7 +42957,7 @@ function aqLife14(W){
 function aqGround(a){
  const W=AQ01,R=localRandom(76918);
  const stamp=(name,x,z,k,alpha)=>a.decal(name,{x,z,scale:k,alpha,rot:R()*TAU});
- const dirt=poly=>a.ground({layer:'earth',poly,note:'Millford · wheelwrights'});
+ const dirt=poly=>a.ground({layer:'earth',poly,note:'Millford \u00b7 wheelwrights'});
  const verge=(x,z,k)=>{
    stamp('moss_b',x,z,k*1.78,.85);
    for(let i=0;i<3;i++){
@@ -43523,10 +43523,10 @@ function aqBuild(){
    B(x-.28,H+.94,z+.43,.083,.89,.086,iron,.82);line([x-.28,H+1.81,z+.43],[x+.069,H+1.81,z+.43],.064,iron);lamp(x+.069,H+1.49,z+.43,.51);
    record('aq-high-'+n,x,z,3.24,title,short,desc,log)
  }
- slateNote(0,322,'An extra turn','Mill tally','The miller has paid for twelve turns of the sluice. Beside the last line someone has pressed a child’s thumb into the wax and added one more.','There was a thirteenth turn of the sluice. Nobody paid for it.');
- slateNote(1,552,'A carpenter’s knot','A damp note','A thin cord runs under the planks. There is a knot for every arch, a double knot at the ford. The note tied here reads, “When you hear the watch bell, pull hard.”','The keepers laid a signal line all the way across the breach.');
- slateNote(2,849,'The night watch','Watch book','“Fever in Millford. Buried three by the pool. Broke the seal and let the high spring run till morning. I’ll take my fine in daylight.” A small hand has drawn thirteen stars below the entry.','The watch opened the spring for the families at Millford.');
- EP_LORE.stories.push({id:'aq-watch',t:'The thirteenth turn',steps:[0,1,2].map(i=>'aq-high-'+i),end:'When the low water went bad, the bell called the keepers to the sluice. For one night, everyone in Millford drank from the king’s spring.'});
+ slateNote(0,322,'An extra turn','Mill tally','The miller has paid for twelve turns of the sluice. Beside the last line someone has pressed a child\u2019s thumb into the wax and added one more.','There was a thirteenth turn of the sluice. Nobody paid for it.');
+ slateNote(1,552,'A carpenter\u2019s knot','A damp note','A thin cord runs under the planks. There is a knot for every arch, a double knot at the ford. The note tied here reads, \u201cWhen you hear the watch bell, pull hard.\u201d','The keepers laid a signal line all the way across the breach.');
+ slateNote(2,849,'The night watch','Watch book','\u201cFever in Millford. Buried three by the pool. Broke the seal and let the high spring run till morning. I\u2019ll take my fine in daylight.\u201d A small hand has drawn thirteen stars below the entry.','The watch opened the spring for the families at Millford.');
+ EP_LORE.stories.push({id:'aq-watch',t:'The thirteenth turn',steps:[0,1,2].map(i=>'aq-high-'+i),end:'When the low water went bad, the bell called the keepers to the sluice. For one night, everyone in Millford drank from the king\u2019s spring.'});
  function mill(){
    const first=geometry.length,X=328,Z=275.04,Y=media(X,Z),w=6.63,d=4.43,eave=4.92,peak=8.76,id='aq-mill';
    W.huts.push({x:X,z:Z,y:Y,a:0,w,d,h:peak,id});
@@ -43695,8 +43695,8 @@ function aqBuild(){
    B0(4.089,gy(4,-3.38)+.85,-3.38,2.11,.103,1.02,oak,1.08);
    B0(4.009,gy(4,-3.38)+.968,-3.38,.798,.034,.59,'wwLog',1.09,.11);
    hard(4.1,-3.38,1.99,.91);
-   record('aq-grain',332.1,271.83,2.64,'The second ledger','The miller’s account','The first page lists the families who bought flour here. On the next, the same names are priced by the head. Someone drew a white hook across the figures. A scrap of the miller’s tracing is folded into the spine.','The bandits sold the flour and kept the families for ransom.');
-   LOCATIONS.push({id:'aq-grist',name:'Millford · The gristmill',short:'Gristmill',x:X+.52,z:Z,y:media(X+.52,Z),category:'plains'});
+   record('aq-grain',332.1,271.83,2.64,'The second ledger','The miller\u2019s account','The first page lists the families who bought flour here. On the next, the same names are priced by the head. Someone drew a white hook across the figures. A scrap of the miller\u2019s tracing is folded into the spine.','The bandits sold the flour and kept the families for ransom.');
+   LOCATIONS.push({id:'aq-grist',name:'Millford \u00b7 The gristmill',short:'Gristmill',x:X+.52,z:Z,y:media(X+.52,Z),category:'plains'});
    millCarving();
    W.stats.mill=geometry.length-first
  }
@@ -43840,8 +43840,8 @@ function aqBuild(){
        line(F(a,.09),F(b,.09),.047,brass,1.03)
      }});
    });
-   record('aq-high-call',X-2.65,Z-2.28,3.17,'The keeper’s bell','Braided bell pull','A bandit tied his orders to the rope. “One toll for a wagon. Two for riders. If they come up out of the water again, ring until the lamps catch.” The bottom of the page is soaked through.','The bandits posted orders to ring the bell if the dead returned.');
-   EP_HAPPEN.deeds['aq02-call']={at:'aq-high-call',role:'party',act:'Ring the keeper’s bell',done:'The watch lamps burn from Millford to Wendhead.',toast:'The High Walk · The watch lamps are lit.'};
+   record('aq-high-call',X-2.65,Z-2.28,3.17,'The keeper\u2019s bell','Braided bell pull','A bandit tied his orders to the rope. \u201cOne toll for a wagon. Two for riders. If they come up out of the water again, ring until the lamps catch.\u201d The bottom of the page is soaked through.','The bandits posted orders to ring the bell if the dead returned.');
+   EP_HAPPEN.deeds['aq02-call']={at:'aq-high-call',role:'party',act:'Ring the keeper\u2019s bell',done:'The watch lamps burn from Millford to Wendhead.',toast:'The High Walk \u00b7 The watch lamps are lit.'};
  }
  gatehouse();
  // Brace the staircase against sideways loading and tie the posts to dressed footings.
@@ -43927,8 +43927,8 @@ function aqBuild(){
      for(let k=0;k<8;k++)line(F(l+1.87+k*.17,.044,3.93),F(l+1.99+k*.17,.044,3.93+.083*sin(k)),.061,'furnHempSack');
      fest(l-.17,H+.04,z0+3.03,-PI/2,3,1.12)
    });
-   record('aq-high-survey',l+1,z0,3.22,'The last crossing','Surveyor’s table','“Cut the planks at dusk. Lost two men on the wrong side. I saw both of them climbing the piers this morning.” The last word trails off across a carpenter’s drawing of the breach.','The dead came up the piers after the bandits cut the crossing.');
-   LOCATIONS.push({...W.pt(r.l+2.88,z0),id:'aq-watch-rest',name:'The High Walk · Surveyor’s Rest',short:'Surveyor’s Rest',category:'upper',gallery:W.stairs[0]})
+   record('aq-high-survey',l+1,z0,3.22,'The last crossing','Surveyor\u2019s table','\u201cCut the planks at dusk. Lost two men on the wrong side. I saw both of them climbing the piers this morning.\u201d The last word trails off across a carpenter\u2019s drawing of the breach.','The dead came up the piers after the bandits cut the crossing.');
+   LOCATIONS.push({...W.pt(r.l+2.88,z0),id:'aq-watch-rest',name:'The High Walk \u00b7 Surveyor\u2019s Rest',short:'Surveyor\u2019s Rest',category:'upper',gallery:W.stairs[0]})
  }
  // Six hooded signal lamps. The fire and the sunburst are a single
  // reveal per station, so the renderer batches them with its lit glass.
@@ -44741,12 +44741,12 @@ function aqBuild(){
    });
    record('aq-high-sun',308.91,Z,5.86,'The Sun Window','Turn the glass','Fit the heron to the morning sky. Its beak points right, the sun rises over the hills, and the river runs down to your feet.','Thirteen cuts in the sill. The bandits were counting prisoners here.');
    EP_HAPPEN.deeds['aq04-sun']={at:'aq-high-sun',role:'party',act:'Let in the light',done:'The Sun Window shines again.',toast:'Thirteen suns for Millford.'};
-   LOCATIONS.push({...W.pt(313.46,Z),id:'aq-suncourt',name:'The High Walk · The Suncourt',short:'Suncourt',category:'upper',gallery:W.stairs[0]});
+   LOCATIONS.push({...W.pt(313.46,Z),id:'aq-suncourt',name:'The High Walk \u00b7 The Suncourt',short:'Suncourt',category:'upper',gallery:W.stairs[0]});
  }
  // The reflector on the west lip of the King's fountain is low enough
  // for a traveller to reach from dry ground.
- record('aq-spring',333.63,302.97,3.41,'The brass mirror','The King’s mirror','A hand mirror hangs from a shackle. In the tarnished brass a heron flies above the scratch of a white hook. Someone has scratched the hook out again.','The brass mirror by the River King shows the heart of the Sun Window.');
- EP_LORE.stories.push({id:'aq-trace',t:'The glazier’s road',steps:['aq-camp','aq-grain','aq-spring'],end:'The wheelwright cut the rim. The miller traced the river. A child at the spring drew the heron. South of the belfry, the broken tower marks the way west to the Suncourt.'});
+ record('aq-spring',333.63,302.97,3.41,'The brass mirror','The King\u2019s mirror','A hand mirror hangs from a shackle. In the tarnished brass a heron flies above the scratch of a white hook. Someone has scratched the hook out again.','The brass mirror by the River King shows the heart of the Sun Window.');
+ EP_LORE.stories.push({id:'aq-trace',t:'The glazier\u2019s road',steps:['aq-camp','aq-grain','aq-spring'],end:'The wheelwright cut the rim. The miller traced the river. A child at the spring drew the heron. South of the belfry, the broken tower marks the way west to the Suncourt.'});
  // Glass models made by the three craftspeople. Leave enough room between
  // the top of the table and the glass to see the notes when looking down.
  function tracing(X,Y,Z,r,a,stand){
@@ -45186,7 +45186,7 @@ function aqBuild(){
        line([x-2.728,H+.17,z+1.383],[x-1.191,H+.117,z+.336],.073,oak,.896)
      })
    }
-   record('aq-high-pikes',W.center(372)-2.349,372,3.61,'The wrong side','A bolt through a letter','“All the spikes face the ford. Tell me how my brother got behind us.” The bolt pinning the letter to the barricade carries a bandit’s fletching. Below the rail, a dead man still clings to the stone.','The dead came up behind the tollmen.');
+   record('aq-high-pikes',W.center(372)-2.349,372,3.61,'The wrong side','A bolt through a letter','\u201cAll the spikes face the ford. Tell me how my brother got behind us.\u201d The bolt pinning the letter to the barricade carries a bandit\u2019s fletching. Below the rail, a dead man still clings to the stone.','The dead came up behind the tollmen.');
    EP_LORE.stories.push({id:'aq-siege',t:'The dead toll',steps:['aq-high-call','aq-high-pikes','aq-high-survey'],end:'The tollmen cut the crossing and left their own men on the far side. By dawn those men had climbed back up the piers. The orders at the bell were never carried out.'});
    // The staircase remains clear from ground to landing.
    for(const s of signs){
@@ -46885,8 +46885,8 @@ gqStone:art90('assets/bank/78fe03eeb1d52fd5dd44.webp')};
     }
    });
   }
-  flight(id,-24.1,4.566,'Cutter’s walk',13,false);
-  flight(side,-7.321,-2.88,'Carver’s stair',33,true);
+  flight(id,-24.1,4.566,'Cutter\u2019s walk',13,false);
+  flight(side,-7.321,-2.88,'Carver\u2019s stair',33,true);
   cut('gq02-walk',-14.28,11.66,11.58,1.96,high-.86,high+1.31,()=>{
    for(let j=0;j<57;j++){
     const x=-25.51+j*.396;
@@ -47504,7 +47504,7 @@ function gq03Detail(){
   }
   flight('gq03-shaft',null,deck,-13.13,54.04,41.684,'Forgotten shaft',31);
   solid(-13.13,47.07,2.345,11.789);
-  flight(face,deck,face,-16.731,39.783,11.38,'Sculptor’s balcony',55);
+  flight(face,deck,face,-16.731,39.783,11.38,'Sculptor\u2019s balcony',55);
   platform('brow',-18.73,-5.339,9.31,12.49,stages[face]);
   rail(-18.71,9.344,-5.39,9.344,stages[face],5);
   rail(-11.84,12.44,-5.38,12.44,stages[face],3);
@@ -49081,7 +49081,7 @@ function rwBuildCourt(E){
   spot('guild-register',30.26,-34.67);
   // The carters' hall. Open loading passage from the common to the west road.
   const shed=hall('wains',-55,-23,16,39,4.05,[[[-38,6]],[[-38,5]],[[26,4.5]],[[26,5.2]]],
-   [['Wainwright',-55,-41],['Salt stores',-35,-23,29,39],['Carters’ hall']]);
+   [['Wainwright',-55,-41],['Salt stores',-35,-23,29,39],['Carters\u2019 hall']]);
   shed(-35,-23,29,false,[[-29,4]]);shed(29,39,-35,true,[ [34,3.4] ]);
   for(const u of [-49,-43]){
    const v=33;
@@ -49295,7 +49295,7 @@ async function epXpBuild() {
  epXpMill(S('moat-mill')); epXpWatchers(); epXpFairy(S('fairy-ring'));
  for (const C of X.caves) epXpCave(C);
  await DF43.pause();
- { const g = X.caves.find(c => c.id === 'xp-cave-gallery'), y = X.pads.find(p => p.id === 'gallery').y; epXpCurtain(g.x - 11.5, g.z - 1.5, y - .2, 5.2, 2.4, [0, -1]) }   // (M064: beside the cave wherever it is — 16h moved it)
+ { const g = X.caves.find(c => c.id === 'xp-cave-gallery'), y = X.pads.find(p => p.id === 'gallery').y; epXpCurtain(g.x - 11.5, g.z - 1.5, y - .2, 5.2, 2.4, [0, -1]) }   // (M064: beside the cave wherever it is \u2014 16h moved it)
  if (typeof epScenesBuild === 'function') epScenesBuild();     // (M053) small scenes, milestones and fingerposts (16e)
  if (typeof epLoreBuild === 'function') epLoreBuild();       // (M054) a stone seat at each viewpoint (16f)
  await DF43.pause();
@@ -49601,7 +49601,7 @@ function epWildBuild() {
   box(x + nx * .95, y + 1.4, z + nz * .95, .7, .5, .05, 'hamletBoards', .8, Math.atan2(-nz, nx) + Math.PI / 2); box(x + nx * .99, y + 1.45, z + nz * .99, .55, .38, .02, 'plaster', .9, Math.atan2(-nz, nx) + Math.PI / 2);
   for (let k = 0; k < 4; k++) { const q = limbs[k % limbs.length]; box(q.e[0] + (r() - .5) * .3, q.e[1] + .05, q.e[2] + (r() - .5) * .3, .22, .2, .14, 'smithCoal', .25, r() * TAU) }
   epWildTag('m063-gallows-oak', first); }
- // 6. the Hollow Log: a fallen giant along the woodsmen's way, open at both ends — walk through (its top opens inside)
+ // 6. the Hollow Log: a fallen giant along the woodsmen's way, open at both ends \u2014 walk through (its top opens inside)
  { const s = S('hollow-log'), w = EP_GEO.routes.find(q => q.id === 'xp-log'), P = w.trail.points;
   let best = 0, bd = Infinity; for (let k = 1; k < P.length; k++) { const d = Math.hypot((P[k][0] + P[k - 1][0]) / 2 - s.x, (P[k][1] + P[k - 1][1]) / 2 - s.z); if (d < bd) { bd = d; best = k } }
   let dx = P[best][0] - P[best - 1][0], dz = P[best][1] - P[best - 1][1]; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
@@ -49672,7 +49672,7 @@ function epWildCaveOutline(C) {
  return L.concat(Rt.reverse());
 }
 function epWildCave(C) {
- if (C.open) {             // (M064) a carved way open to the sky: no room, no roof — loose boulders along its walls
+ if (C.open) {             // (M064) a carved way open to the sky: no room, no roof \u2014 loose boulders along its walls
   const foot = epWildCaveOutline(C), r = localRandom(620700 + C.id.length * 17), m = C.rooms[0];
   for (let k = 0; k < foot.length; k += 7) { const [x, z] = foot[k]; if (Math.hypot(x - m.x, z - (m.z + m.rz)) < 4 && !C.south || C.south && Math.hypot(x - m.x, z - (m.z - m.rz)) < 4) continue;
    const c = C.rooms.reduce((b, q) => Math.hypot(q.x - x, q.z - z) < Math.hypot(b.x - x, b.z - z) ? q : b, m), dx = x - c.x, dz = z - c.z, dl = Math.hypot(dx, dz) || 1, br = .8 + r() * .7;
@@ -49713,7 +49713,7 @@ function epWildNorthBuild() {
  const fy = (x, z) => { const c = epNorthCut(x, z); return c ? c[0] : groundY(x, z) }, D = EP_NORTH_CAVES.find(c => c.id === 'kings-delve'), H = EP_NORTH_CAVES.find(c => c.id === 'hermits-cell'), stats = { caves: 0 };
  for (const C of EP_NORTH_CAVES) { epWildCave(C); stats.caves++ }
  const [m0, m1, m2, m3, m4] = D.rooms, r = localRandom(621001);
- // the mouth: the miners' camp — rails running in, a cart off them, a rack of picks, the king's notice nailed up
+ // the mouth: the miners' camp \u2014 rails running in, a cart off them, a rack of picks, the king's notice nailed up
  { const first = geometry.length, y = m0.y;
   for (const s of [-.55, .55]) beam(V(m0.x + s + 1.2, y + .06, m0.z + 8), V(m1.x + s, m1.y + .06, m1.z), .06, .07, 'iron', .55);
   for (let k = 0; k < 9; k++) { const t = k / 9, x = m0.x + 1.2 + (m1.x - m0.x - 1.2) * t, z = m0.z + 8 + (m1.z - m0.z - 8) * t, yy = y + (m1.y - y) * t; box(x, yy, z, 1.6, .08, .22, 'darkwood', .6) }
@@ -49732,7 +49732,7 @@ function epWildNorthBuild() {
   }
   const px = m1.x - 2, pz = m1.z + 1; beam(V(px, m1.y + .1, pz), V(px + .9, m1.y + .1, pz + .3), .05, .05, 'darkwood', .8); box(px + .9, m1.y + .1, pz + .3, .1, .08, .5, 'iron', .5, .3);   // a pick, dropped
   epWildTag('m063-delve-shoring', first) }
- // the bone hall: something lives down here — gnawed bones, deep scratches on the stone, a crushed lantern
+ // the bone hall: something lives down here \u2014 gnawed bones, deep scratches on the stone, a crushed lantern
  { const first = geometry.length, y = m2.y;
   for (let k = 0; k < 26; k++) { const a = r() * TAU, d = 1 + r() * 5, x = m2.x + Math.cos(a) * d, z = m2.z + Math.sin(a) * d * .8; box(x, y + .03, z, .08 + r() * .1, .06, .35 + r() * .5, 'm051Bone', .85 + r() * .15, r() * TAU) }
   for (let k = 0; k < 3; k++) box(m2.x - 2 + k * 1.6, y + .1, m2.z + (r() - .5) * 2, .26, .2, .3, 'm051Bone', .95, r());
@@ -50028,7 +50028,7 @@ function wildwoodTrailcraft(){
   {id:'stillwater-tarn',short:'Stillwater Tarn',x:437.0,z:163,objectX:442,objectZ:163,radius:5.1},
   {id:'sentinel-stones',short:'Sentinel Stones',x:373,z:99.6,objectX:375,objectZ:100,radius:5.5}
  ];
- for(let p of sites){p.name='Shattered Wildwood · '+p.short;p.category='woodland-expansion';WILDWOOD.sites.push(p);LONG_ROAD.woodlandSites.push(p)}
+ for(let p of sites){p.name='Shattered Wildwood \u00b7 '+p.short;p.category='woodland-expansion';WILDWOOD.sites.push(p);LONG_ROAD.woodlandSites.push(p)}
  // Existing trails are retained; these two short spurs are permanent terrain material.
  trail('Old Temple footpath',[[469.5,143.8],[467.0,136.2],[465.0,128.3],[462,121.5]],2.0,'dirt');
  trail('Sentinel Stones footpath',[[347,94],[360,96.7],[373,99.6]],1.8,'dirt');
@@ -50147,7 +50147,7 @@ function dressWoodlandJourney(){
  GATE_STATE.wood=true;
  const safe=(x,z,rad)=>terrainWalkable(x,z,.35)&&ridgeGrade(x,z)<.40&&freeNorthProp(x,z,rad+.25)&&!isStreet(x,z)&&[[rad,0],[-rad,0],[0,rad],[0,-rad]].every(([a,b])=>!isStreet(x+a,z+b))&&WILDWOOD.sites.every(q=>Math.hypot(x-q.objectX,z-q.objectZ)>q.radius+rad+1);
  const add=(id,short,x,z,radius,kind,extra={})=>{
-   let loc={id,short,name:'Shattered Wildwood · '+short,category:'woodland-expansion',x,z:z-3,objectX:x,objectZ:z,radius};
+   let loc={id,short,name:'Shattered Wildwood \u00b7 '+short,category:'woodland-expansion',x,z:z-3,objectX:x,objectZ:z,radius};
    WILDWOOD.sites.push(loc);LONG_ROAD.woodlandSites.push(loc);WOODLAND_JOURNEY.sites.push(loc);
    WILDWOOD.footprints.push({kind,x,z,...extra});
  };
@@ -50219,7 +50219,7 @@ function dressDeepWildwood(){
    let start=geometry.length;ground(x,z,4.2,3.65,'gardenCanopyNorthDuff',y+.023,4.2,.76);
    for(let k=start;k<geometry.length;k++){geometry[k].groundDetail=true;geometry[k].ridgePlanSkip=true}
    shadows.push({x,z,y,ground:true,rx:2.35,rz:1.88,alpha:.30});
-   let loc={id:'blackroot-hollow',short:'Blackroot Hollow',name:'Shattered Wildwood · Blackroot Hollow',category:'woodland-expansion',x,z:z+3,objectX:x,objectZ:z,radius:2.4};
+   let loc={id:'blackroot-hollow',short:'Blackroot Hollow',name:'Shattered Wildwood \u00b7 Blackroot Hollow',category:'woodland-expansion',x,z:z+3,objectX:x,objectZ:z,radius:2.4};
    WILDWOOD.sites.push(loc);LONG_ROAD.woodlandSites.push(loc);DEEP_WILDWOOD.sites.push(loc);WILDWOOD.footprints.push({kind:'stone',x,z,rx:2.0,rz:1.65});
    SKY_MIST_PATCHES.push([x-3,z-3,12,1.8],[x+3,z+6,11,1.6]);
  }
@@ -50976,7 +50976,7 @@ function finishDarkGuildCave(){
  // A low bronze guild insignia carved into the altar front, recessed into the stone.
  for(let s of [-1,1])beam(V(103.4+s*.65,.27,-79.31),V(103.4,.91,-79.31),.09,.045,'royalCopper',.63);
  beam(V(102.75,.27,-79.31),V(104.05,.27,-79.31),.09,.045,'royalCopper',.63);
- LOCATIONS.push({id:'dark-guild-mouth',name:'Dark Guild · mountain cave entrance',short:'Cave entrance',category:'cave',x:103.6,z:-47.8});
+ LOCATIONS.push({id:'dark-guild-mouth',name:'Dark Guild \u00b7 mountain cave entrance',short:'Cave entrance',category:'cave',x:103.6,z:-47.8});
  c.rockTriangles=geometry.length-begin;
 }
 function buildHavenCliffQuarter(){
@@ -51158,9 +51158,9 @@ function buildHavenCliffQuarter(){
  // rocks randomly dotted onto the roadway.
  for(let [x,z,r,h] of [[91.8,-46.8,.72,.42],[116.9,-48.0,.92,.61],[87.2,-57.7,.71,.57],[87.9,-76.2,.68,.44],[82.5,-104.0,.65,.48],[81.9,-118.1,.71,.51]])if(localClear(x,z,r*.6)&&pathClear(x,z,r*.65))ridgeBoulder(x,z,r,h,94182+Math.floor(-z*27),true,false);
  // Map / label locations coincide with open walking spaces. No new story gates.
- LOCATIONS.push({id:'grotto-court',name:'Cliffside Quarter · Grotto Court',short:'Grotto Court',category:'civic',x:103.6,z:-40.8},
- {id:'cliff-walk',name:'Cliffside Quarter · Mountain Walk',short:'Cliff Walk',category:'civic',x:79.6,z:-88.1},
- {id:'cliff-spring',name:'Cliffside Quarter · Stone Spring',short:'Stone Spring',category:'civic',x:111.1,z:-39.7});
+ LOCATIONS.push({id:'grotto-court',name:'Cliffside Quarter \u00b7 Grotto Court',short:'Grotto Court',category:'civic',x:103.6,z:-40.8},
+ {id:'cliff-walk',name:'Cliffside Quarter \u00b7 Mountain Walk',short:'Cliff Walk',category:'civic',x:79.6,z:-88.1},
+ {id:'cliff-spring',name:'Cliffside Quarter \u00b7 Stone Spring',short:'Stone Spring',category:'civic',x:111.1,z:-39.7});
  CIVIC_AREAS.push({name:'Grotto Court',x:104.4,z:-41.1,w:22.4,d:13.8},{name:'Cliff Walk',x:80.3,z:-80.8,w:7.5,d:67.2});
  q.triangles=geometry.length-start;
 }
@@ -51372,7 +51372,7 @@ function buildHavenResidentialQuarter(){
  // Open-air kitchen garden in previously empty space. The wall stays low
  // enough to read the gardens from the game camera; three gated openings
  // each exceed 3 units and the central paths are free of decoration.
- const C={name:'East Haven · Walled Garden',id:'east-walled-garden',x:112.05,z:7.55,x0:105.8,x1:118.3,z0:2.10,z1:13.0,entrances:[{x:105.8,z:7.7,w:3.35},{x:112.05,z:2.10,w:3.35},{x:112.05,z:13.0,w:3.35}]};
+ const C={name:'East Haven \u00b7 Walled Garden',id:'east-walled-garden',x:112.05,z:7.55,x0:105.8,x1:118.3,z0:2.10,z1:13.0,entrances:[{x:105.8,z:7.7,w:3.35},{x:112.05,z:2.10,w:3.35},{x:112.05,z:13.0,w:3.35}]};
  H.courts.push(C);
  ground(C.x,C.z,C.x1-C.x0,C.z1-C.z0,'grass',.017,2.8,.86);
  // Stone-paved cross, with three separate approaches and open center.
@@ -51542,7 +51542,7 @@ function buildHavenRoyalCourt(){
  }
  let fc={x:0,z:-44.45,w:40,d:9.05};
  R.forecourt=fc;
- LOCATIONS.push({id:'crownward-forecourt',name:'Royal Castle · Crownward Forecourt',short:'Crownward',category:'royal-ground',x:0,z:-44.5});
+ LOCATIONS.push({id:'crownward-forecourt',name:'Royal Castle \u00b7 Crownward Forecourt',short:'Crownward',category:'royal-ground',x:0,z:-44.5});
  // The main north and east/west promenades get a continuous bordered stone
  // walking surface. They retain their original widths and no new obstacles.
  strip('West palace promenade',-32.2,-78.65,4.22,48.3,'paver',.87,.020);
@@ -51619,7 +51619,7 @@ function buildHavenRoyalCourt(){
   solids.push({x,z,w:1.19,d:1.0,angle:0,royalCourt:'memorial-planter'});
   R.features.push({kind:'Memorial planter',x,z,w:2.38,d:1.95});
  }
- LOCATIONS.push({id:M.id,name:'Royal Grounds · '+M.name,short:'Memorial Court',category:'royal-ground',x:C,z:-100.0});
+ LOCATIONS.push({id:M.id,name:'Royal Grounds \u00b7 '+M.name,short:'Memorial Court',category:'royal-ground',x:C,z:-100.0});
  CIVIC_AREAS.push({name:M.name,x:C,z:M.z,w:U-L,d:F-N});
  R.triangles=geometry.length-first;
 }
@@ -51759,7 +51759,7 @@ function buildHavenGuildSanctum(){
  place('Provision chest',107.65,-74.7,1.46,.86,()=>chest(107.65,-74.7,1.40,.82));
  place('Locked coffer',97.55,-75.70,1.28,.82,()=>chest(97.55,-75.70,1.22,.78));
  // Stone lights on either side of the original altar. Warm brass/ember detail;
- // the game’s existing sky lantern system provides the established light style.
+ // the game\u2019s existing sky lantern system provides the established light style.
  function ember(x,z){
   B(x,.018,z,.92,.18,.92,'ridgeRock',.77);
   B(x,.198,z,.56,.87,.56,'royalCryptStone',.87);
@@ -51794,9 +51794,9 @@ function buildHavenGuildSanctum(){
   LOCATIONS.push({id,name,short,x,z,category:'cave',building:b});
   stats.landmarks.push({id,x,z})
  };
- loc('dark-guild-council','Dark Guild · Council Table','Council Table',101.8,-66.5);
- loc('dark-guild-archive','Dark Guild · Slate Archive','Slate Archive',107.2,-65.9);
- loc('dark-guild-sanctum','Dark Guild · Hollow Sanctum','Hollow Sanctum',103.6,-76.4);
+ loc('dark-guild-council','Dark Guild \u00b7 Council Table','Council Table',101.8,-66.5);
+ loc('dark-guild-archive','Dark Guild \u00b7 Slate Archive','Slate Archive',107.2,-65.9);
+ loc('dark-guild-sanctum','Dark Guild \u00b7 Hollow Sanctum','Hollow Sanctum',103.6,-76.4);
  stats.triangles=geometry.length-first;
 }
 function buildHavenCraftLine(){
@@ -53445,19 +53445,19 @@ function rhHawthorn25(){
  strip('Market Street',-198,-80,-10,9.6);
  strip('Service Row',-182,-79,20.6,8.8);
  strip('North Walk',-114,-73,-31.6,5.45);
- lane('Founders’ Lane',-114.25,-41,28,5.5,'cobble');
+ lane('Founders\u2019 Lane',-114.25,-41,28,5.5,'cobble');
  lane('Threadneedle Lane',-51.35,-31,21,6.4,'cobble');
  lane('Copper Lane',-85.06,-32,21,6.85,'cobble');
  // Carry the easterly and westerly lines around the green, keeping the
  // central grass uninterrupted and the bell out of the cart tracks.
- lane('Bell Green · east',-139.5,-10,21,5.1,'paver');
- lane('Bell Green · west',-170,-10,21,4.85,'paver');
- path('Scribes’ Walk',[[-154,-10],[-154,-26],[-151,-39],[-154,-55],[-156,-71],[-153,-93],[-155,-113]],6.5,'cobble');
+ lane('Bell Green \u00b7 east',-139.5,-10,21,5.1,'paver');
+ lane('Bell Green \u00b7 west',-170,-10,21,4.85,'paver');
+ path('Scribes\u2019 Walk',[[-154,-10],[-154,-26],[-151,-39],[-154,-55],[-156,-71],[-153,-93],[-155,-113]],6.5,'cobble');
  path('The Well Road',[[-198,-54],[-185,-52],[-171,-53],[-153,-53],[-134,-49],[-115,-47],[-97,-42],[-88,-34],[-84,-31.5]],5.1,'cobble');
  path('Orchard Rise',[[-198,-10],[-197,-28],[-199,-45],[-195,-63],[-191,-76],[-179,-77],[-155,-74]],4.65);
  path('The North Circuit',[[-191,-76],[-193,-93],[-189,-110],[-173,-112],[-155,-110],[-132,-114],[-113,-112],[-99,-104],[-95,-87],[-86,-82]],3.94);
  path('Garden Walk',[[-113,-112],[-111,-91],[-115,-70],[-113,-47]],4.65);
- path('Potter’s Row',[[-179,20.6],[-193,19.8],[-198,13],[-198,-10]],5.5,'cobble');
+ path('Potter\u2019s Row',[[-179,20.6],[-193,19.8],[-198,13],[-198,-10]],5.5,'cobble');
  path('Honey Lane',[[-194,20],[-193,39],[-180,46],[-159,44],[-147,37],[-134,28],[-114,26],[-98,26],[-89,22]],4.86);
  path('The Commons Walk',[[-156,20],[-158,32],[-159,44]],4.81);
  path('The Wicket',[[-92,23],[-91,41],[-94,50],[-110,51],[-114.25,40],[-114.25,26]],3.64);
@@ -54157,7 +54157,7 @@ async function finishPlainsHF02(){
  plainsHF02.clear()
 }
 async function extendZone_plains(){
- // Royal Plains R001 — The Windworn Meadows. All coordinates are FINAL world coordinates.
+ // Royal Plains R001 \u2014 The Windworn Meadows. All coordinates are FINAL world coordinates.
  // Local artwork only; no edits to shared palette entries, road mesh, navigation or gameplay.
  const r=localRandom(470101), start=geometry.length, baseSolids=solids.length;
  const stats={revision:1,grass:0,dryGrass:0,flowers:0,groundPatches:0,turfSwathes:0,trackPatches:0,vergeClumps:0,meadowClumps:0,triangles:0};
@@ -54261,7 +54261,7 @@ async function extendZone_plains(){
  const pickKind=(x,z)=>{let dryField=.5+.26*Math.sin(x*.071+z*.099)+.20*Math.cos(x*.133-z*.042),u=r();return u<.11?flower:u<.15+dryField*.52?dry:green};
  // Natural meadows in coherent pockets: broad unbroken grassland between patches, not even dots.
  // Most clusters are deliberately near the paths/visit areas where players see ground-level detail.
- const route=TRAILS.find(t=>t.name==='East road · Royal Plains');
+ const route=TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains');
  if(route)for(let i=1;i<route.points.length;i++){
   let a=route.points[i-1],b=route.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.1)continue;
   let nx=-dz/len,nz=dx/len,dir=Math.atan2(dz,dx);
@@ -54427,7 +54427,7 @@ function plainsR2Landscape(){
  const floor=(a,b,c,d,mat,detail=false)=>{
   let ts=quad(a,b,c,d,mat,1,1,1,true);for(let t of ts){t.plainsGround=true;t.ridgePlanSkip=true;if(detail)t.groundDetail=true;t.plainsR2=true}
  };
- const routeList=TRAILS.filter(t=>['East road · Royal Plains','East Gate to Royal Plains','Kingsward meadow path','Northern verge footpath','Field rest turnout','South meadow loop'].includes(t.name));
+ const routeList=TRAILS.filter(t=>['East road \u00b7 Royal Plains','East Gate to Royal Plains','Kingsward meadow path','Northern verge footpath','Field rest turnout','South meadow loop'].includes(t.name));
  function routeSampler(route){let a=[0];for(let i=1;i<route.points.length;i++)a.push(a[i-1]+Math.hypot(route.points[i][0]-route.points[i-1][0],route.points[i][1]-route.points[i-1][1]));let total=a.at(-1);
   return {total,sample(d){d=clamp(d,0,total);let i=1;while(i<a.length-1&&a[i]<d)i++;let t=(d-a[i-1])/Math.max(.001,a[i]-a[i-1]),p=route.points[i-1],q=route.points[i];return [lerp(p[0],q[0],t),lerp(p[1],q[1],t)]}}
  }
@@ -54438,7 +54438,7 @@ function plainsR2Landscape(){
  for(let rt of routeList){const {total,sample}=routeSampler(rt);let step=5.5,half=rt.width*.52;
   for(let s=3.0;s<total-1.5;s+=step){let l=Math.min(s-3,0),d0=Math.max(0,s-3.12),d1=Math.min(total,s+3.12),a=sample(d0),b=sample(d1),p=sample(s),dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
    if(len<3||!available(p[0],p[1])||!isStreet(p[0],p[1])||ridgeGrade(p[0],p[1])>.14)continue;
-   if(rt.name==='East road · Royal Plains'&&p[0]<205)continue;
+   if(rt.name==='East road \u00b7 Royal Plains'&&p[0]<205)continue;
    // Skip tight turns rather than lay a surface across the corner.
    if(Math.hypot(p[0]-(a[0]+b[0])*.5,p[1]-(a[1]+b[1])*.5)>.85)continue;
    let nx=-dz/len*half,nz=dx/len*half;
@@ -54649,7 +54649,7 @@ function plainsR3Landmarks(){
    let s=i%2?-1:1,x=cx+s*(3.9+r()*2.8),z=cz-5.5+r()*11.3;if(!clear(x,z,.29))continue;
    block(x,groundY(x,z)-.07,z,.34+r()*.63,.18+r()*.29,.28+r()*.46,r()*TAU,true);stats.rubble++
   }
-  const loc={id:'grey-crown-sanctuary',name:'Royal Plains · Grey Crown Sanctuary',short:'Grey Crown Sanctuary',category:'plains',x:cx,z:cz-.15,objectX:cx,objectZ:az,radius:4};LOCATIONS.push(loc);
+  const loc={id:'grey-crown-sanctuary',name:'Royal Plains \u00b7 Grey Crown Sanctuary',short:'Grey Crown Sanctuary',category:'plains',x:cx,z:cz-.15,objectX:cx,objectZ:az,radius:4};LOCATIONS.push(loc);
   stats.ruin={x:cx,z:cz,entrance:{x:cx,z:az-2.1},arch:{x:cx,z:az},inside:{x:cx,z:cz-.15},sideExit:{x:cx+6.7,z:cz-2.0},width:13,depth:11,archHeight:(spring-gy)+2.56};stats.sites.push(loc);
  }
  // Broken bedding-plane geometry: basalt/slate outcrops inhabit the hills as
@@ -54980,7 +54980,7 @@ function plainsR4WildCountry(){
   for(let j=0;j<3;j++)gardenCard(x+Math.cos(a+j*2.1)*sz*.13,groundY(x,z)+sz*.44,z+Math.sin(a+j*2.1)*sz*.13,sz*(.89+r()*.31),sz*(.81+r()*.22),a+j*2.0,.11+r()*.13,key,1);
   mark(from,true);stats.screenTufts++;
  }
- const loc={id:'blackthorn-hideout',name:'Royal Plains · Blackthorn Hideout',short:'Blackthorn Hideout',category:'plains',x:cx+2.0,z:cz+2.8,objectX:cx,objectZ:cz,radius:6};
+ const loc={id:'blackthorn-hideout',name:'Royal Plains \u00b7 Blackthorn Hideout',short:'Blackthorn Hideout',category:'plains',x:cx+2.0,z:cz+2.8,objectX:cx,objectZ:cz,radius:6};
  LOCATIONS.push(loc);stats.camp={x:cx,z:cz,entrance:{x:cx+.9,z:cz+9.0},center:{x:loc.x,z:loc.z},northLane:{x:cx+.12,z:cz-4.3},eastLane:{x:cx+3.0,z:cz+4.0},width:20,depth:18,nearestTrailEdge:30.3313023749,locId:loc.id};
  stats.triangles=geometry.length-N;stats.colliders=solids.length-S;PLAINS_FEATURES.artR004=stats;
 }
@@ -55238,7 +55238,7 @@ function plainsR6Wetlands(){
   }
   // Marker is on the dry bank rather than the center of the water.
   if(clear(p.approach.x,p.approach.z,.35)){
-   LOCATIONS.push({id:p.id,name:'Royal Plains · '+p.name,short:p.name,category:'plains',x:p.approach.x,z:p.approach.z,objectX:p.x,objectZ:p.z,radius:4.8})
+   LOCATIONS.push({id:p.id,name:'Royal Plains \u00b7 '+p.name,short:p.name,category:'plains',x:p.approach.x,z:p.approach.z,objectX:p.x,objectZ:p.z,radius:4.8})
   }
   stats.pools.push({...p,waterArea:Math.round(area*100)/100,deepArea:Math.round(deep*100)/100,maxDepth:Math.round(maxDepth*100)/100,blockers,samples:shore.length});
  }
@@ -55557,13 +55557,13 @@ function extendZone_forest(){
  const info=window.WILDWOOD_ART_PASS={trees:0,roots:0,plants:0,swamp:[],sites:[],stone:0,sign:0,triangles:0};
  const first=geometry.length,roadClear=(x,z,r)=>![[0,0],[r,0],[-r,0],[0,r],[0,-r],[r*.71,r*.71],[-r*.71,r*.71],[r*.71,-r*.71],[-r*.71,-r*.71]].some(([a,b])=>isStreet(x+a,z+b));
  const safe=(x,z,r)=>x>474&&x<699&&z>85&&z<172&&terrainWalkable(x,z,.30)&&ridgeGrade(x,z)<.39&&roadClear(x,z,r+.15)&&freeNorthProp(x,z,r+.15);
- const addSite=(id,short,x,z,ox,oz,r)=>{const p={id,short,name:'Shattered Wildwood · '+short,category:'woodland-expansion',x,z,objectX:ox,objectZ:oz,radius:r};WILDWOOD.sites.push(p);LONG_ROAD.woodlandSites.push(p);info.sites.push(p);return p};
+ const addSite=(id,short,x,z,ox,oz,r)=>{const p={id,short,name:'Shattered Wildwood \u00b7 '+short,category:'woodland-expansion',x,z,objectX:ox,objectZ:oz,radius:r};WILDWOOD.sites.push(p);LONG_ROAD.woodlandSites.push(p);info.sites.push(p);return p};
  const tagGround=n=>{for(let i=n;i<geometry.length;i++){geometry[i].groundDetail=true;geometry[i].ridgePlanSkip=true}};
  const plant=(x,z,size,kind,a)=>{let n=geometry.length;shiftTerrainAsset(()=>northPlant(x,z,size,kind,a),x,z);tagGround(n);info.plants++};
  // Reuse the painted northern canopy art with richer silhouettes; preserve original
  // trunk colliders and hero-scale ground clearance. Add only a few cards per tree.
  const trees=ROYAL_GREENERY.filter(q=>q.x>=470&&q.x<698&&q.z>84&&q.z<182&&q.tag?.startsWith('outline-tree-'));
- // R002 — original painterly photo-derived game art. Register forest-only
+ // R002 \u2014 original painterly photo-derived game art. Register forest-only
  // textures through the existing artwork loader, with no shared engine or asset changes.
  const r002Textures = {"gardenCanopyForestTrack48A":FB09Bank.raw(469),"gardenCanopyForestCopper47":FB09Bank.raw(470),"gardenForestBark48":FB09Bank.raw(471),"gardenCanopyForestTrack48B":FB09Bank.raw(472),"gardenCanopyForestDuff48B":FB09Bank.raw(473),"gardenCanopyForestDuff48":FB09Bank.raw(474),"gardenCanopyForestSpruce48":FB09Bank.raw(475),"gardenCanopyForestYew47":FB09Bank.raw(476),"gardenCanopyForestOak47":FB09Bank.raw(477)};
  const r002Palette={gardenForestBark48:'#51483a',gardenForestOakSurface:'#414e37',gardenForestYewSurface:'#344637',gardenForestCopperSurface:'#69533a',gardenCanopyForestOak47:'#4d5a3a',gardenCanopyForestYew47:'#3b4b34',gardenCanopyForestCopper47:'#6f593a',gardenCanopyForestSpruce48:'#374636',gardenCanopyForestDuff48:'#4b4131',gardenCanopyForestDuff48B:'#514631',gardenCanopyForestTrack48A:'#665743',gardenCanopyForestTrack48B:'#6a5944'};
@@ -55738,7 +55738,7 @@ function extendZone_forest(){
  for(let m of [[580,126,12,1.6],[615,119,13,1.7],[646,148,16,2.1],[661,116,17,2.7],[681,140,20,2.9],[688,119,18,2.7],[690,158,19,3.1]]){
    SKY_MIST_PATCHES.push(m);detailR2.mist++;
  }
- // R003 — Relics of the Old Kingdom. All texture/mesh changes are forest-owned
+ // R003 \u2014 Relics of the Old Kingdom. All texture/mesh changes are forest-owned
  // and use final world coordinates; roads, site anchors and portals are unchanged.
  const r003Textures={"gardenCanopyForestRuinEdge49":FB09Bank.raw(478),"gardenCanopyForestWetEdge49":FB09Bank.raw(479),"royalForestAshlar49":FB09Bank.raw(480),"royalForestFlagstone49":FB09Bank.raw(481),"royalForestFracture49":FB09Bank.raw(482),"royalForestMossRock49":FB09Bank.raw(483),"royalForestWetBank49":FB09Bank.raw(484)};
  const r003Colors={royalForestAshlar49:'#544f46',royalForestFracture49:'#58564e',royalForestFlagstone49:'#56564a',royalForestWetBank49:'#514535',royalForestMossRock49:'#515342',gardenCanopyForestWetEdge49:'#59513b',gardenCanopyForestRuinEdge49:'#57574a'};
@@ -55900,7 +55900,7 @@ function extendZone_forest(){
  }
  r3.addedTriangles=geometry.length-n3;
 
- // R004 — Heart of the Wildwood. New botanical artwork and handmade deadwood
+ // R004 \u2014 Heart of the Wildwood. New botanical artwork and handmade deadwood
  // meshes, clustered microhabitats and three more places worth exploring.
  const r004Textures={"gardenCanopyForestBramble50":FB09Bank.raw(485),"gardenCanopyForestFern50":FB09Bank.raw(486),"gardenCanopyForestMushroom50":FB09Bank.raw(487),"gardenCanopyForestShelf50":FB09Bank.raw(488),"gardenForestDeadBark50":FB09Bank.raw(489),"gardenForestOldBark50":FB09Bank.raw(490)};
  const r4=window.WILDWOOD_R004={textures:Object.keys(r004Textures).length,rebound:0,plants:0,mushrooms:0,shelves:0,trees:0,logs:0,roots:0,shades:0,sites:[],colliders:0,triangles:0};
@@ -56108,7 +56108,7 @@ function extendZone_forest(){
  }
  r4.colliders=solids.length-solidStart;r4.triangles=geometry.length-r4Start;
 
- // R005 — Underfoot and Into the Mist. Preserve walkable terrain and all
+ // R005 \u2014 Underfoot and Into the Mist. Preserve walkable terrain and all
  // route/castle contracts; this layer adds only original artwork and terrain details.
  const r005Textures={"gardenCanopyForestBlendRoad510":FB09Bank.raw(491),"gardenCanopyForestBlendRoad511":FB09Bank.raw(492),"gardenCanopyForestDampRoad510":FB09Bank.raw(493),"gardenCanopyForestDampRoad511":FB09Bank.raw(494),"gardenCanopyForestMossFloor51":FB09Bank.raw(495),"gardenCanopyForestRoad510":FB09Bank.raw(496),"gardenCanopyForestRoad511":FB09Bank.raw(497),"gardenCanopyForestScreeFloor51":FB09Bank.raw(498)};
  const r005Palette={gardenCanopyForestRoad510:'#8d7355',gardenCanopyForestRoad511:'#8d7355',gardenCanopyForestBlendRoad510:'#796450',gardenCanopyForestBlendRoad511:'#796450',gardenCanopyForestDampRoad510:'#6f5d4c',gardenCanopyForestDampRoad511:'#6f5d4c',gardenCanopyForestMossFloor51:'#575b39',gardenCanopyForestScreeFloor51:'#6e6859'};
@@ -56213,7 +56213,7 @@ function extendZone_forest(){
  SKY_MIST_PATCHES.push([657,153,12,1.2],[674,109,15,1.4],[683,153,14,1.55],[696,121,16,1.8]);
  r5.triangles=geometry.length-r5Start;r5.colliders=solids.length-r5SolidStart;
 
- // R006 — Roots of the Stronghold. Forest-owned exterior only. Ground,
+ // R006 \u2014 Roots of the Stronghold. Forest-owned exterior only. Ground,
  // masonry, gate and courtyard keep their exact footprints and route.
  const r006Textures={"gardenCanopyForestCourtGravel520":FB09Bank.raw(499),"gardenCanopyForestCourtGravel521":FB09Bank.raw(500),"gardenCanopyForestWallMoss520":FB09Bank.raw(501),"gardenCanopyForestWallMoss521":FB09Bank.raw(502),"royalForestStrongholdAshlar52":FB09Bank.raw(503),"royalForestStrongholdFooting52":FB09Bank.raw(504),"royalForestStrongholdPaving52":FB09Bank.raw(505)};
  const r006Palette={royalForestStrongholdAshlar52:'#66635a',royalForestStrongholdFooting52:'#777264',royalForestStrongholdPaving52:'#797365',gardenCanopyForestCourtGravel520:'#5e5946',gardenCanopyForestCourtGravel521:'#5e5946',gardenCanopyForestWallMoss520:'#555b3d',gardenCanopyForestWallMoss521:'#555b3d'};
@@ -56450,7 +56450,7 @@ function extendZone_forest(){
  info.triangles=geometry.length-first;
 }
 async function extendZone_castle(){
- // Cumulative Castle r005 — The Obsidian Crown.
+ // Cumulative Castle r005 \u2014 The Obsidian Crown.
  // All geometry is real 3D, using the original character-scale world units.
  const X=KEEP.x,Z=KEEP.z;
  const art={title:'The Obsidian Crown',revision:5,rooms:[],beds:0,lanterns:0,details:0,triangles:0,litFloors:0,lightSources:0,gateFrames:0,hearths:0,stoneTombs:0,alcoves:0,glassWindows:0,monuments:0,metalFaces:0,materialVariants:27,memorials:0,reliquaries:0,monumentSites:[],furnishedSites:[],forges:0,anvils:0,toolBenches:0,quenchTroughs:0,armourDisplays:0,provisionRacks:0,lecterns:0,mapDesks:0,sideboards:0,bedCanopies:0,openFolios:0,woodFaces:0,sealSurfaces:0,sealTiles:0,sealSites:[],royalThrones:0,throneSites:[],flameAssemblies:0,wallReliefs:0,architecture:KEEP.architecture};
@@ -57597,7 +57597,7 @@ async function extendZone_castle(){
   if(i===2){
    room('West Gallery',1061,135);rug(1050,135,12,4.5,'furnRunner',.80);inlay(1061,135,3.3);
    for(let x of [1042,1060]){bench(x,125,3.5,0);bench(x,147,3.5,0)}
-   room('Officers’ Chambers',1065,105);
+   room('Officers\u2019 Chambers',1065,105);
    for(let x of [1040,1058,1064]){
     bed(x,92.4,1.97,2.85,0,'royal',0);chest(x,95.1,1.7,.90,.85,0,'royal');
     shelf(x,88.2,2.6);rug(x,98,3.4,2.85,'furnRoyalRug',.83);
@@ -57613,7 +57613,7 @@ async function extendZone_castle(){
    for(let zz of [101,121,149,169]){memorial(1068.59,zz,Math.PI/2,zz%3);memorial(1131.41,zz,-Math.PI/2,zz%2)}
    room('Portrait Gallery',1100,135);
    floorSeal(1100,135,9.5,9.5,'royalKeepProcessionalSealSign');for(let z of [104,168]){rug(1100,z,5.0,12,'furnRoyalRug',.83);for(let x of [1086,1114])bench(x,z,3.6,Math.PI/2)}
-   room('Scribe’s Library',1150,164);
+   room('Scribe\u2019s Library',1150,164);
    for(let x of [1137,1145,1154,1162]){shelf(x,181,4.0);shelf(x,150,3.9)}
    for(let x of [1137,1162]){shelf(x,162,4.5,Math.PI/2);shelf(x,171,4.5,Math.PI/2)}
    mapDesk(1150,171,4.7,1.75,0,'folio');mapDesk(1152,156,3.4,1.4,0,'map');
@@ -59826,7 +59826,7 @@ function makeKeepPatina(){
    shape('#cec2a4',[[-.81,-.18],[-.42,-.6],[.38,-.48],[-.37,-.41]]);
    a.restore();
   }
-  // Wall toe, 500 × 116. Two drifts with a bare gap at the foot of
+  // Wall toe, 500 \u00d7 116. Two drifts with a bare gap at the foot of
   // the stonework. The bed thins out into isolated leaves towards +Z.
   cell(6,6,500,116,()=>{
    const profile=x=>Math.sin(Math.PI*x/500)*(.72+.27*Math.sin(.041*x)+.22*Math.sin(.08*x));
@@ -62296,7 +62296,7 @@ function keepDistantStone(T,below,high,deck){
   grain=1+spans.length*.731;
   spans.push({angle,start:indices.length});
  }
- // Surface keys 0–8 cover masonry, slate, windows, fittings, fire,
+ // Surface keys 0\u20138 cover masonry, slate, windows, fittings, fire,
  // foliage, rose glass and halos. 9 is rock, 10 firs, 11 hot grates.
  // Face coordinates count window bays across and floors up where
  // applicable. Unlit masonry and slate use world-scale texture coordinates.
@@ -62475,7 +62475,7 @@ function keepDistantStone(T,below,high,deck){
  }
  // Lanterns, pier shafts and the recesses behind them sit at different
  // distances. Each bay is closed by masonry around both faces of its arch.
- // Tags 12–19 address the eight material tiles in keepHallDetails.
+ // Tags 12\u201319 address the eight material tiles in keepHallDetails.
  function innerHalls(court){
   const step=turn/16,d=court?94:88,w=d*Math.tan(step*.5);
   // On small screens use only the facade of thin trim. Keep the
@@ -63932,7 +63932,7 @@ function makeKeepBells(D,frame,pool,guard,rose,{pier,fine,lantern}){
  }
  function shrine(g,block){
   const data={
-   1:['watch','Watch Bell','Carters’ Hall','North',4110.5,'honour',1],
+   1:['watch','Watch Bell','Carters\u2019 Hall','North',4110.5,'honour',1],
    4:['passing','Passing Bell','Catacombs','North',4205.5,'mourners',1],
    2:['vesper','Vesper Bell','Veiled Court','South',4395.5,'widows',-1]
   }[g.number];
@@ -67393,7 +67393,7 @@ function buildDrownedTreasury(g,D,{block,ridge,frame,floor,pool,dress,guard,wing
  for(const [name,x,z,l,r,a,b] of [
    ['The Weigh House',4585.5,244,4542,east,north,south],
    ['The Chain Bridge',4525,267,4508,4542,north,306],
-   ['The Smugglers’ Walk',4525,345,4508,4542,306,south],
+   ['The Smugglers\u2019 Walk',4525,345,4508,4542,306,south],
    ['The Assay Hall',4440,259,4382,4508,north,284],
    ['The Gilded Vault',4440,310,4382,4508,284,332],
    ['The Coin Hoard',4440,354,4382,4508,332,south],
@@ -68519,7 +68519,7 @@ function buildM010CastleGrounds(){
    box(X,1.57,z+side*5.55,1.06,.13,.88,'royalTrim',.87);
   }
  }
- let main=TRAILS.find(t=>t.name==='East road · Royal Plains').points.filter(p=>p[0]>=C.moatEast);
+ let main=TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains').points.filter(p=>p[0]>=C.moatEast);
  trail('Castle processional road',main,7.4,'paver');
  const groundsTrails=[
  {name:'North bailey walk',points:[[2255,145],[2259,111],[2277,83],[2290,53],[2318,53],[2345.9,84],[2350.6,102],[2370,135]],width:4.1},
@@ -68716,7 +68716,7 @@ function resizeM011Stronghold(){
  KEEP.outside.x=west-1.5;ZONE_FOUNDATION.castle.door.x=KEEP.outside.x;
  for(let o of [...C.landmarks,...LOCATIONS])if(o.id==='castle-entrance')o.x=KEEP.outside.x;
  ground(KEEP.outside.x,Z,2.6,10.8,'royalTrim',.026,2.4,.94);
- for(let t of TRAILS.filter(t=>t.name==='East road · Royal Plains'||t.name==='Castle processional road')){
+ for(let t of TRAILS.filter(t=>t.name==='East road \u00b7 Royal Plains'||t.name==='Castle processional road')){
   let p=t.points.at(-1);if(p[0]>KEEP.outside.x)p[0]=KEEP.outside.x;
  }
  C.stronghold={x:X,z:Z,west,east,w:39,d:45,area:1755,oldArea:438.75,door:{...KEEP.outside}};
@@ -69117,12 +69117,12 @@ function pw01EasternRoads(main){
   if(P[0][0]<TOWN.maxX){
    const i=P.findIndex(p=>p[0]>=TOWN.maxX),a=P[i-1],b=P[i];
    if(b[0]>TOWN.maxX)P.splice(i,0,[TOWN.maxX,lerp(a[1],b[1],(TOWN.maxX-a[0])/(b[0]-a[0]))]);
-   ends.push({...t,name:t.name+' · Haven',points:P.slice(0,i+1)});
+   ends.push({...t,name:t.name+' \u00b7 Haven',points:P.slice(0,i+1)});
    t.points=P.slice(i);
   }
   if(t===main){
    const i=t.points.findIndex(p=>p[0]>=CASTLE_GROUNDS.moatWest);
-   ends.push({...t,name:'East road · Castle approach',points:t.points.slice(i)});
+   ends.push({...t,name:'East road \u00b7 Castle approach',points:t.points.slice(i)});
    t.points=t.points.slice(0,i+1);
   }
   pw01Widen(t);
@@ -69130,7 +69130,7 @@ function pw01EasternRoads(main){
  TRAILS.push(...ends);
  ft02Layout(main);
  for(const t of [...EAST_EXTENSION.scenicRoutes,...EAST_EXTENSION.linkRoutes])if(t.zone==='forest')pw01Widen(t);
- // R007–9 place hand-authored landmarks against the original, seeded valley.
+ // R007\u20139 place hand-authored landmarks against the original, seeded valley.
  // Repaint before R010 fits the verges and before any terrain is baked.
  retainFaces(f=>!f.trailMesh);
  for(const t of TRAILS)if(t.points.length>1)paintTrail(t);
@@ -69139,7 +69139,7 @@ function pw01EasternRoads(main){
  for(const r of EP_GEO.routes)if(['mere','charcoal','gloam','xp-mill'].includes(r.id))TRAILS.push({name:r.name,points:epGeoSpline(r.pts,3.5),width:r.width*PW01_SCALE,mat:'dirt',pw01Reserve:true});
 }
 async function remapLongWorld(){
- const E=EAST_EXTENSION,plain=E.spans[0],wood=E.spans[1],main=TRAILS.find(t=>t.name==='East road · Royal Plains'),original=main.points.map(p=>p.slice());
+ const E=EAST_EXTENSION,plain=E.spans[0],wood=E.spans[1],main=TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains'),original=main.points.map(p=>p.slice());
  // Coordinates before turning on the forward mapper (all independent zone packs are already built).
  const moveX=x=>x+(x>=plain.old?plain.extra:0)+(x>=wood.old?wood.extra+CASTLE_GROUNDS.shift:0),keepX=x=>x+E.keepShift;
  const seen=new Set(),vseen=new Set(),roofCenters=new Map();
@@ -69246,7 +69246,7 @@ async function remapLongWorld(){
  function rockAt(x,z,r,h,seed,moss){if(!safe(x,z,r+.65))return false;ridgeBoulder(x,z,r,h,seed,moss,true);E.stats.rocks++;return true}
  function landmark(q,index){
   const {s,b,x,z,id}=q,forest=s.id==='forest',sign=b.side,featureZ=z+sign*8.5,fy=groundY(x,featureZ),tag=770000+index*100;
-  const point={id,name:(forest?'Shattered Wildwood':'Royal Plains')+' · '+b.site,short:b.site,x,z,y:groundY(x,z),category:forest?'woodland-expansion':'plains'};
+  const point={id,name:(forest?'Shattered Wildwood':'Royal Plains')+' \u00b7 '+b.site,short:b.site,x,z,y:groundY(x,z),category:forest?'woodland-expansion':'plains'};
   LOCATIONS.push(point);if(forest)WILDWOOD.sites.push({...point,objectX:x,objectZ:featureZ,radius:5.5});
   const cr=(dx,dz,r,h,k)=>rockAt(x+dx,featureZ+dz,r,h,tag+k,forest);
   const post=(xx,zz,w,h,d,mat='ridgeRock')=>{if(!safe(xx,zz,Math.max(w,d)*.6+.32))return;box(xx,groundY(xx,zz)-.025,zz,w,h,d,mat,.96,0,true)};
@@ -69805,7 +69805,7 @@ uniform vec3 fogOrigin,fogBack,skyTint;uniform vec4 skyFog;
 uniform vec4 dfGradeA;
 uniform vec3 dfGradeLow,dfGradeHigh,dfFloor;
 vec3 grade(vec3 c) {
-  // CR98–99. Shape brightness once, with matching slopes either side
+  // CR98\u201399. Shape brightness once, with matching slopes either side
   // of the pivot. Preserve pigment ratios through the shadow roll-off.
   c=max(c,vec3(0.))*dfGradeA.x;
   float y=dot(c,vec3(.299,.587,.114));
@@ -69846,7 +69846,7 @@ void main(){if(land>.5){vec2 p=worldPos.xz;vec3 m=texture2D(landMask,(p-vec2(${L
  buildPackedWorld(DF_BUILD_TARGET==='castle'?1:0);
 
  for(let [i,key,img,repeat]of [[1,'landMask',LAND.mask,false],[2,'landGrass',worldTexture.grass,true],[3,'landEarth',worldTexture.earth,true],[4,'landCobble',worldTexture.cobble,true],[5,'landPaver',worldTexture.paver,true],[6,'northAtlas',NORTH_LIGHT.atlas,false],[7,'northLight',NORTH_LIGHT.map,false]]){gl.activeTexture(gl.TEXTURE0+i);tex(img,repeat);gl.uniform1i(uni[key],i)}gl.activeTexture(gl.TEXTURE0);gl.uniform1f(uni.land,0);
- for(let k of Object.keys(attr))gl.enableVertexAttribArray(attr[k]);dynamicBuf=gl.createBuffer();let c=document.createElement('canvas');c.width=c.height=64;let g=c.getContext('2d'),grad=g.createRadialGradient(32,32,2,32,32,31);grad.addColorStop(0,'rgba(13,20,13,.98)');grad.addColorStop(.45,'rgba(11,16,12,.67)');grad.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grad;g.fillRect(0,0,64,64);shadowTex=tex(c);gl.clearColor(.142,.192,.143,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);if(gl.getError()!==gl.NO_ERROR)throw Error('GPU geometry or texture setup failed');renderMode='WebGL 3D';canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(gl){DF_GRAPHICS02.record('WebGL context lost');initFallback();resize();note('GPU context lost — using Canvas 3D fallback')}});
+ for(let k of Object.keys(attr))gl.enableVertexAttribArray(attr[k]);dynamicBuf=gl.createBuffer();let c=document.createElement('canvas');c.width=c.height=64;let g=c.getContext('2d'),grad=g.createRadialGradient(32,32,2,32,32,31);grad.addColorStop(0,'rgba(13,20,13,.98)');grad.addColorStop(.45,'rgba(11,16,12,.67)');grad.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grad;g.fillRect(0,0,64,64);shadowTex=tex(c);gl.clearColor(.142,.192,.143,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);if(gl.getError()!==gl.NO_ERROR)throw Error('GPU geometry or texture setup failed');renderMode='WebGL 3D';canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(gl){DF_GRAPHICS02.record('WebGL context lost');initFallback();resize();note('GPU context lost \u2014 using Canvas 3D fallback')}});
 }
 function buildPackedWorld(scene){
  if(PACKED_WORLD.scenes[scene])return PACKED_WORLD.scenes[scene];
@@ -69882,7 +69882,7 @@ function dynamic(vertices,texture,opacity=1,cut=.12){gl.bindBuffer(gl.ARRAY_BUFF
 function verticesQuad(a,b,c,d,uv,tint=1){let arr=[],n=[0,1,0];for(let p of [0,1,2,0,2,3])emit(arr,[a,b,c,d][p],uv[p],n,tint,true);return arr}
 function renderGPU(){
  let scene=keepActive()?1:0;
- if(!PACKED_WORLD.scenes[scene])try{buildPackedWorld(scene)}catch(e){DF_GRAPHICS02.record(e.message);console.warn(e.message);initFallback();resize();note('Unable to upload scene — using Canvas 3D');renderFallback();return}
+ if(!PACKED_WORLD.scenes[scene])try{buildPackedWorld(scene)}catch(e){DF_GRAPHICS02.record(e.message);console.warn(e.message);initFallback();resize();note('Unable to upload scene \u2014 using Canvas 3D');renderFallback();return}
  const hiddenRoofs=hiddenCoverSet(),below=cryptView(),aSky=skyContext();gl.clearColor(...(SB04.here(player())?[.018,.025,.033,1]:below?[.098,.106,.092,1]:[.149,.192,.149,1]));gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniform3fv(uni.origin,[camera.x,camera.y,camera.z]);for(let k of ['right','up','back'])gl.uniform3fv(uni[k],camera[k]);gl.uniform2f(uni.extent,camera.halfWidth,camera.halfHeight);gl.uniform3fv(uni.skySun,aSky.sun);gl.uniform2f(uni.skyLightModel,aSky.ambient,aSky.diffuse);gl.uniform3fv(uni.skyTint,aSky.tint);
  // CR109. The compatibility renderer shades painted sprite and terrain
  // together. It may also run during startup before the main engine exists.
@@ -69987,7 +69987,7 @@ const PF57=(()=>{
   const j=main;if(!j)return;
   const p=player();
   if(p!==j.owner||!alive(p)||!same(p,j.a)||dist(p,j.a)>.09||j.epoch!==validState()||route!==j.route||destination!==j.dest){
-   cancel();if(routeNotice==='Finding route…')routeNotice='';return
+   cancel();if(routeNotice==='Finding route\u2026')routeNotice='';return
   }
   run(j);if(!j.done)return;
   main=null;stats.lastCommand=performance.now()-j.at;
@@ -70003,7 +70003,7 @@ const PF57=(()=>{
   if(!retry){if(typeof RUN01!=='undefined')RUN01.stop();cancelRoute()}else if(main)return false;
   const j=main=job(a,b,retry?'retry':'tap');
   j.route=route;j.dest=destination;j.owner=a;j.name=name;
-  if(!retry){stats.commands++;routeNotice='Finding route…';
+  if(!retry){stats.commands++;routeNotice='Finding route\u2026';
    if(typeof DF_NEXT!=='undefined')DF_NEXT.review59?.input('tap')
   }
   advance();
@@ -70058,7 +70058,7 @@ const PF57=(()=>{
   console.debug('PF57 load',stage,entry.time,entry.faces,entry.heap)
  }
  function summary(){
-  return build.filter(q=>q.heap!=null).sort((a,b)=>b.heap-a.heap).slice(0,1).map(q=>'Highest sampled JS heap during construction '+q.heap+' MiB · '+q.stage)
+  return build.filter(q=>q.heap!=null).sort((a,b)=>b.heap-a.heap).slice(0,1).map(q=>'Highest sampled JS heap during construction '+q.heap+' MiB \u00b7 '+q.stage)
  }
  return {stats,pockets,sync,tap,begin,cancel,reset,actor,forget,build,mark,summary,
   get active(){return active},get waiting(){return !!main},get count(){return pending.size},
@@ -70379,7 +70379,7 @@ function setDestination(p,name,opts={}){PF57.cancel();let a=player();if(!alive(a
  }else path=highway97(a,p)||findPath(a,p);if(!path){toast('No clear route to '+(name||'that point'));return false}return commit57(path,name,opts)}
 function commit57(path,name,opts){if(!opts.preserveTest)pendingTest=null;route=path;destination={...path[path.length-1],name:name||'Selected point'};goal=route[0];routeNotice='Walking to '+destination.name;lastRouteRequest=now;return true}
 function roadJourneyPoints(kind,stopAtGate=true){
- let main=TRAILS.find(t=>t.name==='East road · Royal Plains'),cross=LOCATIONS.find(p=>p.id==='eastfield-crossroads'),
+ let main=TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains'),cross=LOCATIONS.find(p=>p.id==='eastfield-crossroads'),
      wood=EASTERN_LAYOUT.forestGate,castle=CASTLE_GROUNDS.moatWest;
  let start=kind==='forest'?wood.x:cross.x,end=kind==='forest'?castle:wood.x;
  const pts=main.points.filter(p=>p[0]>=start-.001&&p[0]<=end+.001).map(p=>({x:p[0],z:p[1]}));
@@ -70421,7 +70421,7 @@ function mapFocus(scope="world"){if(keepActive()){mapScope="keep";camera.planX=K
 function planFit(){if(keepActive())return Math.max(KEEP.d*.55,KEEP.w*.55/Math.max(camera.aspect,.1));let B=strategicBounds();return Math.max((B.s-B.n)*.5,(B.r-B.l)/(2*Math.max(camera.aspect,.10)))}
 function togglePlan(){endJoy();
  if(!camera.plan&&SB04.here(player()))return SB04.chart();
-if(!camera.plan){camera.normalYaw=camera.targetYaw;camera.normalZoom=camera.targetZoom;camera.plan=true;document.body?.classList.add('plan-view');$('caption').textContent='PLAN · tap to walk · drag to pan · +/− zoom · Places for routes';camera.targetPitch=Math.PI/2-.001;camera.targetYaw=0;mapFocus("world");$('plan').classList.add('active');$('plan').textContent='Play view';toast('Plan view — tap anywhere to walk')}else{camera.plan=false;document.body?.classList.remove('plan-view');$('caption').textContent='WASD / joystick · Q/E turn · M map · G places · tap to walk';camera.targetPitch=.76;camera.targetYaw=camera.normalYaw??.38;camera.targetZoom=camera.normalZoom??(W<H?12.0:13.4);$('plan').classList.remove('active');$('plan').textContent='Map';toast('Rotating play view')}}
+if(!camera.plan){camera.normalYaw=camera.targetYaw;camera.normalZoom=camera.targetZoom;camera.plan=true;document.body?.classList.add('plan-view');$('caption').textContent='PLAN \u00b7 tap to walk \u00b7 drag to pan \u00b7 +/\u2212 zoom \u00b7 Places for routes';camera.targetPitch=Math.PI/2-.001;camera.targetYaw=0;mapFocus("world");$('plan').classList.add('active');$('plan').textContent='Play view';toast('Plan view \u2014 tap anywhere to walk')}else{camera.plan=false;document.body?.classList.remove('plan-view');$('caption').textContent='WASD / joystick \u00b7 Q/E turn \u00b7 M map \u00b7 G places \u00b7 tap to walk';camera.targetPitch=.76;camera.targetYaw=camera.normalYaw??.38;camera.targetZoom=camera.normalZoom??(W<H?12.0:13.4);$('plan').classList.remove('active');$('plan').textContent='Map';toast('Rotating play view')}}
 function sameFloor(a,b){return (a.level||null)===(b.level||null)&&(a.stair||null)===(b.stair||null)}
 function followDirect(a,target){a.followPath=[];a.followGoal=target;a.followTarget=target;a.followDirect=true;return directionTo(a,target)}
 function settled(a,target,p){
@@ -70611,17 +70611,17 @@ function tickRoute(p,manual){if(manual){if(CAMPAIGN.play==='story')CAMPAIGN.guid
  return directionTo(p,goal)}
 function directoryPanel(){
  if(SB04.here(player()))return SB04.chart();
-if(keepActive()){keepPlaces();return}let travelPlaces=LOCATIONS.concat(GATE_STATE.castle?[{id:'keep-entry-door',name:'Stronghold interior doorway',short:'Interior doorway',category:'stronghold-trail',...KEEP.outside}]:[],GATE_STATE.wood?LONG_ROAD.woodlandSites:[],GATE_STATE.wood?ACT_TRACE.forest.map(l=>({...l,name:'Shattered Wildwood · '+l.label,short:l.label,category:'woodland-trail'})):[],GATE_STATE.castle?ACT_TRACE.castle.map(l=>({...l,name:'Castle Stronghold · '+(l.boss?'Ritual court':l.label),short:l.label,category:'stronghold-trail'})):[]);let groups=[['landmark','Civic buildings'],['south-haven','South Haven · Market, cottages & farm'],['civic','Royal Haven · public places'],['military','Royal Castle · garrison wing'],['household','Royal Castle · household wing'],['chapel','Royal Chapel'],['royal-ground','Royal gardens, gateways & bailey'],['ridge','Northern highlands · elevated terrain'],['pass','High Pass · Frostgate frontier'],['hamlet','Greywatch · mountain settlement'],['mine','Slate Vein Mine'],['crypt-level','Royal crypt, treasury & dungeon'],['upper','Upper floors · walk up stairs'],['trade','Shops and professions'],['market','Market stalls'],['home','Residences'],['cave','Eastern cave'],['plains','Eastern Plains'],['woodland-expansion','Shattered Wildwood · exploration'],['woodland-trail','Shattered Wildwood · main road'],['stronghold-trail','Stronghold exterior'],['outdoors','Streets and outdoors']];let html='<h2>Royal Haven · connected places</h2><p>South Gate and East Gate now share an outer road. From Three Roads, go south to the market, turn west for the cottages or follow the mill road through Barleycross Farm. '+(GATE_STATE.wood?'The Wildwood road is open.':'The Wildwood gate opens when the story patrols are cleared.')+'</p><p>Every destination uses an actual walking route through the same world. The stronghold interior is a separate three-storey zone reached through its doorway.</p><p><b>'+BUILDINGS.length+' accessible building footprints</b> · '+BUILDINGS.reduce((n,b)=>n+b.rooms.length,0)+' rooms · '+MARKET_STALLS.length+' market pavilions · '+HAMLET_BUILDINGS.length+' Greywatch buildings · continuous world.</p>';
- html+='<h3>Zone foundations</h3><p>The Wildwood ends at the moat. Cross the bridge to the castle grounds, then enter the three-storey keep and its undercroft.</p><button id="zoneMenuLink">Zone development</button>';let jm=journeyMetrics();html+='<h3>Road journeys</h3><p>Follow the actual road and its bends instead of using the shortest available walking route.</p><div class="places"><button data-journey="plains"><span>Follow the Eastward March</span><small>Eastfield to Wildwood · '+Math.round(jm.plains.length)+' world units</small></button>'+(GATE_STATE.wood?'<button data-journey="forest"><span>Follow the Woodland Road</span><small>Wildwood to stronghold · '+Math.round(jm.forest.length)+' world units</small></button>':'<p>Woodland Road unlocks when the Wildwood story gate opens.</p>')+'</div>';
- for(let [key,label]of groups){let rows=travelPlaces.filter(l=>l.category===key);if(!rows.length)continue;html+='<h3>'+label+'</h3><div class="places">'+rows.map(l=>'<button data-place="'+l.id+'"><span>'+l.name+'</span><small>'+(l.gallery?(l.gallery.subterranean?'Crypt · '+Math.abs(l.gallery.height).toFixed(1)+' m below ground':'Level '+l.gallery.number+' · '+l.gallery.height.toFixed(1)+' m above ground')+' · '+Math.round(l.gallery.area)+' m²':l.building?l.building.w.toFixed(1)+' × '+l.building.d.toFixed(1)+' m · '+l.building.rooms.length+' room'+(l.building.rooms.length===1?'':'s') :l.room?Math.round(l.room.w*l.room.d)+' m² · ground-floor room':l.stall?l.stall.w.toFixed(1)+' × '+l.stall.d.toFixed(1)+' m · open-front pavilion':['ridge','pass','hamlet','mine'].includes(l.category)?'Elevation '+groundY(l.x,l.z).toFixed(1)+' m · walkable terrain':'Walkable ground')+'</small></button>').join('')+'</div>';}
+if(keepActive()){keepPlaces();return}let travelPlaces=LOCATIONS.concat(GATE_STATE.castle?[{id:'keep-entry-door',name:'Stronghold interior doorway',short:'Interior doorway',category:'stronghold-trail',...KEEP.outside}]:[],GATE_STATE.wood?LONG_ROAD.woodlandSites:[],GATE_STATE.wood?ACT_TRACE.forest.map(l=>({...l,name:'Shattered Wildwood \u00b7 '+l.label,short:l.label,category:'woodland-trail'})):[],GATE_STATE.castle?ACT_TRACE.castle.map(l=>({...l,name:'Castle Stronghold \u00b7 '+(l.boss?'Ritual court':l.label),short:l.label,category:'stronghold-trail'})):[]);let groups=[['landmark','Civic buildings'],['south-haven','South Haven \u00b7 Market, cottages & farm'],['civic','Royal Haven \u00b7 public places'],['military','Royal Castle \u00b7 garrison wing'],['household','Royal Castle \u00b7 household wing'],['chapel','Royal Chapel'],['royal-ground','Royal gardens, gateways & bailey'],['ridge','Northern highlands \u00b7 elevated terrain'],['pass','High Pass \u00b7 Frostgate frontier'],['hamlet','Greywatch \u00b7 mountain settlement'],['mine','Slate Vein Mine'],['crypt-level','Royal crypt, treasury & dungeon'],['upper','Upper floors \u00b7 walk up stairs'],['trade','Shops and professions'],['market','Market stalls'],['home','Residences'],['cave','Eastern cave'],['plains','Eastern Plains'],['woodland-expansion','Shattered Wildwood \u00b7 exploration'],['woodland-trail','Shattered Wildwood \u00b7 main road'],['stronghold-trail','Stronghold exterior'],['outdoors','Streets and outdoors']];let html='<h2>Royal Haven \u00b7 connected places</h2><p>South Gate and East Gate now share an outer road. From Three Roads, go south to the market, turn west for the cottages or follow the mill road through Barleycross Farm. '+(GATE_STATE.wood?'The Wildwood road is open.':'The Wildwood gate opens when the story patrols are cleared.')+'</p><p>Every destination uses an actual walking route through the same world. The stronghold interior is a separate three-storey zone reached through its doorway.</p><p><b>'+BUILDINGS.length+' accessible building footprints</b> \u00b7 '+BUILDINGS.reduce((n,b)=>n+b.rooms.length,0)+' rooms \u00b7 '+MARKET_STALLS.length+' market pavilions \u00b7 '+HAMLET_BUILDINGS.length+' Greywatch buildings \u00b7 continuous world.</p>';
+ html+='<h3>Zone foundations</h3><p>The Wildwood ends at the moat. Cross the bridge to the castle grounds, then enter the three-storey keep and its undercroft.</p><button id="zoneMenuLink">Zone development</button>';let jm=journeyMetrics();html+='<h3>Road journeys</h3><p>Follow the actual road and its bends instead of using the shortest available walking route.</p><div class="places"><button data-journey="plains"><span>Follow the Eastward March</span><small>Eastfield to Wildwood \u00b7 '+Math.round(jm.plains.length)+' world units</small></button>'+(GATE_STATE.wood?'<button data-journey="forest"><span>Follow the Woodland Road</span><small>Wildwood to stronghold \u00b7 '+Math.round(jm.forest.length)+' world units</small></button>':'<p>Woodland Road unlocks when the Wildwood story gate opens.</p>')+'</div>';
+ for(let [key,label]of groups){let rows=travelPlaces.filter(l=>l.category===key);if(!rows.length)continue;html+='<h3>'+label+'</h3><div class="places">'+rows.map(l=>'<button data-place="'+l.id+'"><span>'+l.name+'</span><small>'+(l.gallery?(l.gallery.subterranean?'Crypt \u00b7 '+Math.abs(l.gallery.height).toFixed(1)+' m below ground':'Level '+l.gallery.number+' \u00b7 '+l.gallery.height.toFixed(1)+' m above ground')+' \u00b7 '+Math.round(l.gallery.area)+' m\u00b2':l.building?l.building.w.toFixed(1)+' \u00d7 '+l.building.d.toFixed(1)+' m \u00b7 '+l.building.rooms.length+' room'+(l.building.rooms.length===1?'':'s') :l.room?Math.round(l.room.w*l.room.d)+' m\u00b2 \u00b7 ground-floor room':l.stall?l.stall.w.toFixed(1)+' \u00d7 '+l.stall.d.toFixed(1)+' m \u00b7 open-front pavilion':['ridge','pass','hamlet','mine'].includes(l.category)?'Elevation '+groundY(l.x,l.z).toFixed(1)+' m \u00b7 walkable terrain':'Walkable ground')+'</small></button>').join('')+'</div>';}
  html+='<button id="cancelWalk">Cancel route</button><button id="close">Resume</button>';openModal(html);$('zoneMenuLink').onclick=zonePanel;for(let b of $('panel').querySelectorAll('[data-journey]'))b.onclick=()=>{closeModal();if(followRoadJourney(b.dataset.journey))toast('Following the road east')};for(let b of $('panel').querySelectorAll('[data-place]'))b.onclick=()=>{let l=travelPlaces.find(v=>v.id===b.dataset.place);if(l){closeModal();if(setDestination(l,l.name))toast('Walking to '+l.name)}};$('cancelWalk').onclick=()=>{cancelRoute('Route cancelled');closeModal()};$('close').onclick=closeModal}
 function locationLabel(){let p=player();
- if(p&&(p.level||p.stair)==='crypt-wc02')return 'Stillwick · Honey cellar';if(p&&(p.level||p.stair)==='wc02-loft')return 'Stillwick · Sleeping loft';
+ if(p&&(p.level||p.stair)==='crypt-wc02')return 'Stillwick \u00b7 Honey cellar';if(p&&(p.level||p.stair)==='wc02-loft')return 'Stillwick \u00b7 Sleeping loft';
  if(AQ08.is(p))return AQ08.rooms.get(p.level).name;
 
- if(AQ01.on(p))return 'The High Walk · '+(p.stair?getGallery(p.stair).side+' stair':p.z<92?'Beacon Gate':p.z<190?'Beacon arcade':p.z>=192&&p.z<=210&&p.x<AQ01.offset13(p.z,-2.98)?'The Crooked Toll':p.z<297?'North arches':p.z<325?'Millford sluice':p.z>414&&p.z<428&&p.x<318?'The Suncourt':p.z>830?'Wendhead watch':p.z>583.34&&p.z<592.63&&p.x<AQ01.center(p.z)-2.98?'The Fallen Crown':p.z>=530&&p.z<538.4&&p.x<AQ01.center(p.z)-3?'Surveyor’s Rest':p.z>533&&p.z<572?'Timber breach':p.z>769&&p.z<810?'Arch Ford':'Old Aqueduct');
- if(p.z>267&&p.z<281&&Math.abs(p.x-328)<7)return 'Millford · The gristmill';
-if(BANDIT_DEN.inside(p))return BANDIT_DEN.label(p);if(p.stair==="keep-floor-1")return "Undercroft stair";if(p.level==="keep-floor-1"&&p.x<3968&&!getGallery(p.level).rooms.some(r=>r.id?.startsWith('m011-')&&p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1))return "Stronghold interior · Level 1 · Garrison";if(p.level){let g=getGallery(p.level),room=g.rooms?.find(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1);return (room?room.name:g.name)+(g.id==='keep-floor-basement'?' · Basement':g.subterranean?' · Royal crypt':' · Level '+g.number)}if(p.stair)return getGallery(p.stair).subterranean?(p.stair==='crypt-service-stair'?'North court · Service stairs':'Royal Chapel · Crypt stairs'):getGallery(p.stair).building.name+' · Stairs to level '+getGallery(p.stair).number;let b=insideBuilding(p.x,p.z),r=insideRoom(b,p.x,p.z),stall=insideStall(p.x,p.z);let ham=insideHamlet(p.x,p.z);return ham?ham.name+' · '+hamletRoom(ham,p.x,p.z):b?b.name+(r?' · '+r.name:''):stall?stall.name+' · market pavilion':groundDistrict(p.x,p.z)}
+ if(AQ01.on(p))return 'The High Walk \u00b7 '+(p.stair?getGallery(p.stair).side+' stair':p.z<92?'Beacon Gate':p.z<190?'Beacon arcade':p.z>=192&&p.z<=210&&p.x<AQ01.offset13(p.z,-2.98)?'The Crooked Toll':p.z<297?'North arches':p.z<325?'Millford sluice':p.z>414&&p.z<428&&p.x<318?'The Suncourt':p.z>830?'Wendhead watch':p.z>583.34&&p.z<592.63&&p.x<AQ01.center(p.z)-2.98?'The Fallen Crown':p.z>=530&&p.z<538.4&&p.x<AQ01.center(p.z)-3?'Surveyor\u2019s Rest':p.z>533&&p.z<572?'Timber breach':p.z>769&&p.z<810?'Arch Ford':'Old Aqueduct');
+ if(p.z>267&&p.z<281&&Math.abs(p.x-328)<7)return 'Millford \u00b7 The gristmill';
+if(BANDIT_DEN.inside(p))return BANDIT_DEN.label(p);if(p.stair==="keep-floor-1")return "Undercroft stair";if(p.level==="keep-floor-1"&&p.x<3968&&!getGallery(p.level).rooms.some(r=>r.id?.startsWith('m011-')&&p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1))return "Stronghold interior \u00b7 Level 1 \u00b7 Garrison";if(p.level){let g=getGallery(p.level),room=g.rooms?.find(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1);return (room?room.name:g.name)+(g.id==='keep-floor-basement'?' \u00b7 Basement':g.subterranean?' \u00b7 Royal crypt':' \u00b7 Level '+g.number)}if(p.stair)return getGallery(p.stair).subterranean?(p.stair==='crypt-service-stair'?'North court \u00b7 Service stairs':'Royal Chapel \u00b7 Crypt stairs'):getGallery(p.stair).building.name+' \u00b7 Stairs to level '+getGallery(p.stair).number;let b=insideBuilding(p.x,p.z),r=insideRoom(b,p.x,p.z),stall=insideStall(p.x,p.z);let ham=insideHamlet(p.x,p.z);return ham?ham.name+' \u00b7 '+hamletRoom(ham,p.x,p.z):b?b.name+(r?' \u00b7 '+r.name:''):stall?stall.name+' \u00b7 market pavilion':groundDistrict(p.x,p.z)}
 function roadProjection(e,y=0){if(DF_VIEW.g>0){let q=viewRayAt((e.clientX-W/2)/(W/2),(H/2-e.clientY)/(H/2),y);return {x:q[0],z:q[2]}} // M038: the ray of the perspective camera
  let sx=(e.clientX-W/2)*2*camera.halfWidth/W,sy=(H/2-e.clientY)*2*camera.halfHeight/H,r=mul(camera.right,sx),forward=[Math.sin(camera.yaw),0,Math.cos(camera.yaw)],v=add(r,mul(forward,((y-camera.y)*Math.cos(camera.pitch)-sy)/Math.sin(camera.pitch)));return {x:camera.x+v[0],z:camera.z+v[2]}}
 function terrainProjection(e){
@@ -70718,12 +70718,12 @@ function drawTownOverlay(){
  if(!rhRoom&&!camera.plan&&GATE_STATE.wood&&HUD_PREFS.labels!=='minimal')for(let l of WILDWOOD.sites){if(dist(a,l)<12)tag(l,project(V(l.x,groundY(l.x,l.z)+.85,l.z)))}
  if(!camera.plan)for(let g of GALLERIES){if(g.aq08||g.keep&&!g.parentId||g.inn16&&rhBuilding!==g.building)continue;if(cryptView()&&!g.subterranean)continue;
   if(g.building.architecture?.style==='castle'&&insideBuilding(a.x,a.z)!==g.building&&!a.level&&!a.stair)continue;
-  if((a.level||null)===(g.parentId||null)&&!a.stair&&dist(a,g.entry)<=(HUD_PREFS.labels==='all'?25:14)){let q=project(V(g.entry.x,(g.baseHeight||0)+.12,g.entry.z));tag({name:g.gq02||g.sp01?'↑ '+g.name:g.wc02?(g.subterranean?'↓ Honey cellar':'↑ Sleeping loft'):g.aq?'↑ The High Walk':g.id==='ht-ledger'?'↑ Counting gallery':g.ht01?'↑ Lookout':g.inn16?'↑ Guest rooms':g.subterranean?(g.connectorOnly?'↓ Castle service stairs':'↓ Royal crypt'):g.spiral?'↑ '+(g.spiral.dir>0?'West':'East')+' watchtower':g.id==='castle-lookout'?'↑ High watch':g.id==='castle-upper'?'↑ Chancery':g.id==='castle-crown'?'↑ Crown staircase · Level 3':'↑ Level '+g.number+' · stairs',short:g.sp01?'↑ Wall-walk':g.gq02?'↑ Scaffold':g.wc02?(g.subterranean?'↓ Honey cellar':'↑ Loft'):g.aq?'↑ High Walk':g.id==='ht-ledger'?'↑ Gallery':g.ht01?'↑ Watch':g.inn16?'↑ Inn':g.subterranean?(g.connectorOnly?'↓ Service stairs':'↓ Crypt stairs'):'↑ Level '+g.number,category:'landmark'},q,true)}
-  if(a.level===(g.endLevel||g.id)&&dist(a,g.landing)<(HUD_PREFS.labels==='all'?22:12)){let pt=project(V(g.landing.x,g.height+.10,g.landing.z)),label=g.sp01?'↓ Toll yard':g.gq02?(g.id==='gq03-shaft'?'↓ Forgotten shaft':g.id==='gq03-lookout'?'↓ Sculptor’s balcony':g.id==='gq03-brow'?'↓ High walk':g.connectorOnly?'↓ Carver’s room':'↓ Workshop'):g.wc02?(g.subterranean?'↑ Pantry':'↓ Honey room'):g.aq?'↓ '+g.side:g.id==='ht-ledger'?'↓ Records':g.ht01?'↓ Yard':g.inn16?'↓ Taproom':g.id==='keep-floor-1'?'↓ Undercroft':g.subterranean?(g.connectorOnly?'↑ Return to north court':'↑ Return to chapel'):g.parentId?'↓ Level '+levelNumber(g.parentId):'↓ Ground floor';tag({name:label,short:label,category:'landmark'},pt,true)}
+  if((a.level||null)===(g.parentId||null)&&!a.stair&&dist(a,g.entry)<=(HUD_PREFS.labels==='all'?25:14)){let q=project(V(g.entry.x,(g.baseHeight||0)+.12,g.entry.z));tag({name:g.gq02||g.sp01?'\u2191 '+g.name:g.wc02?(g.subterranean?'\u2193 Honey cellar':'\u2191 Sleeping loft'):g.aq?'\u2191 The High Walk':g.id==='ht-ledger'?'\u2191 Counting gallery':g.ht01?'\u2191 Lookout':g.inn16?'\u2191 Guest rooms':g.subterranean?(g.connectorOnly?'\u2193 Castle service stairs':'\u2193 Royal crypt'):g.spiral?'\u2191 '+(g.spiral.dir>0?'West':'East')+' watchtower':g.id==='castle-lookout'?'\u2191 High watch':g.id==='castle-upper'?'\u2191 Chancery':g.id==='castle-crown'?'\u2191 Crown staircase \u00b7 Level 3':'\u2191 Level '+g.number+' \u00b7 stairs',short:g.sp01?'\u2191 Wall-walk':g.gq02?'\u2191 Scaffold':g.wc02?(g.subterranean?'\u2193 Honey cellar':'\u2191 Loft'):g.aq?'\u2191 High Walk':g.id==='ht-ledger'?'\u2191 Gallery':g.ht01?'\u2191 Watch':g.inn16?'\u2191 Inn':g.subterranean?(g.connectorOnly?'\u2193 Service stairs':'\u2193 Crypt stairs'):'\u2191 Level '+g.number,category:'landmark'},q,true)}
+  if(a.level===(g.endLevel||g.id)&&dist(a,g.landing)<(HUD_PREFS.labels==='all'?22:12)){let pt=project(V(g.landing.x,g.height+.10,g.landing.z)),label=g.sp01?'\u2193 Toll yard':g.gq02?(g.id==='gq03-shaft'?'\u2193 Forgotten shaft':g.id==='gq03-lookout'?'\u2193 Sculptor\u2019s balcony':g.id==='gq03-brow'?'\u2193 High walk':g.connectorOnly?'\u2193 Carver\u2019s room':'\u2193 Workshop'):g.wc02?(g.subterranean?'\u2191 Pantry':'\u2193 Honey room'):g.aq?'\u2193 '+g.side:g.id==='ht-ledger'?'\u2193 Records':g.ht01?'\u2193 Yard':g.inn16?'\u2193 Taproom':g.id==='keep-floor-1'?'\u2193 Undercroft':g.subterranean?(g.connectorOnly?'\u2191 Return to north court':'\u2191 Return to chapel'):g.parentId?'\u2193 Level '+levelNumber(g.parentId):'\u2193 Ground floor';tag({name:label,short:label,category:'landmark'},pt,true)}
  }
  if(!camera.plan&&a.level)for(let l of LOCATIONS.filter(q=>(q.category==='upper'||q.category==='crypt-level')&&q.level===a.level&&(q.category!=='crypt-level'||dist(a,q)<15))){let pt=project(V(l.x,l.y+.05,l.z));tag(l.category==='crypt-level'?{...l,name:l.short}:l,pt)}
  if(!rhRoom&&!camera.plan&&!a.level&&!a.stair){for(let l of labelPlaces().sites){if(!(dist(a,l)<(HUD_PREFS.labels==='nearby'?12:19)))continue;let q=project(V(l.x,groundY(l.x,l.z)+.09,l.z));tag({...l,name:l.short},q)}let arch=ARCHITECTURE.find(k=>rhBuilding===k.building);if(arch)for(let f of arch.features){if(HUD_PREFS.labels==='nearby'&&dist(a,f)>9)continue;let q=project(V(f.x,.06,f.z));tag({name:f.name,short:f.name,category:'trade'},q)}}
- if(!camera.plan){if(!keepActive()&&GATE_STATE.castle&&dist(a,KEEP.outside)<17)tag({name:"Stronghold entrance",short:DF_CROSSING.unlocked()?"Enter stronghold":"Sealed · Skeletal Lich",category:"landmark"},project(V(KEEP.outside.x,.16,KEEP.outside.z)),true);if(keepActive()&&a.level==="keep-floor-1"&&dist(a,KEEP.entry)<17)tag({name:"Return to castle grounds",short:"Exit stronghold",category:"landmark"},project(V(KEEP.entry.x,.12,KEEP.entry.z)),true)}
+ if(!camera.plan){if(!keepActive()&&GATE_STATE.castle&&dist(a,KEEP.outside)<17)tag({name:"Stronghold entrance",short:DF_CROSSING.unlocked()?"Enter stronghold":"Sealed \u00b7 Skeletal Lich",category:"landmark"},project(V(KEEP.outside.x,.16,KEEP.outside.z)),true);if(keepActive()&&a.level==="keep-floor-1"&&dist(a,KEEP.entry)<17)tag({name:"Return to castle grounds",short:"Exit stronghold",category:"landmark"},project(V(KEEP.entry.x,.12,KEEP.entry.z)),true)}
  if(camera.plan&&!strategicPlan()){let q=project(V(WORLD.minX+4,.05,WORLD.minZ+4));ctx.strokeStyle='#ecd19a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q[0],q[1]+13);ctx.lineTo(q[0],q[1]-9);ctx.lineTo(q[0]-4,q[1]-1);ctx.moveTo(q[0],q[1]-9);ctx.lineTo(q[0]+4,q[1]-1);ctx.stroke();ctx.fillStyle='#ead9b7';ctx.font='bold 11px system-ui';ctx.fillText('N',q[0],q[1]-13)}
 }
 function combatSightRadius03() {
@@ -70779,7 +70779,7 @@ function targetableMob(e) {
 
   return !!e && alive(e) && !e.tr01?.hide && enemySightAlpha(e) > .1;
 }
-function note(s){logs.unshift(s);logs=logs.slice(0,5);$('log').textContent=logs.slice(0,3).join(' · ')}
+function note(s){logs.unshift(s);logs=logs.slice(0,5);$('log').textContent=logs.slice(0,3).join(' \u00b7 ')}
 function toast(s){toastShowing=true;$('toast').textContent=s;$('toast').classList.add('show');toastUntil=now+2.4;note(s)}
 function art90(src){return typeof FB09Bank!=='undefined'&&FB09Bank.web90?FB09Bank.web90(src):src}
 function lost95(image){
@@ -70801,7 +70801,7 @@ function loadImage(src){
  })
 }
 async function loadArtwork(onProgress){return DF_ARTWORK.boot(onProgress)}
-function dirIndex(v){let sx=dot(v,camera.right),sy=-dot(v,camera.up); // use uncompressed ground depth to retain equal 45° direction sectors
+function dirIndex(v){let sx=dot(v,camera.right),sy=-dot(v,camera.up); // use uncompressed ground depth to retain equal 45\u00b0 direction sectors
  let a=Math.atan2(sy/Math.max(Math.sin(camera.pitch),.01),sx);return ((Math.round((Math.PI/2-a)/(Math.PI/4))%8)+8)%8}
 function getFrame(m,ms){let total=m.ms.reduce((a,b)=>a+b,0),t=m.loop?((ms%total)+total)%total:clamp(ms,0,total-.001);for(let i=0;i<m.frames;i++){if(t<m.ms[i])return i;t-=m.ms[i]}return m.frames-1}
 function heroSprite(a){const visual=DF_MOTION.read(a);let b=HERO[a.role],clip=visual.moving?'run':'idle',offset=[0,.37,.71][a.i],cycle=b[clip].ms.reduce((x,y)=>x+y,0),
@@ -70871,6 +70871,7 @@ function hurt(e,n,src){if(!alive(e))return;
  // A snapped strand always costs the same portion of the King's health.
  if(e.kind!=='broodKing'||!SB04.king23.active?.fraying){
    if(DF_KA01.tracked()===e)n*=1.25;
+   if(src?.role)n*=DF_BRA01.deal(src);
    if(e.kind==='broodKing')n*=SB04.king23.amplify(e)
  }
  e.hp=Math.max(0,e.hp-n);e.aggro=!e.returningHome;e.hitAt=now;
@@ -70879,15 +70880,16 @@ function hurt(e,n,src){if(!alive(e))return;
   const battle=SB04.king23.active;
   if(battle&&battle.boss===e&&now-(battle.twitch25??-100)>=.235)battle.twitch25=now
  }
- effects.push({text:'−'+Math.round(n),x:e.x,z:e.z,y:(e.aqGuard?e.y:groundY(e.x,e.z))+e.def.height+.3+(e.widow18?WIDOW18.lift(e):e.web19?WEB19.altitude(e):0),until:now+.7,colour:'#efcd93'});
+ effects.push({text:'\u2212'+Math.round(n),x:e.x,z:e.z,y:(e.aqGuard?e.y:groundY(e.x,e.z))+e.def.height+.3+(e.widow18?WIDOW18.lift(e):e.web19?WEB19.altitude(e):0),until:now+.7,colour:'#efcd93'});
  if(!alive(e)){e.deathAt=now;e.moving=false;totalKills++;campaignKilled(e);
- if(e.aqCaptain&&!DF_HAPPEN.done('aq09-brass')){DF_HAPPEN.aq09Key();toast('The Last Tollkeeper · Brass key to the barracks store')}if(e.kind==='wolf'){wolfKills++}if(e.kind==='alpha'){alphaDefeated=true;toast('Ashen Alpha vanquished')}if(e.kind==='boneguard'){boneguardDefeated=true;toast('Boneguard defeated — Skeletal Lich awakened')}if(e.kind==='lich'||e.kind==='dreadLord')toast(e.siegeId&&e.kind==='dreadLord'?'Bridge open · Follow the road to the inner courtyard.':e.siegeId&&e.kind==='lich'?'Skeletal Lich defeated · Stronghold unsealed':names[e.kind]+' defeated');if(e.kind==='skeletalCaretaker'){BA12.silenced();toast('The Skeletal Caretaker falls. The shed goes quiet.')}if(e.kind==='castellan')toast('Hollow Castellan defeated');if(e.kind==='mire')toast('Mirebound defeated');if(e.kind==='stoneBear')toast('Hollow Bear defeated');if(e.kind==='demonBoss')toast('Hollow Demon defeated');if(focus===e)focus=null}}
+ if(e.aqCaptain&&!DF_HAPPEN.done('aq09-brass')){DF_HAPPEN.aq09Key();toast('The Last Tollkeeper \u00b7 Brass key to the barracks store')}if(e.kind==='wolf'){wolfKills++}if(e.kind==='alpha'){alphaDefeated=true;toast('Ashen Alpha vanquished')}if(e.kind==='boneguard'){boneguardDefeated=true;toast('Boneguard defeated \u2014 Skeletal Lich awakened')}if(e.kind==='lich'||e.kind==='dreadLord')toast(e.siegeId&&e.kind==='dreadLord'?'Bridge open \u00b7 Follow the road to the inner courtyard.':e.siegeId&&e.kind==='lich'?'Skeletal Lich defeated \u00b7 Stronghold unsealed':names[e.kind]+' defeated');if(e.kind==='skeletalCaretaker'){BA12.silenced();toast('The Skeletal Caretaker falls. The shed goes quiet.')}if(e.kind==='castellan')toast('Hollow Castellan defeated');if(e.kind==='mire')toast('Mirebound defeated');if(e.kind==='stoneBear')toast('Hollow Bear defeated');if(e.kind==='demonBoss')toast('Hollow Demon defeated');if(focus===e)focus=null}}
 function cancelHero107(a){
  PARTY_AI01.forget(a); a.action=null;a.guard=false;a.move=false;
  a.followGoal=null;a.followPath=[];a.followNext=0;a.followTarget=null;a.walkTarget=null;a.runSpread02=0;
  if(COMBAT_PAD.buffer?.who===a)COMBAT_PAD.buffer=null;
 }
-function damageHero(a,n,stun=0,dot=false){if(!alive(a)||!dot&&a.inv>now)return;DF_KA01.interruptBind(a);const stats=typeof DF_STATS==='undefined'?null:DF_STATS;let dmg=Math.max(1,Math.round(n*(DF_NA01.shielded(a)?.5:1)*(DF_KA01.defending(a)?.5:!dot&&a.guard&&a.role==='fighter'?(.30-.05*(stats?.rank?.(a.i,'Bastion')||0)):1)));dmg=DF_GA01.protect(a,dmg);if(dmg>0&&stats?.absorb)dmg=stats.absorb(a,dmg);a.hp=Math.max(0,a.hp-dmg);if(!dot)a.inv=now+.35;a.hitAt=now;if(!dot&&dmg>0)DF_NEXT.water?.impact05?.(a,dmg);a.stun=Math.max(a.stun,now+stun);if(dmg>0)effects.push({text:'−'+Math.ceil(dmg),x:a.x,z:a.z,y:(a.y||groundY(a.x,a.z))+2.3,until:now+.75,colour:'#e78b76'});if(stun&&a===player())toast('Stunned · '+stun.toFixed(1)+' s');if(!alive(a)){DF_GA01.down(a);DF_DA01.down(a);DF_SA01.down(a);DF_SC01.down(a);if(DF_NA01.is(a))DF_NA01.down();if(DF_KA01.custom(a))DF_KA01.clear(a);cancelHero107(a);a.downAt=now;toast(caps(a.role)+' down');if(a.i===selected){let h=SB04.king23.successor()||party.find(alive);if(h)choose(h.i)}}}
+function damageHero(a,n,stun=0,dot=false){if(!alive(a)||DF_BRA01.immune(a)||!dot&&a.inv>now)return;DF_KA01.interruptBind(a);const stats=typeof DF_STATS==='undefined'?null:DF_STATS;let dmg=Math.max(1,Math.round(n*DF_BRA01.take(a)*(DF_NA01.shielded(a)?.5:1)*(DF_KA01.defending(a)?.5:!dot&&a.guard&&a.role==='fighter'?(.30-.05*(stats?.rank?.(a.i,'Bastion')||0)):1)));dmg=DF_GA01.protect(a,dmg);if(dmg>0&&stats?.absorb)dmg=stats.absorb(a,dmg);DF_BRA01.lose(a,dmg);if(!dot)a.inv=now+.35;a.hitAt=now;if(!dot&&dmg>0)DF_NEXT.water?.impact05?.(a,dmg);a.stun=Math.max(a.stun,now+stun);if(dmg>0)effects.push({text:'\u2212'+Math.ceil(dmg),x:a.x,z:a.z,y:(a.y||groundY(a.x,a.z))+2.3,until:now+.75,colour:'#e78b76'});if(stun&&a===player())toast('Stunned \u00b7 '+stun.toFixed(1)+' s');if(!alive(a))bwDown01(a)}
+function bwDown01(a){DF_GA01.down(a);DF_DA01.down(a);DF_SA01.down(a);DF_SC01.down(a);if(DF_NA01.is(a))DF_NA01.down();if(DF_KA01.custom(a))DF_KA01.clear(a);cancelHero107(a);a.downAt=now;toast(caps(a.role)+' down');if(a.i===selected){let h=SB04.king23.successor()||party.find(alive);if(h)choose(h.i)}}
 function bolt(from,to,kind,damage,track=true){
  const d=norm([to.x-from.x,0,to.z-from.z]);
  // Enemy spells use authored damage, independent of the caster's melee stat.
@@ -70898,7 +70900,7 @@ function bolt(from,to,kind,damage,track=true){
   speed:kind==='ice'?7.9:kind==='fire'?7.2:6.8,until:now+(hostile?enemyRange(7):7)});
  if(kind==='mana'||kind==='fire'||kind==='ice')DF_CA01.release(shots[shots.length-1],from,to);
 }
-function attack(a=player(),target=null,skill=false){if(!alive(a)||a.stun>now||now<a.cd||DF_KA01.working(a))return false;
+function attack(a=player(),target=null,skill=false){if(!alive(a)||a.stun>now||now<a.cd||a.action?.bw&&now<(a.action.release??a.action.end)||DF_KA01.working(a))return false;
  if(DF_RT01.own(a))return DF_RT01.attack(a,target);
  if(DF_KA01.isRanger(a)){
    if(DF_KA01.usingBow(a))return DF_KA01.rangerAttack(target);
@@ -70923,11 +70925,11 @@ function enemyAI(e,dt){if(!alive(e))return;if(e.gq03&&GQ03_WATCH.idle(e,dt))retu
  if(seen)e.aggro=true;
  if(e.def.boss&&d<aggroPG01(9))e.aggro=true;
  if(!e.aggro)return;
- if(k==='alpha'){let phase=(now-e.created)%12,mad=phase<6;if(mad&&e.madCycle!==Math.floor((now-e.created)/12)){e.madCycle=Math.floor((now-e.created)/12);e.madTarget=targets[Math.floor(rnd()*targets.length)];toast('Mad Wolf! · 300% speed')}if(mad&&e.madTarget&&alive(e.madTarget)){t=e.madTarget;d=dist(e,t)}if(now>=e.nextSummon){e.nextSummon=now+2;if(enemy.filter(a=>a.alphaMinion&&alive(a)).length<10){if(e.patrol01)RP01.summon(e);else offscreenSpawn('wolf',{forced:true,alphaMinion:true})}}e.speedScale=mad?3:1;e.nextAttackDelay=mad?.8:1.65;}
+ if(k==='alpha'){let phase=(now-e.created)%12,mad=phase<6;if(mad&&e.madCycle!==Math.floor((now-e.created)/12)){e.madCycle=Math.floor((now-e.created)/12);e.madTarget=targets[Math.floor(rnd()*targets.length)];toast('Mad Wolf! \u00b7 300% speed')}if(mad&&e.madTarget&&alive(e.madTarget)){t=e.madTarget;d=dist(e,t)}if(now>=e.nextSummon){e.nextSummon=now+2;if(enemy.filter(a=>a.alphaMinion&&alive(a)).length<10){if(e.patrol01)RP01.summon(e);else offscreenSpawn('wolf',{forced:true,alphaMinion:true})}}e.speedScale=mad?3:1;e.nextAttackDelay=mad?.8:1.65;}
  if(k==='lich'){DF_LICH.step(e,dt);return}
  if(k==='castellan'){if(e.hp/e.max<=.5&&!e.enraged){e.enraged=true;toast('Castellan enraged')}if(e.wind){if(now>=e.wind.until){for(let a of party)if(alive(a)&&Math.hypot(a.x-e.wind.x,a.z-e.wind.z)<e.wind.r)damageHero(a,enemyDamage(22)*(e.hitFactor||1),0,{source:e,kind:'slam'});effects.push({x:e.wind.x,z:e.wind.z,y:0,until:now+.48,ring:true,colour:'#ed9c66'});e.wind=null;e.nextSkill=now+(e.enraged?4.4:6.6)}else return}
- if(now>=e.nextSkill&&d<enemyRange(7)){e.wind={x:t.x,z:t.z,r:enemyRange(2.25),until:now+1.1};toast('Castellan · ground strike');return}e.speedScale=e.enraged?85/69:1}
- if(k==='mire'&&now>=e.nextSkill&&d<enemyRange(5.4)){e.nextSkill=now+5;effects.push({x:t.x,z:t.z,y:.04,until:now+.9,ring:true,colour:'#9db86c'});t.stun=Math.max(t.stun,now+(typeof DF_STATS==='undefined'?1.4:DF_STATS.crowd(t,1.4)));toast('Mirebound · rooted');}
+ if(now>=e.nextSkill&&d<enemyRange(7)){e.wind={x:t.x,z:t.z,r:enemyRange(2.25),until:now+1.1};toast('Castellan \u00b7 ground strike');return}e.speedScale=e.enraged?85/69:1}
+ if(k==='mire'&&now>=e.nextSkill&&d<enemyRange(5.4)){e.nextSkill=now+5;effects.push({x:t.x,z:t.z,y:.04,until:now+.9,ring:true,colour:'#9db86c'});t.stun=Math.max(t.stun,now+(typeof DF_STATS==='undefined'?1.4:DF_STATS.crowd(t,1.4)));toast('Mirebound \u00b7 rooted');}
  if(e.stun>now||e.swingUntil>now)return;faceTo(e,t);
  const budget=e.def.speed/UNIT*(e.speedScale||1)*dt;
  const step=d>e.def.range*.84?Math.min(d-e.def.range*.70,budget):0;
@@ -70980,7 +70982,7 @@ function tickShots(dt){
 }
 function choose(i){if(!party[i]||!alive(party[i]))return;if(selected!==i){DF_PG01.reset(party[i]);SB04.king23.cancelInput();releaseControls97.cancelNova?.();party.forEach(PARTY_AI01.forget);keys.delete(' ');keys.delete('shift');gains98.until=-1;COMBAT_PAD.buffer=null;padAttackRelease()}selected=i;leaderHeading=party[i].face.slice();leaderSpeed=0;for(let a of party){a.followPath=[];a.followHeading=null;a.followSway=0;a.runSpread02=0;a.settled=false}CAMPAIGN.guided=false;cancelRoute('Hero switched');guardHeld=false;for(let a of party)a.guard=false;updateHUD()}
 function resetSquad(){
- DF_PG01.reset();DF_KA01.reset();DF_NA01.reset();DF_GA01.reset();DF_DA01.reset();DF_SA01.reset();DF_SC01.reset();
+ DF_PG01.reset();DF_KA01.reset();DF_BRA01.reset();DF_NA01.reset();DF_GA01.reset();DF_DA01.reset();DF_SA01.reset();DF_SC01.reset();
  PACK03.reset();
  party.forEach(PARTY_AI01.forget);
  SPELL_FX.free.length=0;SPELL_FX.burns.length=0;SPELL_FX.impacts.length=0;
@@ -71011,7 +71013,7 @@ function beginTestMode(m,boss){PF57.reset();if(m!=='haven'){route=[];destination
    }
  }else if(m==='boss'&&boss){if(boss==='lich'){spawnRing('boneguard',1,7,{forced:true});mode='castle';}else if(boss==='alpha'){wolfKills=35;toast('Test shortcut: 35 wolf kills recorded')}else spawnRing(boss,1,6,{forced:true})}
  if(m==='court'){spawnRing('castellan',1,6,{forced:true});spawnRing('courtElite',3,6.5,{forced:true});spawnRing('skeletonAlt',3,5.3,{forced:true})}
- toast({haven:'Royal Haven — peaceful',forest:'Forest encounter test',plains:'Plains encounter test',castle:'Boneguard → Skeletal Lich',boss:boss==='bandits'?'Raider squad · 5 bandits':'Individual encounter',court:'Hollow Castellan test'}[m]);closeModal();updateHUD()}
+ toast({haven:'Royal Haven \u2014 peaceful',forest:'Forest encounter test',plains:'Plains encounter test',castle:'Boneguard \u2192 Skeletal Lich',boss:boss==='bandits'?'Raider squad \u00b7 5 bandits':'Individual encounter',court:'Hollow Castellan test'}[m]);closeModal();updateHUD()}
 function nearWalkable(p,fallback){if(free(p.x,p.z,.30))return p;for(let i=0;i<16;i++){let a=i*2.399963,r=.6+Math.floor(i/6)*.45,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(free(x,z,.30))return {x,z}}return {x:fallback.x,z:fallback.z}}
 function campaignRecord(){
  let c=CAMPAIGN;return {completed:c.completed,quests:JSON.parse(JSON.stringify(c.quests))};
@@ -71029,7 +71031,7 @@ function campaignGates(wood,castle){
 }
 function storyObjective(){
  let c=CAMPAIGN;if(c.play!=='story')return null;
- if(c.stage==='summons')return {...LOCATIONS.find(l=>l.id==='castle-throne'),label:'Answer the king’s summons',radius:2.2};
+ if(c.stage==='summons')return {...LOCATIONS.find(l=>l.id==='castle-throne'),label:'Answer the king\u2019s summons',radius:2.2};
  if(c.stage==='briefing')return null;
  if(FT02.choice())return FT02.target(player());
  return ACT_TRACE[c.stage]?.[c.index]||null
@@ -71052,7 +71054,7 @@ function beginStory(){
  campaignGates(false,false);closeModal();toast('The king has summoned the party to the throne.');campaignWalkObjective();return true
 }
 function acceptRoyalCharge(){
- let c=CAMPAIGN;if(c.play!=='story'||c.stage!=='briefing')return false;c.stage='plains';c.index=0;c.nextWave=now+6;closeModal();toast('The Royal Road · reach the castle.');campaignWalkObjective();return true
+ let c=CAMPAIGN;if(c.play!=='story'||c.stage!=='briefing')return false;c.stage='plains';c.index=0;c.nextWave=now+6;closeModal();toast('The Royal Road \u00b7 reach the castle.');campaignWalkObjective();return true
 }
 function campaignWalkObjective(){
  let l=storyObjective();if(!l)return false;
@@ -71075,7 +71077,7 @@ function campaignEnemyName(e){
  if(e?.garrison&&DF_CK01.title(e))return DF_CK01.title(e);
  if(e.aqBandit13)return ['Toll Lookout','Cutpurse','Toll Robber'][e.aqIndex-10];
  if(e.aqGuard)return ['Fallen Tollkeeper','Rust Watchman','Drowned Soldier','Lost Sentry','Drowned Soldier','Watchman','Drowned Soldier','The Last Tollkeeper','Fallen Tollkeeper','Drowned Soldier'][e.aqIndex];
-if(e.def?.art==='spiderWidow')return 'Rustveil Widow';if(e.def?.art==='spiderNetCaster')return 'Blackweb Net-Caster';if(e.def?.art==='spiderStoneback')return 'Stoneback Trapdoor';if(e.def?.art==='spiderHuntsman')return 'Blackweb Huntsman';if(e.roamZone==='blackweb'&&e.brood11===0)return 'Blackweb Hunter';if(e.roamZone==='blackweb'&&e.brood11===4)return 'Blackweb Weaver';return (e.siegeId||e.campaignBoss)?names[e.kind]:e.campaignRare?'Hollow Bear · rare remnant':names[e.kind]}
+if(e.def?.art==='spiderWidow')return 'Rustveil Widow';if(e.def?.art==='spiderNetCaster')return 'Blackweb Net-Caster';if(e.def?.art==='spiderStoneback')return 'Stoneback Trapdoor';if(e.def?.art==='spiderHuntsman')return 'Blackweb Huntsman';if(e.roamZone==='blackweb'&&e.brood11===0)return 'Blackweb Hunter';if(e.roamZone==='blackweb'&&e.brood11===4)return 'Blackweb Weaver';return (e.siegeId||e.campaignBoss)?names[e.kind]:e.campaignRare?'Hollow Bear \u00b7 rare remnant':names[e.kind]}
 function campaignPackPoint(kind,center,i,opts={}){
  let p=player(),rr=opts.radius||5.7;
  for(let j=0;j<42;j++){
@@ -71138,39 +71140,39 @@ function campaignAdvance(){
   cancelRoute('Choose a forest route');c.guided=false;c.ftRoute=null;
   toast('Choose a route through the Wildwood');campaignPanel();return
  }
- if(c.index<ACT_TRACE[c.stage].length){toast('Objective · '+storyObjective().label);if(c.guided)campaignWalkObjective();return}
+ if(c.index<ACT_TRACE[c.stage].length){toast('Objective \u00b7 '+storyObjective().label);if(c.guided)campaignWalkObjective();return}
  clearCampaignEnemies();c.index=0;
- if(c.stage==='plains'){c.stage='forest';campaignGates(true,false);toast('Eastern Plains secured · the Wildwood gate is open.')}
- else if(c.stage==='forest'){c.stage='castle';campaignGates(true,true);toast('Bridge open · Follow the road east to the inner gate.')}
+ if(c.stage==='plains'){c.stage='forest';campaignGates(true,false);toast('Eastern Plains secured \u00b7 the Wildwood gate is open.')}
+ else if(c.stage==='forest'){c.stage='castle';campaignGates(true,true);toast('Bridge open \u00b7 Follow the road east to the inner gate.')}
  else if(c.stage==='castle'&&c.bossDown){completeAct();return}
  if(c.guided)campaignWalkObjective()
 }
 function completeAct(){
  let c=CAMPAIGN;if(c.play!=='story'||c.stage!=='castle'||!c.bossDown)return false;
  c.completed=true;c.play='explore';c.stage='complete';c.index=0;c.wave=null;clearCampaignEnemies();cancelRoute('Act I completed');campaignGates(true,true);resetSquad();saveCampaign();
- toast('Act I complete · free exploration unlocked.');campaignPanel();return true
+ toast('Act I complete \u00b7 free exploration unlocked.');campaignPanel();return true
 }
 function campaignKilled(e){
  if(e.king23)SB04.king23.sever(e);
  if(e.kind==='broodKing')SB04.king23.slain(e);
  if(e.roamZone==='forest'&&!e.alphaMinion&&mode==='haven'){
    if(e.kind==='alpha'){ROAM.alphaSlain=ROAM.alphaSpawned=true;RP01.dismissPack(e)}
-   if(e.kind==='wolf'&&!e.roamCounted){e.roamCounted=true;ROAM.forestWolfKills++;if(ROAM.forestWolfKills===35)toast('Ashen Alpha · east of Ashenwood Sanctuary')}
+   if(e.kind==='wolf'&&!e.roamCounted){e.roamCounted=true;ROAM.forestWolfKills++;if(ROAM.forestWolfKills===35)toast('Ashen Alpha \u00b7 east of Ashenwood Sanctuary')}
  }
  if(e.siegeId)DF_CROSSING.down(e);
  let c=CAMPAIGN;if(e.campaign==='story'&&c.play==='story'){c.storyKills++;if(e.post01)e.post01.killed++;else if(c.wave&&e.storyGroup===c.wave.token)c.wave.killed++;if(e.campaignBoss)c.bossDown=true}
- if(e.campaignRare&&c.play==='explore'){let q=c.quests.hunt;q.discovered=q.active=q.done=true;saveCampaign();toast('Rare Hunt complete · Hollow Bear defeated.')}
+ if(e.campaignRare&&c.play==='explore'){let q=c.quests.hunt;q.discovered=q.active=q.done=true;saveCampaign();toast('Rare Hunt complete \u00b7 Hollow Bear defeated.')}
 }
 function expeditionTick(){
  let c=CAMPAIGN,p=player(),q=c.quests.survey;
- if(q.active&&!q.done){for(let [k,id] of [['stone','crownstone'],['farm','old-farmstead']])if(!q[k]&&dist(p,LOCATIONS.find(l=>l.id===id))<3.1){q[k]=true;saveCampaign();toast('Survey noted · '+(k==='stone'?'Crownstone':'Farmstead'))}if(q.stone&&q.farm){q.done=true;saveCampaign();toast('Mission complete · Signs of the past')}}
+ if(q.active&&!q.done){for(let [k,id] of [['stone','crownstone'],['farm','old-farmstead']])if(!q[k]&&dist(p,LOCATIONS.find(l=>l.id===id))<3.1){q[k]=true;saveCampaign();toast('Survey noted \u00b7 '+(k==='stone'?'Crownstone':'Farmstead'))}if(q.stone&&q.farm){q.done=true;saveCampaign();toast('Mission complete \u00b7 Signs of the past')}}
  let hunt=c.quests.hunt,den=ACT_WILDLIFE.den;
  if(!hunt.done&&!c.rareSpawned&&campaignRegion(p)==='forest'&&dist(p,den)<88){
   let t=nearWalkable(den,den),e=spawn('stoneBear',t.x,t.z,{campaign:'rare',campaignRare:true,forced:false});
   if(e){RP01.guard(e,'forest',0);c.rareSpawned=true}
  }
  if(c.rareSpawned&&!hunt.done&&!hunt.discovered&&dist(p,den)<21){
-  hunt.discovered=hunt.active=true;saveCampaign();toast('Rare discovery · Hollow Bear. Fight or retreat.')
+  hunt.discovered=hunt.active=true;saveCampaign();toast('Rare discovery \u00b7 Hollow Bear. Fight or retreat.')
  }
 }
 function campaignTick(){
@@ -71189,7 +71191,7 @@ function campaignTick(){
     if(!close&&w.pending.length&&dist(p,l)>=12)return;
     w.approaching=false;
     if(c.guided&&destination)cancelRoute('Encounter');
-    if(w.pending.length||w.killed<w.spawned)toast('Road blocked · Defeat the marked patrol');
+    if(w.pending.length||w.killed<w.spawned)toast('Road blocked \u00b7 Defeat the marked patrol');
   }
   if(dist(p,l)<12||DF_CROSSING.reached(l,p))continueStoryWave(l);
   if(!c.wave.pending.length&&c.wave.spawned>0&&c.wave.killed===c.wave.spawned&&!enemy.some(e=>alive(e)&&e.storyGroup===c.wave.token)&&(!c.wave.boss||!DF_CROSSING.hold(c.wave)))campaignAdvance();
@@ -71213,11 +71215,11 @@ function campaignThreat(e){
  return false
 }
 function campaignStatus(){const hint=DF_CROSSING.hint();if(hint)return hint;
- let c=CAMPAIGN;if(c.play==='story'){if(c.stage==='briefing')return 'Act I · Read the royal charge';let l=storyObjective();if(c.wave&&!c.wave.approaching)return 'Act I · Defeat '+(c.wave.boss?(l.name||'Skeletal Lich'):'the undead patrol')+' · '+(c.wave.pending.length+c.wave.spawned-c.wave.killed)+' remaining';return l?'Act I · '+l.label:'Act I'}
- if(c.play==='explore')return 'Free exploration · Journal for missions';return ''
+ let c=CAMPAIGN;if(c.play==='story'){if(c.stage==='briefing')return 'Act I \u00b7 Read the royal charge';let l=storyObjective();if(c.wave&&!c.wave.approaching)return 'Act I \u00b7 Defeat '+(c.wave.boss?(l.name||'Skeletal Lich'):'the undead patrol')+' \u00b7 '+(c.wave.pending.length+c.wave.spawned-c.wave.killed)+' remaining';return l?'Act I \u00b7 '+l.label:'Act I'}
+ if(c.play==='explore')return 'Free exploration \u00b7 Journal for missions';return ''
 }
-function startSurvey(){let q=CAMPAIGN.quests.survey;if(!CAMPAIGN.completed||q.done)return false;q.active=true;saveCampaign();closeModal();toast('Mission accepted · Signs of the past');return true}
-function returnToExploration(){if(window.DarkFall3D047?.save?.previewing)DF_SAVE.exitPreview();if(!CAMPAIGN.completed)return false;clearCampaignEnemies();CAMPAIGN.play='explore';CAMPAIGN.stage='complete';CAMPAIGN.index=0;CAMPAIGN.bossDown=CAMPAIGN.bridgeFallen=CAMPAIGN.lordFallen=true;CAMPAIGN.guided=false;cancelRoute('');CAMPAIGN.wave=null;CAMPAIGN.rareSpawned=CAMPAIGN.quests.hunt.done;campaignGates(true,true);closeModal();toast('Free exploration · watch the roads for patrols.');return true}
+function startSurvey(){let q=CAMPAIGN.quests.survey;if(!CAMPAIGN.completed||q.done)return false;q.active=true;saveCampaign();closeModal();toast('Mission accepted \u00b7 Signs of the past');return true}
+function returnToExploration(){if(window.DarkFall3D047?.save?.previewing)DF_SAVE.exitPreview();if(!CAMPAIGN.completed)return false;clearCampaignEnemies();CAMPAIGN.play='explore';CAMPAIGN.stage='complete';CAMPAIGN.index=0;CAMPAIGN.bossDown=CAMPAIGN.bridgeFallen=CAMPAIGN.lordFallen=true;CAMPAIGN.guided=false;cancelRoute('');CAMPAIGN.wave=null;CAMPAIGN.rareSpawned=CAMPAIGN.quests.hunt.done;campaignGates(true,true);closeModal();toast('Free exploration \u00b7 watch the roads for patrols.');return true}
 function retryCampaign(){if(party.some(alive))return;let c=CAMPAIGN;resetSquad();if(c.play==='idle'&&enemy.some(b=>b.campaign==='crossing'))clearCampaignEnemies();if(c.play==='story'&&c.wave){clearCampaignEnemies();c.wave=null;c.nextWave=now+5}else if(c.play==='explore'){clearCampaignEnemies();c.rareSpawned=c.quests.hunt.done}closeModal();toast('Party rallied. Retry the encounter.')}
 function journey99(){
  const p=player(),c=CAMPAIGN,aliveParty=party.some(alive);
@@ -71226,10 +71228,10 @@ function journey99(){
  const active=c.play==='story',way=storyObjective();
  const encounter=c.wave&&!c.wave.approaching;
  const woods=ROAM.zone==='forest'&&!ROAM.alphaSlain&&!encounter&&!destination&&!active;
- let label=trial?'Leave preview':!aliveParty?'Rally party':active?'Act I':c.completed?'Journal':'The king’s summons';
+ let label=trial?'Leave preview':!aliveParty?'Rally party':active?'Act I':c.completed?'Journal':'The king\u2019s summons';
  if(!trial&&woods&&ROAM.forestWolfKills)label=ROAM.forestWolfKills>=35?'Ashen Alpha':'Wolves  '+ROAM.forestWolfKills+'/35';
  if(!aliveParty)label='Rally party';
- if(active&&way&&!destination&&!encounter&&aliveParty&&!woods)label+='  ·  '+Math.round(dist(p,way))+' m';
+ if(active&&way&&!destination&&!encounter&&aliveParty&&!woods)label+='  \u00b7  '+Math.round(dist(p,way))+' m';
  const show=!camera.plan&&(!aliveParty||trial||mode==='haven'&&(active||woods&&ROAM.forestWolfKills||(!c.completed&&safeHaven(p)&&!p.level&&!p.stair)));
  if(h.hidden===!!show)h.hidden=!show;
  if(show){
@@ -71243,7 +71245,7 @@ function journey99(){
  const showGain=clock<gains98.until&&!camera.plan&&aliveParty&&!trial;
  if(g.hidden===showGain)g.hidden=!showGain;
  if(showGain){
-  const r=gains98; hudText('gain99',[r.level?'Level '+r.level:'',r.xp?'+'+r.xp+' XP':'',r.gold?'+'+r.gold+' gold':''].filter(Boolean).join('  ·  '));
+  const r=gains98; hudText('gain99',[r.level?'Level '+r.level:'',r.xp?'+'+r.xp+' XP':'',r.gold?'+'+r.gold+' gold':''].filter(Boolean).join('  \u00b7  '));
  }
  for(let i=0;i<party.length;i++){
   const a=party[i],b=$('roster').children[i];if(!b)continue;
@@ -71253,13 +71255,13 @@ function journey99(){
  }
 }
 function journalHead99(title){
- return '<header class="journalHead99"><div class="chronicle-kicker">ROYAL HAVEN &nbsp; / &nbsp; ACT I</div><h2>'+title+'</h2><button id="journalX99" aria-label="Close journal">×</button></header>';
+ return '<header class="journalHead99"><div class="chronicle-kicker">ROYAL HAVEN &nbsp; / &nbsp; ACT I</div><h2>'+title+'</h2><button id="journalX99" aria-label="Close journal">\u00d7</button></header>';
 }
 function campaignPanel(){
  const c=CAMPAIGN,l=storyObjective(),story=c.play==='story',exp=c.play==='explore',q=c.quests.survey,h=c.quests.hunt,trial=DF_SAVE.previewing;
  const down=!party.some(alive),brief=story&&c.stage==='briefing',inBattle=c.wave&&!c.wave.approaching,back=story&&l&&inBattle&&dist(player(),l)>14;
  const step=exp?4:Math.max(0,['summons','plains','forest','castle'].indexOf(c.stage));
- const title=down?'The party has fallen':trial?'Zone preview':exp?'After the fall':brief?'The royal charge':story&&c.stage!=='summons'?['Royal Haven','The eastern road','Shattered Wildwood','Castle stronghold'][step]:'The king’s summons';
+ const title=down?'The party has fallen':trial?'Zone preview':exp?'After the fall':brief?'The royal charge':story&&c.stage!=='summons'?['Royal Haven','The eastern road','Shattered Wildwood','Castle stronghold'][step]:'The king\u2019s summons';
  let html='<div class="chronicle journal99">'+journalHead99(title);
  const stages=['Royal Haven','Royal Plains','Wildwood','Stronghold'];
  html+='<div class="path99">'+stages.map((n,i)=>'<span class="'+(i<step?'done':i===step?'current':'')+'">'+n+'</span>').join('')+'</div>';
@@ -71271,8 +71273,8 @@ function campaignPanel(){
   if(!q.active&&!q.done){primary='Accept survey';action='surveyAccept'}
  }else if(brief){
   task='Take the eastern road';
-  html+='<div style="display:flex;align-items:center;gap:12px;margin:9px 0 0"><canvas id="portrait02" aria-hidden="true" width="330" height="351" style="width:clamp(74px,23vw,110px);height:auto;flex:none"></canvas><div><strong>King Aldren</strong><br><small>Hawthorn Crown · Royal Haven</small></div></div>';
-  desc='“The Dread Lord holds the bridge. Beyond him, the Skeletal Lich seals the castle door. Break their hold before the dead reach our walls.”';
+  html+='<div style="display:flex;align-items:center;gap:12px;margin:9px 0 0"><canvas id="portrait02" aria-hidden="true" width="330" height="351" style="width:clamp(74px,23vw,110px);height:auto;flex:none"></canvas><div><strong>King Aldren</strong><br><small>Hawthorn Crown \u00b7 Royal Haven</small></div></div>';
+  desc='\u201cThe Dread Lord holds the bridge. Beyond him, the Skeletal Lich seals the castle door. Break their hold before the dead reach our walls.\u201d';
   primary='Accept the charge';action='chargeAccept'
  }else if(!story){
   task='Meet the king in the throne room';
@@ -71301,9 +71303,9 @@ function campaignPanel(){
  if(!trial&&!down){
   const i=selected,st=DF_STATS.snapshot(),hero=st.heroes[i];
   const xp=hero.level===DF_STATS.table.levelCap?'Maximum level':hero.xp+' / '+DF_STATS.need(hero.level)+' XP';
-  const wolves=ROAM.alphaSlain?'Alpha defeated':ROAM.forestWolfKills>=35?'Alpha · east of Ashenwood Sanctuary':Math.min(35,ROAM.forestWolfKills)+' / 35 wolves';
-  html+='<div class="metrics99"><span>'+caps(hero.role)+' · Lv '+hero.level+'</span><span>'+xp+'</span><span>'+st.gold+' gold</span></div>';
-  if(story||exp||ROAM.forestWolfKills)html+='<div class="deeds99">'+(story||exp?c.cleared+' objectives &nbsp; · &nbsp; '+c.storyKills+' defeated &nbsp; · &nbsp; ':'')+wolves+'</div>';
+  const wolves=ROAM.alphaSlain?'Alpha defeated':ROAM.forestWolfKills>=35?'Alpha \u00b7 east of Ashenwood Sanctuary':Math.min(35,ROAM.forestWolfKills)+' / 35 wolves';
+  html+='<div class="metrics99"><span>'+caps(hero.role)+' \u00b7 Lv '+hero.level+'</span><span>'+xp+'</span><span>'+st.gold+' gold</span></div>';
+  if(story||exp||ROAM.forestWolfKills)html+='<div class="deeds99">'+(story||exp?c.cleared+' objectives &nbsp; \u00b7 &nbsp; '+c.storyKills+' defeated &nbsp; \u00b7 &nbsp; ':'')+wolves+'</div>';
   else html+='<div class="deeds99">Your party earns experience on the road, even before Act I.</div>';
   if(exp){
    html+='<div class="chronicle-mission"><b>Signs of the past</b><p>Visit Crownstone Hill and the abandoned farmstead.</p><small>'+(q.done?'Survey complete':(Number(q.stone)+Number(q.farm))+'/2 sites surveyed')+'</small></div>';
@@ -71399,7 +71401,7 @@ function bypassedRoamer(a, p, e) {
   const dir = ROAM.travel || leaderHeading;
   return dist(a, p) > 5 || (p.x - e.x) * dir[0] + (p.z - e.z) * dir[2] > 2;
 }
-function simulateCombat(dt){DF_TACTICS.clear();now+=dt;SB04.king23.leave();DF_KA01.rangerTick();if(typeof DF_STATS!=='undefined')DF_STATS.pulse(dt);DF_SAVE.tick(dt);let p=player();if(!alive(p))return;
+function simulateCombat(dt){DF_TACTICS.clear();now+=dt;DF_BRA01.tick();SB04.king23.leave();DF_KA01.rangerTick();if(typeof DF_STATS!=='undefined')DF_STATS.pulse(dt);DF_SAVE.tick(dt);let p=player();if(!alive(p))return;
  DF_TOUCH.applyTurn();
  for(const a of party)if(a.action?.broodPush)stepBroodPush(a);
  if(!camera.plan){if(keys.has('['))camera.targetYaw-=dt*1.8;if(keys.has(']'))camera.targetYaw+=dt*1.8;}   // DK01: was Q and E
@@ -71415,7 +71417,7 @@ function simulateCombat(dt){DF_TACTICS.clear();now+=dt;SB04.king23.leave();DF_KA
  const heading03=DF_CAVE_CAMERA.heading(mx,mz);
  let v=add(mul(heading03===camera.yaw?camera.right:[Math.cos(heading03),0,-Math.sin(heading03)],mx),mul([Math.sin(heading03),0,Math.cos(heading03)],mz)),n=Math.hypot(...v);if(SB04.king23.active)SB04.king23.remember(p,v,n);if(n>.09){RUN01.stop();tickRoute(p,true);v=mul(v,1/Math.max(1,n));}else{v=RUN01.step(p)||tickRoute(p,false)||[0,0,0]}
  DF_PA08.scan();
- for(let a of [p,...party.filter(q=>q!==p)]){let oldX=a.x,oldZ=a.z,wasMoving=a.move;if(!alive(a)){if(now-a.downAt>15&&party.some(alive)){cancelHero107(a);a.hp=Math.round(a.max*(DF_HAPPEN.done('ks01-knot')? .50 : .45));let g=AQ01.on(p)?getGallery(AQ01.id):keepLevel(p),pt=g?gallerySnap(g,{x:p.x,z:p.z+1.4},.5):nearWalkable({x:p.x,z:p.z+1.4},p);a.x=pt.x;a.z=pt.z;a.level=g?g.id:null;a.stair=null;a.y=g?g.height:groundY(a.x,a.z);a.inv=now+2;toast(caps(a.role)+' recovered')}continue}a.move=false;a.followGoal=null;a.followDirect=false;let walk=[0,0,0],order=null;a.guard=a===p&&a.role==='fighter'&&!DF_KA01.custom(a)&&(guardHeld||keys.has('shift'));if(a.stun<=now){if(a.action?.rtRoll)DF_RT01.rollStep(a,dt);else if(a.action?.knightKick||a.action?.palm){a.face=[a.action.dx,0,a.action.dz]}else if(a===p)walk=v;else{
+ for(let a of [p,...party.filter(q=>q!==p)]){let oldX=a.x,oldZ=a.z,wasMoving=a.move;if(!alive(a)){if(now-a.downAt>15&&party.some(alive)){cancelHero107(a);a.hp=Math.round(a.max*(DF_HAPPEN.done('ks01-knot')? .50 : .45));let g=AQ01.on(p)?getGallery(AQ01.id):keepLevel(p),pt=g?gallerySnap(g,{x:p.x,z:p.z+1.4},.5):nearWalkable({x:p.x,z:p.z+1.4},p);a.x=pt.x;a.z=pt.z;a.level=g?g.id:null;a.stair=null;a.y=g?g.height:groundY(a.x,a.z);a.inv=now+2;toast(caps(a.role)+' recovered')}continue}if(a.action?.bw==='warCry'&&now>=a.action.release&&(a!==p||Math.hypot(v[0],v[2])>.01))a.action=null;a.move=false;a.followGoal=null;a.followDirect=false;let walk=[0,0,0],order=null;a.guard=a===p&&a.role==='fighter'&&!DF_KA01.custom(a)&&(guardHeld||keys.has('shift'));if(a.stun<=now){if(a.action?.rtRoll)DF_RT01.rollStep(a,dt);else if(a.action?.bw||a.action?.knightKick||a.action?.palm){a.face=[a.action.dx,0,a.action.dz]}else if(a===p)walk=v;else{
   if(DF_NA01.is(a))DF_NA01.companion(null,true);
   const evade=DF_PA08.evade(a,p);
   if(evade){
@@ -71591,7 +71593,7 @@ function drawMapRegions(){
  let x=small?22:37,y=small?84:108;
  ctx.translate(x,y);ctx.strokeStyle='#e4c995dd';ctx.fillStyle='#f2d8a8';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(-4,5);ctx.lineTo(0,2);ctx.lineTo(4,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-8,0);ctx.lineTo(8,0);ctx.moveTo(0,3);ctx.lineTo(0,11);ctx.stroke();ctx.font='bold 10px Georgia';ctx.fillText('N',0,-20);ctx.restore();
  if(!small){ctx.save();let len=unit*50,x=30,y=H-75;ctx.strokeStyle='#d6c8a0';ctx.fillStyle='#d6c8a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y-4);ctx.lineTo(x,y);ctx.lineTo(x+len,y);ctx.lineTo(x+len,y-4);ctx.stroke();ctx.font='10px system-ui';ctx.textAlign='left';ctx.fillText('50 m',x,y-7);ctx.restore()}
- if(!small&&W/H>1.33&&camera.zoom>250){ctx.save();ctx.textAlign='left';ctx.fillStyle='#e8d4ab';ctx.font='600 15px Georgia';ctx.fillText('DARK FALL',29,150);ctx.font='10px system-ui';ctx.fillStyle='#b6b9a0';ctx.fillText('ACT I · WORLD ATLAS',29,166);ctx.fillStyle='#d9bd85';ctx.fillRect(29,185,18,3);ctx.fillStyle='#d1c4a2';ctx.fillText('Main road',55,190);ctx.fillStyle='#bfa979';ctx.fillRect(29,201,18,1);ctx.fillStyle='#d1c4a2';ctx.fillText('Side trail',55,205);ctx.fillStyle='#e8a38a';ctx.fillRect(29,217,18,3);ctx.fillStyle='#d1c4a2';ctx.fillText('Closed gate',55,222);ctx.restore()}
+ if(!small&&W/H>1.33&&camera.zoom>250){ctx.save();ctx.textAlign='left';ctx.fillStyle='#e8d4ab';ctx.font='600 15px Georgia';ctx.fillText('DARK FALL',29,150);ctx.font='10px system-ui';ctx.fillStyle='#b6b9a0';ctx.fillText('ACT I \u00b7 WORLD ATLAS',29,166);ctx.fillStyle='#d9bd85';ctx.fillRect(29,185,18,3);ctx.fillStyle='#d1c4a2';ctx.fillText('Main road',55,190);ctx.fillStyle='#bfa979';ctx.fillRect(29,201,18,1);ctx.fillStyle='#d1c4a2';ctx.fillText('Side trail',55,205);ctx.fillStyle='#e8a38a';ctx.fillRect(29,217,18,3);ctx.fillStyle='#d1c4a2';ctx.fillText('Closed gate',55,222);ctx.restore()}
 }
 function drawMapLandmarks(){
  let local=mapScope!=='world',forest=mapScope==='wildwood',small=W<600;
@@ -71695,7 +71697,7 @@ ctx.beginPath();ctx.arc(q[0],q[1],rr,0,TAU);ctx.fill();ctx.shadowBlur=0;}
     ctx.moveTo(dx*.32,dy*.32);ctx.lineTo(dx,dy)}
   ctx.stroke();ctx.restore();continue
  }let q=project(V(e.x,e.y||0,e.z));ctx.globalAlpha=clamp((e.until-now)*2.8,0,1);ctx.fillStyle=e.colour;ctx.strokeStyle=e.colour;if(e.ring){let r=9+(1-clamp((e.until-now)*2,0,1))*26;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(q[0],q[1],r,r*.58,0,0,TAU);ctx.stroke()}else{ctx.font='bold 14px Georgia';ctx.textAlign='center';ctx.shadowColor='#14170f';ctx.shadowBlur=3;ctx.fillText(e.text,q[0],q[1]-(1-(e.until-now))*20);ctx.shadowBlur=0}ctx.globalAlpha=1}
- if(!party.some(alive)){ctx.fillStyle='#152017d9';ctx.fillRect(W/2-135,H/2-50,270,100);ctx.fillStyle='#e6cba2';ctx.font='bold 20px Georgia';ctx.textAlign='center';ctx.fillText('The party has fallen',W/2,H/2-10);ctx.font='13px system-ui';ctx.fillText('Journal · Rally party',W/2,H/2+19)}
+ if(!party.some(alive)){ctx.fillStyle='#152017d9';ctx.fillRect(W/2-135,H/2-50,270,100);ctx.fillStyle='#e6cba2';ctx.font='bold 20px Georgia';ctx.textAlign='center';ctx.fillText('The party has fallen',W/2,H/2-10);ctx.font='13px system-ui';ctx.fillText('Journal \u00b7 Rally party',W/2,H/2+19)}
 }
 function hudFighting(){let near=enemy.some(e=>alive(e)&&(!fieldMob01(e)||e.aggro&&!e.returningHome)&&dist(e,player())<18);if(near||!(HUD_UI.fightUntil-now<=4))HUD_UI.fightUntil=near?now+4:-1;return mode!=='haven'||near||now<HUD_UI.fightUntil}
 function hudSnapshot(){let fighting=hudFighting();return {menu:HUD_UI.menu,combat:fighting||HUD_PREFS.combat==='always'||HUD_UI.peek,fighting,toggle:!fighting&&HUD_PREFS.combat==='adaptive',route:!!destination,plan:camera.plan,labels:HUD_PREFS.labels,joystick:HUD_PREFS.joystick,gait:HUD_PREFS.gait,speed:HUD_PREFS.speed}}
@@ -71753,17 +71755,17 @@ function setHudPref(key,value){
 }
 function interfacePanel(){
  const select=(k,options)=>'<select id="pref-'+k+'">'+options.map(([val,label])=>'<option value="'+val+'"'+(HUD_PREFS[k]===val?' selected':'')+'>'+label+'</option>').join('')+'</select>';
- openModal('<div class="hud-ui-panel"><h2>Interface</h2><p>Choose how much appears over the world, and set temporary exploration speed. Attack timings and enemy rules are unchanged.</p><div class="pref-row"><label for="pref-speed">Exploration speed<small>All three heroes move 50% faster in this testing build. Switch back to normal anytime (T).</small></label>'+select('speed',[['fast','Fast · 150%'],['normal','Normal · 100%']])+'</div><div class="pref-row"><label for="pref-graphics">Graphics quality<small>Sharp Auto trims distant shadows and foliage first. Its resolution floor is 85% on desktop and 67% on phones. Performance reduces detail further.</small></label>'+select('graphics',[['auto','Auto · adaptive'],['performance','Performance'],['high','High quality']])+'</div><div class="pref-row"><label for="pref-combat">Combat controls<small>Adaptive hides the combat bar in peaceful Haven. It opens automatically for encounters.</small></label>'+select('combat',[['adaptive','Adaptive'],['always','Always visible']])+'</div><div class="pref-row"><label for="pref-joystick">Movement joystick<small>Auto shows the joystick for touch input and hides it on mouse-and-keyboard desktops.</small></label>'+select('joystick',[['auto','Automatic'],['on','Always show'],['off','Hide joystick']])+'</div><div class="pref-row"><label for="pref-labels">World labels<small>Stair entrances and active routes remain readable. Map labels are unchanged.</small></label>'+select('labels',[['nearby','Nearby only'],['all','More labels'],['minimal','Essential only']])+'</div><div class="pref-row"><label for="pref-gait">Travel stepping<small>Changes leg-cycle cadence only. Travel speed remains the same.</small></label>'+select('gait',[['relaxed','Relaxed'],['natural','Natural'],['brisk','Brisk']])+'</div><button id="uiReset">Restore defaults</button><button id="close">Return to world</button></div>');
+ openModal('<div class="hud-ui-panel"><h2>Interface</h2><p>Choose how much appears over the world, and set temporary exploration speed. Attack timings and enemy rules are unchanged.</p><div class="pref-row"><label for="pref-speed">Exploration speed<small>All three heroes move 50% faster in this testing build. Switch back to normal anytime (T).</small></label>'+select('speed',[['fast','Fast \u00b7 150%'],['normal','Normal \u00b7 100%']])+'</div><div class="pref-row"><label for="pref-graphics">Graphics quality<small>Sharp Auto trims distant shadows and foliage first. Its resolution floor is 85% on desktop and 67% on phones. Performance reduces detail further.</small></label>'+select('graphics',[['auto','Auto \u00b7 adaptive'],['performance','Performance'],['high','High quality']])+'</div><div class="pref-row"><label for="pref-combat">Combat controls<small>Adaptive hides the combat bar in peaceful Haven. It opens automatically for encounters.</small></label>'+select('combat',[['adaptive','Adaptive'],['always','Always visible']])+'</div><div class="pref-row"><label for="pref-joystick">Movement joystick<small>Auto shows the joystick for touch input and hides it on mouse-and-keyboard desktops.</small></label>'+select('joystick',[['auto','Automatic'],['on','Always show'],['off','Hide joystick']])+'</div><div class="pref-row"><label for="pref-labels">World labels<small>Stair entrances and active routes remain readable. Map labels are unchanged.</small></label>'+select('labels',[['nearby','Nearby only'],['all','More labels'],['minimal','Essential only']])+'</div><div class="pref-row"><label for="pref-gait">Travel stepping<small>Changes leg-cycle cadence only. Travel speed remains the same.</small></label>'+select('gait',[['relaxed','Relaxed'],['natural','Natural'],['brisk','Brisk']])+'</div><button id="uiReset">Restore defaults</button><button id="close">Return to world</button></div>');
  for(let key of Object.keys(HUD_PREFS))$('pref-'+key).onchange=e=>setHudPref(key,e.target.value);
  $('uiReset').onclick=()=>{for(let [k,v]of Object.entries({combat:'adaptive',joystick:'auto',labels:'nearby',gait:'natural',speed:'fast',graphics:'auto'}))setHudPref(k,v);interfacePanel()};$('close').onclick=closeModal
 }
 function updateHUD(){if(!party.length||loading)return;updateKeepDoor();let a=player(),location=locationLabel();hudText('area',location);if($('area').title!==location)$('area').title=location;
  const aim39=focus&&focus.def&&alive(focus)&&targetableMob(focus)&&dist(a,focus)<40&&!camera.plan&&onScreen(focus.x,focus.z,-40);
- const tag39=aim39?(campaignEnemyName(focus)||focus.kind)+' · '+Math.round(dist(a,focus))+' m'+(focus.max>0?' · '+Math.ceil(100*focus.hp/focus.max)+'%':''):'';
+ const tag39=aim39?(campaignEnemyName(focus)||focus.kind)+' \u00b7 '+Math.round(dist(a,focus))+' m'+(focus.max>0?' \u00b7 '+Math.ceil(100*focus.hp/focus.max)+'%':''):'';
  $('status').classList.toggle('mark39',!!aim39);
- hudText('status',tag39|| (destination?('Walking · '+destination.name+' · '+Math.round(dist(a,destination))+'m'):(mode==='haven'?(campaignStatus()|| (a.stair?'Stairs · '+(a.y||0).toFixed(1)+' m':a.level==='keep-floor-basement'?'Undercroft':a.level?'Level '+levelNumber(a.level):'')):'Enemies '+enemy.filter(alive).length+' · kills '+totalKills+(mode==='forest'||mode==='boss'?' · wolves '+wolfKills+'/35':''))));
+ hudText('status',tag39|| (destination?('Walking \u00b7 '+destination.name+' \u00b7 '+Math.round(dist(a,destination))+'m'):(mode==='haven'?(campaignStatus()|| (a.stair?'Stairs \u00b7 '+(a.y||0).toFixed(1)+' m':a.level==='keep-floor-basement'?'Undercroft':a.level?'Level '+levelNumber(a.level):'')):'Enemies '+enemy.filter(alive).length+' \u00b7 kills '+totalKills+(mode==='forest'||mode==='boss'?' \u00b7 wolves '+wolfKills+'/35':''))));
  if(HUD_UI.menu)DF_AUTO05.label();
- hudText('mini',renderMode+' · '+Math.round(fps)+' FPS · '+(HUD_PREFS.graphics==='auto'?'Auto':HUD_PREFS.graphics==='high'?'High':'Perf')+' · '+(HUD_PREFS.speed==='fast'?'1.5× · ':'')+Math.round((camera.yaw*180/Math.PI%360+360)%360)+'°');combatPadRefresh(a);refreshHudUI();
+ hudText('mini',renderMode+' \u00b7 '+Math.round(fps)+' FPS \u00b7 '+(HUD_PREFS.graphics==='auto'?'Auto':HUD_PREFS.graphics==='high'?'High':'Perf')+' \u00b7 '+(HUD_PREFS.speed==='fast'?'1.5\u00d7 \u00b7 ':'')+Math.round((camera.yaw*180/Math.PI%360+360)%360)+'\u00b0');combatPadRefresh(a);refreshHudUI();
  const roster=$('roster');
  if(roster.children.length!==party.length){
    roster.innerHTML=party.map((p,i)=>'<button class="hero" data-hero="'+i+'"><span class="title100"></span><small></small><div class="health"><i></i></div></button>').join('');
@@ -71772,13 +71774,16 @@ function updateHUD(){if(!party.length||loading)return;updateKeepDoor();let a=pla
  for(let i=0;i<party.length;i++){
   const b=roster.children[i],a=party[i],hp=Math.ceil(a.hp),lv=window.DF_STATS?.levelOf(i)||1;
   const name02=typeof DF_NEXT!=='undefined'&&DF_NEXT?.looks01?.displayName(a)||caps(a.role);
-  const key=[i===selected,hp,a.max,lv,name02].join('|');
+  const layers=DF_BRA01.stacks(a),ends=layers?Math.max(0,Math.ceil(a.bwGuard[0]-now)):0;
+  const key=[i===selected,hp,a.max,lv,name02,layers,ends,a.bwStanding].join('|');
   if(b._meter===key)continue;
   b._meter=key;b.classList.toggle('active',i===selected);b.setAttribute('aria-pressed',String(i===selected));
   b.setAttribute('aria-label',name02+', level '+lv+', '+hp+' of '+a.max+' health');
   b.dataset.variant=name02.length>7?'long':'';
-  b.firstElementChild.textContent=name02+' · '+lv;
-  b.title=name02+' · '+lv;
+  b.firstElementChild.textContent=a.bwStanding?name02+' '+(a.hp===0?'0':Math.floor(a.hp))+' HP':name02+' \u00b7 '+lv+(layers?'  '+(layers===2?'\u25c6\u25c6':'\u25c6'):'');
+  b.title=name02+' \u00b7 '+lv+(layers?' \u00b7 War Cry \u00d7'+layers+' \u00b7 '+ends+'s \u00b7 Down at \u2212'+(layers*10)+'%':'');
+  if(layers)b.setAttribute('aria-label',b.getAttribute('aria-label')+', '+b.title);
+  b.style.outline=a.bwStanding?'2px solid #ffae60':'';
   b.querySelector('i').style.width=clamp(a.hp/a.max*100,0,100)+'%';
  }
  journey99()
@@ -71792,35 +71797,35 @@ function releaseControls97(){
 }
 function openModal(html){setMenu(false);modalOpen=true;paused=true;$('panel').innerHTML=html;$('modal').classList.add('show');releaseControls97()}
 function closeModal(){if(modalOpen){DF_PARTY.closeHF06?.($('pc01'));last=0;lastHUD=-1;sceneDirty97=true}modalOpen=false;paused=false;$('modal').classList.remove('show')}
-function testPanel(){openModal('<h2>Encounter laboratory</h2><p>Royal Haven is peaceful. Combat tests run in the southern outskirts field, reached by a continuous walking route from the town. Choose a fixed practice group or a single foe.</p><button data-mode="haven">End test / peaceful</button><button data-mode="forest">Forest wildlife</button><button data-mode="plains">Plains patrols</button><button data-mode="castle">Boneguard → Skeletal Lich</button><button data-mode="court">Hollow Castellan</button><button id="banditTest">Raider squad (5)</button><label>Individual encounter</label><select id="bossSel">'+Object.keys(REG).map(k=>'<option value="'+k+'">'+names[k]+' · '+REG[k].hp+' HP</option>').join('')+'</select><button id="spawnTest">Start test</button><p><b>Alpha:</b> starting the isolated Ashen Alpha test sets the wolf count to 35. The test summons the Alpha outside the practice circle. Zoom in if no valid entrance is available. <b>Castle:</b> 15 garrison skeletons, then the Skeletal Lich after Boneguard falls.</p><button id="rules">Patrol rules</button><button id="close">Resume</button>');for(let b of $('panel').querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);$('banditTest').onclick=()=>setMode('boss','bandits');$('spawnTest').onclick=()=>setMode('boss',$('bossSel').value);$('close').onclick=closeModal;$('rules').onclick=rulesPanel}
-function rulesPanel(){openModal('<h2>World patrols</h2><p>Enemies have their own routes and lookouts. They pause at turns and return if they lose you. Scout them from a distance. Zoom does not affect when they notice you.</p><p>Most patrols notice you at 9.75–11.25 m. Poachers spot you at 15 m. Use the Caster to draw one away from the others. Watch for nearby patrols and avoid splash damage when you want a single fight.</p><p>A defeated patrol can return after five minutes, once its route is out of sight. Camps stay cleared for the session. Defeat 35 Wildwood wolves to unlock the Ashen Alpha east of Ashenwood Sanctuary.</p><button id="back">Back</button>');$('back').onclick=testPanel}
+function testPanel(){openModal('<h2>Encounter laboratory</h2><p>Royal Haven is peaceful. Combat tests run in the southern outskirts field, reached by a continuous walking route from the town. Choose a fixed practice group or a single foe.</p><button data-mode="haven">End test / peaceful</button><button data-mode="forest">Forest wildlife</button><button data-mode="plains">Plains patrols</button><button data-mode="castle">Boneguard \u2192 Skeletal Lich</button><button data-mode="court">Hollow Castellan</button><button id="banditTest">Raider squad (5)</button><label>Individual encounter</label><select id="bossSel">'+Object.keys(REG).map(k=>'<option value="'+k+'">'+names[k]+' \u00b7 '+REG[k].hp+' HP</option>').join('')+'</select><button id="spawnTest">Start test</button><p><b>Alpha:</b> starting the isolated Ashen Alpha test sets the wolf count to 35. The test summons the Alpha outside the practice circle. Zoom in if no valid entrance is available. <b>Castle:</b> 15 garrison skeletons, then the Skeletal Lich after Boneguard falls.</p><button id="rules">Patrol rules</button><button id="close">Resume</button>');for(let b of $('panel').querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);$('banditTest').onclick=()=>setMode('boss','bandits');$('spawnTest').onclick=()=>setMode('boss',$('bossSel').value);$('close').onclick=closeModal;$('rules').onclick=rulesPanel}
+function rulesPanel(){openModal('<h2>World patrols</h2><p>Enemies have their own routes and lookouts. They pause at turns and return if they lose you. Scout them from a distance. Zoom does not affect when they notice you.</p><p>Most patrols notice you at 9.75\u201311.25 m. Poachers spot you at 15 m. Use the Caster to draw one away from the others. Watch for nearby patrols and avoid splash damage when you want a single fight.</p><p>A defeated patrol can return after five minutes, once its route is out of sight. Camps stay cleared for the session. Defeat 35 Wildwood wolves to unlock the Ashen Alpha east of Ashenwood Sanctuary.</p><button id="back">Back</button>');$('back').onclick=testPanel}
 function helpPanel(){
  openModal(`<h2>Field guide</h2>
  <h3>Start the journey</h3><p>Open the journal with J or the book under the party. Meet the king in Royal Haven and accept his charge. The gold marker shows your objective. Switch to manual movement to stop guided travel.</p>
- <h3>Explore</h3><p>Use the stick, WASD or arrow keys. Tap the ground to walk. Drag to turn, pinch to zoom, or use [ and ] to rotate. M opens the map. G lists places. Enter examines nearby clues or uses a passage in Blackweb Deep. Walk or tap into the dark gap under the roots at the back of the queen’s hollow to descend.</p>
+ <h3>Explore</h3><p>Use the stick, WASD or arrow keys. Tap the ground to walk. Drag to turn, pinch to zoom, or use [ and ] to rotate. M opens the map. G lists places. Enter examines nearby clues or uses a passage in Blackweb Deep. Walk or tap into the dark gap under the roots at the back of the queen\u2019s hollow to descend.</p>
  <h3>Fight together</h3><p>Hold Attack, the right mouse button or Space to keep attacking. The right button also works while you turn the view with the left one. Tap a foe to focus, or press Q to cycle targets. E runs up to your target; hold it to stay with a foe that moves. C selects an ally. 1 uses Ability 2 and 2 uses Ability 1. 3 is kept for a third ability. Hold Shift to guard as the Fighter. Switch leaders with 4, 5 or 6.</p>
- <h3>Party pets</h3><p>All active pets join your attack, even when a companion summoned them. Tap a new enemy or press Q to redirect them. Without an order, pets guard every living party member and attack any enemy within 12 m; the one you target comes first. Walls and stairs can block a pet’s approach.</p>
- <h3>Knight abilities</h3><p>Choose Menu → Knight abilities. Pick one stance and one second ability, then equip the Knight. 2 activates a stance for 10 seconds. Its 25-second cooldown starts on activation. 1 uses your second ability. Aim Kick by targeting a nearby foe. Bosses resist knockback and Taunt.</p>
- <h3>Monk abilities</h3><p>Open Menu → Monk abilities. Use 2 for Mend, Rapid Strikes or Agility. They share a 30-second cooldown. Mend restores half your maximum HP. 1 uses Kick, Shorykuken or Focus. Pick a target with Q to aim, or face the nearest reachable enemy automatically. Focus strengthens the Monk for 10 seconds and works with either speed boost.</p>
- <h3>Your party</h3><p>Three of four walk with you: Fighter, Caster, Warden and Rogue. Menu → Change party swaps one of them, outside a fight. Who stays home keeps points and perks. Menu → Character roster picks the class of each.</p>
- <h3>Rogue, Assassin and Bard</h3><p>Hold Attack for three quick cuts. From behind, the first becomes a backstab. Roll (Rogue) carries you out of a blow, and an attack out of it is a quick cut. Sneak (Assassin) hides you, and the whole party if you lead it, until you strike. Throw sends a knife 12 m. The Bard’s Lute turns Attack into a chord that reaches 10 m, and his Song makes the party stronger for 12 seconds.</p>
- <h3>Ranger abilities</h3><p>The Ranger belongs to the Rogue’s classes. Open Menu → Ranger abilities. Wolf Spirit (2) speeds up movement and attacks by 25% for 15 seconds. Bow (1) swaps sword and bow in 2.5 seconds. Use Attack or the right mouse button to shoot at up to 18 m. Pick Track instead to lock onto the enemy selected with Q or Target and increase party damage against it by 25% for 5 seconds. Bind Wound restores one quarter of maximum HP after 4 seconds without a hit. You can move while switching or bandaging. Attacks pause until you finish.</p>
- <h3>Necromancer abilities</h3><p>Choose spells in Menu → Necromancer abilities. Press 5 to lead with her. Lifetap (Attack) restores 20% of damage dealt. Summon the Oathbound (2) to attack the enemy marked with Q or guard against nearby threats. The 15-second cooldown begins on death. Switch to Greater Lifetap or Bone Shield for a burst of healing or party defense. Bone Spear (1) costs 10% of maximum HP. Fear drives one enemy away. Pact Heal restores 5% of the selected ally’s maximum HP after 3, 6 and 9 seconds. Press C to cycle allies. You can also heal yourself. Recasting refreshes the three ticks. Health costs cannot kill you.</p>
+ <h3>Party pets</h3><p>All active pets join your attack, even when a companion summoned them. Tap a new enemy or press Q to redirect them. Without an order, pets guard every living party member and attack any enemy within 12 m; the one you target comes first. Walls and stairs can block a pet\u2019s approach.</p>
+ <h3>Knight abilities</h3><p>Choose Menu \u2192 Knight abilities. Pick one stance and one second ability, then equip the Knight. 2 activates a stance for 10 seconds. Its 25-second cooldown starts on activation. 1 uses your second ability. Aim Kick by targeting a nearby foe. Bosses resist knockback and Taunt.</p>
+ <h3>Monk abilities</h3><p>Open Menu \u2192 Monk abilities. Use 2 for Mend, Rapid Strikes or Agility. They share a 30-second cooldown. Mend restores half your maximum HP. 1 uses Kick, Shorykuken or Focus. Pick a target with Q to aim, or face the nearest reachable enemy automatically. Focus strengthens the Monk for 10 seconds and works with either speed boost.</p>
+ <h3>Your party</h3><p>Three of four walk with you: Fighter, Caster, Warden and Rogue. Menu \u2192 Change party swaps one of them, outside a fight. Who stays home keeps points and perks. Menu \u2192 Character roster picks the class of each.</p>
+ <h3>Rogue, Assassin and Bard</h3><p>Hold Attack for three quick cuts. From behind, the first becomes a backstab. Roll (Rogue) carries you out of a blow, and an attack out of it is a quick cut. Sneak (Assassin) hides you, and the whole party if you lead it, until you strike. Throw sends a knife 12 m. The Bard\u2019s Lute turns Attack into a chord that reaches 10 m, and his Song makes the party stronger for 12 seconds.</p>
+ <h3>Ranger abilities</h3><p>The Ranger belongs to the Rogue\u2019s classes. Open Menu \u2192 Ranger abilities. Wolf Spirit (2) speeds up movement and attacks by 25% for 15 seconds. Bow (1) swaps sword and bow in 2.5 seconds. Use Attack or the right mouse button to shoot at up to 18 m. Pick Track instead to lock onto the enemy selected with Q or Target and increase party damage against it by 25% for 5 seconds. Bind Wound restores one quarter of maximum HP after 4 seconds without a hit. You can move while switching or bandaging. Attacks pause until you finish.</p>
+ <h3>Necromancer abilities</h3><p>Choose spells in Menu \u2192 Necromancer abilities. Press 5 to lead with her. Lifetap (Attack) restores 20% of damage dealt. Summon the Oathbound (2) to attack the enemy marked with Q or guard against nearby threats. The 15-second cooldown begins on death. Switch to Greater Lifetap or Bone Shield for a burst of healing or party defense. Bone Spear (1) costs 10% of maximum HP. Fear drives one enemy away. Pact Heal restores 5% of the selected ally\u2019s maximum HP after 3, 6 and 9 seconds. Press C to cycle allies. You can also heal yourself. Recasting refreshes the three ticks. Health costs cannot kill you.</p>
  <h3>Geomancer abilities</h3><p>Choose Geomancer abilities in the menu and press 6 to lead. Great Wind Heal (2) heals and protects the party for ten seconds. Light Wind Heal (1) gives an instant smaller heal. Swap in Stone Armor for shields, Piercing Earth for a spire attack, or Stone Spear for a projectile. Vine Snare cuts movement by 75% for ten seconds. Use Q to mark a foe or let him choose the nearest one.</p>
  <h3>Druid</h3><p>Choose Druid abilities in the menu. Use 2 to give the party Regeneration or Thorns, or to summon and recall Bracken with Wolf Pet. Use C to pick an ally for Heal. Use Q or tap an enemy to direct Bracken within 18 m. A new mark overrides Recall. Use 1 for Root or Fireball.</p>
  <h3>Shaman</h3><p>Choose Shaman abilities in the menu. Use 2 for Bear Pet, Sicken or Torpor. Use 1 for Inner Spirit, Spirit Mending or Frost Strike. Press C to choose a friendly target, Q to mark a foe. Press 2 again with a bear to recall it.</p>
  <h3>Sorceress</h3><p>Open Sorceress abilities to select two spells. 2 casts Kindled Fury, Nova or Elemental Pet. 1 casts Giant Fireball, Shock or Ice Spear. Q marks an enemy. Drag the Nova icon to aim at open ground within 20 m. Release to cast, or drag back to cancel. Tap or press 2 for a quick cast. Choose Fire, Ice or Storm for Nova and your elemental. Your guardian stays until you press 2 again to dismiss it.</p>
- <h3>Enchantress</h3><p>2 calls Unseen, her Animation: a weapon and a shield with nobody holding them. It attacks the enemy you mark with Q and guards everyone within 12 m. Press 2 again and it charges your target. Hold 2 to dismiss it. From level 5 it steps before her when a bowman aims at her, and stops arrows and spells. From level 10 its weapon burns and it gets up once after a fall. Otherwise call it again after 15 seconds. 1 lights Kindled Fury, and Unseen strikes faster with it. Menu → Enchantress abilities gives it an axe, or swaps it for the Big Fireball.</p>
+ <h3>Enchantress</h3><p>2 calls Unseen, her Animation: a weapon and a shield with nobody holding them. It attacks the enemy you mark with Q and guards everyone within 12 m. Press 2 again and it charges your target. Hold 2 to dismiss it. From level 5 it steps before her when a bowman aims at her, and stops arrows and spells. From level 10 its weapon burns and it gets up once after a fall. Otherwise call it again after 15 seconds. 1 lights Kindled Fury, and Unseen strikes faster with it. Menu \u2192 Enchantress abilities gives it an axe, or swaps it for the Big Fireball.</p>
  <h3>Pick up</h3><p>Walk close to gold or a red flask and tap Pick up or press Tab. Any leader can gather nearby loot. XP goes straight to the party. Carry up to 5 potions. With Potion equipped, 1 or H heals the Knight for up to 45 HP.</p>
  <h3>Pull a patrol</h3><p>Watch the gold health bars. When a patrol separates, tap a foe within 20 m or press Q to have your Caster fire. If you lead as the Caster, tap the foe or use Q and Attack. Back up to draw it toward your party. Melee allies wait nearby. Red bars show who joined the fight. Getting close to another patrol or catching it in a blast can draw it in too.</p>
  <h3>Grow your party</h3><p>Use Pause or U for stats, gear, perks and mastery. Discoveries and battles reward the whole party. Level trials and zone previews stay separate from your adventure.</p>
- <h3>Keep your progress</h3><p>Save outside combat. Before changing game files, use Menu → Export save. Choose Import save in the new file.</p>
+ <h3>Keep your progress</h3><p>Save outside combat. Before changing game files, use Menu \u2192 Export save. Choose Import save in the new file.</p>
  <button id="close">Return to world</button>`);$('close').onclick=closeModal
 }
 function skyPanel(){
- let cards=Object.entries(SKY_PRESETS).map(([id,p])=>'<button data-sky="'+id+'" class="'+(SKY.id===id?'current':'')+'"><span class="sky-swatch" style="background:linear-gradient(90deg,'+skyRGBA(p.tint,1)+','+skyRGBA(p.fog,1)+')"></span><b>'+p.label+(SKY.id===id?' · active':'')+'</b><small>'+p.description+'</small></button>').join('');
- openModal('<h2>Highland sky</h2><p>Choose the mood of the continuous world. Lighting transitions gently; weather is visual and does not alter enemy rules or movement.</p><div class="sky-chip">Current · '+SKY_PRESETS[SKY.id].label+'</div><div class="sky-grid">'+cards+'</div><p>Rain and drifting mist stay outside buildings. Plan view remains clear.</p><button id="close">Return to world</button>');
- $('panel').querySelectorAll('[data-sky]').forEach(b=>b.onclick=()=>{if(setSky(b.dataset.sky)){closeModal();toast('Atmosphere · '+SKY_PRESETS[SKY.id].label)}});
+ let cards=Object.entries(SKY_PRESETS).map(([id,p])=>'<button data-sky="'+id+'" class="'+(SKY.id===id?'current':'')+'"><span class="sky-swatch" style="background:linear-gradient(90deg,'+skyRGBA(p.tint,1)+','+skyRGBA(p.fog,1)+')"></span><b>'+p.label+(SKY.id===id?' \u00b7 active':'')+'</b><small>'+p.description+'</small></button>').join('');
+ openModal('<h2>Highland sky</h2><p>Choose the mood of the continuous world. Lighting transitions gently; weather is visual and does not alter enemy rules or movement.</p><div class="sky-chip">Current \u00b7 '+SKY_PRESETS[SKY.id].label+'</div><div class="sky-grid">'+cards+'</div><p>Rain and drifting mist stay outside buildings. Plan view remains clear.</p><button id="close">Return to world</button>');
+ $('panel').querySelectorAll('[data-sky]').forEach(b=>b.onclick=()=>{if(setSky(b.dataset.sky)){closeModal();toast('Atmosphere \u00b7 '+SKY_PRESETS[SKY.id].label)}});
  $('close').onclick=closeModal
 }
 function zoom(d){if(DF_CAVE_CAMERA.setZoom(DF_CAVE_CAMERA.userZoom()+d))return;camera.targetZoom=camera.plan?clamp(camera.targetZoom*(d>0?1.20:.83),12,planFit()*1.32):clamp(camera.targetZoom+d,5.8,32)}
@@ -71831,7 +71836,7 @@ function dodge(savedHeading){
  let f=king?SB04.king23.rollHeading(p,savedHeading):p.face;
  if(!f)return;
  if(Math.hypot(...f)<.1)f=[0,0,1];p.evade24=now;if(!DF_CLARITY.dash(p,f))for(let i=0;i<7;i++)move(p,f[0]*.22,f[2]*.22,.26);p.inv=king?Math.max(now+.45,p.inv||0):now+.45;effects.push({x:p.x,z:p.z,y:.05,ring:true,colour:'#d3c6a3',until:now+.2})}
-function focusNext(){const locked=DF_KA01.targetLock();if(locked&&(!BANDIT_DEN.sight.follow(player())||targetableMob(locked))){focus=locked;toast('Track · Target locked');return}let p=player(),es=enemy.filter(targetableMob).filter(e=>onScreen(e.x,e.z,-40)&&dist(e,p)<40).sort((a,b)=>dist(a,p)-dist(b,p));if(!es.length){focus=null;toast('No enemy in view');return}if(SB04.king23.active)es=SB04.king23.cycle(es);focus=es[(es.indexOf(focus)+1)%es.length];DF_BR24.order();if(alive(p)&&!p.action)faceTo(p,focus);toast('Target · '+campaignEnemyName(focus)+' · '+Math.ceil(focus.hp)+' / '+focus.max)}
+function focusNext(){const locked=DF_KA01.targetLock();if(locked&&(!BANDIT_DEN.sight.follow(player())||targetableMob(locked))){focus=locked;toast('Track \u00b7 Target locked');return}let p=player(),es=enemy.filter(targetableMob).filter(e=>onScreen(e.x,e.z,-40)&&dist(e,p)<40).sort((a,b)=>dist(a,p)-dist(b,p));if(!es.length){focus=null;toast('No enemy in view');return}if(SB04.king23.active)es=SB04.king23.cycle(es);focus=es[(es.indexOf(focus)+1)%es.length];DF_BR24.order();if(alive(p)&&!p.action)faceTo(p,focus);toast('Target \u00b7 '+campaignEnemyName(focus)+' \u00b7 '+Math.ceil(focus.hp)+' / '+focus.max)}
 function invalidateJoyRect(){joyRect=null}
 function endJoy(){
  const id=joyId;
@@ -71859,7 +71864,24 @@ function depthCompare97(a,b){
  const f=camera.back;
  return (a.x-b.x)*f[0]+((a.y||0)-(b.y||0))*f[1]+(a.z-b.z)*f[2]
 }
-function loop(t){
+// IN70. Nothing that goes wrong in one part may stop the rest. An error in a step, in an effect or in the writing over the picture is written down (Menu > Graphics status,
+// and in the start log for the next start) and the game goes on. An effect that fails again and again is left out until the next start. QA: ?guard70=0
+const DF_GUARD70=(()=>{
+ const seen=new Map(),off=/[?&]guard70=0/.test(location.search);let total=0,inRow=0,recent=[];
+ const name=e=>String(e&&e.message||e).slice(0,140),place=e=>((String(e&&e.stack||'').split('\n').find(l=>/:\d+:\d+/.test(l))||'').trim().replace(/^at /,'').replace(/https?:\/\/[^/]*\/[^ )]*\//,'')).slice(0,90);
+ function caught(where,e){
+  if(off)throw e;total++;const k=where+' \u00b7 '+name(e);let q=seen.get(k);if(!q){if(seen.size>40)return 1;seen.set(k,q={n:0,at:place(e)});}q.n++;q.last=Math.round(performance.now()/1000);
+  if(q.n<4){console.warn('Caught in '+where+':',e&&e.stack||e);try{window.DF_STARTLOG?.note?.(window.DF_STARTLOG.now?.state||'playing',window.DF_STARTLOG.now?.step||'Ready',{fault:(k+' \u00b7 '+q.at).slice(0,240)})}catch(_){/* no storage */}}
+  return q.n
+ }
+ // the painted renderer: a few bad pictures are skipped, only a lasting fault gives it up
+ function picture(e){const t=performance.now();recent=recent.filter(x=>t-x<20000);recent.push(t);inRow++;caught('drawing',e);return inRow<6&&recent.length<20}
+ return {caught,picture,good(){inRow=0},get total(){return total},lines:()=>total?['Errors caught while playing \u00b7 '+total,...[...seen].sort((a,b)=>b[1].n-a[1].n).slice(0,8).map(([k,q])=>'  '+q.n+' x '+k+' \u00b7 '+q.at)]:[]}
+})();
+function tick70(d){try{tick(d)}catch(e){DF_GUARD70.caught('step',e)}}
+function over70(){try{drawOverlay()}catch(e){DF_GUARD70.caught('names and bars',e)}try{DF_POACHER.drawFlights()}catch(e){DF_GUARD70.caught('arrows',e)}}
+function loop(t){try{pass70(t)}catch(e){try{DF_GUARD70.caught('loop',e)}finally{last=t;requestAnimationFrame(loop)}}}
+function pass70(t){
  if(document.hidden||DF_RECOVERY.waiting()){DF_NEXT.review59?.interrupt(document.hidden?'hidden':'recovery');DF36.reset();last=0;DF_PACE.reset();requestAnimationFrame(loop);return}
  if(paused||modalOpen||loading)DF_NEXT.review59?.interrupt('paused');
  if(paused&&modalOpen&&DF_PARTY.pickingHF06&&DF_NEXT.active&&!DF_RECOVERY.settling()&&
@@ -71883,8 +71905,8 @@ function loop(t){
  if(elapsed>1e-5){
   const parts=elapsed<=.034?1:elapsed<=.068?2:3;
   const step=Math.max(.033,elapsed/parts);
-  for(let i=1;i<parts&&!paused;i++)tick(step);
-  if(!paused)tick(elapsed-step*(parts-1));
+  for(let i=1;i<parts&&!paused;i++)tick70(step);
+  if(!paused)tick70(elapsed-step*(parts-1));
  }
 }frameAccum+=wall;if(frameAccum>=.8){fps=count/frameAccum;frameAccum=count=0}if((!paused&&(gl||DF_TOUCH.turning||t-lastDraw>=50))||sceneDirty97){
  sceneDirty97=false;count++;
@@ -71915,7 +71937,7 @@ function loop(t){
  }else DF_CD01.filter(spriteList);
  spriteList.sort(depthCompare97);
  DF_GRAPHICS02.begin(spriteList);
- if(!strategicPlan()){if(gl){DF_MONITOR.start();try{renderGPU()}finally{DF_MONITOR.end()}}else renderFallback()}drawOverlay();DF_POACHER.drawFlights();lastDraw=t;
+ if(!strategicPlan()){if(gl){DF_MONITOR.start();try{renderGPU()}finally{DF_MONITOR.end()}}else renderFallback()}over70();lastDraw=t;
  DF_AUTO05.drawn(t);
  DF_MOBILE.frame(t,wall*1000);
  DF_NEXT.review59?.frame(paused||loading||modalOpen||camera.plan||!DF_NEXT.active||DF_BENCH.running?1:play57?0:2);
@@ -72047,19 +72069,19 @@ async function start(){
    const v=Math.max(pct,Math.min(100,Math.floor(52+(p-20)*.6)));
    if(v===pct&&phase===label)return;
    pct=v;phase=label;touched=performance.now();
-   bar.style.width=pct+'%';$('loadtext').textContent=phase+' · '+pct+'%'
+   bar.style.width=pct+'%';$('loadtext').textContent=phase+' \u00b7 '+pct+'%'
  };
  const timer72=typeof setInterval==='function'?setInterval(()=>{
    const sec=Math.floor((performance.now()-touched)/1000);
    if(sec<3||document.hidden)return;
    const q=typeof FB09Bank!=='undefined'&&FB09Bank.stats69?.();
-   $('loadtext').textContent=phase+' · '+pct+'% · '+sec+'s'+(q?.oldest>2500?' · Sheet '+q.stalled:'')
+   $('loadtext').textContent=phase+' \u00b7 '+pct+'% \u00b7 '+sec+'s'+(q?.oldest>2500?' \u00b7 Sheet '+q.stalled:'')
  },1000):null;
  const tasks72=['Shaping the landscape','Northern hills','Buildings','Interiors','Party and enemies'];
  const batch=index=>fraction=>report72(20+(index+fraction)*14,tasks72[index]);
  try {
-  $('branchBadge').textContent = 'Dark Fall · ' + DF_SESSION104.label + (DF_BUILD_TARGET==='master'?'':' · '+DF_BUILD_TARGET);
-  document.title = 'Dark Fall — ' + DF_SESSION104.label + ' | ' + ({master:'The Broken Saints', haven:'Royal Haven Branch', plains:'Eastern Plains Branch', forest:'Shattered Wildwood Branch', castle:'Castle Interior Branch'}[DF_BUILD_TARGET]);
+  $('branchBadge').textContent = 'Dark Fall \u00b7 ' + DF_SESSION104.label + (DF_BUILD_TARGET==='master'?'':' \u00b7 '+DF_BUILD_TARGET);
+  document.title = 'Dark Fall \u2014 ' + DF_SESSION104.label + ' | ' + ({master:'The Broken Saints', haven:'Royal Haven Branch', plains:'Eastern Plains Branch', forest:'Shattered Wildwood Branch', castle:'Castle Interior Branch'}[DF_BUILD_TARGET]);
   boot96.start=typeof DF_LOAD72==='number'?DF_LOAD72:performance.now();
   DF_NEXT.boot96=boot96;
   DF_NEXT.surfaces98=surfaces98;DF_NEXT.surfaces103=surfaces103;
@@ -72151,7 +72173,7 @@ async function start(){
   verification.architectureArtwork = materialVerification;
   verification.furnitureArtwork = furnVerification;
   loading = false;
-  if(DF_BUILD_TARGET !== 'master'){ previewZone(DF_BUILD_TARGET); note('Zone branch · ' + DF_BUILD_TARGET) }
+  if(DF_BUILD_TARGET !== 'master'){ previewZone(DF_BUILD_TARGET); note('Zone branch \u00b7 ' + DF_BUILD_TARGET) }
   DF_SAVE.boot();DF_LOOKS01.registerPicks();
   if(DF_NEXT.active)await DF_REGIONS.ready(player());
   if(DF_DA01.enabled&&DF_DA01.one==='wolfPet')DF_BR24.preload();
@@ -72198,15 +72220,15 @@ function doorAvailable(){
 }
 function enterKeep(){
  if(!keepActive()&&!DF_CROSSING.unlocked()&&dist(player(),KEEP.outside)<=2.8){
-  toast('Door sealed · Defeat the Skeletal Lich at the Bone Writ');
+  toast('Door sealed \u00b7 Defeat the Skeletal Lich at the Bone Writ');
   return false;
  }
  if(!GATE_STATE.castle||keepActive()||!doorAvailable()||dist(player(),KEEP.outside)>2.8)return false;
- closeModal();movePartyTo(KEEP.entry);toast(KEEP_RAID.bossDown?'The Iron Gate · Keep reclaimed':'The Iron Gate · Open Places for your objective');return true
+ closeModal();movePartyTo(KEEP.entry);toast(KEEP_RAID.bossDown?'The Iron Gate \u00b7 Keep reclaimed':'The Iron Gate \u00b7 Open Places for your objective');return true
 }
 function leaveKeep(){
  if(player().level!=='keep-floor-1'||dist(player(),KEEP.entry)>2.8)return false;
- closeModal();movePartyTo(KEEP.outside);toast('Castle grounds · Stronghold exterior');return true
+ closeModal();movePartyTo(KEEP.outside);toast('Castle grounds \u00b7 Stronghold exterior');return true
 }
 function updateKeepDoor(){
  const gate04=SB04.station(player());
@@ -72225,33 +72247,33 @@ function updateKeepDoor(){
  KEEP_CRAWL.hud(inside,p);
  const display=(lift||ready||sealed)&&!camera.plan?'':'none';
  if(b.style.display!==display)b.style.display=display;
- hudText('keepDoor',sealed?'Locked · Defeat the Skeletal Lich':lift?KEEP_CRAWL.liftLabel(lift):inside?'Return to castle grounds':'Enter stronghold');
+ hudText('keepDoor',sealed?'Locked \u00b7 Defeat the Skeletal Lich':lift?KEEP_CRAWL.liftLabel(lift):inside?'Return to castle grounds':'Enter stronghold');
 }
 function previewZone(id){
  if(CAMPAIGN.play==='story'){toast('Finish or leave the active story before using development previews.');return false}
  if(id==='exterior'||id==='courtyard')return DF_CROSSING.preview(id);
  const rwPreview={
-  hawthorn:{x:0,z:-44.7,yaw:-.11,pitch:.213,zoom:rcFrame(RC01_VIEWS[0]),label:'Royal Haven · Hawthorn Crown'},
-  greystone:{x:176.22,z:839.96,yaw:3.077,pitch:DF_NEXT.active?.211:.67,zoom:Math.max(DF_NEXT.active?13.9:28,11.91/Math.max(.4,camera.aspect||1)),label:'Greystone Quarry · The Unfinished King'},
-  chalkgiant:{x:629.44,z:612.73,yaw:.037,pitch:DF_NEXT.active?.55:.65,zoom:Math.max(17.85,17.9/Math.max(.48,camera.aspect||1)),label:'The Chalk Giant · Barrow Down'},
-  giantwatch:{x:628.77,z:601.88,yaw:-.004,pitch:DF_NEXT.active?.314:.418,zoom:Math.max(8.9,8.7/Math.max(.41,camera.aspect||1)),label:'The Giant’s Eye · The Watch Seat'},
-  kingsbridge:{x:770.52,z:650.82,yaw:-2.27,pitch:DF_NEXT.active?.394:.53,zoom:Math.max(6.64,5.46/Math.max(.38,camera.aspect||1)),label:'Kingsbridge Shrine · The Home Bell'},
-  blackbarrow:{x:783,z:387.62,yaw:0,pitch:DF_VIEW.tilt,zoom:W<H?11.5:10.6,label:'Blackbarrow · The Broken Wheel'},
+  hawthorn:{x:0,z:-44.7,yaw:-.11,pitch:.213,zoom:rcFrame(RC01_VIEWS[0]),label:'Royal Haven \u00b7 Hawthorn Crown'},
+  greystone:{x:176.22,z:839.96,yaw:3.077,pitch:DF_NEXT.active?.211:.67,zoom:Math.max(DF_NEXT.active?13.9:28,11.91/Math.max(.4,camera.aspect||1)),label:'Greystone Quarry \u00b7 The Unfinished King'},
+  chalkgiant:{x:629.44,z:612.73,yaw:.037,pitch:DF_NEXT.active?.55:.65,zoom:Math.max(17.85,17.9/Math.max(.48,camera.aspect||1)),label:'The Chalk Giant \u00b7 Barrow Down'},
+  giantwatch:{x:628.77,z:601.88,yaw:-.004,pitch:DF_NEXT.active?.314:.418,zoom:Math.max(8.9,8.7/Math.max(.41,camera.aspect||1)),label:'The Giant\u2019s Eye \u00b7 The Watch Seat'},
+  kingsbridge:{x:770.52,z:650.82,yaw:-2.27,pitch:DF_NEXT.active?.394:.53,zoom:Math.max(6.64,5.46/Math.max(.38,camera.aspect||1)),label:'Kingsbridge Shrine \u00b7 The Home Bell'},
+  blackbarrow:{x:783,z:387.62,yaw:0,pitch:DF_VIEW.tilt,zoom:W<H?11.5:10.6,label:'Blackbarrow \u00b7 The Broken Wheel'},
   ...SB04.previews(),
   ...Object.fromEntries(SB01.map(b=>[b.key,{x:b.x,z:b.z+11,yaw:.038,pitch:.44,zoom:b.big?22:15.7,label:b.name}])),
 
-  shepherd:{x:-45.14,z:118.06,yaw:-.386,pitch:.393,zoom:Math.max(DF_NEXT.active?12.6:18.7,21.45/Math.max(.4,camera.aspect||1)),label:'The Shepherd’s Hut · South Haven'},
-  woolhall:{x:792.72,z:732.65,yaw:-.06,pitch:.536,zoom:Math.max(DF_NEXT.active?21.4:27.5,34/Math.max(.4,camera.aspect||1)),label:'Long Down Wool Hall · Eastern Plains'},
-  emptyfold:{x:816.2,z:737.9,yaw:-.285,pitch:.538,zoom:Math.max(DF_NEXT.active?15.4:19.5,21.5/Math.max(.4,camera.aspect||1)),label:'The Empty Fold · Long Down'},
-  wayoak:{x:749.71,z:169.31,yaw:.299,pitch:.351,zoom:Math.max(DF_NEXT.active?25.42:32,24.42/Math.max(.42,camera.aspect||1)),label:'The Wayfarer’s Oak · East Road'},
-  wendwatch:{x:1104,z:438,yaw:-.216,pitch:.41,zoom:Math.max(DF_NEXT.active?19.45:23.4,12.13/Math.max(.42,camera.aspect||1)),label:'Wendwatch · Ruined guard post'},
-  tollhouse:{x:918.3,z:254.25,yaw:-.134,pitch:.75,zoom:Math.max(11.84,12.66/Math.max(.42,camera.aspect||1)),label:'Hollow Toll · Tollhouse'},
+  shepherd:{x:-45.14,z:118.06,yaw:-.386,pitch:.393,zoom:Math.max(DF_NEXT.active?12.6:18.7,21.45/Math.max(.4,camera.aspect||1)),label:'The Shepherd\u2019s Hut \u00b7 South Haven'},
+  woolhall:{x:792.72,z:732.65,yaw:-.06,pitch:.536,zoom:Math.max(DF_NEXT.active?21.4:27.5,34/Math.max(.4,camera.aspect||1)),label:'Long Down Wool Hall \u00b7 Eastern Plains'},
+  emptyfold:{x:816.2,z:737.9,yaw:-.285,pitch:.538,zoom:Math.max(DF_NEXT.active?15.4:19.5,21.5/Math.max(.4,camera.aspect||1)),label:'The Empty Fold \u00b7 Long Down'},
+  wayoak:{x:749.71,z:169.31,yaw:.299,pitch:.351,zoom:Math.max(DF_NEXT.active?25.42:32,24.42/Math.max(.42,camera.aspect||1)),label:'The Wayfarer\u2019s Oak \u00b7 East Road'},
+  wendwatch:{x:1104,z:438,yaw:-.216,pitch:.41,zoom:Math.max(DF_NEXT.active?19.45:23.4,12.13/Math.max(.42,camera.aspect||1)),label:'Wendwatch \u00b7 Ruined guard post'},
+  tollhouse:{x:918.3,z:254.25,yaw:-.134,pitch:.75,zoom:Math.max(11.84,12.66/Math.max(.42,camera.aspect||1)),label:'Hollow Toll \u00b7 Tollhouse'},
   hollowtoll:{x:922.94,z:274.18,yaw:.178,pitch:.54,zoom:16.25,label:'Hollow Toll Hideout'},
-  fair:{x:611.94,z:712.51,yaw:1.24,pitch:0.68,zoom:17.1,label:'Tinkers’ Hollow'},
+  fair:{x:611.94,z:712.51,yaw:1.24,pitch:0.68,zoom:17.1,label:'Tinkers\u2019 Hollow'},
   clothhall:{x:593.29,z:715.22,yaw:0.32,pitch:0.887,zoom:10.63,label:'The cloth hall'},
-  woodhouse:{x:1884.37,z:536.55,yaw:0.27,pitch:0.7,zoom:11.41,label:'Wat’s Hut'},
+  woodhouse:{x:1884.37,z:536.55,yaw:0.27,pitch:0.7,zoom:11.41,label:'Wat\u2019s Hut'},
   timber:{x:1866.07,z:525.26,yaw:0.22,pitch:0.76,zoom:9.08,label:'The timber yard'},
-  hart:{x:1630,z:694.11,yaw:3.02,pitch:0.74,zoom:13.8,label:'King’s Lodge'},
+  hart:{x:1630,z:694.11,yaw:3.02,pitch:0.74,zoom:13.8,label:'King\u2019s Lodge'},
   cleft:{x:1625,z:649.4,yaw:2.86,pitch:0.66,zoom:8.25,label:'The Cleft'},
   toll:{x:500.45,z:852.26,yaw:2.79,pitch:0.65,zoom:14.2,label:'Toll Tower'},
   grove:{x:1418,z:254,yaw:-0.27,pitch:0.86,zoom:10.15,label:'Lantern Grove'},
@@ -72267,12 +72289,12 @@ function previewZone(id){
   bonewrit:{x:2388.7,z:134.5,yaw:-1.57,pitch:DF_NEXT.active?.41:.61,zoom:DF_NEXT.active?13.7:21,label:'The Bone Writ'},
   battery:{x:2386,z:122.3,yaw:.05,pitch:DF_NEXT.active?.4:.65,zoom:DF_NEXT.active?16.5:26,label:'The Last Battery'},
   cinderwheel:{x:2353.3,z:225.21,yaw:-1.937,pitch:DF_NEXT.active?.302:.47,zoom:DF_NEXT.active?22.6:31,label:'The Cinder Wheel'},
-  caretakershed:{x:2364.4,z:55.3,yaw:3.144,pitch:DF_NEXT.active?.36:.53,zoom:DF_NEXT.active?15.84:22,label:'The Caretaker’s Shed'},
+  caretakershed:{x:2364.4,z:55.3,yaw:3.144,pitch:DF_NEXT.active?.36:.53,zoom:DF_NEXT.active?15.84:22,label:'The Caretaker\u2019s Shed'},
   rosegallery:{x:2373.5,z:27.61,yaw:.016,pitch:DF_NEXT.active?.32:.49,zoom:DF_NEXT.active?15.82:24,label:'The Rose Gallery'},
-  widowmaze:{x:2385.64,z:54,yaw:-1.59,pitch:DF_NEXT.active?.40:.57,zoom:DF_NEXT.active?14.1:22,label:'The Widow’s Maze'},
-  watergarden:{x:2299.6,z:99.2,yaw:.03,pitch:DF_NEXT.active?.47:.64,zoom:DF_NEXT.active?13.7:22,label:'The Queen’s Cistern'},
+  widowmaze:{x:2385.64,z:54,yaw:-1.59,pitch:DF_NEXT.active?.40:.57,zoom:DF_NEXT.active?14.1:22,label:'The Widow\u2019s Maze'},
+  watergarden:{x:2299.6,z:99.2,yaw:.03,pitch:DF_NEXT.active?.47:.64,zoom:DF_NEXT.active?13.7:22,label:'The Queen\u2019s Cistern'},
   winterhouse:{x:2242,z:159.3,yaw:3.14,pitch:DF_NEXT.active?.44:.64,zoom:DF_NEXT.active?16.3:24,label:'The Winter House'},
-  cartgate:{x:2243.6,z:138.3,yaw:-1.63,pitch:DF_NEXT.active?.365:.54,zoom:DF_NEXT.active?17.8:26,label:'Cartwrights’ Gate'},
+  cartgate:{x:2243.6,z:138.3,yaw:-1.63,pitch:DF_NEXT.active?.365:.54,zoom:DF_NEXT.active?17.8:26,label:'Cartwrights\u2019 Gate'},
   crownhearth:{x:2341.5,z:157.16,yaw:3.1,pitch:DF_NEXT.active?.37:.52,zoom:DF_NEXT.active?14.2:24,label:'The Crown Hearth'},
   starcourt:{x:2332.9,z:116.96,yaw:.02,pitch:DF_NEXT.active?.46:.63,zoom:DF_NEXT.active?12.86:20,label:'The Star Court'},
   bailey:{x:2223.8,z:131.6,yaw:-.69,pitch:.66,zoom:9.55,label:'The Silent Watch'},
@@ -72300,11 +72322,11 @@ function previewZone(id){
   Object.assign(camera,{yaw:.924,targetYaw:.924,zoom:20.2,targetZoom:20.2,pitch,targetPitch:pitch});
   DF_VIEW.rhStop={x:pt.x,z:pt.z,yaw:camera.yaw,pitch,zoom:camera.zoom,tilt:DF_VIEW.tilt}; basis();
  }
- toast('Development preview · '+(rwPreview?.label||{haven:'Royal Haven',plains:'Eastern Plains',wendford:'Wendford',forest:'Shattered Wildwood',exterior:'Stronghold exterior',castle:'Castle interior'}[id]));return true
+ toast('Development preview \u00b7 '+(rwPreview?.label||{haven:'Royal Haven',plains:'Eastern Plains',wendford:'Wendford',forest:'Shattered Wildwood',exterior:'Stronghold exterior',castle:'Castle interior'}[id]));return true
 }
 function zonePanel(){
  const back=DF_SAVE.previewing?'<button id="previewBack">Resume main game</button>':'';
- openModal('<h2>Act I · Zone foundations</h2>'+back+'<p>Previews pause XP and autosaves. Saving keeps your main game. Use Menu → Zones to resume it.</p><div class="places"><button data-zone="haven"><span>Royal Haven</span><small>Original city hub</small></button><button data-zone="hawthorn"><span>Hawthorn Crown</span><small>Royal Haven · Royal Castle</small></button><button data-zone="greystone"><span>Greystone Quarry</span><small>The Unfinished King · Quarry Track</small></button><button data-zone="chalkgiant"><span>The Chalk Giant</span><small>Barrow Down · The shield and sword</small></button><button data-zone="giantwatch"><span>The Giant’s Eye</span><small>The watch seat</small></button><button data-zone="kingsbridge"><span>Kingsbridge Shrine</span><small>The Home Bell · Ferry stair</small></button><button data-zone="plains"><span>01 · Eastern Plains</span><small>East Gate to Wildwood · extended Eastward March</small></button><button data-zone="hollowtoll"><span>Hollow Toll Hideout</span><small>Scouts’ pavilion · Lookout</small></button><button data-zone="tollhouse"><span>Hollow Toll · Tollhouse</span><small>Hall of Records · The Last Crossing</small></button><button data-zone="shepherd"><span>The Shepherd’s Hut</span><small>South Haven · Hearth, loom and sheepfold</small></button><button data-zone="woolhall"><span>Long Down Wool Hall</span><small>Eastern Plains · Looms, scales and dye works</small></button><button data-zone="emptyfold"><span>The Empty Fold</span><small>Long Down · East of the wool wagon</small></button><button data-zone="wayoak"><span>Wayfarer’s Oak</span><small>East Road · Highgrass bend</small></button><button data-zone="wendwatch"><span>Wendwatch</span><small>Ruined guard post · The Wend Path</small></button><button data-zone="silk"><span>Silk Hollow</span><small>Split root · Nursery</small></button><button data-zone="weir"><span>Widow’s Weir</span><small>Runnel · Egg chambers</small></button><button data-zone="deep"><span>Blackweb Deep</span><small>Forked mouth · Queen’s hollow</small></button><button data-zone="under"><span>Queen’s hollow</span><small>Walk under the roots to descend</small></button><button data-zone="below"><span>Blackweb Deep</span><small>The Rootfall</small></button><button data-zone="drum19"><span>Blackweb Deep</span><small>Blackweb Broodmother</small></button><button data-zone="weave19"><span>Blackweb Deep</span><small>Blackweb Weaver</small></button><button data-zone="king23"><span>Blackweb Deep</span><small>The Brood King</small></button><button data-zone="white22"><span>Blackweb Deep</span><small>The White Brood</small></button><button data-zone="young19"><span>Blackweb Deep</span><small>Hatchery</small></button><button data-zone="widow18"><span>Blackweb Deep</span><small>Rustveil Widow</small></button><button data-zone="net17"><span>Blackweb Deep</span><small>Blackweb Net-Caster</small></button><button data-zone="stone16"><span>Blackweb Deep</span><small>Stoneback Trapdoor</small></button><button data-zone="huntsman15"><span>Blackweb Deep</span><small>Blackweb Huntsman</small></button><button data-zone="trail14"><span>Blackweb Deep</span><small>The pale trail</small></button><button data-zone="roost14"><span>Blackweb Deep</span><small>The White Brood</small></button><button data-zone="husk14"><span>Blackweb Deep</span><small>The husk vent</small></button><button data-zone="sun13"><span>Blackweb Deep</span><small>The sun slit</small></button><button data-zone="water13"><span>Blackweb Deep</span><small>The weeping wall</small></button><button data-zone="resin13"><span>Blackweb Deep</span><small>The Amber Seam</small></button><button data-zone="pit13"><span>Blackweb Deep</span><small>The listening silk</small></button><button data-zone="lure12"><span>Blackweb Deep</span><small>The trip line</small></button><button data-zone="glass"><span>Blackweb Deep</span><small>Glasswater</small></button><button data-zone="prey12"><span>Blackweb Deep</span><small>Mirror pools</small></button><button data-zone="span"><span>Blackweb Deep</span><small>The Silk Spine</small></button><button data-zone="eggs12"><span>Blackweb Deep</span><small>The Hatchery</small></button><button data-zone="fork08"><span>Blackweb Deep</span><small>Three Ways</small></button><button data-zone="vent12"><span>Blackweb Deep</span><small>Sulphur Rift</small></button><button data-zone="shell12"><span>Blackweb Deep</span><small>The Great Moult</small></button><button data-zone="nest12"><span>Blackweb Deep</span><small>Drowned Nest</small></button><button data-zone="heart"><span>Blackweb Deep</span><small>The Heart Below</small></button><button data-zone="blackbarrow"><span>Blackbarrow</span><small>Bandit hideaway · The Broken Wheel</small></button><button data-zone="wendford"><span>Wendford</span><small>Pike crew · The Pike’s Share</small></button><button data-zone="highmead"><span>Highmead Exchange</span><small>Cloth hall · Carters’ hall · Swallow Inn</small></button><button data-zone="barley"><span>Barrow Down windmill</span><small>Crest Walk · Raise the blue cloth</small></button><button data-zone="forest"><span>02 · Shattered Wildwood</span><small>Forest gate to moat bridge · retains all trails</small></button><button data-zone="stillwick"><span>Stillwick</span><small>Shattered Wildwood · The beekeeper’s cabin</small></button><button data-zone="fair"><span>Tinkers’ Hollow</span><small>Painted wagons · Canvas hall · Repair stalls</small></button><button data-zone="clothhall"><span>The cloth hall</span><small>The wheelwright · The dye seller · The loom</small></button><button data-zone="woodhouse"><span>Wat’s Hut</span><small>Hillfoot Way · The cold hearth · A wooden horse</small></button><button data-zone="timber"><span>The timber yard</span><small>The carving bench · A woodland path</small></button><button data-zone="hart"><span>King’s Lodge</span><small>Hunting hall · Hearth · Kennels</small></button><button data-zone="cleft"><span>The Cleft</span><small>The king’s gate · Trail to the lodge</small></button><button data-zone="toll"><span>Toll Tower</span><small>Weigh house · Ledgers · Salt store</small></button><button data-zone="grove"><span>Lantern Grove</span><small>The seven stones · Old yews</small></button><button data-zone="greyhollow"><span>Greyhollow</span><small>Six Windows · Start on Hillfoot Way</small></button><button data-zone="keel"><span>Keel Hall</span><small>Ferry deck · Sail loft · Ropewalk</small></button><button data-zone="rainbell"><span>Rainbell Abbey</span><small>Cloister · Scriptorium · Infirmary</small></button><button data-zone="stilt"><span>Stilt House</span><small>Wildmere · Light the landing</small></button><button data-zone="gloam"><span>Moat Mill</span><small>Gloam footbridge · Lower the flour</small></button><button data-zone="exterior"><span>03A · Dread Lord</span><small>Moat bridge · Defeat him to cross</small></button><button data-zone="bailey"><span>The Silent Watch</span><small>Castle grounds · Follow the bells from the far bank</small></button><button data-zone="charnel"><span>The Charnel Court</span><small>South path · Break the mourner’s chain</small></button><button data-zone="graveyard"><span>The Broken Ranks</span><small>Burial ground · Follow the tracks</small></button><button data-zone="bonewrit"><span>The Bone Writ</span><small>Stronghold · Read the order</small></button><button data-zone="cartgate"><span>Cartwrights’ Gate</span><small>Castle road · The twin towers</small></button><button data-zone="crownhearth"><span>The Crown Hearth</span><small>South path · Enter the great hall</small></button><button data-zone="starcourt"><span>The Star Court</span><small>North path · The brass rings</small></button><button data-zone="battery"><span>The Last Battery</span><small>East rampart · Climb to the ballista</small></button><button data-zone="cinderwheel"><span>The Cinder Wheel</span><small>South bailey · Siege foundry</small></button><button data-zone="caretakershed"><span>The Caretaker’s Shed</span><small>North garden · Skeletal Caretaker</small></button><button data-zone="rosegallery"><span>The Rose Gallery</span><small>North garden · The ruined arcade</small></button><button data-zone="widowmaze"><span>The Widow’s Maze</span><small>North garden · Find the brass rose</small></button><button data-zone="watergarden"><span>The Queen’s Cistern</span><small>North garden · Turn the sluice wheel</small></button><button data-zone="winterhouse"><span>The Winter House</span><small>South garden · Explore the old glasshouse</small></button><button data-zone="courtyard"><span>Skeletal Lich</span><small>The Bone Writ · Unseal the stronghold</small></button><button data-zone="castle"><span>03B · Castle interior</span><small>Bell Key · Three Bells · Rooftop Necromancer</small></button></div><p>Enemies occupy the keep. The Dread Lord guards the bridge. The Skeletal Lich seals the stronghold door. Castle interior is a separate development preview.</p><button id="close">Return to game</button>');
+ openModal('<h2>Act I \u00b7 Zone foundations</h2>'+back+'<p>Previews pause XP and autosaves. Saving keeps your main game. Use Menu \u2192 Zones to resume it.</p><div class="places"><button data-zone="haven"><span>Royal Haven</span><small>Original city hub</small></button><button data-zone="hawthorn"><span>Hawthorn Crown</span><small>Royal Haven \u00b7 Royal Castle</small></button><button data-zone="greystone"><span>Greystone Quarry</span><small>The Unfinished King \u00b7 Quarry Track</small></button><button data-zone="chalkgiant"><span>The Chalk Giant</span><small>Barrow Down \u00b7 The shield and sword</small></button><button data-zone="giantwatch"><span>The Giant\u2019s Eye</span><small>The watch seat</small></button><button data-zone="kingsbridge"><span>Kingsbridge Shrine</span><small>The Home Bell \u00b7 Ferry stair</small></button><button data-zone="plains"><span>01 \u00b7 Eastern Plains</span><small>East Gate to Wildwood \u00b7 extended Eastward March</small></button><button data-zone="hollowtoll"><span>Hollow Toll Hideout</span><small>Scouts\u2019 pavilion \u00b7 Lookout</small></button><button data-zone="tollhouse"><span>Hollow Toll \u00b7 Tollhouse</span><small>Hall of Records \u00b7 The Last Crossing</small></button><button data-zone="shepherd"><span>The Shepherd\u2019s Hut</span><small>South Haven \u00b7 Hearth, loom and sheepfold</small></button><button data-zone="woolhall"><span>Long Down Wool Hall</span><small>Eastern Plains \u00b7 Looms, scales and dye works</small></button><button data-zone="emptyfold"><span>The Empty Fold</span><small>Long Down \u00b7 East of the wool wagon</small></button><button data-zone="wayoak"><span>Wayfarer\u2019s Oak</span><small>East Road \u00b7 Highgrass bend</small></button><button data-zone="wendwatch"><span>Wendwatch</span><small>Ruined guard post \u00b7 The Wend Path</small></button><button data-zone="silk"><span>Silk Hollow</span><small>Split root \u00b7 Nursery</small></button><button data-zone="weir"><span>Widow\u2019s Weir</span><small>Runnel \u00b7 Egg chambers</small></button><button data-zone="deep"><span>Blackweb Deep</span><small>Forked mouth \u00b7 Queen\u2019s hollow</small></button><button data-zone="under"><span>Queen\u2019s hollow</span><small>Walk under the roots to descend</small></button><button data-zone="below"><span>Blackweb Deep</span><small>The Rootfall</small></button><button data-zone="drum19"><span>Blackweb Deep</span><small>Blackweb Broodmother</small></button><button data-zone="weave19"><span>Blackweb Deep</span><small>Blackweb Weaver</small></button><button data-zone="king23"><span>Blackweb Deep</span><small>The Brood King</small></button><button data-zone="white22"><span>Blackweb Deep</span><small>The White Brood</small></button><button data-zone="young19"><span>Blackweb Deep</span><small>Hatchery</small></button><button data-zone="widow18"><span>Blackweb Deep</span><small>Rustveil Widow</small></button><button data-zone="net17"><span>Blackweb Deep</span><small>Blackweb Net-Caster</small></button><button data-zone="stone16"><span>Blackweb Deep</span><small>Stoneback Trapdoor</small></button><button data-zone="huntsman15"><span>Blackweb Deep</span><small>Blackweb Huntsman</small></button><button data-zone="trail14"><span>Blackweb Deep</span><small>The pale trail</small></button><button data-zone="roost14"><span>Blackweb Deep</span><small>The White Brood</small></button><button data-zone="husk14"><span>Blackweb Deep</span><small>The husk vent</small></button><button data-zone="sun13"><span>Blackweb Deep</span><small>The sun slit</small></button><button data-zone="water13"><span>Blackweb Deep</span><small>The weeping wall</small></button><button data-zone="resin13"><span>Blackweb Deep</span><small>The Amber Seam</small></button><button data-zone="pit13"><span>Blackweb Deep</span><small>The listening silk</small></button><button data-zone="lure12"><span>Blackweb Deep</span><small>The trip line</small></button><button data-zone="glass"><span>Blackweb Deep</span><small>Glasswater</small></button><button data-zone="prey12"><span>Blackweb Deep</span><small>Mirror pools</small></button><button data-zone="span"><span>Blackweb Deep</span><small>The Silk Spine</small></button><button data-zone="eggs12"><span>Blackweb Deep</span><small>The Hatchery</small></button><button data-zone="fork08"><span>Blackweb Deep</span><small>Three Ways</small></button><button data-zone="vent12"><span>Blackweb Deep</span><small>Sulphur Rift</small></button><button data-zone="shell12"><span>Blackweb Deep</span><small>The Great Moult</small></button><button data-zone="nest12"><span>Blackweb Deep</span><small>Drowned Nest</small></button><button data-zone="heart"><span>Blackweb Deep</span><small>The Heart Below</small></button><button data-zone="blackbarrow"><span>Blackbarrow</span><small>Bandit hideaway \u00b7 The Broken Wheel</small></button><button data-zone="wendford"><span>Wendford</span><small>Pike crew \u00b7 The Pike\u2019s Share</small></button><button data-zone="highmead"><span>Highmead Exchange</span><small>Cloth hall \u00b7 Carters\u2019 hall \u00b7 Swallow Inn</small></button><button data-zone="barley"><span>Barrow Down windmill</span><small>Crest Walk \u00b7 Raise the blue cloth</small></button><button data-zone="forest"><span>02 \u00b7 Shattered Wildwood</span><small>Forest gate to moat bridge \u00b7 retains all trails</small></button><button data-zone="stillwick"><span>Stillwick</span><small>Shattered Wildwood \u00b7 The beekeeper\u2019s cabin</small></button><button data-zone="fair"><span>Tinkers\u2019 Hollow</span><small>Painted wagons \u00b7 Canvas hall \u00b7 Repair stalls</small></button><button data-zone="clothhall"><span>The cloth hall</span><small>The wheelwright \u00b7 The dye seller \u00b7 The loom</small></button><button data-zone="woodhouse"><span>Wat\u2019s Hut</span><small>Hillfoot Way \u00b7 The cold hearth \u00b7 A wooden horse</small></button><button data-zone="timber"><span>The timber yard</span><small>The carving bench \u00b7 A woodland path</small></button><button data-zone="hart"><span>King\u2019s Lodge</span><small>Hunting hall \u00b7 Hearth \u00b7 Kennels</small></button><button data-zone="cleft"><span>The Cleft</span><small>The king\u2019s gate \u00b7 Trail to the lodge</small></button><button data-zone="toll"><span>Toll Tower</span><small>Weigh house \u00b7 Ledgers \u00b7 Salt store</small></button><button data-zone="grove"><span>Lantern Grove</span><small>The seven stones \u00b7 Old yews</small></button><button data-zone="greyhollow"><span>Greyhollow</span><small>Six Windows \u00b7 Start on Hillfoot Way</small></button><button data-zone="keel"><span>Keel Hall</span><small>Ferry deck \u00b7 Sail loft \u00b7 Ropewalk</small></button><button data-zone="rainbell"><span>Rainbell Abbey</span><small>Cloister \u00b7 Scriptorium \u00b7 Infirmary</small></button><button data-zone="stilt"><span>Stilt House</span><small>Wildmere \u00b7 Light the landing</small></button><button data-zone="gloam"><span>Moat Mill</span><small>Gloam footbridge \u00b7 Lower the flour</small></button><button data-zone="exterior"><span>03A \u00b7 Dread Lord</span><small>Moat bridge \u00b7 Defeat him to cross</small></button><button data-zone="bailey"><span>The Silent Watch</span><small>Castle grounds \u00b7 Follow the bells from the far bank</small></button><button data-zone="charnel"><span>The Charnel Court</span><small>South path \u00b7 Break the mourner\u2019s chain</small></button><button data-zone="graveyard"><span>The Broken Ranks</span><small>Burial ground \u00b7 Follow the tracks</small></button><button data-zone="bonewrit"><span>The Bone Writ</span><small>Stronghold \u00b7 Read the order</small></button><button data-zone="cartgate"><span>Cartwrights\u2019 Gate</span><small>Castle road \u00b7 The twin towers</small></button><button data-zone="crownhearth"><span>The Crown Hearth</span><small>South path \u00b7 Enter the great hall</small></button><button data-zone="starcourt"><span>The Star Court</span><small>North path \u00b7 The brass rings</small></button><button data-zone="battery"><span>The Last Battery</span><small>East rampart \u00b7 Climb to the ballista</small></button><button data-zone="cinderwheel"><span>The Cinder Wheel</span><small>South bailey \u00b7 Siege foundry</small></button><button data-zone="caretakershed"><span>The Caretaker\u2019s Shed</span><small>North garden \u00b7 Skeletal Caretaker</small></button><button data-zone="rosegallery"><span>The Rose Gallery</span><small>North garden \u00b7 The ruined arcade</small></button><button data-zone="widowmaze"><span>The Widow\u2019s Maze</span><small>North garden \u00b7 Find the brass rose</small></button><button data-zone="watergarden"><span>The Queen\u2019s Cistern</span><small>North garden \u00b7 Turn the sluice wheel</small></button><button data-zone="winterhouse"><span>The Winter House</span><small>South garden \u00b7 Explore the old glasshouse</small></button><button data-zone="courtyard"><span>Skeletal Lich</span><small>The Bone Writ \u00b7 Unseal the stronghold</small></button><button data-zone="castle"><span>03B \u00b7 Castle interior</span><small>Bell Key \u00b7 Three Bells \u00b7 Rooftop Necromancer</small></button></div><p>Enemies occupy the keep. The Dread Lord guards the bridge. The Skeletal Lich seals the stronghold door. Castle interior is a separate development preview.</p><button id="close">Return to game</button>');
  if(back)$('previewBack').onclick=DF_SAVE.exitPreview;
  for(let b of $('panel').querySelectorAll('[data-zone]'))b.onclick=()=>previewZone(b.dataset.zone);$('close').onclick=closeModal
 }
@@ -72358,7 +72380,7 @@ function drawKeepPlan(){
   const pt=project(V(KEEP.x+x,y,overview?g.z1:KEEP.z+z));
   nameAt(name,pt,'#f4e8cb',overview?17:-9);
  }
- const title=(g.number===4?'BASEMENT':'LEVEL '+g.number)+' · '+g.name;
+ const title=(g.number===4?'BASEMENT':'LEVEL '+g.number)+' \u00b7 '+g.name;
  ctx.fillStyle='#f1dca9';ctx.strokeStyle='#151f1c';
  ctx.strokeText(title,W/2,69,W-28);ctx.fillText(title,W/2,69,W-28);
  if(g.number===1&&!overview)nameAt('Castle grounds door',project(V(KEEP.entry.x,y,KEEP.entry.z)),'#efce7a',22);
@@ -72366,21 +72388,21 @@ function drawKeepPlan(){
 }
 function rhRoomDirectory(){
  const keys=[
- ['Cottage Walk & Residence Lane',[['home-3','Gardener’s table'],['home-1','Weaver’s loom'],['home-2','Washday'],['home-4','Joiner’s bench'],['town-home','Merchant’s ledger']]],
+ ['Cottage Walk & Residence Lane',[['home-3','Gardener\u2019s table'],['home-1','Weaver\u2019s loom'],['home-2','Washday'],['home-4','Joiner\u2019s bench'],['town-home','Merchant\u2019s ledger']]],
  ['Service Row',[['bakery','Bread oven'],['apothecary','Remedy drawers'],['tailor','Dress form'],['herbalist','Fresh cuttings'],['enchanter','Star charts'],['fletcher','Feather samples']]],
- ['Market Street',[['alchemist','Copper still'],['general','Balance scales'],['item','Navigator’s display'],['leather','Satchels'],['armorer','Fitting bench'],['weaponsmith','Hearthside break']]],
+ ['Market Street',[['alchemist','Copper still'],['general','Balance scales'],['item','Navigator\u2019s display'],['leather','Satchels'],['armorer','Fitting bench'],['weaponsmith','Hearthside break']]],
  ['North Walk',[['tavern','Supper by the fire'],['storehouse','New deliveries']]],
- ['Beyond the South Gate',[['copper-stag','Ground floor · Taproom']]],
+ ['Beyond the South Gate',[['copper-stag','Ground floor \u00b7 Taproom']]],
  ['Hawthorn Ward',[['hawthorn-books','The binding table'],['hawthorn-pottery','Throwing wheel'],['hawthorn-dye','Madder and wool'],['hawthorn-house','Reading room'],['hawthorn-apple','Orchard baskets'],['hawthorn-bees','Honey jars']]]
  ];
  const p=player(),canJump=CAMPAIGN.play!=='story'&&!keepActive()&&mode==='haven'&&(!p.level||p.level==='stag-inn'||getGallery(p.level)?.rc01)&&!p.stair&&p.x>=TOWN.minX&&p.x<=TOWN.maxX&&(p.z>=-55||insideBuilding(p.x,p.z)?.id==='castle'||Math.abs(p.x)<36&&p.z>=-101||p.x< -110&&p.z>=TOWN.minZ)&&(p.z<=TOWN.maxZ||innApron15(p.x,p.z)||p.x>=-96&&p.x<=122&&p.z>60&&p.z<=300)&&alive(p)&&!enemy.some(e=>alive(e)&&dist(e,p)<14);
- let html='<h2>Royal Haven · Town tour</h2><p>'+(canJump?'Visit a street or an interior with your party.':'Choose a destination to walk there. Instant visits are available during peaceful exploration in lower Royal Haven and the Royal Castle.')+'</p>';
+ let html='<h2>Royal Haven \u00b7 Town tour</h2><p>'+(canJump?'Visit a street or an interior with your party.':'Choose a destination to walk there. Instant visits are available during peaceful exploration in lower Royal Haven and the Royal Castle.')+'</p>';
  if(canJump)html+='<label style="display:flex;align-items:center;gap:8px;margin:10px 0;color:#eddbad"><input style="width:18px;height:18px" id="rhWalk" type="checkbox"> Walk there on foot</label>';
  const views=[
   ...DF_RESIDENTS03.views(),
-  ['The morning round','Royal Haven · Neighbours',0,4.5,.27,.55,8.6],
+  ['The morning round','Royal Haven \u00b7 Neighbours',0,4.5,.27,.55,8.6],
   ['Market Green','Beyond South Gate',8.8,132.8,1.88,.59,16.85],
-  ['The Shepherd’s Hut','West of Market Green',-45.14,118.06,-.386,.393,13.8],
+  ['The Shepherd\u2019s Hut','West of Market Green',-45.14,118.06,-.386,.393,13.8],
   ['Linden Lane','Three cottages',-44,151,.45,.61,16.3],
   ['Barleycross Farm','Barn and fields',-53.5,231,1.29,.56,16.65],
   ['Windmill','Mill Lane',-17,254,3.35,.61,17],
@@ -72389,25 +72411,25 @@ function rhRoomDirectory(){
   ['Crown Fountain','Royal Square',.12,3.51,.207,.6,9.56],
   ['Produce stall','The orchard sign',48.87,38.57,-.194,.55,6.41],
   ['Textile stall','Embroidered linen',65.5,38.55,.306,.568,6.24],
-  ['Trader stall','The potter’s mark',57.36,45.29,3.37,.577,6.39],
-  ['Gardener’s porch','East Cottage III',88.68,43.69,3.31,1.039,6.25],
-  ['Weaver’s porch','East Cottage I',88.68,41.68,.148,1.036,6.24],
+  ['Trader stall','The potter\u2019s mark',57.36,45.29,3.37,.577,6.39],
+  ['Gardener\u2019s porch','East Cottage III',88.68,43.69,3.31,1.039,6.25],
+  ['Weaver\u2019s porch','East Cottage I',88.68,41.68,.148,1.036,6.24],
   ['Stone cottage','East Cottage II',110.47,41.83,.165,1.042,6.33],
-  ['Joiner’s porch','East Cottage IV',110.47,43.53,3.32,1.048,6.32],
-  ['Baker’s window','Service Row',72.45,20.45,.17,.674,6.3],
+  ['Joiner\u2019s porch','East Cottage IV',110.47,43.53,3.32,1.048,6.32],
+  ['Baker\u2019s window','Service Row',72.45,20.45,.17,.674,6.3],
   ['Apothecary window','Service Row',51.24,20.8,-.165,.641,6.9],
   ['Herb drying rack','Service Row',-101.35,20.55,.182,.72,6.32],
-  ['Tailor’s swatches','Service Row',31.2,20.57,.104,.712,6.6],
-  ['Enchanter’s stars','Service Row',-68.2,20.68,-.124,.66,6.52],
+  ['Tailor\u2019s swatches','Service Row',31.2,20.57,.104,.712,6.6],
+  ['Enchanter\u2019s stars','Service Row',-68.2,20.68,-.124,.66,6.52],
   ['Tavern steps','North Walk',-39.6,-31.41,.165,1.179,6.88],
-  ['Weaver’s washing','Cottage Walk',95.96,42.78,1.488,.689,5.32],
+  ['Weaver\u2019s washing','Cottage Walk',95.96,42.78,1.488,.689,5.32],
   ['Linen in the breeze','Cottage Walk',103.62,42.69,-1.25,.754,5.51],
   ['Copper Stag porch','South Gate road',-6.65,74.87,1.015,.537,13.93],
   ['Bell Green','Hawthorn Ward',-149.8,8.5,.39,.71,13.6],
   ['The Gilt Page','Bookbindery',-133,-11,.26,.5,11.8],
   ['Rowan Pottery','Market Street',-177,-13,-.31,.57,11.9],
-  ['Madder Loom','Potter’s Row',-182,17.3,.41,.67,10.9],
-  ['Hawthorn Well','Scribes’ Walk',-157.1,-53.4,.49,.59,10.4],
+  ['Madder Loom','Potter\u2019s Row',-182,17.3,.41,.67,10.9],
+  ['Hawthorn Well','Scribes\u2019 Walk',-157.1,-53.4,.49,.59,10.4],
   ['Applecross Cottage','Orchard Rise',-179,-77,.26,.57,10.9],
   ['Honey Lane','Garden gate',-125.5,29,3.44,.56,10.3],
   ['Copper Lane','Western shops',-85,-3.5,.45,.88,16.8],
@@ -72420,7 +72442,7 @@ function rhRoomDirectory(){
   for(const [id,label] of list){
    const b=BUILDINGS.find(q=>q.id===id);if(b)html+='<button data-room="'+id+'"><span>'+b.name+'</span><small>'+label+'</small></button>'
   }
-  if(group==='Beyond the South Gate')html+='<button id="stagUp16"><span>Copper Stag Inn</span><small>Upstairs · Five guest rooms</small></button>';
+  if(group==='Beyond the South Gate')html+='<button id="stagUp16"><span>Copper Stag Inn</span><small>Upstairs \u00b7 Five guest rooms</small></button>';
   html+='</div>';
  }
  html+='<button id="close">Resume</button>';openModal(html);
@@ -72430,7 +72452,7 @@ function rhRoomDirectory(){
   closeModal();
   if(walk){if(setDestination(g.target,g.name))toast('Walking to the guest hall');return}
   DF_VIEW.rhStop=null;movePartyTo(g.target);camera.yaw=camera.targetYaw=.13;camera.pitch=camera.targetPitch=.83;
-  camera.zoom=camera.targetZoom=Math.min(16,14/Math.max(.49,camera.aspect));basis();toast('Copper Stag Inn · Upstairs')
+  camera.zoom=camera.targetZoom=Math.min(16,14/Math.max(.49,camera.aspect));basis();toast('Copper Stag Inn \u00b7 Upstairs')
  };
  $('panel').scrollTop=0;
  for(const btn of $('panel').querySelectorAll('[data-rh-view]'))btn.onclick=()=>{
@@ -72783,7 +72805,7 @@ function targetAllyNext() {
   const cur = Math.max(0, order.indexOf(padAlly() || lead));
   const next = order[(cur + 1) % order.length];
   COMBAT_PAD.ally = next === lead ? null : next;
-  toast(next === lead ? 'Ally · Self' : 'Ally · ' + caps(next.role) + ' · ' + Math.ceil(next.hp) + ' / ' + next.max);
+  toast(next === lead ? 'Ally \u00b7 Self' : 'Ally \u00b7 ' + caps(next.role) + ' \u00b7 ' + Math.ceil(next.hp) + ' / ' + next.max);
   combatPadRefresh(lead, true);
 }
 function combatPadRefresh(a = player(), force = false) {
@@ -72857,7 +72879,7 @@ function combatPadTick() {
 }
 function combatPadDraw() {
   combatPadTick();
-  DF_KA01.draw();
+  DF_KA01.draw();DF_BRA01.draw();
   DF_NA01.draw();
   DF_GA01.draw();DF_DA01.draw();DF_SA01.draw();DF_SC01.draw();
   if (strategicPlan()) return;
@@ -72952,7 +72974,7 @@ function padBufferTick() {
   if (B.kind === 'attack' && now >= a.cd) { if (attack(a, focus)) COMBAT_PAD.buffer = null }
   else if (B.kind === 'skill' && now >= a.skillAt) { COMBAT_PAD.buffer = null; useSkill(a, B.recipient); combatPadRefresh(a, true) }
 }
-function padAbility3() { if (now - ability3At > 2.5) { ability3At = now; toast('Ability 3 · Empty for now') } }
+function padAbility3() { if (now - ability3At > 2.5) { ability3At = now; toast('Ability 3 \u00b7 Empty for now') } }
 function roamZoneAt(x, z) { return zoneForPosition({ x, z, level: null, stair: null }) }
 function eastGateRunDistance() {
   const i = player().i;
@@ -72995,7 +73017,7 @@ function roamSetOn(on) {
   if (!on) { SB04.king23.leave(); const n = enemy.length; enemy = enemy.filter(e => !e.roamZone || e.campaign); ROAM.stats.removed += n - enemy.length; if (focus && !enemy.includes(focus)) focus = null }
   ROAM.nextSweep=0;
   roamButton();
-  toast(on ? 'Roaming enemies on · patrols and camps' : 'Roaming enemies off · exploration only');
+  toast(on ? 'Roaming enemies on \u00b7 patrols and camps' : 'Roaming enemies off \u00b7 exploration only');
 }
 function roamButton() { const b = $('roamToggle'); if (b) { b.textContent = 'Roaming enemies: ' + (ROAM.on ? 'On' : 'Off'); b.setAttribute('aria-pressed', String(ROAM.on)) } }
 function roamCounts(p,r){
@@ -73750,7 +73772,7 @@ function spellFxFor(from, d0, big) {
 function spellLineY(f, tg, p) { const ease = p * p * (3 - 2 * p); return f.y0 + (spellHitY(tg) - f.y0) * ease + Math.sin(Math.PI * p) * f.arc; }
 function spellBallAt(s, out) {
   const f = s.fx, tg = s.target;
-  if (!tg) {                                   // M084: thrown at nothing — its own course; a big one comes down to the ground
+  if (!tg) {                                   // M084: thrown at nothing \u2014 its own course; a big one comes down to the ground
     const p = Math.min(1, s.dist / Math.max(0.01, s.max)), hand = f.hand * (1 - p);
     out.x = s.x + f.hx * hand; out.z = s.z + f.hz * hand;
     const g = groundY(out.x, out.z), ease = p * p;
@@ -73792,8 +73814,8 @@ function spellImpact(s, kind, tg) {
     until: now + SPELL_FX.BURN[kind], seed: s.fx.seed };
   if (s.target) { const dl = Math.hypot(s.target.x - s.x, s.target.z - s.z) || 1; m.dx = (s.target.x - s.x) / dl; m.dz = (s.target.z - s.z) / dl }
   if (kind === 'wall') {
-    // M079: where it struck — backed out of the wall's own cell along its way (it was drawn ahead of the game's shot,
-    // which can be past the wall's face) — the flash there, and what burns falls to the wall's foot
+    // M079: where it struck \u2014 backed out of the wall's own cell along its way (it was drawn ahead of the game's shot,
+    // which can be past the wall's face) \u2014 the flash there, and what burns falls to the wall's foot
     let bx = s.x, bz = s.z;
     for (let k = 0; k < 12; k++) { bx = s.x - vx * (0.2 + 0.1 * k); bz = s.z - vz * (0.2 + 0.1 * k); if (free(bx, bz, 0.05)) break; }
     m.x = bx; m.z = bz;      // at the height it was drawn: what burns falls from there
@@ -73824,7 +73846,7 @@ function spellTickFree(dt) {
     if (s.done) continue;
     const n = Math.max(1, Math.min(16, Math.ceil(s.speed * dt / SPELL_FX.STEP))), step = s.speed * dt / n;     // M085: in short steps
     for (let k = 0; k < n && !s.done; k++) {
-      // M085: it homes — on the closest enemy in its caster's reach as soon as there is one (and on the next if that falls)
+      // M085: it homes \u2014 on the closest enemy in its caster's reach as soon as there is one (and on the next if that falls)
       if (!(s.seek && alive(s.seek))) { const had = !!s.seek; s.seek = null; let bd = 1e9;
         for (const e of enemy) { if (!spellInReach(s.source, e)) continue; const d = Math.hypot(e.x - s.x, e.z - s.z); if (d < bd) { bd = d; s.seek = e } }
         if (s.seek && !had) SPELL_FX.stats.seek++; }
@@ -77624,7 +77646,7 @@ function create(T){
     gl_FragColor=vec4(color*look*(1.-.09*wet),opacity);
    }`});
   const m=new T.Mesh(geo,mat);
-  m.name='Royal Square • Crown Fountain water';m.position.set(0,0,-1.35);
+  m.name='Royal Square \u2022 Crown Fountain water';m.position.set(0,0,-1.35);
   m.renderOrder=4600;m.frustumCulled=false;m.userData.lite=lite;
   m.updateMatrix();m.matrixAutoUpdate=false;return m
  }
@@ -77661,7 +77683,7 @@ return N=>{
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
      }`,
     fragmentShader:`uniform sampler2D linen;varying vec2 weave;varying vec3 dye;void main(){gl_FragColor=vec4(texture2D(linen,weave).rgb*dye,1.);}`});
-   pennons=new T.Mesh(geo,mat);pennons.name='Eastern Market · linen pennants';pennons.frustumCulled=false;N.scene.add(pennons);
+   pennons=new T.Mesh(geo,mat);pennons.name='Eastern Market \u00b7 linen pennants';pennons.frustumCulled=false;N.scene.add(pennons);
   }
   pennons.visible=true;const L=N.perf.look,U=pennons.material.uniforms;
   U.clock.value=now;U.wind.value=.44+.59*N.weather.wind.strength;
@@ -77734,7 +77756,7 @@ function build(T){
      gl_FragColor=vec4(tint.rgb*(.84+.26*cloud.g),alpha);
     }`
   });
-  const m=new T.Mesh(g,mat);m.name='Royal Haven • woodsmoke';m.frustumCulled=false;
+  const m=new T.Mesh(g,mat);m.name='Royal Haven \u2022 woodsmoke';m.frustumCulled=false;
   m.matrixAutoUpdate=false;m.renderOrder=5490;return m;
  }
 return N=>{
@@ -77818,7 +77840,7 @@ function make(T){
     gl_FragColor=vec4(1.,.566+.067*cos(pane.z),.19,amount*v);
    }`
   });
-  const o=new T.Mesh(geo,mat);o.frustumCulled=false;o.renderOrder=3700;o.name='Royal Haven • window light';return o;
+  const o=new T.Mesh(geo,mat);o.frustumCulled=false;o.renderOrder=3700;o.name='Royal Haven \u2022 window light';return o;
  }
 return N=>{
   if(mesh)mesh.visible=false;
@@ -77878,7 +77900,7 @@ function make(N,mote){
    void main(){frameUV=source;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:mote?RH_DUST_INK:RH_DAY_INK});
   const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=mote?3682:3681;
-  o.name=mote?'Royal Haven • lint in the sunlight':'Royal Haven • morning glass';N.scene.add(o);return o
+  o.name=mote?'Royal Haven \u2022 lint in the sunlight':'Royal Haven \u2022 morning glass';N.scene.add(o);return o
  }
 function place(obj,list,day,isDust){
   const a=obj.geometry.attributes,rnd=localRandom(9504);let k=0;
@@ -77952,7 +77974,7 @@ return N=>{
        vec3 weave=texture2D(thread,loom).rgb;
        gl_FragColor=vec4(weave*dye*(1.-.153*rain),1.);
       }`});
-   laundry=new T.Mesh(g,fabric);laundry.name='Cottage Walk · washing';laundry.frustumCulled=false;N.scene.add(laundry)
+   laundry=new T.Mesh(g,fabric);laundry.name='Cottage Walk \u00b7 washing';laundry.frustumCulled=false;N.scene.add(laundry)
   }
   laundry.visible=true;
   const L=N.perf.look,U=laundry.material.uniforms,s=i=>L.key[i]*.42+L.mid[i]*.63;

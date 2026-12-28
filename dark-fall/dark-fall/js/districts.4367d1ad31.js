@@ -58,7 +58,7 @@ const M009_FITTED_ROUTES={"Southfield Wander":[[485.8,134.85216049382717],[492.6
 
 ;
 
-// M011: 335 × 200 actual walkable floor envelope, 4× the previous one.
+// M011: 335 \u00d7 200 actual walkable floor envelope, 4\u00d7 the previous one.
 // Retain old rooms, old stairs, entry and the first east wing. Cut multiple
 // access arches through the three former outside walls, then add wide wings.
 
@@ -69,7 +69,7 @@ const M009_FITTED_ROUTES={"Southfield Wander":[[485.8,134.85216049382717],[492.6
 
 
 const RUNTIME_ZONE_STATUS={hooks:{haven:0,plains:0,forest:0,castle:0},landmarks:0,faces:0};
-// SG01 · South Haven. The existing M094 gate arches, training field,
+// SG01 \u00b7 South Haven. The existing M094 gate arches, training field,
 // northern inn and story transitions all remain on their original sites.
 const SG01={buildings:[],fields:[],lanes:[],trees:[],entries:[],plots:[]};
 registerRuntimeZone('haven',function southHaven01(c){
@@ -99,15 +99,15 @@ registerRuntimeZone('haven',function southHaven01(c){
  a.terrain({rect:[-103,64,122,336],feather:9,note:'South Haven and the wagon roads'});
  a.groundTint({rect:[-102,77,117,318],tint:[1.01,1.022,1.09],ramp:18});
  mark('green','Market Green','Market Green',13.3,133.7);
- mark('shepherds-hut','The Shepherd’s Hut','Shepherd’s Hut',-43.64,112.27);
- lane('Shepherd’s walk',[[-34,136],[-35.4,129.6],[-38.8,124.3],[-42.6,120.6],[-44.2,116.5],[-43.64,112.27]],2.45);
+ mark('shepherds-hut','The Shepherd\u2019s Hut','Shepherd\u2019s Hut',-43.64,112.27);
+ lane('Shepherd\u2019s walk',[[-34,136],[-35.4,129.6],[-38.8,124.3],[-42.6,120.6],[-44.2,116.5],[-43.64,112.27]],2.45);
  mark('lane','Linden Lane','Linden Lane',-39.5,155);
  mark('farm','Barleycross Farm','Barleycross',-30,225);
  mark('mill','Barleycross Windmill','Windmill',-17,254);
  lane('Wallside road',[[78,89.2],[86,89.8],[94.5,87.5],[104.5,82],[113,77],[121.8,72]],5.85);
  lane('Green lane',[[8.4,126],[1,126.5],[-6,124.4],[-18,122.8],[-28,126],[-34,136],[-36,147],[-39.5,155]],3.15);
  lane('Linden Lane',[[11.8,151.5],[1,153.7],[-11,153.1],[-22,155.5],[-39.5,155],[-54,157.2],[-63,157],[-73,152.5]],4.7);
- lane('Millers’ way',[[-39.5,155],[-42.2,166],[-44.6,178.6],[-46.3,193],[-45.6,210],[-43,220],[-37.5,225],[-30,225],[-20,227.3],[-10,227.5],[-1,226]],4.45);
+ lane('Millers\u2019 way',[[-39.5,155],[-42.2,166],[-44.6,178.6],[-46.3,193],[-45.6,210],[-43,220],[-37.5,225],[-30,225],[-20,227.3],[-10,227.5],[-1,226]],4.45);
  lane('South orchard track',[[-37.5,225],[-34,239],[-27,246],[-17,254]],2.85);
  lane('Field path',[[4,194],[23,189],[45.5,185.9],[61,179.3],[74,168.5],[87,157],[93,150]],3.48);
  lane('Hay cart lane',[[-37.5,225],[-47,227],[-54,231],[-66,232]],4.65);
@@ -144,7 +144,7 @@ registerRuntimeZone('haven',function southHaven01(c){
   for(const j of [-1,1])shell(-K,K,j*L,1,id(j,0));
   shell(-L,L,-doorZ,0,id(0,-sgn));shell(-L,u-gap*.5,doorZ,0,id(0,sgn));shell(u+gap*.5,L,doorZ,0,id(0,sgn));
   tagged(arch.roof,()=>landmarkGable(x,z,b.w+.3,b.d+.3,h*S,2.64*S,'royalSlate','royalOak'));
-  a.retire({note:'South Haven · '+short,groups:[arch.roof,...Object.values(arch.walls)]});
+  a.retire({note:'South Haven \u00b7 '+short,groups:[arch.roof,...Object.values(arch.walls)]});
   // Trim and floorboards stay when the front opens.
   let base=geometry.length;
   ground(x,z,b.w-.18,b.d-.18,'plank',.031,2.4,.80);
@@ -217,8 +217,8 @@ registerRuntimeZone('haven',function southHaven01(c){
  const C=room({key:'herbs',name:'The Green Bough Herbalist',short:'Green Bough',model:'herbalist',kind:'herb',top:'kit_top_herbalist',x:33,z:150.5,rot:-Q,S:.96,h:4.58,off:[0,.19],cool:true,smoke:[[4.6,-.91,9.83]],road:[[20,149.6],[12.25,148.4]]});
  const slate={model:'home-2',top:'kit_roof_a',h:4.42,cool:true,smoke:[[-1.1,-.35,9.55]],kind:'home'};
  const tile={model:'home-4',top:'kit_roof_b',h:3.80,smoke:[[2.9,0,8.95],[-3.6,-2.6,9.65]],kind:'home'};
- room({...slate,key:'keeper',name:'The Beekeeper’s Cottage',short:'Bee Cottage',x:-52.8,z:133.5,rot:0,S:.88,road:[[-52.4,148],[-55,157]]});
- room({...tile,key:'dyer',name:'Dyer’s House',short:'Dyer’s House',x:-62,z:175.4,rot:0,S:.98,road:[[-60.3,163],[-60.6,157.1]]});
+ room({...slate,key:'keeper',name:'The Beekeeper\u2019s Cottage',short:'Bee Cottage',x:-52.8,z:133.5,rot:0,S:.88,road:[[-52.4,148],[-55,157]]});
+ room({...tile,key:'dyer',name:'Dyer\u2019s House',short:'Dyer\u2019s House',x:-62,z:175.4,rot:0,S:.98,road:[[-60.3,163],[-60.6,157.1]]});
  room({...slate,key:'pear',name:'Pear Tree Cottage',short:'Pear Tree',x:-25.9,z:176.2,rot:pi,S:.93,road:[[-27,163.2],[-26.1,155.4]],tint:[.93,1.01,1.15]});
  room({...tile,key:'house',name:'Barleycross Farmhouse',short:'Farmhouse',x:-30.5,z:205.8,rot:pi,S:1.09,road:[[-32.4,219],[-32.1,225]],tint:[1.09,1.01,.94]});
  // A farm loft with opposing full-height cart entries. Six oak trusses,
@@ -467,7 +467,7 @@ registerRuntimeZone('haven',function southHaven01(c){
     sprig(kinds[(k<4?k%3:i%6)],u,v,.39+R()*.69)
    }
  }
- for(let t of roads.filter(t=>scene.lanes.some(l=>l[0]===t.name)||t.name==='South road'||t.name==='East road · Royal Plains · Haven')){
+ for(let t of roads.filter(t=>scene.lanes.some(l=>l[0]===t.name)||t.name==='South road'||t.name==='East road \u00b7 Royal Plains \u00b7 Haven')){
    for(let j=1;j<t.points.length;j++){
     let [x,z]=t.points[j-1],[X,Z]=t.points[j],l=Math.hypot(X-x,Z-z);if(!l||x>117)continue;
     for(let k=0;k<l*1.56;k++){
@@ -542,7 +542,7 @@ registerRuntimeZone('haven',function southHaven01(c){
   let group,material;
   const build=N=>{
    const T=N.THREE;
-   group=new T.Group();group.name='Barleycross · windrows';N.scene.add(group);
+   group=new T.Group();group.name='Barleycross \u00b7 windrows';N.scene.add(group);
    material=N.material.custom(N.material.plain(atlas(),true),{side:T.DoubleSide,cutout:true,cut:.32});
    material.uniforms.sgMotion={value:new T.Vector2(0,0)};
    material.vertexShader='uniform vec2 sgMotion;\n'+material.vertexShader.replace('vec4 wp = m * vec4(position, 1.0);',
@@ -579,7 +579,7 @@ registerRuntimeZone('haven',function southHaven01(c){
     }
     geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('dfNormal',new T.Float32BufferAttribute(n,4));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeBoundingSphere();
-    const mesh=new T.Mesh(geo,material);mesh.name='Barleycross · field '+(group.children.length+1);mesh.matrixAutoUpdate=false;group.add(mesh)
+    const mesh=new T.Mesh(geo,material);mesh.name='Barleycross \u00b7 field '+(group.children.length+1);mesh.matrixAutoUpdate=false;group.add(mesh)
    }
   };
   DF_NEXT.onFrame(DF_FIN.mk('FIN_districts_585',[grain]));
@@ -647,7 +647,7 @@ registerRuntimeZone('haven',function southHaven01(c){
 ;
 
 
-// BA01 • The Silent Watch. An outdoor castle hook, after the long-world remap.
+// BA01 \u2022 The Silent Watch. An outdoor castle hook, after the long-world remap.
 // All positions are on the far bank. The battle scripts and portal are unchanged.
 // BA15. The boss, preview and inscription use the same point on the west road.
 const BA15_SEAL=Object.freeze({x:2396.7,z:135});
@@ -681,7 +681,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  function tag4(key,name,x,z){
   const id='ba04-'+key;
   death.places.push({id,name,x,z});
-  c.landmark({id,name:'Castle grounds · '+name,short:name,x,z})
+  c.landmark({id,name:'Castle grounds \u00b7 '+name,short:name,x,z})
  }
  
 
@@ -749,7 +749,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  const S=CASTLE_GROUNDS.ba01={name:'The Silent Watch',places:[],trees:0,assets:0};
  const place=(key,name,x,z)=>{
    const id='ba01-'+key;
-   c.landmark({id,name:'Castle grounds · '+name,short:name,x,z});
+   c.landmark({id,name:'Castle grounds \u00b7 '+name,short:name,x,z});
    S.places.push({id,name,x,z});
  };
  const shade=(x,z,rx,rz,k=.32)=>shadows.push({x,z,y:0,ground:true,rx,rz,alpha:k});
@@ -1216,7 +1216,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  const sites=CASTLE_GROUNDS.ba02={places:[],covers:[]};
  function site(key,name,x,z){
   const id='ba02-'+key;
-  c.landmark({id,name:'Castle grounds · '+name,short:name,x,z});
+  c.landmark({id,name:'Castle grounds \u00b7 '+name,short:name,x,z});
   sites.places.push({id,name,x,z});
  }
  const cover=(key,x,z,w,d,h,y=1)=>sites.covers.push({key:'ba02-'+key,x,z,w,d,h,y});
@@ -1310,7 +1310,7 @@ registerRuntimeZone('castle',function silentWatch(c){
   }
   cutTag(start,key);cover(key,x,z,4.82,4.82,H+(roof?6.5:2));
  }
- // The Cartwrights’ Gate. A passage as wide as two passing wagons and
+ // The Cartwrights\u2019 Gate. A passage as wide as two passing wagons and
  // their teams, with room for both the curved road and the direct cut.
  {
   const F=frame(2268,135.35,-pi/2),{B,bar,P,hit}=F;
@@ -1402,7 +1402,7 @@ registerRuntimeZone('castle',function silentWatch(c){
   G.bar([-1.82,1.54,-.58],[-1.05,1.84,-.58],.044,pale,1.24);
   G.B(-1.54,.3,-.49,1.18,.59,.77,foot);
   candles(G,-1.54,.9,-.44,'pin',3);
-  site('gate','Cartwrights’ Gate',2266.9,130.17);
+  site('gate','Cartwrights\u2019 Gate',2266.9,130.17);
   rubble(2270,115.45,18,2.6);rubble(2272.2,152.97,21,3.3);
  }
  // The Crown Hearth. Continuous floor, gates at both ends and open side bays.
@@ -1765,7 +1765,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  // Small services abandoned in a hurry. Reuse the existing weathered models,
  // wind and level of detail. No decoration on the road gets a collider.
  function dress(a){
-  a.terrain({rect:[2214,78,2408,198],feather:8,note:'BA01 · Worn bailey paving and grass'});
+  a.terrain({rect:[2214,78,2408,198],feather:8,note:'BA01 \u00b7 Worn bailey paving and grass'});
   a.groundTint({rect:[2220,86,2402,184],tint:[.98,.95,.94],ramp:17});
   function island(x,z,w,d,layer='cobble',angle=0){
    const F=frame(x,z,angle);
@@ -1956,7 +1956,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  const mark03=(name,short,x,z)=>{
   const id='ba03-'+name;
   field.places.push({id,name:short,x,z});
-  c.landmark({id,name:'Castle grounds · '+short,short,x,z});
+  c.landmark({id,name:'Castle grounds \u00b7 '+short,short,x,z});
  };
  const part03=(from,id,x,z,w,d,h,bottom=1)=>{
   cutTag(from,'03-'+id);cover('03-'+id,x,z,w,d,h,bottom);
@@ -2326,7 +2326,7 @@ registerRuntimeZone('castle',function silentWatch(c){
    W.bar(end(j),end(j+1),.126,bronze,1.17);
    if(!(j%2))W.bar([0,1.72,.45],end(j),.078,edge,1.08)
   }
-  mark03('cistern','The Queen’s Cistern',2292.13,82.87);
+  mark03('cistern','The Queen\u2019s Cistern',2292.13,82.87);
   mark03('crossing','The Lily Walk',2299.45,89.62);
   rubble(2244.73,73.87,20,3.26);
  }
@@ -2490,7 +2490,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  field.faces=geometry.length-addFirst;
  if(S.assets)DF_ASSETS.zone(c,a=>{
   // Extend the existing ground painter without changing the road graph.
-  a.terrain({rect:[2219,47,2403,216],feather:7,note:'BA03 · Battery steps, cistern and Winter House'});
+  a.terrain({rect:[2219,47,2403,216],feather:7,note:'BA03 \u00b7 Battery steps, cistern and Winter House'});
   const patch=(x,z,w,d,layer='earth',turn=0)=>{
    const G=frame(x,z,turn);
    a.ground({layer,poly:Array.from({length:14},(_,i)=>G.at(w*cos(i*tau/14),d*sin(i*tau/14)))});
@@ -3582,11 +3582,11 @@ registerRuntimeZone('castle',function silentWatch(c){
  {
  const first8=geometry.length,solid8=solids.length,leaf=localRandom(28037),moss=localRandom(77839);
  const X=2428,Z=54,turn=pi/8,sec=1/cos(turn*.5),yew='ba08Yew',briar='ba08Briar';
- const M=CASTLE_GROUNDS.ba08={name:'The Widow’s Maze',x:X,z:Z,places:[],covers:[],runs:0,length:0};
+ const M=CASTLE_GROUNDS.ba08={name:'The Widow\u2019s Maze',x:X,z:Z,places:[],covers:[],runs:0,length:0};
  const at=(r,i)=>[X+r*cos(i*turn),Z+r*sin(i*turn)];
  const offset=(p,a,d)=>[p[0]-sin(a)*d,p[1]+cos(a)*d];
  function landmark8(key,name,x,z){
-  const id='ba08-'+key;M.places.push({id,name,x,z});c.landmark({id,name:'Castle grounds · '+name,short:name,x,z})
+  const id='ba08-'+key;M.places.push({id,name,x,z});c.landmark({id,name:'Castle grounds \u00b7 '+name,short:name,x,z})
  }
  function spray(F,slot,x,h,z,w,d,lean=.2,a=0,k=1){
   const Q=(f,t)=>F.P(x+f*w*cos(a)+lean*t*sin(a),h+d*t,z+f*w*sin(a)-lean*t*cos(a));
@@ -3818,7 +3818,7 @@ registerRuntimeZone('castle',function silentWatch(c){
   const D=frame(X,Z,pi);hoop(D,0,1.89,1.09,.21,edge,1.29);
   D.bar([0,1.89,1.08],[0,1.89,.42],.09,edge,1.23);D.B(0,1.75,.63,.1,.15,.15,bronze)
  }
- landmark8('gate','The Widow’s Maze',2394.62,54);
+ landmark8('gate','The Widow\u2019s Maze',2394.62,54);
  landmark8('rose','The Brass Rose',2428,50.1);
  for(let [r,i,s] of [[29.1,8,1],[22.2,10,-1],[15.3,8,-1],[8.4,12,-1],[15.3,15,1],[22.2,13,1],[29.1,4,-1]]){
   const p=offset(at(r,i),i*turn,(r===8.4?3.3:r===15.3?2.95:3.69)*s);
@@ -3865,7 +3865,7 @@ registerRuntimeZone('castle',function silentWatch(c){
   }
  }
  if(S.assets)DF_ASSETS.zone(c,a=>{
-  a.terrain({rect:[2341,14,2463,115],feather:5,note:'BA08 · The Widow’s Maze'});
+  a.terrain({rect:[2341,14,2463,115],feather:5,note:'BA08 \u00b7 The Widow\u2019s Maze'});
   const disk=(x,z,r,d,layer='earth')=>a.ground({layer,poly:Array.from({length:14},(_,i)=>[x+r*cos(i*tau/14),z+d*sin(i*tau/14)])});
   function track(points,w=1.51,layer='earth'){
    for(let i=1;i<points.length;i++){
@@ -3908,7 +3908,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  });
  M.faces=geometry.length-first8;M.solids=solids.length-solid8;
 
- // BA09 · Nell’s garden. The font, the unroofed north walk and the rose
+ // BA09 \u00b7 Nell\u2019s garden. The font, the unroofed north walk and the rose
  // over its centre share an axis. Leave room to walk behind the ruins.
  {
  const first9=geometry.length,blocks9=solids.length,ac9=S.assets||0,draw9=localRandom(98615);
@@ -3916,10 +3916,10 @@ registerRuntimeZone('castle',function silentWatch(c){
  const detail=CASTLE_GROUNDS.ba09={name:'The Rose Gallery',places:[],covers:0};
  function spot9(key,name,x,z){
   const id='ba09-'+key;
-  detail.places.push({id,name,x,z});c.landmark({id,name:'Castle grounds · '+name,short:name,x,z})
+  detail.places.push({id,name,x,z});c.landmark({id,name:'Castle grounds \u00b7 '+name,short:name,x,z})
  }
  spot9('gallery','The Rose Gallery',2373.5,19.86);
- spot9('bench','Nell’s Bench',2421.82,96.02);
+ spot9('bench','Nell\u2019s Bench',2421.82,96.02);
  function piece(key,F,x,z,w,d,h,draw,y=.86){
   let first=geometry.length;
   draw();cutTag(first,'09-'+key);cover('09-'+key,...F.at(x,z),w,d,h,y);detail.covers++
@@ -4127,7 +4127,7 @@ registerRuntimeZone('castle',function silentWatch(c){
   J.bar([1.04,.69,-1.42],[5.51,3.91,-1.42],.21,ash,.79);
   for(let j=0;j<5;j++)spray(J,j%2?3:1,1.6+.78*j,.16,-1.19,1.89,1.82+draw9()*1.74,-.15,.11,.87)
  });
- J.hit(-2.42,-.45,5.36,1.33,'Nell’s bench');
+ J.hit(-2.42,-.45,5.36,1.33,'Nell\u2019s bench');
  for(let u of [-4.68,-.14])for(let z of [-.86,.027])J.B(u,0,z,.25,1.13,.25,ash,.73);
  J.B(-2.42,.35,-.45,4.84,.12,1.03,oak,.63);
  J.B(-2.42,.89,-.45,4.93,.19,1.17,ash,.83);
@@ -4189,7 +4189,7 @@ registerRuntimeZone('castle',function silentWatch(c){
   leaves(P,d-.37,.052,-1.41,3.81,2.71)
  }
  if(S.assets)DF_ASSETS.zone(c,a=>{
-  a.terrain({rect:[2317,11,2459,112],feather:4,note:'BA09 · The Rose Gallery'});
+  a.terrain({rect:[2317,11,2459,112],feather:4,note:'BA09 \u00b7 The Rose Gallery'});
   const tree=(name,x,z,s,angle=draw9()*tau,solid=true)=>{
    a.place(name,{x,z,rot:angle,scale:s,exact:true,contact:solid,collide:solid,seed:918,wear:.71,tint:[.83,.87,.79]});
    S.assets++;if(solid)S.trees++
@@ -4232,14 +4232,14 @@ registerRuntimeZone('castle',function silentWatch(c){
  });
  detail.faces=geometry.length-first9;detail.solids=solids.length-blocks9;detail.assets=(S.assets||0)-ac9;
 
- // BA11 · The Caretaker’s Shed. All dimensions in metres. The long
+ // BA11 \u00b7 The Caretaker\u2019s Shed. All dimensions in metres. The long
  // work walls run south. Both the porch and the cart doors are open.
  {
  const start10=geometry.length,solid10=solids.length,asset10=S.assets||0,roll=localRandom(760012);
  const x=2364.4,z=81.64,F=frame(x,z,pi),W=10.8,D=16,H=5.78;
  const {P,B,at,hit,bar}=F;
  const west=frame(...at(W,0),pi*1.5),east=frame(...at(-W,0),pi*.5),back=frame(...at(0,-D)),front=frame(...at(0,D),pi);
- const A=CASTLE_GROUNDS.ba10={name:'The Caretaker’s Shed',x,z,places:[],covers:[]};
+ const A=CASTLE_GROUNDS.ba10={name:'The Caretaker\u2019s Shed',x,z,places:[],covers:[]};
  const id='ba10-shed',name=A.name;
  // BA12. The wardens hung the name from the door before they took a body in.
  // The same punched brass strips survive on the biers and beside the book.
@@ -4309,7 +4309,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  }
 
  A.places.push({id,name,x:2364.4,z:62.9});
- c.landmark({id,name:'Castle grounds · '+name,short:name,x:2364.4,z:62.9});
+ c.landmark({id,name:'Castle grounds \u00b7 '+name,short:name,x:2364.4,z:62.9});
  function room(key,u,v,w,d,h,body,y=.81){
   let start=geometry.length;
   body();cutTag(start,'10-'+key);cover('10-'+key,...at(u,v),w,d,h,y);A.covers.push('ba02-10-'+key)
@@ -4639,7 +4639,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  }
  })(frame(...at(0,D-7.81),pi),(key,u,v,...args)=>room(key,u,v+D-7.81,...args),7.81);
  // Stone flue with its own camera cut. The original brick footing now
- // serves as a small furnace for melting down the dead soldiers’ brass.
+ // serves as a small furnace for melting down the dead soldiers\u2019 brass.
  room('flue',-8.82,-3.81,1.22,1.24,12.24,()=>{
   hit(-8.64,-3.83,2.19,2.31,'brass furnace');
   for(let j=0;j<14;j++){
@@ -4715,7 +4715,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  // The long workbench carries a lantern, the register and the pots
  // from Nell's old nursery. Opposite it is a rack of hooked tools.
  const L=frame(...at(W+5.67,V),pi/2);
- L.hit(0,0,6.32,1.61,'undertaker’s bench');
+ L.hit(0,0,6.32,1.61,'undertaker\u2019s bench');
  for(let i of [-1,1])for(let v of [-1,1])wood(L,i*2.79,.03,v*.56,.23,1.03,.26,.78);
  L.B(0,.31,0,5.92,.14,1.26,ash,.72);
  L.B(0,1.02,0,6.34,.214,1.58,oak,.89);
@@ -4937,7 +4937,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  // A short fork in the cobbles ends in paired ruts at the threshold.
  // The back track bends west and joins the North bailey walk.
  if(S.assets)DF_ASSETS.zone(c,a=>{
-  a.terrain({rect:[2341,51,2379,110],feather:3,note:'BA11 · The Caretaker’s Shed'});
+  a.terrain({rect:[2341,51,2379,110],feather:3,note:'BA11 \u00b7 The Caretaker\u2019s Shed'});
   const road=(points,width,layer)=>{
    for(let j=1;j<points.length;j++){
     let [x,z]=points[j-1],[u,v]=points[j],l=Math.hypot(u-x,v-z),Q=frame(x,z,Math.atan2(z-v,u-x));
@@ -4967,7 +4967,7 @@ registerRuntimeZone('castle',function silentWatch(c){
  const start13=geometry.length,s13=solids.length,a13=S.assets;
  const yard=CASTLE_GROUNDS.ba13={lamps:[],places:[]},roll=localRandom(138713);
  const spot=(key,name,x,z)=>{
-  const id='ba13-'+key;yard.places.push({id,name,x,z});c.landmark({id,name:'Castle grounds · '+name,short:name,x,z})
+  const id='ba13-'+key;yard.places.push({id,name,x,z});c.landmark({id,name:'Castle grounds \u00b7 '+name,short:name,x,z})
  };
  function part(key,x,z,w,d,h,y,fn){
   let i=geometry.length;fn();cutTag(i,'13-'+key);cover('13-'+key,x,z,w,d,h,y)
@@ -5402,7 +5402,7 @@ registerRuntimeZone('castle',function silentWatch(c){
   }
   cutTag(hotStart,'13-fire')
  }
- spot('kiln','The King’s Furnace',2393.64,226.59);
+ spot('kiln','The King\u2019s Furnace',2393.64,226.59);
  const M=frame(2394.35,220.48,-1.57);
  M.hit(0,0,2.85,.98,'casting bench');M.B(0,.89,0,2.87,.18,.96,oak,.76);
  for(let s of [-1,1])M.B(s*1.16,.012,0,.19,.89,.82,ash,.78);
@@ -5548,7 +5548,7 @@ registerRuntimeZone('castle',function silentWatch(c){
   }
  }
  if(S.assets)DF_ASSETS.zone(c,a=>{
-  a.terrain({rect:[2323,201,2417,257],feather:5,note:'BA13 · The Cinder Wheel'});
+  a.terrain({rect:[2323,201,2417,257],feather:5,note:'BA13 \u00b7 The Cinder Wheel'});
   a.groundTint({rect:[2330,211,2406,247],tint:[.94,.896,.865],ramp:9});
   function track(layer,path){
    let l,r;
@@ -5865,7 +5865,7 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
   const X0=G.moatEast-2,X1=G.east+5,Z0=G.north-4.5,Z1=G.south+4.5;
   // Around the inner court (its own paving stays): west, north-east and south-east. They touch, so they paint as one.
   for(const [rect,note] of [[[X0,Z0,2406,Z1],'the bailey to its walls'],[[2406,Z0,X1,101],'behind the maze'],[[2406,165,X1,Z1],'south of the court']])
-   a.terrain({rect,feather:4,outline:12,note:'CS01 · '+note,cs01:true});
+   a.terrain({rect,feather:4,outline:12,note:'CS01 \u00b7 '+note,cs01:true});
   // Trodden ways and old hard standings. A soft chain of overlapping rounds, never a strip with two straight sides.
   const round=(layer,x,z,r,k=1)=>{const n=11,b=dice()*6.28;a.ground({layer,poly:Array.from({length:n},(_,i)=>{const t=6.2832*i/n,q=r*(.90+.10*Math.cos(3*t+b));return [x+q*Math.cos(t),z+q*k*Math.sin(t)]})})};
   function way(points,w,layer='earth'){
@@ -5950,7 +5950,7 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
   'The watch had orders to bar both gates at the third stroke.',
   {rain:'The wet wool has stained the oak beneath it.',mist:'The rope is dry on the side facing the castle.'});
  add('chime',2299.44,110.92,5.9,'The Split Spire','Severed rope',
-  'The bell still hangs straight between the broken stones. Its rope ends a sword’s length above your head. One clean cut.',
+  'The bell still hangs straight between the broken stones. Its rope ends a sword\u2019s length above your head. One clean cut.',
   'A scrap of the watch book','Second stroke at dusk. Seven carts still on the road. Old Bren took his sword to the rope.',
   'Bren climbed the spire after the second stroke. Seven carts had yet to cross.',
   {night:'A line of candlelight trembles in the bronze.',rain:'Water gathers in the lip and falls a drop at a time.'});
@@ -5973,14 +5973,14 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
   EP_LORE.entries[id]={t,s,d,note:{h,b},log};
   EP_HAPPEN.sky[id]=sky;
  };
- sign('gate',2267.1,127.92,4.69,'Cartwrights’ Gate','Jammed winch',
+ sign('gate',2267.1,127.92,4.69,'Cartwrights\u2019 Gate','Jammed winch',
   'A ladle handle has been driven between the teeth of the winch. The iron bent under the weight of the gate. It held.',
-  'Chalk on the north pier','Bren, I need that back for supper. — Kit',
+  'Chalk on the north pier','Bren, I need that back for supper. \u2014 Kit',
   'Kit wedged the gate open with a ladle from the Crown Hearth.',
   {rain:'Rain beads along the handle and falls into the same little pit in the stone.',night:'A short shadow like a clock hand points across the wheel.'});
  sign('hall',2336.07,181.91,4.26,'The Crown Hearth','Seven brass suns',
   'Seven little brass suns lie in a row on the red runner. Each has a square hole in the middle, just big enough to fit over a cart nail.',
-  'A cook’s tally','A bowl for every mouth. A sun for every driver. Point them to the court north of the graves. If they can see the star, they can find the bridge.',
+  'A cook\u2019s tally','A bowl for every mouth. A sun for every driver. Point them to the court north of the graves. If they can see the star, they can find the bridge.',
   'Kit gave the drivers brass suns and taught them to follow the light from the Star Court.',
   {dusk:'The round window lays a second row of suns across the cloth.',rain:'Rain taps the empty bowls through a gap in the slates.'});
  sign('star',2333,103.82,4.76,'The Star Court','Lamp beneath the rings',
@@ -6001,10 +6001,10 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
  };
  detail03('winter',2242,177.73,4.87,'The Winter House','A small copper can',
   'The handle has snapped clean off. Someone has spliced a loop of heavy rope through the lugs. Between the strands there is a single red thread.',
-  'A label tied to the spout','For Kit. I’ll take the roses in when the glass is mended. — Nell',
+  'A label tied to the spout','For Kit. I\u2019ll take the roses in when the glass is mended. \u2014 Nell',
   'Nell made a handle for the watering can from a length of red-threaded rope.',
   {rain:'Rain comes straight through the broken roof. The little can is brimful.',night:'A sliver of moon rests in the water inside the can.'});
- detail03('cistern',2293.61,81.95,4.38,'The Queen’s Cistern','A bronze wheel',
+ detail03('cistern',2293.61,81.95,4.38,'The Queen\u2019s Cistern','A bronze wheel',
   'A twist of red wool is caught behind one spoke. The gardener has kept a tally on the wall, one line for each day the beds went dry.',
   'Last entry in the tally','I shut the three mouths at dusk. I could hear a man calling from the bank as soon as the water stopped.',
   'Nell heard someone below the wall when she shut off the three lower falls.',
@@ -6021,12 +6021,12 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
   {mist:'The two arms of the bow point out into the white.',rain:'The hemp is swollen tight in the groove.'});
  detail03('lookout',2381.86,91.05,3.28,'Westward Lookout','Wear on the parapet',
   'One stone is worn smooth where a rope passed over it. Beneath the lip, tucked out of the weather, are a few lines in a careful hand.',
-  'In the shelter of the stone','Nell, the sleeve is gone and so is half the coat. You can have the sound end of the line for the watering can. — B. Vale',
+  'In the shelter of the stone','Nell, the sleeve is gone and so is half the coat. You can have the sound end of the line for the watering can. \u2014 B. Vale',
   'Bren came up over the west parapet. He left Nell the good end of the line.',
   {dusk:'From here the road to the bridge is the colour of the old red banners.',mist:'The nearest tower looms out of the white.'});
  EP_LORE.stories.push({id:'ba03-line',t:'The Good End of the Line',
   steps:['ba03-winter','ba03-cistern','ba03-crossing','ba03-battery','ba03-lookout'],
-  end:'Kit’s washing hung on the kitchen chairs for a fortnight. By spring, the rope that brought Bren home was carrying water to the roses.'});
+  end:'Kit\u2019s washing hung on the kitchen chairs for a fortnight. By spring, the rope that brought Bren home was carrying water to the roses.'});
  EP_HAPPEN.deeds['ba03-cistern']={grand:true,at:'ba03-cistern',role:'party',act:'Turn the sluice wheel',
   done:'Water spills from all three bronze mouths into the lilies.',toast:'The lower falls run again.'};
  const record04=(key,x,z,r,t,s,d,h,b,log,sky)=>{
@@ -6036,14 +6036,14 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
   EP_HAPPEN.sky[id]=sky
  };
  record04('seal',2262.8,136.18,4.78,'The Empty Crown','The change of watch',
-  'Someone has hammered the old king’s shield flat and nailed a skull over it. From the road there is a sound like a hundred buckles being fastened, one after another.',
-  'A guard’s chalk mark','Wait for the second file to turn. You’ll have time to reach the graves.',
-  'The dead still change watch at Cartwrights’ Gate.',
+  'Someone has hammered the old king\u2019s shield flat and nailed a skull over it. From the road there is a sound like a hundred buckles being fastened, one after another.',
+  'A guard\u2019s chalk mark','Wait for the second file to turn. You\u2019ll have time to reach the graves.',
+  'The dead still change watch at Cartwrights\u2019 Gate.',
   {night:'The hanging fires burn without smoke. There is no warmth under them.',rain:'The chains run with rust. The skull stays dry.'});
- record04('ranks',2314.71,154.44,4.82,'The Broken Ranks','A soldier’s grave',
+ record04('ranks',2314.71,154.44,4.82,'The Broken Ranks','A soldier\u2019s grave',
   'The splinters all point out. Muddy prints lead from the foot of the grave to the road and back again. On the return journey they pass the grave without stopping.',
-  'A brass name strip','Corporal Eda Rill. South watch. The same name is scratched on the underside in a child’s unsteady hand.',
-  'Eda Rill’s grave is empty. Her tracks join the patrol.',
+  'A brass name strip','Corporal Eda Rill. South watch. The same name is scratched on the underside in a child\u2019s unsteady hand.',
+  'Eda Rill\u2019s grave is empty. Her tracks join the patrol.',
   {rain:'Water gathers in the heel marks first.',mist:'For a moment the spikes of the fence look like a rank of spears.'});
  record04('court',2286.44,156.51,4.43,'The Charnel Court','A name under the chain',
   'The sword of the stone mourner is chained to a brass disk. At each footfall on the road the chain pulls taut. There is room to slip a blade under one thin strip of brass.',
@@ -6052,18 +6052,18 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
   {night:'Pale lights thread their way through the bars.',mist:'The outlines of the faces in the wall come and go.'});
  record04('writ',BA15_SEAL.x,BA15_SEAL.z,4.53,'The Bone Writ','Orders from the stronghold',
   'A command has been cut between the rings of the seal. The strokes are deep enough for a finger. Each one is packed with the brass filings of a name.',
-  'In the necromancer’s hand','Issue the dead their old arms. Set them to their old rounds. Scratch out the words until relieved.',
+  'In the necromancer\u2019s hand','Issue the dead their old arms. Set them to their old rounds. Scratch out the words until relieved.',
   'The necromancer raised the garrison and sent it back to its posts.',
   {dusk:'The tips of the towers catch the last sun. The flames keep their colour.',rain:'A thin wash of yellow metal runs off the stone.'});
  EP_LORE.stories.push({id:'ba04-roll',t:'Until Relieved',steps:['ba04-seal','ba04-ranks','ba04-court','ba04-writ'],
-  end:'Corporal Rill’s daughter had left her name on both sides of the strip so that her mother would always find her way back.'});
- EP_HAPPEN.deeds['ba04-court']={grand:true,at:'ba04-court',role:'party',act:'Free Eda’s name',
+  end:'Corporal Rill\u2019s daughter had left her name on both sides of the strip so that her mother would always find her way back.'});
+ EP_HAPPEN.deeds['ba04-court']={grand:true,at:'ba04-court',role:'party',act:'Free Eda\u2019s name',
   done:'The chain slips off the sword. The mourner goes dark. From the road comes the sound of a single sword being laid gently down.',
   toast:'Eda Rill is relieved of duty.'};
- if(EP_HAPPEN.ends)EP_HAPPEN.ends['ba04-roll']={deed:'ba04-court',end:'At the next change of watch, one pair of footsteps turns aside. The tracks stop at the foot of Eda’s grave.'};
+ if(EP_HAPPEN.ends)EP_HAPPEN.ends['ba04-roll']={deed:'ba04-court',end:'At the next change of watch, one pair of footsteps turns aside. The tracks stop at the foot of Eda\u2019s grave.'};
 
  EP_LORE.extra['ba10-shed']={x:2364.4,z:62.9,r:3.81};
- EP_LORE.entries['ba10-shed']={t:'The Caretaker’s Shed',s:'An order pinned to the post',
+ EP_LORE.entries['ba10-shed']={t:'The Caretaker\u2019s Shed',s:'An order pinned to the post',
   d:'A long strip of wool runs from the nail to a brass keyhole. The lock has been torn out of the door.',
   note:{h:'Orders for the night watch',b:'Leave the empty caskets by the back doors. Knock twice and step away. He still knows the sound of his own tools.'},
   log:'The Skeletal Caretaker still walks the floor of the great shed below the rose garden.'};
@@ -6071,41 +6071,41 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
  EP_LORE.extra['ba12-ledger']={x:2349.49,z:72.59,r:2.53};
  EP_LORE.entries['ba12-ledger']={t:'The burial register',s:'A pressed rose between the pages',
   d:'The left page lists the dead by name. On the right, someone has cut the names out with the tip of a knife. Red thread holds the page together.',
-  note:{h:'A note in the gutter',b:'Kit, bring the rings to the well. I can give them numbers for the coffins. He needs a name to call them back. — Nell'},
+  note:{h:'A note in the gutter',b:'Kit, bring the rings to the well. I can give them numbers for the coffins. He needs a name to call them back. \u2014 Nell'},
   log:'Nell cut the names from the burial register. The brass tags on the coffins bear only numbers.'};
  EP_HAPPEN.sky['ba12-ledger']={rain:'A drop from the sill has made a star of the last full stop.',night:'The wax is still soft under your thumb.'};
  EP_LORE.extra['ba13-winch']={x:2367.51,z:236.39,r:3.54};
  EP_LORE.entries['ba13-winch']={t:'The Cinder Wheel',s:'Two sets of footprints',
-  d:'The oak treads are cupped with wear. A pair of little iron shoes hangs from a peg beside a man’s boots. Both pairs are full of ash.',
+  d:'The oak treads are cupped with wear. A pair of little iron shoes hangs from a peg beside a man\u2019s boots. Both pairs are full of ash.',
   note:{h:'Chalk on the upright',b:'One turn to lift the basket. Two to tip it. If you hear them whispering up there, lad, pull the red rag on the furnace and run.'},
   log:'The winchman left his apprentice a way to choke the furnace.'};
  EP_HAPPEN.sky['ba13-winch']={rain:'The chalk comes off on your sleeve.',night:'A pair of little footprints leads east out of the ash.'};
  EP_LORE.extra['ba13-kiln']={x:2393.64,z:226.59,r:3.15};
- EP_LORE.entries['ba13-kiln']={t:'The King’s Furnace',s:'Red wool on a lever',
+ EP_LORE.entries['ba13-kiln']={t:'The King\u2019s Furnace',s:'Red wool on a lever',
   d:'Three small iron hands lie on the casting bench. Each is curled around a sword hilt. A strand of red wool is tied to the draught lever.',
   note:{h:'The last order',b:'Cast the right hands first. The men below the bridge have worn theirs down to the wrist. Send the boy up with the next load.'},
   log:'The foundry cast iron hands for the dead on watch.'};
  EP_HAPPEN.sky['ba13-kiln']={rain:'Water gathers in the palms of the castings.'};
  EP_LORE.stories.push({id:'ba13-foundry',t:'The Second Shift',steps:['ba13-winch','ba13-kiln'],end:'The boy left his shoes under the wheel and crossed the yard barefoot. His tracks disappear beneath the arch.'});
  EP_HAPPEN.deeds['ba13-kiln']={grand:true,at:'ba13-kiln',role:'party',act:'Close the draught',done:'The grate goes black. One last voice from the basket calls for its father.',toast:'The Cinder Wheel falls silent.'};
- if(EP_HAPPEN.ends)EP_HAPPEN.ends['ba13-foundry']={deed:'ba13-kiln',end:'At the foot of the arch a second pair of bare footprints joins the boy’s. Both lead out of the yard.'};
+ if(EP_HAPPEN.ends)EP_HAPPEN.ends['ba13-foundry']={deed:'ba13-kiln',end:'At the foot of the arch a second pair of bare footprints joins the boy\u2019s. Both lead out of the yard.'};
  EP_LORE.extra['ba09-gallery']={x:2373.5,z:19.86,r:4.05};
- EP_LORE.entries['ba09-gallery']={t:'The Rose Gallery',s:'Scratches on the stone',d:'Two rows of little cuts climb the left pillar. Each stops at the height of a child’s shoulder. Someone has wound red wool round the last pair.',note:{h:'On the back of the pillar',b:'Kit, you stood on your toes. I saw you. — Nell'},log:'Nell and Kit used to measure each other against the pillar under the brass rose.'};
+ EP_LORE.entries['ba09-gallery']={t:'The Rose Gallery',s:'Scratches on the stone',d:'Two rows of little cuts climb the left pillar. Each stops at the height of a child\u2019s shoulder. Someone has wound red wool round the last pair.',note:{h:'On the back of the pillar',b:'Kit, you stood on your toes. I saw you. \u2014 Nell'},log:'Nell and Kit used to measure each other against the pillar under the brass rose.'};
  EP_HAPPEN.sky['ba09-gallery']={rain:'Water runs down the grooves in the stone.',night:'The iron petals cast long shadows.'};
  EP_LORE.extra['ba09-bench']={x:2421.82,z:96.02,r:3.25};
- EP_LORE.entries['ba09-bench']={t:'Nell’s Bench',s:'A planting list',d:'The pots are full of dry earth. A list of names lies under a strip of red wool. A small circle has been drawn beside each one.',note:{h:'Kit’s hand, in the margin',b:'The watch came for the ledger. I gave them the one for the pear trees. You have until first bell.'},log:'Kit handed the watch a list of fruit trees to buy Nell time.'};
+ EP_LORE.entries['ba09-bench']={t:'Nell\u2019s Bench',s:'A planting list',d:'The pots are full of dry earth. A list of names lies under a strip of red wool. A small circle has been drawn beside each one.',note:{h:'Kit\u2019s hand, in the margin',b:'The watch came for the ledger. I gave them the one for the pear trees. You have until first bell.'},log:'Kit handed the watch a list of fruit trees to buy Nell time.'};
  EP_HAPPEN.sky['ba09-bench']={rain:'Rain taps the empty pots.',night:'One lamp still burns beneath the eaves.'};
  function gardenNote(key,x,z,r,t,s,d,h,b,log,sky){
   const id='ba08-'+key;
   EP_LORE.extra[id]={x,z,r};EP_LORE.entries[id]={t,s,d,note:{h,b},log};EP_HAPPEN.sky[id]=sky
  }
- gardenNote('gate',2396.68,54,4.91,'The Widow’s Maze','A scrap of oilcloth',
+ gardenNote('gate',2396.68,54,4.91,'The Widow\u2019s Maze','A scrap of oilcloth',
  'An old pair of shears hangs from the gate. A length of red wool keeps the blades shut. Inside the knot is a note.',
- 'Nell’s hand','Kit, if the watch comes looking for me, send them down the easy path. You follow the white roses. Mind the thorns.',
+ 'Nell\u2019s hand','Kit, if the watch comes looking for me, send them down the easy path. You follow the white roses. Mind the thorns.',
  'Nell planted white roses to mark a way through the yews.',{rain:'Water drips from the iron leaves.',night:'The pale flowers show up well in the dark.'});
  gardenNote('rose',2428,54,5.67,'The Brass Rose','A key in the stem',
  'The bronze petals strain against a black chain. Under the water, dozens of wedding rings have been threaded onto the stems. Every one bears a different name.',
- 'Scratched inside the bowl','He can call them back if he knows their names. I have hidden every one I could find. — Nell',
+ 'Scratched inside the bowl','He can call them back if he knows their names. I have hidden every one I could find. \u2014 Nell',
  'Nell hid the names of the fallen in the garden well to keep them from the necromancer.',{mist:'The water in the bowl is perfectly clear.',night:'A little blue flame shines between the petals.'});
  EP_LORE.stories.push({id:'ba08-garden',t:'What the Yews Kept',steps:['ba08-gate','ba08-rose'],end:'It took Nell three nights to cross the court with the rings sewn into her apron.'});
  EP_HAPPEN.deeds['ba08-rose']={grand:true,at:'ba08-rose',role:'party',act:'Turn the key in the stem',done:'The chain falls into the water. The brass rose opens. One by one the names wear smooth beneath your thumb. All the way back to the gallery, the thorns break into white bloom.',toast:'The brass rose opens. The names are safe.'};
@@ -6179,7 +6179,7 @@ const SHARED_GROUND={revision:1,materials:[],retiredTurfFaces:0,retiredTurfMater
 ;
 
 
-// 3D034 — original seamless architectural material kit. These replace existing
+// 3D034 \u2014 original seamless architectural material kit. These replace existing
 // image slots, not geometry or gameplay. Family variations preserve local palettes.
 const ARCH_SURFACES=Object.freeze({
  stone:'rubble',smithStone:'rubble',armorStone:'ashlar',leatherStone:'rubble',royalStone:'ashlar',royalCryptStone:'rubble',
@@ -6266,7 +6266,7 @@ let group;
 let material;
 const build=N=>{
    const T=N.THREE;
-   group=new T.Group();group.name='Barleycross · windrows';N.scene.add(group);
+   group=new T.Group();group.name='Barleycross \u00b7 windrows';N.scene.add(group);
    material=N.material.custom(N.material.plain(atlas(),true),{side:T.DoubleSide,cutout:true,cut:.32});
    material.uniforms.sgMotion={value:new T.Vector2(0,0)};
    material.vertexShader='uniform vec2 sgMotion;\n'+material.vertexShader.replace('vec4 wp = m * vec4(position, 1.0);',
@@ -6303,7 +6303,7 @@ const build=N=>{
     }
     geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('dfNormal',new T.Float32BufferAttribute(n,4));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeBoundingSphere();
-    const mesh=new T.Mesh(geo,material);mesh.name='Barleycross · field '+(group.children.length+1);mesh.matrixAutoUpdate=false;group.add(mesh)
+    const mesh=new T.Mesh(geo,material);mesh.name='Barleycross \u00b7 field '+(group.children.length+1);mesh.matrixAutoUpdate=false;group.add(mesh)
    }
   };
 return N=>{
