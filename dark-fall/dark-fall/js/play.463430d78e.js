@@ -9,7 +9,7 @@
    return regular(src)
  }
 })();
-if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN71";
+if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN72";
 // IN71. One palette through the existing colour table. No new pass, sample,
 // render target or material. Change the coefficients only when switching.
 // A table transition still uses the normal sliced work of look28.
@@ -1849,7 +1849,7 @@ const DF_SESSION104=(()=>{
  if(branch&&!/^[a-z][a-z0-9-]{0,39}$/.test(branch))throw Error('Invalid build identifier');
  const suffix=(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET)+(branch?'-dev-'+branch:'');
  const key=name=>name+suffix;
- const label=DF_BUILD.master_revision+(DF_BUILD.master_revision==='IN71'?' \u00b7 SF02 + SH01 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21':'')+(branch&&branch!=='pa06'?' \u00b7 '+branch.toUpperCase():'');
+ const label=DF_BUILD.master_revision+(DF_BUILD.master_revision==='IN72'?' \u00b7 SF02 + SH01 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21':'')+(branch&&branch!=='pa06'?' \u00b7 '+branch.toUpperCase():'');
  return Object.freeze({branch,suffix,key,label,work})
 })();
 // PS01: every home base has its own place; the Rogue (DF_PARTY) can stand in any one of them. ROLES, META and ROLE_CADENCE follow the party.
@@ -28593,9 +28593,10 @@ const DF_WORLDART02 = (() => {
   let postpone59=-1;
   // RT59. Local, bounded history. Observe existing uploads through the
   // renderer's property table. No readPixels, fences, saved data or requests.
+  // IN72. Replacing a live texture with the packed version is not an eviction.
   const review59=(()=>{
     const M=1048576,now=()=>performance.now(),round=Math.round;
-    const s={decodes:0,decoded:0,uploads:0,drops:0,quick:0,quickSlow:0,quickFrames:0,
+    const s={decodes:0,decoded:0,uploads:0,drops:0,swaps72:0,quick:0,quickSlow:0,quickFrames:0,
       slow:0,large:0,hidden:0,paused:0,recovery:0,draws:0,returns:0,walks:0,
       peak:0,worst:null,interrupted:0,drag:null,tap:null,missed:0};
     const history=[],events=[],wait=new Set(),gaps=new Float32Array(600);
@@ -28634,6 +28635,10 @@ const DF_WORLDART02 = (() => {
     }
     function drop(t){
       const q=recs.get(t);if(!q)return;
+      if(DF_NEXT.replacing72===t){
+        if(q.up59||q.await59)s.swaps72++;
+        q.up59=false;q.lost59=q.await59=null;wait.delete(t);return
+      }
       if(q.up59||q.await59){
         s.drops++;q.lost59=now();record(q,'drop',q.house52?'building':'scenery')
       }
@@ -28750,10 +28755,10 @@ const DF_WORLDART02 = (() => {
     function lines(){
       const a=info(),c=a.current,w=a.worst,m=n=>(n/M).toFixed(1),f=n=>n==null?'\u2013':n+' ms';
       const text=[
-        'IN60 \u00b7 Town entries '+a.returns+' \u00b7 on foot '+a.walks+' \u00b7 shared pictures protected '+changes59.protected+' \u00b7 old jobs stopped '+changes59.stale,
-        'Pictures \u00b7 queued decodes ready '+a.decoded+'/'+a.decodes+' \u00b7 GPU arrivals '+a.uploads+' \u00b7 drops '+a.drops+' \u00b7 back within 2 s '+a.quick,
+        DF_BUILD.master_revision+' \u00b7 Town entries '+a.returns+' \u00b7 on foot '+a.walks+' \u00b7 shared pictures protected '+changes59.protected+' \u00b7 old jobs stopped '+changes59.stale,
+        'Pictures \u00b7 queued decodes ready '+a.decoded+'/'+a.decodes+' \u00b7 GPU arrivals '+a.uploads+' \u00b7 live replacements '+a.swaps72+' \u00b7 drops '+a.drops+' \u00b7 back within 2 s '+a.quick,
         'Play \u00b7 gaps 100 ms+ '+a.slow+' \u00b7 250 ms+ '+a.large+' \u00b7 slow gaps with a reload '+a.quickSlow+' \u00b7 95th percentile '+f(a.p95),
-        'First active draw '+f(a.first)+' \u00b7 last travel to control '+f(history.filter(r=>r.kind!=='walk'&&!r.interrupted).at(-1)?.control),
+        'Page open to first active draw (includes menus) '+f(a.first)+' \u00b7 last travel to control '+f(history.filter(r=>r.kind!=='walk'&&!r.interrupted).at(-1)?.control),
         'Input to changed draw \u00b7 drag '+f(a.drag)+' \u00b7 route tap '+f(a.tap)+' \u00b7 pauses '+a.paused+' \u00b7 hidden '+a.hidden+' \u00b7 recovery '+a.recovery
       ];
       if(c)text.push('Picture queue \u00b7 '+m(c.queueBytes)+' MiB planned \u00b7 '+m(c.bitmaps)+' MiB of ready bitmaps \u00b7 '+c.geometries+' geometries');
@@ -29293,7 +29298,7 @@ const DF_WORLDART02 = (() => {
     if (P21 && !j.bm && !j.cz) { j.q.miss21 = (j.q.miss21 || 0) + 1; done(j); return }                       // ME01: packed meanwhile, or not readable: asked again
     if (!j.room && live(t)) {                                                                      // three.js was quicker
       if (!low21(t) && !j.swap70) { done(j); return }
-      t.dispose(); j.all21 = true;                                                                 // ME01: with the small canvas: the full picture takes its place in one go
+      N.replacing72=t;try{t.dispose()}finally{N.replacing72=null} j.all21 = true;                                                                 // ME01: with the small canvas: the full picture takes its place in one go
     }
     if (j.cz) {                                                                                     // IN70
       const z = j.cz;
@@ -30675,7 +30680,7 @@ const DF_FIRSTASSETS01 = (() => {
     if (!j.p) {
       if (live(t) && !j.swap70) { stats.beaten++; drop(j); return 0 }                         // three.js was quicker
       if (j.cz) {
-        const P70 = DF_PACK70; if (j.swap70) { t.removeEventListener('dispose', disposed65); t.dispose(); t.addEventListener('dispose', disposed65) }
+        const P70 = DF_PACK70; if (j.swap70) { t.removeEventListener('dispose', disposed65); N.replacing72=t;try{t.dispose()}finally{N.replacing72=null;t.addEventListener('dispose', disposed65)} }
         j.g70 = P70.room(t, j.w, j.h, j.cz.n); if (!j.g70) { drop(j); return 0 } j.p = props(t); j.at = clock(); j.at70 = {};
       }
       else {
@@ -81382,7 +81387,7 @@ const DF_MONITOR=(()=>{
    const s=info(),r=s.region,k=s.shaders,m=s.memory,f=DF_MOBILE.info();
    const ms=x=>Number.isFinite(x)?x.toFixed(1)+' ms':'unavailable';
    return [
-    'IN70 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21 \u00b7 GT42 \u00b7 WL41 \u00b7 CL40 \u00b7 WL01 \u00b7 '+(s.fps?.toFixed(1)||'\u2026')+' FPS \u00b7 CPU '+ms(cpu)+' \u00b7 GPU '+(ms(s.cadence.gpu)),
+    DF_BUILD.master_revision+' \u00b7 SF02 + SH01 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21 \u00b7 GT42 \u00b7 WL41 \u00b7 CL40 \u00b7 WL01 \u00b7 '+(s.fps?.toFixed(1)||'\u2026')+' FPS \u00b7 CPU '+ms(cpu)+' \u00b7 GPU '+(ms(s.cadence.gpu)),
     ...(s.art78?['Sheets '+s.art78.done+'/'+s.art78.queued+' \u00b7 Worker '+s.art78.worker+' \u00b7 Cached '+s.art78.hit+' \u00b7 Waiting '+s.art78.pending]:[]),
     'Target '+(s.cadence.target||'Auto '+s.cadence.hz)+' FPS \u00b7 '+s.cadence.tier+' profile',
     'Frame pressure \u00b7 '+s.cadence.load+(s.cadence.strained?' \u00b7 sustained slowdown':''),
@@ -82964,6 +82969,116 @@ function world(dt){
  return {play,set,open,MIX,travel63,checkTravel63,arrived63,song:(n,o)=>song(n,o),band,MUSIC,get busk(){return busk&&{n:busk.name,at:busk.at,far:busk.far.gain.value}},keep:KC,trail(on){const q=stats.trail||[];stats.trail=on?[]:null;return q},hurry(){due.fill(.1);far=.4;muse=0;drop=0},weight:e=>mood.get(e)?.w,names:Object.keys(BANK),get petAudio(){return S.on&&S.pets&&old()},get petLevel(){return S.level},get on(){return S.on},state:()=>({...S,ctx:ctx?.state||'none',held:Math.round(held/1e5)/10,open:shelf.size,loops:[...loops].map(([n,l])=>n+' '+l.want.toFixed(3)),voices,place:spot.kind,water:Math.round(spot.water),fire:Math.round(spot.fire*10)/10,echo:echoing,damp:Math.round(damp*100)/100,still:Math.round(Math.min(99,still)),hour:Math.round(hour()*10)/10,room:Math.round(100*(rest?.gain.value??1))/100,gust:Math.round(gust*100)/100,effort:Math.round(effort*100)/100,stir:Math.round(stir*100)/100,dread:Math.round(dread*100)/100,ground:ground(player()),also:soles.get(player())?.also||'',elder:elder.length,piece:piece?piece.name+' '+(piece.t0?(ctx.currentTime-piece.t0).toFixed(1):'\u2026')+' g'+piece.v.gain.value.toFixed(3)+' d'+piece.duck.gain.value.toFixed(2)+' f'+Math.round(piece.door.frequency.value):'',placeTune:band.here,jingle:Math.round(100*key())/100,rest:Math.round(band.rest-now),hard:Math.round(band.hard*10)/10,woods:woods?Math.round(100*woods.gain.value)/100:0,...stats,log:stats.log.slice(-24).join(' ')})}
 })();
 /* SND01 END */
+
+// IN72. Recover the original painted terrain without changing the world builder.
+;(()=>{
+ const N=DF_NEXT,T=N.terrain, layers=T?.LAYERS;
+ if(!layers?.length)return;
+ const keys=layers.map((l,i)=>l.pair03?.[+!!N.gr01?.on]||FB09Bank.raw(317+i));
+ const ready=im=>im?.complete&&im.naturalWidth===512&&im.naturalHeight===512;
+ const repairs=new Map(), retried=new Set(), recovered=new Set();
+ let timer=0,pass=0,working=false;
+ // Inspect the CPU copy of the texture array. No GPU readback on the normal path.
+ function painted(i){
+   const a=T.shared?.data;if(!a)return false;
+   const at=i*1048576, end=at+1048576;
+   for(let p=at+8191*4;p<end;p+=8191*4)
+     if(a[p]!==a[at]||a[p+1]!==a[at+1]||a[p+2]!==a[at+2])return true;
+   return false
+ }
+ function missing(){return layers.map((l,i)=>i).filter(i=>!ready(layers[i].img)||!painted(i))}
+ function status(){
+   const bad=T.shared?missing():[];
+   for(const {k,ok} of DF43.report.direct72.files){
+     const i=keys.indexOf(k);if(i<0)continue;
+     retried.add(i);if(ok&&painted(i))recovered.add(i)
+   }
+   return {active:!!T.shared,ready:!!T.ready,count:T.shared?layers.length-bad.length:0,total:layers.length,
+     missing:bad.map(i=>layers[i].name),retried:retried.size,recovered:recovered.size}
+ }
+ function recover(i){
+   if(repairs.has(i))return repairs.get(i);
+   const l=layers[i],key=l.pair03?.[+!!N.gr01?.on]||keys[i], choice=l.next03,old=l.img;
+   retried.add(i);
+   const job=(async()=>{
+     try{
+       const fixed=await DF43.bootPicture71(key,true);
+       if(ready(fixed)&&l.img===old&&l.next03===choice&&!ready(old)){
+         l.img=fixed;recovered.add(i);
+       }
+     }catch(e){console.warn('Ground '+l.name+' retry: '+String(e?.message||e).slice(0,120))}
+   })().finally(()=>repairs.delete(i));
+   repairs.set(i,job);
+   return job
+ }
+ function schedule(ms){
+   if(timer||working||!T.shared)return;
+   timer=setTimeout(verify,ms)
+ }
+ async function verify(){
+   timer=0;
+   if(working||!T.shared||!missing().length)return;
+   if(!T.ready||N.renderer?.getContext()?.isContextLost()){if(pass++<5)schedule(3000);return}
+   working=true;pass++;
+   try{
+     const before=missing();
+     await Promise.all(before.filter(i=>!ready(layers[i].img)).map(recover));
+     if(before.some(i=>ready(layers[i].img))&&!N.renderer?.getContext()?.isContextLost()){
+       T.calm31();N.keep32?.again?.();N.shadow?.invalidate?.();sceneDirty97=true
+     }
+   }catch(e){console.warn('Checking ground paint: '+e.message)}
+   finally{
+     working=false;
+     if(missing().length&&pass<4)schedule([0,3000,12000,30000][pass]);
+   }
+ }
+ // Parsing starts these requests. If the error was already delivered, give
+ // makeShared a new Image before it installs its completion listeners.
+ const setup=T.setup;
+ T.setup=function(...args){
+   if(!T.active())return setup.apply(this,args);
+   layers.forEach((l,i)=>{
+     if(ready(l.img))return;
+     if(l.img.complete){
+       retried.add(i);
+       l.img=new Image();l.img.decoding='async';l.img.src=keys[i]
+     }
+     l.img.addEventListener('load',()=>{if(retried.has(i))recovered.add(i);schedule(0)},{once:true});
+     l.img.addEventListener('error',()=>schedule(0),{once:true})
+   });
+   const result=setup.apply(this,args);
+   if(T.shared&&T.ready&&missing().length)schedule(0);
+   return result
+ };
+ const online=()=>{if(T.shared&&missing().length){pass=0;clearTimeout(timer);timer=0;schedule(0)}};
+ window.addEventListener('online',online);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)online()});
+ N.fix72={status,retry:online};
+ // Replace the old hard-coded report at the source used by the menu button.
+ const original=N.graphics02.show;
+ function panel(){
+   const out=original.apply(this,arguments),btn=$('copyReturn59'),box=$('mbStatus');
+   if(!btn||!box)return out;
+   const info=status(),r=DF_GRAPHICS02.report();
+   const d=DF43.report.direct72,bear=DF_SA01.pet;
+   const extra=['Dark Fall '+DF_BUILD.master_revision+' \u00b7 '+(DF_MOBILE.phone?'Phone':'Desktop'),
+     info.active?('Ground paint '+info.count+'/'+info.total+' \u00b7 retried '+info.retried+' \u00b7 restored '+info.recovered+(info.missing.length?' \u00b7 missing '+info.missing.join(', '):'')):'Painted terrain inactive',
+     'Scenery '+(N.assets?.ready?'ready':'pending')+' \u00b7 character lighting '+(r.lighting?'on':'off')+' \u00b7 failed sprites '+r.failures,
+     'Party '+ROLES.map(role=>DF_LOOKS01.get()[role]).join(', '),
+     'Bear '+(bear?(DF_RH12.on?'Runehide':'original'):'not summoned'),
+     'Image retries '+d.retry+' \u00b7 restored '+d.ok+' \u00b7 failed '+d.failed,
+     'File read errors (including retries) '+DF43.report.failures.length];
+   box.textContent=extra.join('\n')+'\n'+box.textContent;
+   const body=[extra[0],r.painted?'Painted world':'Compatibility mode',...extra.slice(1),
+     r.pet?'Oathbound '+r.pet:null,r.reason,...(N.review59?.lines()||[]),...(DF_GUARD70.lines()||[])].filter(Boolean).join('\n');
+   btn.hidden=false;btn.onclick=async()=>{
+     try{await navigator.clipboard.writeText(body);btn.textContent='Report copied'}
+     catch{const field=$('returnText59');field.value=body;field.hidden=false;field.focus();field.select();btn.textContent='Select and copy below'}
+   };
+   return out
+ }
+ N.graphics02.show=panel;$('graphicsStatus02').onclick=panel;
+})();
 
 DF43.record('World ready');start();
 

@@ -102,10 +102,29 @@ const DF43=(()=>{
   }catch{}
   return null
  }
+ // Ignore long pauses of the browser itself. Timers queued while the world
+ // is being assembled can fire before the browser delivers a completed read.
+ function watchRead72(ms,fn){
+   let last=performance.now(),left=ms;
+   const tick=setInterval(()=>{
+     const t=performance.now(),delta=t-last;last=t;
+     if(!document.hidden)left-=Math.min(delta,2500);
+     if(left<=0){clearInterval(tick);fn()}
+   },2000);
+   return tick
+ }
  async function getFile04(k,len){
   if(k===effects04){
    const hit=await soundFile04(k,len);
    if(hit)return hit
+  }
+  if(catalog[k][0].startsWith('image/')){
+   const ctl=new AbortController(),limit=watchRead72(24000,()=>ctl.abort());
+   try{
+    const response=await get(k,{signal:ctl.signal});
+    if(!response.ok)throw Error(k+' HTTP '+response.status);
+    return await response.blob()
+   }finally{clearInterval(limit)}
   }
   const r=await get(k);
   if(!r.ok)throw Error(k+' HTTP '+r.status);
@@ -145,7 +164,62 @@ const DF43=(()=>{
   const a={k};a.p=new Promise((ok,no)=>{a.ok=ok;a.no=no});jobs.set(k,a);
   line.push(a);pump();return a.p
  }
+ // IN72. Only direct images reaching an actual error use this queue. Limit
+ // parallel replacement decodes, share work by file and honour cancellations.
+ const direct72=report.direct72={retry:0,ok:0,failed:0,peak:0,files:[]};
+ const waiting72=[],running72=new Map(),watches72=new WeakMap();
+ let active72=0;
+ function run72(){
+   while(active72<2&&waiting72.length){
+     const {k,resolve}=waiting72.shift();
+     active72++;direct72.peak=Math.max(direct72.peak,active72);
+     (async()=>{
+       let entry;
+       try{
+         const good=await bootPicture71(k,true);
+         if(good?.naturalWidth)entry=links.get(prop.get.call(good))
+       }catch{}
+       finally{
+         if(direct72.files.length===32)direct72.files.shift();
+         direct72.files.push({k,ok:!!entry});
+         if(entry)direct72.ok++;else direct72.failed++;
+         active72--;running72.delete(k);resolve(entry);run72()
+       }
+     })()
+   }
+ }
+ function retryDirect72(im,a){
+   if(assigned.get(im)!==a)return;
+   const k=a.k;
+   if(!running72.has(k)){
+     direct72.retry++;
+     const work=new Promise(resolve=>waiting72.push({k,resolve}));
+     running72.set(k,work);run72()
+   }
+   return running72.get(k).then(e=>{
+     if(assigned.get(im)!==a)return;
+     assigned.delete(im);
+     if(e)bind(im,e);else im.dispatchEvent(new Event('error'))
+   })
+ }
+ function watch72(im,a,e){
+   function clear(){
+     im.removeEventListener('load',clear,true);
+     im.removeEventListener('error',failed,true);
+     watches72.delete(im)
+   }
+   function failed(ev){
+     clear();
+     if(prop.get.call(im)!==e.url||assigned.has(im))return;
+     ev.stopImmediatePropagation();
+     assigned.set(im,a);a.p=retryDirect72(im,a)
+   }
+   watches72.set(im,clear);
+   im.addEventListener('load',clear,true);
+   im.addEventListener('error',failed,true)
+ }
  function setSrc(im,v){
+   watches72.get(im)?.();
    const k=normalize(v);assigned.delete(im);
    if(!k){
      const e=links.get(v);
@@ -157,15 +231,15 @@ const DF43=(()=>{
    const a={k};assigned.set(im,a);
    a.p=read(k).then(e=>{
      if(assigned.get(im)!==a)return;
-     assigned.delete(im);bind(im,e)
-   },()=>{if(assigned.get(im)===a){assigned.delete(im);im.dispatchEvent(new Event('error'))}})
+     assigned.delete(im);if(catalog[k][0].startsWith('image/'))watch72(im,a,e);bind(im,e)
+   },()=>{if(assigned.get(im)===a){if(catalog[k][0].startsWith('image/'))return retryDirect72(im,a);assigned.delete(im);im.dispatchEvent(new Event('error'))}})
  }
  Object.defineProperties(HTMLImageElement.prototype,{
   src:{...prop,get(){return assigned.get(this)?.k||prop.get.call(this)},set(v){setSrc(this,v)}},
   complete:{...complete,get(){return !assigned.has(this)&&complete.get.call(this)}}
  });
  HTMLImageElement.prototype.setAttribute=function(k,v){if(k.toLowerCase()==='src')setSrc(this,v);else rawSet.call(this,k,v)};
- HTMLImageElement.prototype.removeAttribute=function(k){if(k.toLowerCase()==='src'){assigned.delete(this);unbind44(this)}return rawDel.call(this,k)};
+ HTMLImageElement.prototype.removeAttribute=function(k){if(k.toLowerCase()==='src'){watches72.get(this)?.();assigned.delete(this);unbind44(this)}return rawDel.call(this,k)};
  if(rawDecode)HTMLImageElement.prototype.decode=async function(){const pending=assigned.get(this);if(pending)await pending.p;return rawDecode.call(this)};
  window.fetch=function(u,opt){
    const k=normalize(u);if(!k)return get(u,opt);
@@ -192,7 +266,7 @@ const DF43=(()=>{
    const el=document.getElementById('loadtext');if(el)el.textContent='Dark Fall could not start. '+String(err).slice(0,170);
    document.getElementById('loading')?.classList.add('failed');console.error(err)
  }
- const files={"functions": "js/functions.5e9da977c3.js", "foundation": "js/foundation.2cdd3a1ed0.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.c946a80749.js", "districts": "js/districts.4367d1ad31.js", "play": "js/play.487a0c6935.js"};
+ const files={"functions": "js/functions.5e9da977c3.js", "foundation": "js/foundation.2cdd3a1ed0.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.c946a80749.js", "districts": "js/districts.4367d1ad31.js", "play": "js/play.463430d78e.js"};
  async function stage(name,n,path){
    progress(name,n);record(name);await pause();
    if(path)await new Promise((ok,no)=>{
@@ -232,7 +306,7 @@ const DF43=(()=>{
  // IN71. Start the second clock after dispatch, not while a hero is waiting
  // behind geometry. Retry only failed or stalled art, without touching saves.
  const diag71=report.startPictures71={started:0,retried:0,recovered:0,failed:0,events:[]};
- function bootPicture71(src){
+ function bootPicture71(src,recover72=false){
    const k=normalize(src);
    if(!k||!catalog[k][0].startsWith('image/'))return null;
    const [type,len]=catalog[k],file=k.slice(k.lastIndexOf('/')+1),key=file.split('.')[0];
@@ -247,7 +321,7 @@ const DF43=(()=>{
      const ready=im=>im&&im.complete&&im.naturalWidth>0&&im.naturalHeight>0;
      function close(im,reason){
        if(done)return;
-       done=true;clearTimeout(soft);clearTimeout(limit);abort.abort();
+       done=true;clearTimeout(soft);clearInterval(limit);abort.abort();
        for(const picture of [first,second])if(picture){
          picture.onload=picture.onerror=null;
          if(picture!==im)picture.removeAttribute('src')
@@ -269,7 +343,7 @@ const DF43=(()=>{
        }else{
          diag71.failed++;note('failed',reason);
          const msg='Picture '+file+' ('+String(reason).slice(0,92)+'). Reopen while online.';
-         console.warn('IN71',msg);reject(Error(msg))
+         console.warn('IN72',msg);reject(Error(msg))
        }
      }
      function missed(reason){
@@ -288,13 +362,13 @@ const DF43=(()=>{
        try{
          // A separate URL can decode a good local copy even without a network.
          let b=old?.b;
-         if(!await check(b)){
+         if(!await check(b).catch(()=>false)){
            if(done)return;
            const cfg=window.DF_ART_HOST;
            const address=cfg?.host&&!Object.hasOwn(cfg.other||{},k)?new URL(k,cfg.host).href:new URL(k,base).href;
            const response=await get(address,{cache:'reload',credentials:'omit',signal:abort.signal});
            if(!response.ok)throw Error('HTTP '+response.status);
-           b=await response.blob();
+           b=new Blob([await response.arrayBuffer()],{type});
            if(!await check(b))throw Error('incorrect picture data')
          }
          if(done)return;
@@ -312,7 +386,12 @@ const DF43=(()=>{
        retry(what)
      }
      const soft=setTimeout(()=>retry('slow image'),18000);
-     const limit=setTimeout(()=>close(ready(first)?first:ready(second)?second:null,secondFailure||'90 second timeout'),90000);
+     const limit=watchRead72(recover72?14000:90000,()=>close(ready(first)?first:ready(second)?second:null,secondFailure||'picture timeout'));
+     if(recover72){
+       old=cache.get(k)||live.get(k);
+       problem('picture read or decode failed');
+       return
+     }
      first.decoding='async';
      first.onload=()=>ready(first)?close(first):problem('empty image');
      first.onerror=()=>problem('decode failed');
