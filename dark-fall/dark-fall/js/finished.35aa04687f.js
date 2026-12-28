@@ -178,7 +178,7 @@ const DF_FIN=(()=>{
  }
  let world=null,answers=null,meshes=[],pics=[];
  F.begin=async()=>{
-  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN73';
+  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN74';
   F.why=allowed();if(F.why){DF43.record?.('Building the world: '+F.why);return false}
   const t=performance.now();want=PARTS.sizes.reduce((a,b)=>a+b,0)-PARTS.mesh.flatMap(m=>m.files).reduce((n,i)=>n+PARTS.sizes[i],0);stop=new AbortController();say();
   // IN73. Progress on a slow first visit is useful. Do not switch to the much
