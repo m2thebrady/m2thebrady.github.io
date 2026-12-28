@@ -9,7 +9,94 @@
    return regular(src)
  }
 })();
-if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN74";
+if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN77";
+// IN75-77. One reversible comparison. All controls operate on the current
+// light state. No extra atlas, target, screen pass or camera-dependent cache.
+;(function finish77(N){
+ const key='df-finish77',amount={value:1};
+ let enabled=true,button;
+ try{enabled=localStorage.getItem(key)!=='0'}catch(_){}
+ const q=N.flag('finish77');
+ if(q==='0'||q==='1')enabled=q==='1';
+ const palette={
+   haven:    [.405,1.126,.017,1.16,.25,-.002,-.016,.006,.012],
+   plains:   [.422,1.119,.023,1.22,.36,-.005,-.017,.004,.014],
+   wildEntry:[.355,1.144,.032,1.29,.38,-.012,-.017,.004,.012],
+   wildDeep: [.340,1.134,.030,1.31,.34,-.013,-.021,.002,.008],
+   castle:   [.267,1.252,.062,1.40,.20,-.003,-.020,.007,.014],
+   keep:     [.296,1.099,.011,1.12,.00,-.002,-.016,.004,.006],
+   cave:     [.246,1.075,.035,1.17,.00,-.004,-.014,.006,.009],
+   night:    [.171,1.044,.066,1.17,.10,-.004,-.014,.004,.006],
+   dusk:     [.330,1.124,.051,1.17,.22,-.002,-.019,.008,.012],
+   rain:     [.318,1.142,.055,1.32,.24,-.007,-.018,.004,.010],
+   shapes:.242,far:.38,edge:.32,near:.94,corner:.83,sky:.144,rim:.146,foe:.122
+ };
+ function set(value,save=false){
+   enabled=!!value;amount.value=+enabled;
+   if(N.harmony71)N.harmony71.set(N.harmony71.on);
+   if(button){
+     button.textContent='Painted depth \u00b7 '+(enabled?'On':'Off');
+     button.classList.toggle('active',enabled);
+     button.setAttribute('aria-pressed',String(enabled));
+   }
+   if(save&&typeof sceneDirty97!=='undefined')sceneDirty97=true;
+   if(save)try{localStorage.setItem(key,enabled?'1':'0')}catch(_){}
+ }
+ N.finish77={amount,palette,set,get on(){return enabled}};
+ set(enabled);
+ function mount(){
+   const target=document.getElementById('worldLight07');
+   if(!target||document.getElementById('finish77'))return;
+   button=document.createElement('button');button.type='button';button.id='finish77';
+   button.title='Character detail, contact shade and regional light. Off restores the IN74 treatment.';
+   button.onclick=()=>{set(!enabled,true);if(typeof toast==='function')toast(button.textContent)};
+   target.after(button);set(enabled);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+ // Same sole quads and projection, including on steps. Only the planted
+ // part of the gait gets a tighter shadow. The producer renews marks each draw.
+ if(typeof DF_SOLES03!=='undefined'){
+   const feet=DF_SOLES03,include=feet.include;
+   feet.include=function(list){
+     if(enabled)for(const m of feet.marks){
+       if(!m.sole03||m.tint77)continue;
+       const load=Math.min(1,m.alpha*1.52);
+       m.rx*=1-.12*load;m.rz*=1-.075*load;
+       m.alpha=Math.min(.85,m.alpha*(1+.145*load));
+       m.tint77=true
+     }
+     return include.apply(this,arguments)
+   }
+ }
+ // Only newly written spell slots. Keep fire colour ratios and the first
+ // spark. The lamp budget sometimes maps the second light onto the first.
+ if(N.spells?.update){
+   const spells=N.spells,update=spells.update;
+   spells.update=function(scene,look,below){
+     const result=update.apply(this,arguments);
+     if(!enabled||!spells.spill.length)return result;
+     const L=N.quality.lamps,used=N.lights.chosen.length,U=N.material.uniforms();
+     const night=Math.max(0,Math.min(1,look?.night||0));
+     const low=below||scene===1||look?.name==='keep'?1:night;
+     const limit=.76-.27*low;
+     let last=-1;
+     for(let i=0;i<Math.min(2,L,spells.spill.length);i++){
+       const slot=used+i<L?used+i:L-1-i;
+       if(slot===last)continue;
+       last=slot;
+       const c=U['dfLampC'+slot]?.value;
+       if(!c)continue;
+       const peak=Math.max(c.x,c.y,c.z);
+       if(peak>limit){
+         const hot=peak-limit;
+         c.multiplyScalar((limit+hot/(1+hot*(.46+.38*low)))/peak)
+       }
+     }
+     return result
+   }
+ }
+})(DF_NEXT);
+
 // IN71. One palette through the existing colour table. No new pass, sample,
 // render target or material. Change the coefficients only when switching.
 // A table transition still uses the normal sliced work of look28.
@@ -47,7 +134,7 @@ if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN74";
  }
  function set(value,save=false){
    on=!!value;
-   for(const [obj,k,base,next] of entries)obj[k]=on?next:base;
+   for(const [obj,k,base,next] of entries)obj[k]=on?(N.finish77.on?(N.finish77.palette[k]??next):next):base;
    if(save)try{localStorage.setItem(key,on?'1':'0')}catch(_){}
    label();
  }
@@ -1385,8 +1472,53 @@ if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN74";
        if(out.indexOf(from)<0||out.indexOf(from)!==out.lastIndexOf(from))return;
        out=out.replace(from,to)
      }
+     // IN75-76. Apply to the lit party only, before head variants.
+     const edits77=[
+   [
+      "vec3 stroke69=vec3(0.);",
+      "#define DF_FINISH75 1\nuniform float dfFinish75;\nvec3 stroke69=vec3(0.);"
+   ],
+   [
+      "float blend=max(.92*small,(1.-smoothstep(.70,1.,p.a))*.50);",
+      "float blend=max(.92*small,(1.-smoothstep(.70,1.,p.a))*.50);\n    float k75=dfFinish75*dfPaint44;\n    float far75=smoothstep(1.30,2.64,span);\n    blend=mix(blend,max(.94*small,(1.-smoothstep(.67,1.,p.a))*(.31+.25*far75)),k75);"
+   ],
+   [
+      "if(!soft)blend*=1.-.38*clarity44;",
+      "if(!soft)blend*=1.-(.38+k75*(.14-.45*far75))*clarity44;"
+   ],
+   [
+      ".43*smoothstep(2.75,4.4,span)",
+      "(.43+.115*dfFinish75*dfPaint44)*smoothstep(2.75,4.4,span)"
+   ],
+   [
+      "float add62=clamp(.68*d62,-.044,.04)*strength62*gain62;",
+      "float fine75=dfFinish75*(1.-smoothstep(1.35,2.48,span))*(1.-smoothstep(.038,.145,abs(d62)));\n    float add62=clamp((.68+.405*fine75)*d62,-.044-.010*fine75,.04+.008*fine75)*strength62*gain62;\n    vec3 dye75=result62.rgb-detail62.rgb/max(.001,detail62.a)-vec3(d62);\n    result62.rgb+=clamp(dye75,vec3(-.05),vec3(.05))*(.20*fine75*strength62*gain62);"
+   ],
+   [
+      "col*=1.-dfPL.x*dfPLe*ink04.a;",
+      "col*=1.-dfPL.x*dfPLe*ink04.a*(1.-dfFinish75*dfPaint44*(.26+.24*face04*direct));"
+   ],
+   [
+      "ink04.rgb*(.535+.275*sun04)",
+      "ink04.rgb*(.535+.275*sun04+.065*dfFinish75*dfPaint44)"
+   ],
+   [
+      "directPart,vHLExposure,0.68*dfHLWeight",
+      "directPart,vHLExposure,(.68+.12*dfFinish75*dfPaint44)*dfHLWeight"
+   ],
+   [
+      "col=max(vec3(0.),col+body62*mix(tone62,face62,hcSkin));",
+      "col=max(vec3(0.),col+body62*mix(tone62,face62,hcSkin));\n    // IN76. The original normal and gloss masks separate underplanes,\n    // dyed leather and highlights. Keep spell cores, ink and blacks intact.\n    if(dfFinish75>.5){\n      float h76=vBody.y-dfHLFoot.y;\n      float low76=1.-smoothstep(.04,1.33,h76);\n      float down76=smoothstep(.04,.58,-nxy.y);\n      float up76=smoothstep(.05,.65,nxy.y);\n      float light76=clamp(dot(n,dfSunDir)*direct,-1.,1.);\n      float lit76=smoothstep(-.28,.82,light76);\n      float plane76=.088*light76+.050*up76-.139*down76;\n      float hide76=smoothstep(.046,.16,c.r-c.g)*smoothstep(.013,.12,c.g-c.b)\n                    *(1.-hcSkin)*(1.-hcSteel)*(1.-hcHead);\n      float floor76=1.-smoothstep(.025,.23,h76);\n      float paint76=hcActive*(1.-smoothstep(.61,.89,value61));\n      float root76=1.-smoothstep(.11,.31,h76);\n      float skin76=hcSkin*(1.-.38*hcHead);\n      vec3 modeling76=vec3(plane76*(.92+.26*hide76-.26*skin76)-.125*floor76-.042*root76);\n      modeling76+=mix(vec3(-.032,-.006,.038),vec3(.037,.011,-.018),lit76)*(1.-hcSteel)*(.85+.36*hcSkin);\n      modeling76+=hide76*vec3(.027,-.008,-.031);\n      modeling76+=hcSteel*mix(vec3(-.044,-.021,.025),vec3(.068,.064,.055),lit76);\n      modeling76-=vec3(.054*hcSkin*down76);\n      // Royal Haven. Geometric falloff keyed to the actor, not the camera.\n      // The ground floor runner, raised dais and two flanking braziers.\n      float x76=abs(dfHLFoot.x),z76=dfHLFoot.z;\n      float hall76=(1.-smoothstep(8.55,9.7,x76))*smoothstep(-84.5,-82.8,z76)\n                    *(1.-smoothstep(-52.7,-50.4,z76))*(1.-smoothstep(1.6,3.4,abs(dfHLFoot.y)));\n      if(hall76>.001){\n        float width76=mix(2.24,2.86,1.-smoothstep(-80.,-78.,z76));\n        float rug76=1.-smoothstep(width76-.85,width76+1.23,x76);\n        vec2 d76=vec2(x76-3.58,z76+77.18);\n        float fire76=1./(1.+.33*dot(d76,d76));\n        vec3 reflected76=mix(vec3(-.025,.012,.058),vec3(.137,-.034,-.014),rug76);\n        modeling76+=hall76*(reflected76*(.15+.77*low76+.30*down76)\n                      +vec3(.132,.054,-.032)*fire76*(1.-.34*up76));\n      }\n      col=max(vec3(0.),col*(1.+paint76*modeling76));\n    }\n"
+   ]
+];
+     const safe69=out;
+     for(const [from,to] of edits77){
+       if(out.indexOf(from)<0||out.indexOf(from)!==out.lastIndexOf(from)){console.warn('IN77: retaining the original shader',from);out=safe69;break}
+       out=out.replace(from,to)
+     }
      original69=src;resolved69=out
    }
+   m.uniforms.dfFinish75=N.finish77.amount;
    m.fragmentShader=resolved69
  }
  // Startup's one-pixel casting material never goes through entries().
@@ -1849,7 +1981,7 @@ const DF_SESSION104=(()=>{
  if(branch&&!/^[a-z][a-z0-9-]{0,39}$/.test(branch))throw Error('Invalid build identifier');
  const suffix=(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET)+(branch?'-dev-'+branch:'');
  const key=name=>name+suffix;
- const label=DF_BUILD.master_revision+(DF_BUILD.master_revision==='IN74'?' \u00b7 SF11 + SH19 + DR35 + G28 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21':'')+(branch&&branch!=='pa06'?' \u00b7 '+branch.toUpperCase():'');
+ const label=DF_BUILD.master_revision+(DF_BUILD.master_revision==='IN77'?' \u00b7 SF11 + SH19 + DR35 + G28 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21':'')+(branch&&branch!=='pa06'?' \u00b7 '+branch.toUpperCase():'');
  return Object.freeze({branch,suffix,key,label,work})
 })();
 // PS01: every home base has its own place; the Rogue (DF_PARTY) can stand in any one of them. ROLES, META and ROLE_CADENCE follow the party.
@@ -24375,7 +24507,22 @@ function blinkAt(ms){
   vec3 chN = vec3(0.5,0.5,0.0);
   float chWeight = 0.0;
   if(max(abs(chPx.x-18.0),abs(chPx.y-18.0)) < 17.0) {
+#ifdef DF_FINISH75
+    // Sharpen the actual head tile. Ease back to full filtering before
+    // the hair strands are smaller than a screen pixel.
+    vec2 dim75=vec2(textureSize(chPaint,0));
+    float span75=max(length(chDx*dim75),length(chDy*dim75));
+    float portrait75=dfFinish75*dfPaint44*(1.-smoothstep(2.35,4.7,span75));
+    float bias75=1.-.19*portrait75;
+    vec2 f75=fract(chUV*dim75-.5);
+    vec2 snap75=(f75*(1.-f75)*(2.*f75-1.))*(.61*portrait75*(1.-smoothstep(.7,1.63,span75)));
+    vec4 ch=textureGrad(chPaint,chUV+snap75/dim75,chDx*bias75,chDy*bias75);
+    float tone75=dot(ch.rgb,hcLuma)/max(ch.a,.001);
+    float ridge75=smoothstep(.12,.39,tone75)*(1.-smoothstep(.67,.90,tone75));
+    ch.rgb=clamp(ch.rgb+ch.a*portrait75*ridge75*.093*(tone75-.474),0.,ch.a);
+#else
     vec4 ch = textureGrad(chPaint,chUV,chDx,chDy);
+#endif
     chN = textureLod(chNormal,chUV,0.0).rgb;
     float chCut = smoothstep(0.23,0.80,chN.b);
     float old = c.a * (1.0-chCut) * (1.0-ch.a);
@@ -34569,7 +34716,22 @@ function blinkAt(ms){
   vec3 chN = vec3(0.5,0.5,0.0);
   float chWeight = 0.0;
   if(max(abs(chPx.x-18.0),abs(chPx.y-18.0)) < 17.0) {
+#ifdef DF_FINISH75
+    // Sharpen the actual head tile. Ease back to full filtering before
+    // the hair strands are smaller than a screen pixel.
+    vec2 dim75=vec2(textureSize(chPaint,0));
+    float span75=max(length(chDx*dim75),length(chDy*dim75));
+    float portrait75=dfFinish75*dfPaint44*(1.-smoothstep(2.35,4.7,span75));
+    float bias75=1.-.19*portrait75;
+    vec2 f75=fract(chUV*dim75-.5);
+    vec2 snap75=(f75*(1.-f75)*(2.*f75-1.))*(.61*portrait75*(1.-smoothstep(.7,1.63,span75)));
+    vec4 ch=textureGrad(chPaint,chUV+snap75/dim75,chDx*bias75,chDy*bias75);
+    float tone75=dot(ch.rgb,hcLuma)/max(ch.a,.001);
+    float ridge75=smoothstep(.12,.39,tone75)*(1.-smoothstep(.67,.90,tone75));
+    ch.rgb=clamp(ch.rgb+ch.a*portrait75*ridge75*.093*(tone75-.474),0.,ch.a);
+#else
     vec4 ch = textureGrad(chPaint,chUV,chDx,chDy);
+#endif
     chN = textureLod(chNormal,chUV,0.0).rgb;
     float chCut = smoothstep(0.23,0.80,chN.b);
     float old = c.a * (1.0-chCut) * (1.0-ch.a);
