@@ -9,7 +9,7 @@
    return regular(src)
  }
 })();
-if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN72";
+if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN73";
 // IN71. One palette through the existing colour table. No new pass, sample,
 // render target or material. Change the coefficients only when switching.
 // A table transition still uses the normal sliced work of look28.
@@ -1849,7 +1849,7 @@ const DF_SESSION104=(()=>{
  if(branch&&!/^[a-z][a-z0-9-]{0,39}$/.test(branch))throw Error('Invalid build identifier');
  const suffix=(DF_BUILD_TARGET==='master'?'':'-zone-'+DF_BUILD_TARGET)+(branch?'-dev-'+branch:'');
  const key=name=>name+suffix;
- const label=DF_BUILD.master_revision+(DF_BUILD.master_revision==='IN72'?' \u00b7 SF02 + SH01 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21':'')+(branch&&branch!=='pa06'?' \u00b7 '+branch.toUpperCase():'');
+ const label=DF_BUILD.master_revision+(DF_BUILD.master_revision==='IN73'?' \u00b7 SF02 + SH01 \u00b7 HF09 \u00b7 HC60 \u00b7 RT59 \u00b7 RH58b \u00b7 WM58 \u00b7 PF57 \u00b7 RC56 \u00b7 CW55 \u00b7 WM54 \u00b7 RT53 \u00b7 HT52 \u00b7 RH51 \u00b7 MS50 \u00b7 WC49 \u00b7 SP48 \u00b7 MC47 \u00b7 TR46 \u00b7 MP45 \u00b7 CP44 \u00b7 ST44 \u00b7 W21':'')+(branch&&branch!=='pa06'?' \u00b7 '+branch.toUpperCase():'');
  return Object.freeze({branch,suffix,key,label,work})
 })();
 // PS01: every home base has its own place; the Rogue (DF_PARTY) can stand in any one of them. ROLES, META and ROLE_CADENCE follow the party.
@@ -78554,6 +78554,76 @@ DATA.brawler.heights[0].clips.iw11a=DF_BRA01.art.launch;
   DATA.brawler.heights[0].clips.ig15=DF_BRA01.art.brace15;
   DATA.brawler.heights[0].clips.tc16=DF_BRA01.art.catch15;
   DATA.brawler.heights[0].clips.ag17=DF_BRA01.art.grip17;
+  // IN73. The first visible frame must be independent of stock Fighter art.
+  // Use the same 8 directions and offsets as the original BRA17 idle sheet.
+  const spare73=DATA.brawler.heights[0].clips.idle.albedo.crisp;
+  let guard73=null;
+  function prime73(){
+    if(pick.fighter!=='brawler'||!ROLES.includes('fighter')){guard73=null;return}
+    if(guard73&&(guard73.busy||guard73.im?.naturalWidth||performance.now()<guard73.next))return;
+    const m=DATA.brawler.heights[0].clips.idle;
+    const g=guard73={busy:true,next:Infinity};
+    (async()=>{
+      for(const src of [m.flat17,m.albedo.crisp,spare73]){
+        if(guard73!==g)return;
+        try{
+          const im=await DF43.bootPicture71(src);
+          if(guard73!==g)return;
+          if(im?.naturalWidth===m.size[0]&&im.naturalHeight===m.size[1]){
+            g.im=im;g.file=src;sceneDirty97=true;break
+          }
+        }catch(_){}
+      }
+      g.busy=false;g.next=performance.now()+15000;
+      if(guard73===g&&!g.im)console.warn('Brawler idle pictures unavailable. Will retry.')
+    })()
+  }
+  function stand73(s){
+    prime73();
+    const g=guard73;
+    if(!s||!g)return;
+    const m=DATA.brawler.heights[0].clips.idle;
+    const im=g.im;
+    // Keep the clip, pose and feet for the lit renderer. Only replace the
+    // underlying stock image and its rectangle as a pair.
+    if(im?.naturalWidth){
+      const f=m.ms?getFrame(m,now*1000):Math.floor(now*7)%m.frames;
+      s.img=im;s.rect=m.rects[(s.row&7)*m.frames+f]
+    }
+  }
+  function brawler73(){
+    if(pick.fighter!=='brawler'||!ROLES.includes('fighter'))return 'not selected';
+    const l=N?.heroLit;
+    const which=l?.on&&l.ready23?.('brawler','motion_idle')?'lit idle ready':'lit idle pending';
+    return which+' / '+(guard73?.im?.naturalWidth?'backup ready':guard73?.busy?'loading backup':'backup unavailable')
+  }
+  // Match the game's action clock, but never sample or repair a Fighter image.
+  function base73(a){
+    const v=DF_MOTION.read(a),ac=a.action,held=a.guard||a.shieldUntil01>now;
+    let clip=v.moving?'run':'idle',t=v.moving?(a.gaitClock||0):(now-a.animAt)*1000;
+    const b=HERO[a.role];
+    if(!alive(a)){clip='death';t=(now-a.downAt)*1000}
+    else if(ac&&now<ac.end){
+      clip=ac.broodPush?'hit':held?'shield_slash':a.move&&b['run_'+ac.clip]?'run_'+ac.clip:ac.clip;
+      if(!b[clip])clip='idle';
+      let u=(now-ac.at)/Math.max(.001,ac.end-ac.at);
+      if(ac.broodPush)u=u<.20?u*2.25:.45+.55*((u-.20)/.80)**2;
+      t=u*b[clip].ms.reduce((n,d)=>n+d,0)
+    }else if(held){
+      const dt=now-a.guardAt;
+      clip=dt<.45?'shield_raise':a.move?'shield_walk':'shield_hold';
+      t=clip==='shield_walk'?(a.gaitClock||0):dt*1000
+    }else if(now-a.hitAt<.28){clip='hit';t=(now-a.hitAt)*1000}
+    return {x:a.x,z:a.z,y:(a.y||0)+.025,scale:.0133,tint:1,kind:'hero',
+      entity:a,clip,row:v.row,index:getFrame(b[clip],t)}
+  }
+  function adopt73(pic){
+    const m=DATA.brawler.heights[0].clips.idle,im=pic?.img;
+    if(pic?.spec!==m||!im?.complete||im.naturalWidth!==m.size[0]||im.naturalHeight!==m.size[1])return;
+    // Take ownership of the already decoded preview. Closing the menu can
+    // discard the remaining pictures without invalidating our first frame.
+    guard73={im,file:m.albedo.crisp,busy:false,next:0};pic.img=null
+  }
   for(const [id,finish] of Object.entries(DF_BRA01.art.base17)){
     const c=DATA.brawler.heights[0].clips[id];
     if(c&&c.frames===finish.n){c.albedo={...c.albedo,crisp:finish.albedo.crisp};c.flat17=finish.flat17}
@@ -78790,6 +78860,7 @@ DATA.brawler.heights[0].clips.iw11a=DF_BRA01.art.launch;
     return item;
   }
   function warmFlat(){
+    prime73();
     if(lit())return;
     for(const role of roles)if(ROLES.includes(role)&&pick[role]!==role){
       const slot=getFlat(role,pick[role]);
@@ -78882,7 +78953,7 @@ DATA.brawler.heights[0].clips.iw11a=DF_BRA01.art.launch;
     const k = a && pick[a.role];
     return k && k !== a.role && DATA[k] ? k : null;
   }
-  function registerPicks(){ for (const c in pick) if (ROLES.includes(c) && pick[c] !== c) register(pick[c]); }
+  function registerPicks(){ prime73();for (const c in pick) if (ROLES.includes(c) && pick[c] !== c) register(pick[c]); }
 
   // Let a look that is no longer in use go: its textures leave the graphics chip (its images stay in the file's store)
   let sweepAt = 0;
@@ -79441,7 +79512,7 @@ function cueIndex(ms,hit,action,time){
     const k = keyOf(a);
     if (!k) return original(a);
     // A stock image and rect stay paired for the baked fallback, even during a sheet change.
-    const s = CR01_basePose(a);
+    const s = k==='brawler'?base73(a):CR01_basePose(a);
     if (!s) return s;
     register(k);
     if(!k.startsWith('cr_')){
@@ -79454,6 +79525,7 @@ function cueIndex(ms,hit,action,time){
           if(feet)posed.soles03=feet[posed.row*clip.frames+posed.index];
         }
       }
+      if(k==='brawler')stand73(posed);
       const shown=lit()?posed:bake(posed);
       const breeze=DF_GA01.winds.get(a);
       return breeze?DF_GW06.dress(shown,breeze,now,N):shown;
@@ -79484,6 +79556,7 @@ function cueIndex(ms,hit,action,time){
     const prev=pick[c];
     if(prev!==k)releaseFlat(c);
     pick[c] = k;
+    if(c==='fighter')prime73();
     if(prev!==k&&ROLES.includes(c)){if(c==='fighter')DF_KA01.sync(k);if(c==='rogue')DF_RT01.sync(k)}
     if(c==='caster'&&ROLES.includes(c)&&prev!==k&&typeof DF_NA01!=='undefined'){
       if(DF_SC01.enabled)DF_SC01.sync(k);
@@ -79777,6 +79850,7 @@ function cueIndex(ms,hit,action,time){
   function cacheBytes18(){
     const size=e=>e?.img?.naturalWidth?e.img.naturalWidth*e.img.naturalHeight*4:0;
     let n=0;
+    n+=size({img:guard73?.im});
     for(const slot of flatSlots.values()){
       n+=size(slot.face);
       if(slot.surface)n+=slot.surface.width*slot.surface.height*4;
@@ -79788,7 +79862,7 @@ function cueIndex(ms,hit,action,time){
     for(const slot of flatSlots.values())for(const [k,e] of slot.sheets)
       if(k!==slot.current&&k!==slot.rest&&e.ready){forgetSheet(e);slot.sheets.delete(k)}
   }
-  const api = { cacheBytes18,trimIdle18,bake, warmFlat, flatFace, displayName:a=>NAMES[keyOf(a)||a.role],spellColor:()=>DATA[pick.caster]?.glow||null,
+  const api = { adopt73,primed73:()=>!!guard73?.im?.naturalWidth,brawler73,cacheBytes18,trimIdle18,bake, warmFlat, flatFace, displayName:a=>NAMES[keyOf(a)||a.role],spellColor:()=>DATA[pick.caster]?.glow||null,
     roster, registerPicks, portrait, keyOf, set, party: party01, oldRanger, get: () => Object.assign({}, pick), names: NAMES, choices: CHOICES, data: DATA };
   if (N) {
     N.looks01 = api;
@@ -79981,6 +80055,7 @@ var DF_PARTY=(()=>{
    };
    function dress(roles){
      set(roles);
+     if(roles.includes('fighter')&&s.cls.fighter==='brawler')DF_LOOKS01.adopt73(ui?.pics?.get('brawler'));
      for(const r of roles)DF_LOOKS01.set(r,s.cls[r],false)
    }
    $('panel').scrollTop=0;show();requestAnimationFrame(tick);go.focus({preventScroll:true});
@@ -79988,6 +80063,7 @@ var DF_PARTY=(()=>{
  }
  // the new heroes' own pictures are on the graphics chip
  function drawn(){
+   if(ROLES.includes('fighter')&&DF_LOOKS01.get().fighter==='brawler'&&!DF_LOOKS01.primed73())return false;
    const L=typeof DF_NEXT!=='undefined'&&DF_NEXT.active&&DF_NEXT.heroLit;if(!L?.on||!L.ready23)return true;
    L.want01?.();
    for(const a of party){
@@ -83053,7 +83129,40 @@ function world(dt){
  const online=()=>{if(T.shared&&missing().length){pass=0;clearTimeout(timer);timer=0;schedule(0)}};
  window.addEventListener('online',online);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)online()});
- N.fix72={status,retry:online};
+ // IN73. Verify actual pixels before the first view, including layers whose
+ // image decoded but whose first WebGL read failed. Re-check after a restore.
+ async function check73(){
+   if(!T.shared)return;
+   const until=performance.now()+6500;
+   let opened=false;
+   while(performance.now()<until){
+     if(N.renderer?.getContext()?.isContextLost())return;
+     if(T.ready){
+       if(!missing().length)return;
+       if(!working&&!opened){
+         clearTimeout(timer);timer=0;opened=true;
+         verify().catch(e=>console.warn('Ground check',e))
+       }
+       if(opened&&!working)break
+     }
+     await new Promise(r=>setTimeout(r,60))
+   }
+   if(missing().length){schedule(1000);console.warn('Paint still loading',status().missing.join(', '))}
+ }
+ const first=N.firstView01;
+ if(first?.run){
+   const start=first.run;
+   first.run=async function(...args){
+     if(N.active){
+       const canvas=N.renderer?.domElement;
+       canvas?.addEventListener('webglcontextrestored',online,{once:true});
+       await check73()
+     }
+     return start.apply(this,args)
+   }
+ }
+ N.fix72={status,retry:online,check73};
+
  // Replace the old hard-coded report at the source used by the menu button.
  const original=N.graphics02.show;
  function panel(){
@@ -83065,6 +83174,7 @@ function world(dt){
      info.active?('Ground paint '+info.count+'/'+info.total+' \u00b7 retried '+info.retried+' \u00b7 restored '+info.recovered+(info.missing.length?' \u00b7 missing '+info.missing.join(', '):'')):'Painted terrain inactive',
      'Scenery '+(N.assets?.ready?'ready':'pending')+' \u00b7 character lighting '+(r.lighting?'on':'off')+' \u00b7 failed sprites '+r.failures,
      'Party '+ROLES.map(role=>DF_LOOKS01.get()[role]).join(', '),
+     'Brawler '+DF_LOOKS01.brawler73(),
      'Bear '+(bear?(DF_RH12.on?'Runehide':'original'):'not summoned'),
      'Image retries '+d.retry+' \u00b7 restored '+d.ok+' \u00b7 failed '+d.failed,
      'File read errors (including retries) '+DF43.report.failures.length];

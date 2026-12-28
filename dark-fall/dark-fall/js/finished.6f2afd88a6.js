@@ -58,13 +58,22 @@ const DF_FIN=(()=>{
   }
   return work=>new Promise((ok,no)=>{queue.push({work,ok,no});pump()})
  };
- const network64=run64(3),verify64=run64(1);
+ const network64=run64(2),verify64=run64(1);
  async function file(p,size){
   return network64(async()=>{
    for(let n=0;;n++){
-    let part=0,d=null;
+    let part=0,d=null,clock=performance.now(),left=45000,checkpoint=0;
+    const req=new AbortController(),cancel=()=>req.abort();
+    if(stop.signal.aborted)throw Error('cancelled');
+    stop.signal.addEventListener('abort',cancel,{once:true});
+    const timeout=setInterval(()=>{
+     const t=performance.now();
+     if(part!==checkpoint){left=45000;checkpoint=part}
+     else if(!document.hidden)left-=Math.min(2500,t-clock);
+     clock=t;if(left<=0)cancel()
+    },1000);
     try{
-     const r=await fetch(p,{signal:stop.signal});if(!r.ok)throw Error(r.status+' '+p);
+     const r=await fetch(p,{signal:req.signal,cache:n?"reload":"default"});if(!r.ok)throw Error(r.status+' '+p);
      const ready=[];let q=[],bytes=0;
      d=r.body.getReader();
      for(;;){
@@ -80,15 +89,42 @@ const DF_FIN=(()=>{
      if(d)try{await d.cancel()}catch(_){}
      got-=part;if(n>=2||stop.signal.aborted)throw e;
      await new Promise(y=>setTimeout(y,600*(n+1)))
-    }finally{d?.releaseLock()}
+    }finally{clearInterval(timeout);stop.signal.removeEventListener("abort",cancel);d?.releaseLock()}
    }
   })
  }
  const fetched=async s=>({raw:s.raw,blob:new Blob(await Promise.all(s.files.map(i=>file(PARTS.files[i],PARTS.sizes[i]))))});
  // Read exactly the declared layout, across arbitrary gzip chunk boundaries.
  // Drain through the trailer. A truncated or extra byte must never be accepted.
+ // Read one verified-length part at a time. Gzip headers and mesh blocks may
+ // cross file boundaries. Never construct the entire compressed mesh blob.
+ function stream73(s){
+   let index=0,reader=null,cancelled=false;
+   return {raw:s.raw,stream:new ReadableStream({
+     async pull(controller){
+       for(;;){
+         if(cancelled)return;
+         if(!reader){
+           if(index===s.files.length){controller.close();return}
+           const i=s.files[index++],b=await file(PARTS.files[i],PARTS.sizes[i]);
+           if(cancelled)return;
+           reader=b.stream().getReader();
+           F.stats.maxMeshPart73=Math.max(F.stats.maxMeshPart73||0,b.size);
+           if(!F.stats.meshRead73&&!document.getElementById('loading')?.classList.contains('failed')){
+             const el=document.getElementById('loadtext');
+             if(el)el.textContent='Preparing scenery '+index+' / '+s.files.length+' \u00b7 85%'
+           }
+         }
+         const q=await reader.read();if(cancelled)return;
+         if(!q.done){controller.enqueue(q.value);return}
+         reader.releaseLock();reader=null
+       }
+     },
+     cancel(){cancelled=true;return reader?.cancel()}
+   },{highWaterMark:0})}
+ }
  async function read64(s,decode){
-  const raw=s.raw,r=s.blob.stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const raw=s.raw,r=(s.stream||s.blob.stream()).pipeThrough(new DecompressionStream('gzip')).getReader();
   s.blob=null;
   let part=null,at=0,total=0;
   function check(n){if(!Number.isSafeInteger(n)||n<0||n>raw-total)throw Error('invalid world length')}
@@ -133,37 +169,51 @@ const DF_FIN=(()=>{
    return {tb,T,D,BUF}
   })
  }
- async function pictures64(){
+ async function pictures64(pics){
   let at=0;
   async function worker(){
    while(at<pics.length){const p=pics[at++];if(p)await open(p)}
   }
-  await Promise.all(Array.from({length:16},worker))
+  await Promise.all(Array.from({length:4},worker))
  }
  let world=null,answers=null,meshes=[],pics=[];
  F.begin=async()=>{
-  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN72';
+  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN73';
   F.why=allowed();if(F.why){DF43.record?.('Building the world: '+F.why);return false}
-  const t=performance.now();want=PARTS.sizes.reduce((a,b)=>a+b,0);stop=new AbortController();say();
-  // A first visit on a slow line: building here is quicker than fetching. The files come with the rest of the app in the background.
-  const slow=setInterval(()=>{const s=(performance.now()-t)/1000;if(s>3.5&&(want-got)/(got/s+1)>75){F.why='slow connection';stop.abort()}},500);
+  const t=performance.now();want=PARTS.sizes.reduce((a,b)=>a+b,0)-PARTS.mesh.flatMap(m=>m.files).reduce((n,i)=>n+PARTS.sizes[i],0);stop=new AbortController();say();
+  // IN73. Progress on a slow first visit is useful. Do not switch to the much
+  // larger construction path solely because of an early bandwidth estimate.
   try{
-   const all=[fetched(PARTS.world),fetched(PARTS.data),...PARTS.mesh.map(fetched),DF_THREE_ADDONS.MeshoptDecoder.ready,...PARTS.pics.map(async p=>{const n=PARTS.files[p.file],b=await file(n,PARTS.sizes[p.file]);
+   // Keep the mesh input off the heap until after scene placement. Verify and
+   // open one picture bundle at a time, keeping the original dimensions.
+   const [w,d]=await Promise.all([fetched(PARTS.world),fetched(PARTS.data)]);
+   answers=d;
+   await DF_THREE_ADDONS.MeshoptDecoder.ready;
+   for(const p of PARTS.pics){
+     const n=PARTS.files[p.file],b=await file(n,PARTS.sizes[p.file]);
      if(window.crypto?.subtle)await verify64(async()=>{const h=new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()));let s='';for(let i=0;i<10;i++)s+=h[i].toString(16).padStart(2,'0');if(!n.includes(s))throw Error('damaged: '+n)});      // (a file is named after its contents)
-     for(const [i,a,n,w,h] of p.list)pics[i]={blob:b.slice(a,a+n,'image/webp'),w,h}})];
-   const r=await Promise.all(all);clearInterval(slow);world=await records64(r[0]);answers=await records64(r[1]);meshes=r.slice(2,2+PARTS.mesh.length);
+     const batch=[];
+     for(const [i,a,n,w,h] of p.list)batch.push(pics[i]={blob:b.slice(a,a+n,'image/webp'),w,h});
+     const pt=performance.now();await pictures64(batch);
+     F.stats.pictures=(F.stats.pictures||0)+Math.round(performance.now()-pt);
+   }
    F.stats.files=Math.round(performance.now()-t);
-   await pictures64();F.stats.pictures=Math.round(performance.now()-t)-F.stats.files;
+   world=await records64(w);
+   F.stats.records73=Math.round(performance.now()-t)-F.stats.files;
    F.on=true;return true
-  }catch(e){clearInterval(slow);stop.abort();F.why=F.why||String(e&&e.message||e);console.warn('HF09: building the world here \u00b7 '+F.why);world=answers=null;meshes=[];pics=[];return false}
+  }catch(e){stop.abort();F.why=F.why||String(e&&e.message||e);console.warn('HF09: building the world here \u00b7 '+F.why);world=answers=null;meshes=[];pics=[];return false}
  };
  // Keep the original synchronous entry point for the castle.
  F.ready=async()=>{
-  if(!F.on||!meshes[0]?.blob)return;
+  if(!F.on||F.stats.meshRead73)return;
   try{
    const t=performance.now();
-   meshes[0]=await mesh64(meshes[0],[0,1,2]);
-   meshes[1]=await mesh64(meshes[1],[],true);
+   // Read the smaller, deferred castle first. Release the input before
+   // allocating the main vertex buffers. All original mesh blocks are checked.
+   meshes[1]=await mesh64(stream73(PARTS.mesh[1]),[],true);
+   await DF43.pause();
+   meshes[0]={h:await head64(stream73(PARTS.mesh[0])),direct:true};
+   F.stats.meshRead73=true;
    F.stats.read64=Math.round(performance.now()-t)
   }catch(e){return F.again('mesh \u00b7 '+(e&&e.message||e))}
  };
@@ -209,7 +259,7 @@ const DF_FIN=(()=>{
    switch(h&7){
     case 0:return forms[x]();
     case 1:switch(x){case 0:return [];case 1:return [val()];case 2:return [val(),val()];case 3:return [val(),val(),val()];case 4:return [val(),val(),val(),val()]}
-     {const a=[];for(let i=0;i<x;i++)a.push(val());return a}
+     {const a=new Array(x);for(let i=0;i<x;i++)a[i]=val();return a}
     case 2:{const a=[];a.length=x;let m=get();while(m--){const k=val();a[k]=val()}return a}
     case 3:{const name=val(),a=[];for(let i=0;i<x;i++)a.push(val());return F.mk(name,a)}
     case 4:{const m=new Map();for(let i=0;i<x;i++){const k=val();m.set(k,val())}return m}
@@ -219,7 +269,12 @@ const DF_FIN=(()=>{
      if(x===2){const s=val();return new RegExp(s,val())}
      if(x===3)return canvasOf(get(),true)}
    throw Error('thing '+h)}
-  function things(){const m=tb.nodes;for(n=0;n<m;n++)N[n]=node();
+  async function things(){
+   const m=tb.nodes;let since=performance.now();
+   for(n=0;n<m;n++){
+    N[n]=node();
+    if((n&16383)===16383&&performance.now()-since>12){await DF43.pause();since=performance.now()}
+   }
    for(let c=get();c--;){const o=N[get()],k=get();if(k===5){const s=val();o[s]=N[get()]}else o[(k-1)/8]=N[get()]}
    for(let c=get();c--;)Object.freeze(N[get()])}
   function changes(){
@@ -235,7 +290,13 @@ const DF_FIN=(()=>{
     else if(k===5){o.clear();for(let i=0;i<m;i++)o.add(val())}
     else if(k===6){const a=get(),l=get();o.set(new o.constructor(BUF[m],a,l))}
     else throw Error('change '+k)}}
-  return {tb,val,things,changes,none(){if(get())throw Error('answers')},get at(){return p},N:()=>N}}
+  return {tb,val,things,changes,release73(){
+    // No more indexed references are read once roots and faces are bound.
+    // Clear the temporary reference array but not any of the referenced values.
+    N.length=0;
+    for(const x of [T,D])try{x.buffer.transferToFixedLength?.(0)}catch(_){}
+    T=D=BUF=null
+  },none(){if(get())throw Error('answers')},get at(){return p},N:()=>N}}
  // --- painted surfaces ---------------------------------------------------------------------------------------------------------------------
  function surfaces(list,maps){
   const old=Object.getOwnPropertyDescriptors(worldTexture),own=Object.keys(old);let same=true;for(let i=0;same&&i<own.length;i++)same=list[i]?.[0]===own[i];
@@ -260,12 +321,14 @@ const DF_FIN=(()=>{
   try{
    const R=reader(world),tb=R.tb;world=null;F.stats.tables=Math.round(performance.now()-t);
    for(const q of tb.tex)for(const x of q)if(x&&typeof x==='object'&&'c'in x)F.keep.add(x.c);
-   R.things();F.stats.things=Math.round(performance.now()-t);
+   await R.things();F.stats.things=Math.round(performance.now()-t);
    surfaces(tb.tex,tb.maps);
    R.changes();
    for(const r of tb.roots){const v=R.val(),c=r.indexOf('::');if(c>0)F.doors[r.slice(0,c)].v[r.slice(c+2)][1](v);else F.set[r](v)}
    const faces=R.val();DF_FACES.finished09(faces.total,faces.faces,faces.lights);
-   {const A=reader(answers);answers=null;A.things();A.none();F.data=A.val()}
+   R.release73();
+   await DF43.pause();
+   {const A=reader(await records64(answers));answers=null;await A.things();A.none();F.data=A.val();A.release73()}
    F.stats.restore=Math.round(performance.now()-t)
   }catch(e){return F.again('restore \u00b7 '+(e&&e.stack||e))}
   await DF43.pause()
@@ -291,7 +354,7 @@ const DF_FIN=(()=>{
   }
   return a
  }
- async function mesh64(s,want,later=false){
+ async function mesh64(s,want,later=false,sink=null){
   return read64(s,async(h,take,bytes,left)=>{
    const expected=[h.nv*20,h.nv*4,h.ni*4],written=[0,0,0],offset=[0,0,0];
    let max=0,sum=0;
@@ -307,7 +370,18 @@ const DF_FIN=(()=>{
     for(const b of h.blocks)blocks.push(await bytes(b[3]));
     return {h,blocks}
    }
-   const a=make64(h,want),scratch=new Uint8Array(max);
+   const scratch=new Uint8Array(max);
+   if(sink){      // straight to the graphics chip, one block at a time
+    const out=new Uint8Array(h.blocks.reduce((m,b)=>Math.max(m,b[1]*b[2]),0));let sent=0;
+    for(const b of h.blocks){
+     const [k,c,z,n]=b,src=await take(scratch.subarray(0,n)),size=c*z,part=out.subarray(0,size);
+     put64(part,b,src);sink.put(k,offset[k],part);offset[k]+=size;
+     if((sent+=size)>=16777216){sent=0;await sink.rest()}
+    }
+    F.stats.scratch64=Math.max(F.stats.scratch64||0,max+out.length);
+    return {h}
+   }
+   const a=make64(h,want);
    for(const b of h.blocks){
     const [k,c,z,n]=b,src=await take(scratch.subarray(0,n));
     if(a[k]){put64(new Uint8Array(a[k].buffer,offset[k],c*z),b,src);offset[k]+=c*z}
@@ -316,15 +390,70 @@ const DF_FIN=(()=>{
    return {a}
   })
  }
+ // --- IN73. The outdoor mesh goes from its files to the graphics chip in small pieces ----------------------------------------------------------
+ // It used to wait in the page, 234 MB, from the start of the renderer to the first picture, and once more after lost graphics. Now the buffers
+ // are made at their full size at once and filled while the loading screen waits. Nothing is left out: every block is read, checked and sent.
+ async function head64(s){
+  const r=s.stream.pipeThrough(new DecompressionStream('gzip')).getReader();let b=new Uint8Array(0),need=4;
+  try{
+   while(b.length<need){
+    const q=await r.read();if(q.done)throw Error('incomplete world file');
+    const c=new Uint8Array(b.length+q.value.length);c.set(b);c.set(q.value,b.length);b=c;
+    if(need===4&&b.length>=4){const n=new DataView(b.buffer).getUint32(0,true);if(n>4e6)throw Error('mesh header');need=4+n}
+   }
+   return JSON.parse(new TextDecoder().decode(b.subarray(4,need)))
+  }finally{r.cancel().catch(()=>{})}
+ }
+ const stand=(C,n)=>Object.defineProperties(new C(0),{length:{value:n},byteLength:{value:n*C.BYTES_PER_ELEMENT}});
+ const D73={gl:null,h:null,own:null,turn:0,full:false};F.direct73=D73;
+ // (WebGL keeps index buffers apart from all others: what it is bound to first decides)
+ const first73=(gl,b)=>{const v=gl.getParameter(gl.VERTEX_ARRAY_BINDING);gl.bindVertexArray(null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);gl.bindVertexArray(v)};
+ function room73(){
+  const gl=D73.gl,h=D73.h;D73.turn++;D73.full=false;
+  D73.own=[h.nv*20,h.nv*4,h.ni*4].map((size,k)=>{const b=gl.createBuffer();if(k===2)first73(gl,b);gl.bindBuffer(gl.COPY_WRITE_BUFFER,b);gl.bufferData(gl.COPY_WRITE_BUFFER,size,gl.STATIC_DRAW);return b});
+  gl.bindBuffer(gl.COPY_WRITE_BUFFER,null)
+ }
+ // three.js takes a finished buffer as it is
+ function adopt73(){
+  const g=DF_NEXT.world.get(0)?.geometry,gl=D73.gl;if(!g)throw Error('no outdoor world');
+  [[g.attributes.position.data,gl.FLOAT,4],[g.attributes.dfNormal.data,gl.BYTE,1],[g.index,gl.UNSIGNED_INT,4]].forEach(([a,type,size],i)=>{
+   a.isGLBufferAttribute=true;a.buffer=D73.own[i];a.type=type;a.elementSize=size;a.version++;a.array=null})
+ }
+ async function fill73(){
+  const gl=D73.gl,turn=D73.turn,t=performance.now(),gone=()=>turn!==D73.turn||gl.isContextLost();
+  const q=await mesh64(stream73(PARTS.mesh[0]),[],false,{
+   put(k,at,part){if(gone())throw Error('graphics lost');gl.bindBuffer(gl.COPY_WRITE_BUFFER,D73.own[k]);gl.bufferSubData(gl.COPY_WRITE_BUFFER,at,part);gl.bindBuffer(gl.COPY_WRITE_BUFFER,null)},
+   async rest(){gl.flush();await new Promise(y=>setTimeout(y,0));if(gone())throw Error('graphics lost')}});
+  if(q.h.nv!==D73.h.nv||q.h.ni!==D73.h.ni)throw Error('mesh sizes');
+  D73.full=true;F.stats.direct73=Math.round(performance.now()-t)
+ }
+ function start73(h){
+  D73.gl=DF_NEXT.renderer.getContext();D73.h=h;room73();
+  const A=DF_NEXT.assets,models=A.models09;let ok;const filled=new Promise(r=>ok=r);
+  A.models09=Promise.all([models,filled]).then(r=>r[0]);      // (the loading screen waits for this one)
+  queueMicrotask(async()=>{
+   if(!DF_NEXT.active)return ok();      // the painted renderer did not start: that way out has its own steps
+   try{
+    adopt73();
+    // Lost graphics: the recovery asks for this entry like for any other buffer and gets the whole mesh sent again
+    let named=false;const entry={again09:async()=>{room73();adopt73();await fill73();return new ArrayBuffer(16)}};
+    const first=new Uint8Array(16);Object.defineProperty(entry,'array',{get:()=>named?null:first,set(){}});
+    DF_RECOVERY.uploaded.call(entry);named=true;
+    await fill73()
+   }catch(e){if(!D73.gl.isContextLost()&&!/graphics lost/.test(String(e))&&DF_NEXT.active)return F.again('mesh \u00b7 '+(e&&e.message||e));console.warn('IN73: the mesh waits for the graphics to return')}
+   ok()
+  });
+  return [stand(Float32Array,h.nv*5),stand(Int8Array,h.nv*4),stand(Uint32Array,h.ni)]
+ }
  F.again09=(scene,kind)=>async()=>{
-  const q=await mesh64(await fetched(PARTS.mesh[scene]),[kind]);
+  const q=await mesh64(stream73(PARTS.mesh[scene]),[kind]);
   return q.a[kind].buffer
  };
  F.mesh=scene=>{
   const t=performance.now(),N=DF_NEXT,q=F.data.mesh[scene],entry=meshes[scene];
-  if(!entry||!entry.a&&!entry.blocks)throw Error('HF09: no mesh for '+scene);
+  if(!entry||!entry.a&&!entry.blocks&&!entry.direct)throw Error('HF09: no mesh for '+scene);
   meshes[scene]=null;
-  const [f32,i8,ix]=entry.a||materialize64(entry.h,entry.blocks);
+  const [f32,i8,ix]=entry.direct?start73(entry.h):entry.a||materialize64(entry.h,entry.blocks);
   // what packing does on the way
   for(const c of WORLD_SCENES[scene])c.nextRanges=null;
   const alias=scene===0?F.data.alias:[],name=([k,s])=>{worldTexture[k]=worldTexture[s]};
