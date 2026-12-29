@@ -192,7 +192,7 @@ const DF_FIN=(()=>{
  }
  let world=null,answers=null,meshes=[],pics=[];
  F.begin=async()=>{
-  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN87';
+  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN89';
   F.why=allowed();if(F.why){DF43.record?.('Building the world: '+F.why);return false}
   const t=performance.now();want=PARTS.sizes.reduce((a,b)=>a+b,0)-PARTS.mesh.flatMap(m=>m.files).reduce((n,i)=>n+PARTS.sizes[i],0);stop=new AbortController();say();
   // IN73. Progress on a slow first visit is useful. Do not switch to the much
@@ -203,14 +203,31 @@ const DF_FIN=(()=>{
    const [w,d]=await Promise.all([fetched(PARTS.world),fetched(PARTS.data)]);
    answers=d;
    await DF_THREE_ADDONS.MeshoptDecoder.ready;
+   // IN88. Read at most one upcoming compressed bundle while decoding.
+   // One digest, one decoded batch. The same file() handles aborts and retries.
+   const pipeline88=DF_NEXT.room08.gb>=8&&!DF_NEXT.room08.hurt&&!DF43.report.tight44&&!document.hidden;
+   let next88=null,index88=0;
+   F.stats.overlap88=F.stats.wait88=F.stats.buffer88=0;
    for(const p of PARTS.pics){
-     const n=PARTS.files[p.file],b=await file(n,PARTS.sizes[p.file]);
+     const begin88=performance.now(),n=PARTS.files[p.file],slot88=next88&&await next88;
+     next88=null;
+     if(slot88?.error)throw slot88.error;
+     const b=slot88?.blob||await file(n,PARTS.sizes[p.file]);
+     F.stats.wait88+=Math.round(performance.now()-begin88);
      if(window.crypto?.subtle)await verify64(async()=>{const buf=await b.arrayBuffer();let h;
        try{h=new Uint8Array(await crypto.subtle.digest('SHA-256',buf))}
        finally{free78(buf)}
        let s='';for(let i=0;i<10;i++)s+=h[i].toString(16).padStart(2,'0');if(!n.includes(s))throw Error('damaged: '+n)});      // (a file is named after its contents)
      const batch=[],solid86=new Set(window.crypto?.subtle&&opaque86[n]||[]);
      for(const [i,a,n,w,h] of p.list)batch.push(pics[i]={blob:b.slice(a,a+n,'image/webp'),w,h,solid86:solid86.has(i)});
+     const following88=PARTS.pics[++index88];
+     if(pipeline88&&following88&&!DF43.report.tight44&&!document.hidden&&!stop.signal.aborted){
+       const i=following88.file,bytes=PARTS.sizes[i];
+       if(bytes<=20*1048576){
+         next88=file(PARTS.files[i],bytes).then(blob=>({blob}),error=>({error}));
+         F.stats.overlap88++;F.stats.buffer88=Math.max(F.stats.buffer88,bytes)
+       }
+     }
      const pt=performance.now();await pictures64(batch);
      F.stats.pictures=(F.stats.pictures||0)+Math.round(performance.now()-pt);
    }

@@ -28720,7 +28720,38 @@ const DF_SEND83=(()=>{
   }
   // ---- the faces of one movement out of a large face sheet, for the party screens
   const faces=new Map(),asked=new Map();
-  const CUT=`onmessage=async e=>{const {id,blob,s,sets}=e.data;let bm;try{bm=await createImageBitmap(blob,{colorSpaceConversion:'none'});const out=[];
+  // IN89. Only the verified original pair has lossless pages. Keep the
+  // original files as a fallback for old caches and failed page requests.
+  const pages89={"assets/bank/45f7723feb3e8881815e.webp":{"w":4032,"h":4032,"rows":4,"tile":72,"paths":["assets/bank/3efa426b76f005be4d0b.webp","assets/bank/55c73968365f2d2874a0.webp","assets/bank/7b10959d7ffd18a94bda.webp","assets/bank/3a5f291d233badf8e1aa.webp","assets/bank/3a2c4bb2c95b6070ff58.webp","assets/bank/eddebe75af28f5956989.webp","assets/bank/9aabd84f7c13180f7075.webp","assets/bank/ace55dc355de079f95e4.webp","assets/bank/0b4c2bdc074f34d69ab5.webp","assets/bank/8c9d0cd8a228af333a70.webp","assets/bank/95ebd517d2a441845ccc.webp","assets/bank/3ab5b2cfa951280e9dee.webp","assets/bank/6e41354f8a2e683e1acd.webp","assets/bank/4fab4fed1298ef646e7c.webp"]},"assets/bank/b32c32652e0047325e92.webp":{"w":2016,"h":2016,"rows":4,"tile":36,"paths":["assets/bank/5807f6f173f00baccf64.webp","assets/bank/89434a1b13e03711f3ba.webp","assets/bank/4bfe95c6cfb7fbd34046.webp","assets/bank/46bbc64929cfd358b687.webp","assets/bank/b49b70fa8b30650eb410.webp","assets/bank/c51d18a5e74e5183bb02.webp","assets/bank/f20fb7f4c21d17f7a116.webp","assets/bank/e891e7dc137db0e10731.webp","assets/bank/b2cb4dbff98096e4f79f.webp","assets/bank/e650eff8704d3033936c.webp","assets/bank/024f4e4dcd29a3b54176.webp","assets/bank/73e9565efd24b705e4e1.webp","assets/bank/18bd5358e2f3fdc5de7e.webp","assets/bank/e39a3de98df77d040bf8.webp"]}};
+  const trace89=stats.pages89={batches:0,reads:0,peak:0,fallback:0};
+  const page89=src=>N.flag?.('faces89')!=='0'&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&
+    Object.hasOwn(pages89,src)?{src,plan89:pages89[src]}:null;
+  const CUT=`onmessage=async e=>{const {id,blob,s,sets,bands89}=e.data;let bm;
+    if(bands89){
+      const out=[],can=[];
+      try{
+        for(const v of sets){
+          const c=new OffscreenCanvas(v.w,v.h),g=c.getContext('2d');g.imageSmoothingEnabled=false;can.push({c,g,v})
+        }
+        let pending=sets.reduce((z,v)=>z+v.at.length,0);
+        for(const b of bands89){
+          bm=await createImageBitmap(b.blob,{colorSpaceConversion:'none'});
+          if(bm.width!==b.w||bm.height!==b.h)throw Error('invalid band');
+          for(const {v,g} of can)v.at.forEach(([x,y],i)=>{
+            if(y<b.y||y>=b.y+b.h)return;
+            if(x<0||x+s>b.w||y+s>b.y+b.h)throw Error('bad tile');
+            g.drawImage(bm,x,y-b.y,s,s,i%v.cols*s,Math.floor(i/v.cols)*s,s,s);pending--
+          });
+          bm.close();bm=null
+        }
+        if(pending)throw Error('incomplete tiles');
+        for(const {c} of can)out.push(c.transferToImageBitmap());
+        postMessage({id,out},out)
+      }catch(_){bm?.close();for(const i of out)i.close();postMessage({id})}
+      finally{for(const {c} of can)c.width=c.height=1}
+      return
+    }
+    try{bm=await createImageBitmap(blob,{colorSpaceConversion:'none'});const out=[];
     for(const {at,cols,w,h} of sets){if(at.some(([x,y])=>x+s>bm.width||y+s>bm.height))throw 0;const c=new OffscreenCanvas(w,h),g=c.getContext('2d');g.imageSmoothingEnabled=false;
       at.forEach(([x,y],i)=>g.drawImage(bm,x,y,s,s,i%cols*s,Math.floor(i/cols)*s,s,s));out.push(c.transferToImageBitmap())}
     bm.close();postMessage({id,out},out)}catch(_){bm?.close();postMessage({id})}}`;
@@ -28740,7 +28771,31 @@ const DF_SEND83=(()=>{
   const grid=(ids,s)=>{const cols=Math.max(1,Math.ceil(Math.sqrt(ids.length)));return {cols,w:cols*s,h:Math.ceil(ids.length/cols)*s}};
   async function cuts(im,s,from,lists){
     if(typeof OffscreenCanvas!=='function'||typeof Worker!=='function')return null;
-    try{return await cut({blob:await N.bytesOf01(im),s,sets:lists.map(ids=>({at:ids.map(n=>[n%from*s,Math.floor(n/from)*s]),...grid(ids,s)}))})}catch(_){return null}
+    try{
+      const sets=lists.map(ids=>({at:ids.map(n=>[n%from*s,Math.floor(n/from)*s]),...grid(ids,s)}));
+      const p=im?.plan89;
+      if(p&&!im.full89&&p.tile===s&&p.w===from*s){
+        try{
+          const which=new Set();
+          for(const ids of lists)for(const n of ids)which.add(Math.floor(n/(from*p.rows)));
+          const bands89=[],height=p.rows*s,keys=[...which].sort((a,b)=>a-b);
+          // Limit requests even when the party screen and gameplay overlap.
+          for(let j=0;j<keys.length;j+=2){
+            const pair=await Promise.all(keys.slice(j,j+2).map(async i=>{
+              if(!p.paths[i])throw Error('unknown tile row');
+              const blob=await N.bytesOf01({src:p.paths[i]});
+              const y=i*height,h=Math.min(p.h-y,height);
+              trace89.reads++;trace89.peak=Math.max(trace89.peak,h*p.w*4);
+              return {blob,y,h,w:p.w}
+            }));bands89.push(...pair)
+          }
+          const result=await cut({bands89,s,sets});
+          if(result){trace89.batches++;return result}
+        }catch(_){}
+        im.full89=true;trace89.fallback++
+      }
+      return await cut({blob:await N.bytesOf01(im),s,sets})
+    }catch(_){return null}
   }
   function tidy(){
     const t=performance.now();
@@ -28764,7 +28819,11 @@ const DF_SEND83=(()=>{
         if(r){f.image=r[0];stats.cuts++}else{f.image=im;f.tiles=head.tiles;f.columns=from;stats.cutsLeft++}      // the whole sheet, as before
         f.state=2;done()
       };
-      image69(im,head.paint)
+      const page=page89(head.paint);
+      if(page)cuts(page,s,from,[ids]).then(r=>{
+        if(!r){image69(im,head.paint);return}
+        f.image=r[0];f.state=2;stats.cuts++;done()
+      });else image69(im,head.paint)
     }
     f.used=performance.now();
     if(f.state===2)return f;
@@ -28772,7 +28831,7 @@ const DF_SEND83=(()=>{
     return null
   }
   function line(){return 'Big pictures \u00b7 '+stats.sent+' sent in '+stats.bands+' bands ('+stats.mp.toFixed(0)+' MP) \u00b7 the old way '+stats.left+' \u00b7 longest '+stats.worst+' ms \u00b7 faces cut '+stats.cuts}
-  return N.send83=Object.freeze({all,one:send,picture,face,cuts,grid,stats,line,get waiting(){return jobs.length}})
+  return N.send83=Object.freeze({all,one:send,picture,face,cuts,grid,page89,stats,line,get waiting(){return jobs.length}})
 })();
 const DF_PACK70 = (() => {
   const N = typeof DF_NEXT !== 'undefined' ? DF_NEXT : null, KEY = 'df-pack70';
@@ -28840,6 +28899,12 @@ const DF_PACK70 = (() => {
   setInterval(() => { if (pool.length && !asked.size && performance.now() - last > 30000) close() }, 10000);      // nothing to do for half a minute: their memory goes back
   // -> { buf, bytes } packed, or { bm } the picture as before, or null: do it the old way
   async function make(t, what, w, h, opt) {
+    function fail89(reason){
+      stats.failed++;
+      const log=stats.fail89||(stats.fail89=[]);
+      if(log.length===8)log.shift();
+      log.push({kind:what,w,h,ref:String(t.name||t.image?.id||'-').slice(0,64),reason:String(reason).slice(0,48)})
+    }
     const im = t.image; let bm = null, blob = null, pre = false, parts = null;
     try{
     if (what === 'canvas' && !im.four70 && w * h > 600000) {
@@ -28859,16 +28924,16 @@ const DF_PACK70 = (() => {
       asked.set(id, { ok:finish, p }); try { p.w.postMessage({ id, bm, parts, blob, opt, w, h, pre, n: levels(w, h), kind: k, max: 65025 / Math.pow(10, LEAST / 10) * 3, max4: FOUR }, parts || (bm ? [bm] : [])) } catch (e) { asked.delete(id); p.n--; bm?.close(); parts?.forEach(v=>v.close()); finish(null) } });
     if (!r) return null;
     if (r.again) { im.four70 = 1; return t.image === im ? make(t, what, w, h, opt) : null }
-    if (r.holes) { stats.holes++; im.raw70 = 1 } else if (r.err !== undefined && !r.buf) { stats.poor++; im.raw70 = 2 } else if (r.failed) { stats.failed++; if (r.failed !== 'size') im.raw70 = 3 }
+    if (r.holes) { stats.holes++; im.raw70 = 1 } else if (r.err !== undefined && !r.buf) { stats.poor++; im.raw70 = 2 } else if (r.failed) { fail89(r.failed); if (r.failed !== 'size') im.raw70 = 3 }
     if (r.bm) return { bm: r.bm };
     if (parts && !r.buf) return { bm: { close() {} } };      // the canvas itself is still there
     if (!r.buf || k !== kind || bad) return null;
     let expected86=0;
     for(let l=0;l<levels(w,h);l++)expected86+=bytes(Math.max(1,w>>l),Math.max(1,h>>l));
-    if(r.buf.byteLength!==expected86){stats.failed++;im.raw70=5;return null}
+    if(r.buf.byteLength!==expected86){fail89("bytes");im.raw70=5;return null}
     stats.made++; stats.ms += r.ms; stats.worst = Math.max(stats.worst, Math.round(r.ms)); stats.inMB += w * h * 16 / 3 / 1048576; stats.outMB += r.buf.byteLength / 1048576;
     return { buf: r.buf, bytes: r.buf.byteLength, w, h, n: levels(w, h), k };
-    }catch(e){bm?.close();parts?.forEach(v=>v.close());stats.failed++;return null}
+    }catch(e){bm?.close();parts?.forEach(v=>v.close());fail89(e?.name||"pack");return null}
   }
   // three.js makes and owns the texture as always; only the kind of storage it asks for is exchanged, and nothing is sent yet
   let inside = false; Object.defineProperty(api, 'inside', { get: () => inside });
@@ -28937,6 +29002,44 @@ const DF_WORLDART02 = (() => {
     skippedLive:0,closed:0,transitions:0,first:0,visits:[]};
   let protected50=0,draw50=0,burst50=false,limit50=Infinity,pumping50=false;
   const MiB50=1048576;
+  // IN88. Bounded, serializable records. Never keep a material, texture
+  // or WebGL handle in the report. A long frame is correlation only.
+  const debug88=stats.debug88={late:[],visits:[],heavy:-1,paced:0,pruned:0,restoring:0,covered:0,exposed:0,large:0,homeUntil:0};
+  let census88=0;
+  function label88(q,m){
+    if(!q)return;
+    q.owner88=census88;
+    if(!q.label88&&m?.name)q.label88=String(m.name).slice(0,60)
+  }
+  function note88(x,q){
+    const r=debug88.late,name=DF43.source80(x,q.id59);
+    const label=q.label88||x.name||name;
+    let a=r.find(e=>e.id===q.id59);
+    if(a)r.splice(r.indexOf(a),1);
+    else a={id:q.id59,material:String(label).slice(0,60),ref:String(name).slice(-80),hits:0,town:0,gaps:0,worst:0};
+    a.hits++;a.frame=draw50;a.bytes=Math.round(q.bytes);
+    a.veiled=N.travel01?.state==='prep';
+    if(a.veiled){debug88.covered++;a.covered=(a.covered||0)+1}
+    else debug88.exposed++;
+    a.reason=q.reason88||'other';a.place=keepActive()?'castle':
+      Math.abs(camera.x)<145&&Math.abs(camera.z)<190?'town':'outside';
+    if(a.place==='town')a.town++;
+    if(r.length>=32)r.shift();r.push(a);
+    DF43.event80('late',name,a.place+' '+a.reason+' '+a.material)
+  }
+  function count88(delta){
+    const r=debug88.late;
+    for(let i=r.length-1;i>=0&&r[i].frame===draw50;i--){
+      const a=r[i];if(a.veiled)continue;a.gaps++;a.worst=Math.max(a.worst,Math.round(delta))
+    }
+  }
+  function sample88(type){
+    const r=debug88.visits,mem=R?.info?.memory;
+    debug88.homeUntil=type==='return'?N.frames+240:0;
+    if(r.length>=16)r.shift();
+    r.push({type,frame:draw50,records:recs.size,textures:mem?.textures,geometries:mem?.geometries,
+      jobs:jobs.length,world:Math.round(stats.bytes),late:stats.lateBack})
+  }
   const uploads81=N.flag('upload81')!=='0';
   const flow81={on:uploads81,peakReady:0,peakPending:0,backpressure:0,packedBatches:0,sharedBatches:0,
     peakBatch:0,peakMaps:0,bootWait:0,paused:0,oversize:0,slow:0,unmanaged:0,deferred:0};
@@ -29086,6 +29189,7 @@ const DF_WORLDART02 = (() => {
       pending={start:now(),base:s.quick,sent:s.uploads}
     }
     function arrive(type,at,entry){
+      sample88(type);
       const row={kind:type,at:pos(),time:round(at),control:entry?round(at-entry.start):0,
         cover:entry?N.travel01?.stats?.last?.ms:0,uploads:entry?s.uploads-entry.sent:0,
         reloads:entry?s.quick-entry.base:0,interrupted:!!entry?.interrupted,slow:0,large:0,worst:0};
@@ -29116,6 +29220,7 @@ const DF_WORLDART02 = (() => {
       if(area!==null)lastArea=area;
       if(!town)settle=null;
       if(prior&&dt>0){
+        if(dt>=100)count88(dt);
         gaps[s.draws++%gaps.length]=dt;
         if(burst)s.quickFrames++;
         if(dt>=100){s.slow++;if(dt>=250)s.large++;if(burst)s.quickSlow++}
@@ -29159,6 +29264,12 @@ const DF_WORLDART02 = (() => {
         'Page open to first active draw (includes menus) '+f(a.first)+' \u00b7 last travel to control '+f(history.filter(r=>r.kind!=='walk'&&!r.interrupted).at(-1)?.control),
         'Input to changed draw \u00b7 drag '+f(a.drag)+' \u00b7 route tap '+f(a.tap)+' \u00b7 pauses '+a.paused+' \u00b7 hidden '+a.hidden+' \u00b7 recovery '+a.recovery
       ];
+      text.push('Texture returns / '+debug88.covered+' under cover / '+debug88.exposed+' outside cover / '+debug88.large+' large originals staged');
+      for(const a of [...debug88.late].sort((a,b)=>b.town-a.town||b.gaps-a.gaps||b.hits-a.hits).slice(0,4))
+        text.push('Late #'+a.id+' '+a.material+' / '+a.ref+' / '+m(a.bytes)+' MiB / '+a.reason+
+          ' / '+a.town+' in town of '+a.hits+' total / '+(a.covered||0)+' covered / '+a.gaps+' on slow frames');
+      for(const v of debug88.visits.filter(v=>v.type==='return').slice(-3))
+        text.push('Haven return '+v.frame+' / '+v.textures+' textures / '+v.geometries+' geometries / '+m(v.world)+' MiB world');
       if(c)text.push('Picture queue \u00b7 '+m(c.queueBytes)+' MiB planned \u00b7 '+m(c.bitmaps)+' MiB of ready bitmaps \u00b7 '+c.geometries+' geometries');
       if(w)text.push('Longest play gap '+w.ms+' ms \u00b7 '+w.phase+' at '+w.at+' \u00b7 '+w.caller+' \u00b7 '+w.reloads+' quick reloads');
       if(c)text.push('World pictures \u00b7 '+c.sources+' sources \u00b7 '+c.maps+' live maps on '+c.unique+' GPU textures \u00b7 '+m(c.bytes)+' MiB estimated \u00b7 '+c.queued+' waiting');
@@ -29288,8 +29399,39 @@ const DF_WORLDART02 = (() => {
   }
   function eligible53(x,q){
     const k=source(x);
+    // The 2048-square boards in Haven use 21.33 MiB with mipmaps.
+    // Stage only an already evicted original selected for this destination.
+    // Keep startup, optional prefetch, and the eviction rules unchanged.
+    const large=q.bytes>12*MiB50&&q.gone&&q.selected52===draw50&&
+      N.travel01?.state==='prep'&&!N.back83?.on&&raw81({q})<=24*MiB50;
     return (k==='picture'||k==='canvas')&&plainUpload(x)&&x.version>0&&
-      q.bytes>0&&q.bytes<=12*MiB50&&!x.isVideoTexture&&!x.isDataTexture
+      q.bytes>0&&(q.bytes<=12*MiB50||large)&&!x.isVideoTexture&&!x.isDataTexture
+  }
+  // IN89. A handful of small maps repeatedly appeared on the first two
+  // unmasked frames. Reuse the existing upload queue while travel is covered.
+  const landing89=N.flag('landing89')!=='0';
+  function warm89(){
+    if(!landing89||!uploads81||keepActive())return;
+    const town=Math.abs(camera.x)<145&&Math.abs(camera.z)<190;
+    const plains=camera.x>145&&camera.x<1000;
+    if(!town&&!plains)return;
+    let room=5*MiB50;
+    for(const [x,q] of recs){
+      if(q.selected52===draw50||q.job?.room)continue;
+      const cost=raw81({q});
+      if(cost>1.5*MiB50||cost>room)continue;
+      const wanted=town?(q.label88==='DFWorld:leatherStone'||q.label88==='DFWorld:furnHomeLattice'||
+        x.name==='haven_cottage_walk_albedo'||x.name==='flowers_plains_a_leaf'):x.name==='oak_plains_b_leaf';
+      if(!wanted||!eligible53(x,q))continue;
+      // Protect a live flower map from the retirement pass directly below.
+      // Only stage missing maps that the renderer has used before.
+      const resident=live(x);
+      if(resident?(!town||q.queued||q.job):!q.gone)continue;
+      q.selected52=draw50;q.visit81=visit81;q.until81=draw50+24;
+      room-=cost;
+      if(resident){debug88.held89=(debug88.held89||0)+1;continue}
+      debug88.staged89=(debug88.staged89||0)+1
+    }
   }
   function stage53(){
     // After context loss draw this view from the original sources first.
@@ -29301,6 +29443,7 @@ const DF_WORLDART02 = (() => {
     const initial=first53;
     if(!initial&&(passesHF05>=4||!travel52))return false;
     first53=false;
+    if(initial)warm89();
     const list=[];let bytes=0;
     for(let i=jobs.length-1;i>=0;i--){
       const j=jobs[i];
@@ -29311,12 +29454,18 @@ const DF_WORLDART02 = (() => {
     for(const [x,q] of recs){
       if(q.job||q.queued||!eligible53(x,q))continue;
       if(q.selected52===draw50){
-        if(!live(x)){bytes+=q.bytes;list.push(x)}
+        if(!live(x)){
+          if(q.bytes>12*MiB50)debug88.large++;
+          bytes+=q.bytes;list.push(x)
+        }
       }else if(initial&&at52&&!stay81(q)&&q.near<away42&&!(x.md02>=away42)&&live(x)){
-        x.dispose();q.gone=true;rt53.retired+=q.bytes;
+        x.dispose();q.gone=true;q.reason88='prepare';rt53.retired+=q.bytes;
       }
     }
-    if(bytes<=((DF_MEMORY.tight||DF_MOBILE.phone)?6:10)*MiB50&&list.length<=((DF_MEMORY.tight||DF_MOBILE.phone)?2:4))return false;
+    // A previously evicted visible original must not fall through to
+    // an unmeasured synchronous rebind just because the batch is small.
+    if(bytes<=((DF_MEMORY.tight||DF_MOBILE.phone)?6:10)*MiB50&&list.length<=((DF_MEMORY.tight||DF_MOBILE.phone)?2:4)&&
+       !list.some(x=>recs.get(x)?.gone))return false;
     passesHF05++;
     pending53={gl:R.getContext(),list,start:performance.now(),sync:null,brake:0,next:0,faults:0,inFlight:0};
     rt53.visits++;rt53.last={bytes,maps:list.length,peak:0,batches:0,sent:0,
@@ -29373,7 +29522,7 @@ const DF_WORLDART02 = (() => {
           if(age<=12-travel52||x.md02>=away42||q.near>=away42||stay81(q))continue;
           if(removed>=18||freed>=40*MiB50)break;
         }
-        x.dispose();q.gone=true;q.release52=draw50;
+        x.dispose();q.gone=true;q.reason88='turn';q.release52=draw50;
         removed++;freed+=q.bytes;
         if(q.house52)log52.buildings++;
       }
@@ -29451,7 +29600,7 @@ const DF_WORLDART02 = (() => {
         !plainUpload(x)||!live(x))continue;
       const kind=source(x);
       if(kind!=='canvas'&&kind!=='picture')continue;
-      x.dispose();q.gone=true;protected50-=q.bytes;
+      x.dispose();q.gone=true;q.reason88='pressure';protected50-=q.bytes;
       pulse50.freed+=q.bytes;pulse50.retired++;
       if(++n>=12||protected50<=CAP02)break
     }
@@ -29520,7 +29669,7 @@ const DF_WORLDART02 = (() => {
         }
       }
       if (q && q.gone && !q.queued) { q.gone = false; if (!get.call(this, o).__webglTexture) {
-          stats.lateBack++;DF43.event80('late',DF43.source80(o,q.id59),'frame '+draw50)
+          stats.lateBack++;note88(o,q)
         } }
     }
     return get.call(this, o);
@@ -29546,8 +29695,9 @@ const DF_WORLDART02 = (() => {
   // what is managed: the maps of the world's materials and the textures of the placed art (looked up every 10 s)
   function scan(t) {
     if (t - lastScan < 10) return; lastScan = t;
+    census88++;
     const check66=markRemote66(t),radius66=Math.max(220,TOWN02+24,ringR+80);
-    for (const s of [0, 1]) { const w = N.world.get(s); if (w) for (const g of w.groups) { const m = g.m?.material; if (m?.uniforms?.map?.value) {const q=rec(m.uniforms.map.value);if(check66&&q)q.guard66=t} } }
+    for (const s of [0, 1]) { const w = N.world.get(s); if (w) for (const g of w.groups) { const m = g.m?.material; if (m?.uniforms?.map?.value) {const q=rec(m.uniforms.map.value);label88(q,m);if(check66&&q)q.guard66=t} } }
     roofs02.length = 0;
     for(const c of N.assets?.cells?.values()||[]){
       const far=check66&&c.center&&c.extent&&flat(c)-reach(c)>radius66&&!inViewBox(c,70);
@@ -29555,9 +29705,17 @@ const DF_WORLDART02 = (() => {
         const x=p.P?.material?.uniforms?.map?.value;
         if(!x?.isTexture)continue;
         const q=rec(x);
+        label88(q,p.P.material);
         if(check66&&q){if(far)q.far66=t;else q.guard66=t}
         if(p.P.material.name==='Royal Haven \u2022 hand-laid roof'&&c.center)roofs02.push({x,c})
       }
+    }
+    // Forget only unbound records absent from two consecutive complete
+    // censuses, after an idle grace period. No dispose or texture changes.
+    if(check66)for(const [x,q] of recs){
+      if(!q.owner88||census88-q.owner88<2||q.job||q.queued||q.await59||
+         q.selected52===draw50||q.guard66===t||t-Math.max(q.near,x.md02||0)<30||live(x))continue;
+      x.removeEventListener('dispose',gone21);recs.delete(x);debug88.pruned++
     }
   }
 
@@ -29863,6 +30021,8 @@ const DF_WORLDART02 = (() => {
       if(inside52)log52.peakScratch=Math.max(log52.peakScratch,queued50)
     }
     const veil21 = N.travel01?.state === 'prep';                                                   // ME01: behind the veil of a teleport: more at once
+    let sent88=0;
+    const cap88=(DF_MEMORY.tight||DF_MOBILE.phone?1.5:3)*MiB50;
     const near = nearest(2), t0 = performance.now(), most = veil21 ? 12 : jobs.length > LONGQ02 && near && near.d < ringR - PAD02 ? 3 : 1;   // more only for what the view already covers
     for (let n = 0; n < most && (n === 0 || performance.now() - t0 < (veil21 ? 14 : 2)); n++) {
       const j = jobs.find(j => j.room && j.state === 2) ||
@@ -29881,6 +30041,12 @@ const DF_WORLDART02 = (() => {
             performance.now()-t0>=gate81.ms))break;
         gate81.steps++;
         if(!j.room)gate81.bytes+=bytes;
+      }
+      if(!veil21&&uploads81&&N.frames){
+        const bytes=j.cz?.bytes||raw81(j);
+        if(sent88&&sent88+bytes>cap88){debug88.paced++;break}
+        sent88+=bytes;
+        if(sent88>=cap88/2)debug88.heavy=N.frames
       }
       const add50=ms50&&!j.room&&!live(j.t);
       try { step(j);if(add50&&live(j.t))protected50+=j.q.bytes }
@@ -29969,7 +30135,7 @@ const DF_WORLDART02 = (() => {
       if(joined59&&q.selected52===draw50){
         changes59.protected++;changes59.bytes+=q.bytes;continue
       }
-      x.dispose();q.gone=true;freed+=q.bytes;report46.evicted++;
+      x.dispose();q.gone=true;q.reason88='travel';freed+=q.bytes;report46.evicted++;
     }
     report46.freed+=freed;report46.max=Math.max(report46.max,freed);
     report46.arrivals++;
@@ -30067,7 +30233,7 @@ const DF_WORLDART02 = (() => {
         remote66.bytes+=q.bytes;remote66.count++;early66++
       }
       if(away)stats.freed42=(stats.freed42||0)+q.bytes;
-      x.dispose(); q.gone = true; total -= q.bytes; stats.released++; n++;
+      x.dispose(); q.gone = true; q.reason88='trim'; total -= q.bytes; stats.released++; n++;
     }
     stats.bytes = total;
   }
@@ -30079,6 +30245,11 @@ const DF_WORLDART02 = (() => {
     if (!R && N.renderer) hook(); else if (R && N.renderer && (R !== N.renderer || R.properties.get !== own21)) again21();
     const out = view.apply(this, arguments);
     if (R) try {
+      if(N.back83?.on){
+        // The normal view, including shadow casters, was selected above.
+        // Keep the rescan scheduled for the first frame out of recovery.
+        debug88.restoring++;return out
+      }
       budget46();update50();
       if(frame++%6===0||rescan42||guard46===1){
         if(rescan42&&travel46){lastScan=-Infinity;scan(tick)}
@@ -31175,8 +31346,12 @@ const DF_TP01 = (() => {
       const elapsed36=performance.now()-t0-delay53;
       const critical36=!swDone||N.terrain?.stats?.waiting01>0||!frames||DF_RECOVERY.waiting();
       const pendingGround=!!N.terrain?.stats?.waiting01;
+      // A real, successful draw after an in-place restore has already
+      // compiled the current scene. Do not demand two more idle draws.
+      const ready88=N.back83?.on&&!critical36&&!waiting&&!g.isContextLost()&&
+        DF_RECOVERY.info().mode==='ready';
       if(!DF_RECOVERY.waiting()&&!N.terrain?.waitHF05?.()&&
-        (quiet>=2||elapsed36>LIMIT01&&!critical36&&frames>=2||
+        (ready88||quiet>=2||elapsed36>LIMIT01&&!critical36&&frames>=2||
          elapsed36>15000&&frames>=2&&(!pendingGround||elapsed36>30000&&frames>=12))){
         if(critical36)DF36.event('slow arrival',{why,frames,waiting,swDone});
         lift(waiting)
@@ -31679,6 +31854,7 @@ const DF_FIRSTASSETS01 = (() => {
     };
   }
   function each() {
+    if(N.back83?.on)return;
     if (!N.active || !N.renderer || broken) return;
     if (!R) { R = N.renderer; T = N.THREE; gl = R.getContext() }
     if (frame++ % WATCH01 === 0) scan();
@@ -31686,6 +31862,8 @@ const DF_FIRSTASSETS01 = (() => {
     if (cq && cq.length) { const m = cq.shift(); try { if (!m.info) m.info = N.material.classify(m.name) } catch (e) { /* done at first use, as before */ } stats.classified = (stats.classified || 0) + 1 }   // a world material made ahead (MD02's circle): what kind of caster it is, one a frame
     if (!jobs.length) return;
     const fast = N.travel01 && N.travel01.state && N.travel01.state !== 'idle';
+    // One expensive background transfer per frame across both queues.
+    if(!fast&&N.frames&&N.worldArt02?.stats?.debug88?.heavy===N.frames)return;
     try { pump(fast ? FAST01 : 2, fast ? 40 : 1) }
     catch (e) {
       stats.refused++; broken = true;
@@ -35469,6 +35647,13 @@ function blinkAt(ms){
     if(!enabled)return false;
     try{
       if(!N?.active||!N.material?.plain)throw Error('Select the 3D renderer to preview this head.');
+      // Do not prime the browser's full-size image decoder before trying pages.
+      const light89=art().map(src=>DF_SEND83?.page89?.(src));
+      if(light89.every(Boolean)){
+        const done=await open83(light89,rev);
+        if(rev!==serial)return false;
+        if(done){ready=true;label();return true}
+      }
       const images=await Promise.all(art().map(src=>new Promise((ok,no)=>{
         const img=new Image();img.onload=()=>ok(img);img.onerror=()=>no(Error('Could not load the '+NAME+' head.'));img.src=src;
       })));
@@ -81708,6 +81893,14 @@ const DF_MEMORY=(()=>{
  }
  function limitLit(base){
    if(!cap)return base;
+   // IN88. Arriving inside Royal Haven gives the ordinary enemy trimmer
+   // a brief opportunity to reclaim cold sheets from the previous zones.
+   // The caller already protects busy, nearby and pinned enemies and
+   // explicit sheetcap settings. It frees only one or two kinds per tick.
+   const until=DF_NEXT.worldArt02?.stats?.debug88?.homeUntil;
+   if(until&&DF_NEXT.frames<until&&!DF_NEXT.back83?.on&&!keepActive()&&
+      Math.abs(camera.x)<120&&Math.abs(camera.z)<165&&DF_NEXT.flag('homesheets88')!=='0')
+     base=Math.min(base,(DF_NEXT.room08.phone?240:300)*MB);
    const other=bytes-fixed07-(breakdown.lit||0);
    return Math.min(base,Math.max(48*MB,cap-other-(pressure?16*MB:0)))
  }
