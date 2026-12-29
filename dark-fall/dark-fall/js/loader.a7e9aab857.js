@@ -315,7 +315,7 @@ const DF43=(()=>{
    const el=document.getElementById('loadtext');if(el)el.textContent='Dark Fall could not start. '+String(err).slice(0,170);
    document.getElementById('loading')?.classList.add('failed');console.error(err)
  }
- const files={"functions": "js/functions.c7ce6769ec.js", "foundation": "js/foundation.2cdd3a1ed0.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.c946a80749.js", "districts": "js/districts.a8af0d58ea.js", "play": "js/play.7ebeddbcb2.js"};
+ const files={"functions": "js/functions.8bb79d9867.js", "foundation": "js/foundation.2cdd3a1ed0.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.c946a80749.js", "districts": "js/districts.a8af0d58ea.js", "play": "js/play.7aa77eb79a.js"};
  // IN73. A restored browser can bring two copies of a full world back at once.
  // Reserve the world before the foundation script. Never touch a save to arbitrate.
  let reservation73;

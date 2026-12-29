@@ -1,3 +1,463 @@
+/* Dark Fall / Act I balance reference. No game hooks, writes or background tasks.
+   Load as a classic script before its first use, or require this file in Node.
+   This module handles policy. The master owns world access, combat and saves. */
+const DF_CASTLE_RULES = (() => {
+  'use strict';
+  const freeze = obj => {
+    if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
+      for (const value of Object.values(obj)) freeze(value);
+      Object.freeze(obj);
+    }
+    return obj;
+  };
+  const thresholds = freeze({plains:[20,100,250,450],forest:[20,40,65,90],castle:[20,40,65]});
+  const timers = freeze({outskirts:240,plains:300,forest:360,deep:480,aqueduct:480,
+    castle:480,upperBurrow:360,emptyDungeon:600,redPack:720});
+  const fixed = freeze({alpha:9,broodKing:10,dreadLord:11,lich:12});
+  const story = freeze([
+    // Four potential level-1 opening guards are independent of the Wayside award.
+    {id:'plains-wayside-rest', level:1, xp:80, pack:[]},
+    {id:'plains-junction', level:2, xp:115, pack:['skeleton','skeletonAlt']},
+    {id:'eastfield-crossroads', level:3, xp:155, pack:['skeleton','skeletonAlt','skeletonArcher']},
+    {id:'longmile-turn', level:4, xp:205, pack:['roadThief','roadThief','dfPoacher']},
+    {id:'wildwood-approach', level:5, xp:210, pack:['skeleton','skeletonAlt','courtElite']},
+    {id:'woodland-crossing', level:6, xp:335, pack:['wolf','wolf','skeletonArcher']},
+    {id:'woodland-middle', level:7, xp:340, pack:['skeleton','skeletonArcher','courtElite']},
+    {id:'deep-wildwood-patrol',level:8,xp:485,pack:['boneBrute','skeletonArcher']},
+    {id:'castle-gate',level:9,xp:500,pack:['skeleton','skeletonArcher','courtElite']},
+    {id:'moat-regent',level:11,xp:205,pack:['dreadLord']},
+    {id:'siege-court',level:11,xp:0,pack:['forsworn','courtElite']},
+    {id:'castle-lich',level:12,xp:0,pack:['lich']}
+  ]);
+  const routePacks = freeze([
+    story[6].pack, ['courtElite','skeletonArcher','skeletonAlt'], ['wolf','skeletonArcher','courtElite']
+  ]);
+  const point = value => {
+    const x=Array.isArray(value)?value[0]:value?.x, z=Array.isArray(value)?value[1]:value?.z;
+    if (!Number.isFinite(x)||!Number.isFinite(z)) throw new Error('Missing world position');
+    return [x,z];
+  };
+  function tier(zone,metres) {
+    const bands=thresholds[zone];
+    if(!Array.isArray(bands)||!Number.isFinite(metres)||metres<0) throw new Error('Bad territory or distance');
+    return bands.reduce((n,t)=>n+Number(metres>=t),0);
+  }
+  // These boundaries refer to IN81's final coordinates. Recheck them if the master moves the roads.
+  function baseAt(zone,x,z) {
+    if(!Number.isFinite(x)||!Number.isFinite(z))throw new Error('Missing road projection');
+    if(zone==='plains')return x>=1080?5:x>=700?4:x>=245?3:x>=200&&z>=69?2:1;
+    if(zone==='forest')return x>=2050?9:x>=1800?8:x>=1450?7:6;
+    if(zone==='castle')return 10; // Story courtyard has a separate level-11 pack.
+    throw new Error('Only ordinary outdoor territories use road levels');
+  }
+  function line(a,b) {
+    const dx=b[0]-a[0],dz=b[1]-a[1];
+    return {a,b,dx,dz,len2:dx*dx+dz*dz,loX:Math.min(a[0],b[0]),hiX:Math.max(a[0],b[0]),
+      loZ:Math.min(a[1],b[1]),hiZ:Math.max(a[1],b[1])};
+  }
+  function nearest2(p,s,result) {
+    const t=s.len2?Math.max(0,Math.min(1,((p[0]-s.a[0])*s.dx+(p[1]-s.a[1])*s.dz)/s.len2)):0;
+    const x=s.a[0]+t*s.dx,z=s.a[1]+t*s.dz,d2=(p[0]-x)**2+(p[1]-z)**2;
+    if(result && d2<result.d2){result.d2=d2;result.x=x;result.z=z}
+    return d2;
+  }
+  function side(s,p){return s.dx*(p[1]-s.a[1])-s.dz*(p[0]-s.a[0])}
+  function gap2(r,s){
+    if(side(r,s.a)*side(r,s.b)<0 && side(s,r.a)*side(s,r.b)<0)return 0;
+    return Math.min(nearest2(r.a,s),nearest2(r.b,s),nearest2(s.a,r),nearest2(s.b,r));
+  }
+  function box2(a,b){
+    const dx=Math.max(0,a.loX-b.hiX,b.loX-a.hiX),dz=Math.max(0,a.loZ-b.hiZ,b.loZ-a.hiZ);
+    return dx*dx+dz*dz;
+  }
+  function indexRoads(lines) {
+    if(!Array.isArray(lines)||!lines.length)throw new Error('Missing main roads');
+    const roads=[],seen=new Set();
+    for(const path of lines){
+      if(!Array.isArray(path)||path.length<2)throw new Error('Incomplete main road');
+      let last=point(path[0]),valid=false;
+      for(let i=1;i<path.length;i++){
+        const v=point(path[i]),s=line(last,v);
+        if(s.len2){
+          valid=true;
+          const key=last+'>'+v;
+          if(!seen.has(key)&&!seen.has(v+'>'+last)){roads.push(s);seen.add(key)}
+        }
+        last=v;
+      }
+      if(!valid)throw new Error('Empty main road');
+    }
+    // Call once per fixed home or formation. Supply all natural patrol lanes, never chase paths.
+    function classify({zone,home,lanes=[],protectedExit=false}){
+      const p=point(home),anchor=line(p,p),q={d2:Infinity};
+      for(const s of roads)if(box2(anchor,s)<q.d2)nearest2(p,s,q);
+      const base=baseAt(zone,q.x,q.z);
+      let min2=q.d2;
+      for(const {points,loop=false} of lanes){
+        if(!Array.isArray(points)||!points.length)throw new Error('Invalid patrol lane');
+        const a=points.map(point);
+        const stop=a.length===1?1:loop?a.length:a.length-1;
+        for(let i=0;i<stop&&min2>0;i++){
+          const l=line(a[i],a[(i+1)%a.length]);
+          for(const s of roads)if(box2(l,s)<min2)min2=Math.min(min2,gap2(l,s));
+        }
+      }
+      const metres=Math.sqrt(min2),bonus=protectedExit?0:tier(zone,metres);
+      return {level:protectedExit?1:base+bonus,base:protectedExit?1:base,bonus,metres,
+        homeMetres:Math.sqrt(q.d2),roadX:q.x,roadZ:q.z};
+    }
+    return Object.freeze({classify,segmentCount:roads.length});
+  }
+  function fromWorld(trails,lanes){
+    if(!Array.isArray(lanes)||lanes.length!==3)throw new Error('Need East Road, Wildmere and Greyhollow');
+    const names=['South Gate road','South road','East road \u00b7 Royal Plains \u00b7 Haven',
+      'East Gate to Royal Plains','East road \u00b7 Castle approach','Castle processional road'];
+    const paths=names.map(name=>{
+      const t=trails.find(v=>v.name===name);
+      if(!t)throw new Error('Main route missing from current build: '+name);
+      return t.points;
+    });
+    return indexRoads([...lanes,...paths]);
+  }
+  // Use death or complete exit as specified. Store a policy with each defeated pack.
+  function policy({area,permanent=false,sessionCamp=false,redPack=false}){
+    if(permanent)return {event:'never'};
+    if(sessionCamp)return {event:'nextSession'};
+    if(area==='emptyDungeon')return {event:'outside',seconds:timers.emptyDungeon};
+    if(!Object.hasOwn(timers,area))throw new Error('Unknown respawn area');
+    return {event:'lastCasualty',seconds:redPack?timers.redPack:timers[area]};
+  }
+  // Record only genuine events, using the save's active seconds. Null means no pending reset.
+  // For dungeons call dungeonDue BEFORE 'enter'. If due, refresh ordinary slots once while empty.
+  function mark(rule,start,event,clock){
+    if(!Number.isFinite(clock)||clock<0)throw new Error('Bad active time');
+    if(rule.event==='outside'){
+      if(event==='enter')return null;
+      if(event==='exit'&&start==null)return clock;
+    }
+    if(rule.event==='lastCasualty'&&event==='casualty')return clock;
+    return start;
+  }
+  function age(start,clock){
+    return Number.isFinite(start)&&start>=0&&Number.isFinite(clock)&&clock>=start?clock-start:null;
+  }
+  function dungeonDue(rule,start,clock,empty){
+    const elapsed=age(start,clock);
+    return rule.event==='outside'&&empty===true&&elapsed!==null&&elapsed>=rule.seconds;
+  }
+  // Safety checks for RETURNING outdoor groups, separate from first placement and sleeping survivors.
+  function mayRefill(rule,s) {
+    return rule.event==='lastCasualty' && Number.isFinite(s.elapsed) && s.elapsed>=rule.seconds &&
+      s.active===true && s.disengaged===true && s.allUp===true && Number.isFinite(s.quietSeconds) && s.quietSeconds>=20 &&
+      s.visible===false && s.bossNearby===false && s.scheduleOpen===true && s.capOK===true &&
+      s.validGround===true && s.deckOccupied===false && Number.isFinite(s.nearestPartyMetres) &&
+      Number.isFinite(s.sightRadius) && s.sightRadius>=0 && s.nearestPartyMetres>=s.sightRadius+13;
+  }
+  return Object.freeze({thresholds,timers,fixed,story,routePacks,tier,baseAt,indexRoads,fromWorld,
+    policy,mark,age,dungeonDue,mayRefill});
+})();
+
+// IN85. Authored sites, not streamed actor ids, own progression.
+const P85=(()=>{
+ const R=DF_CASTLE_RULES, M=Object.fromEntries(R.story.map(v=>[v.id,v]));
+ const L='longmile-turn',D='deep-wildwood-patrol',F='woodland-middle',B='moat-regent',G='castle-gate',W='plains-wayside-rest';
+ const opening=['kingsward-meadow','east-foothill-turn'],validIDs=[...opening,...Object.keys(M)];
+ const long={id:L,x:879.5,z:137.1,pack:M[L].pack,label:'Clear the Longmile turn',extra85:true,area85:'plains'};
+ const deep=[[1902,134.7],[1907,354.7],[1997,561.6]].map(([x,z],i)=>({id:D,x,z,lane85:i,label:'Clear Deep Wildwood',pack:M[D].pack,extra85:true,area85:'forest'}));
+ const copy=x=>JSON.parse(JSON.stringify(x));
+ function fresh(){return {v:1,run:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),clock:0,quiet:0,paid:[],pending:[],optional:[],lane:null,sites:{},outside:{},openings:{}}}
+ let st=fresh(), rev=0, refs=new Map(), camps={}, warnings=new WeakSet(), nextBatch=0,nextAlert=0,nearRoadAt=-1,nearRoad=false,notice='';
+ const done=id=>st.paid.includes(id)||st.pending.includes(id);
+ const lane=()=>st.lane??(CAMPAIGN.ftRoute>=0&&CAMPAIGN.ftRoute<3?CAMPAIGN.ftRoute:null)??0;
+ const active=()=>mode==='haven'&&!DF_SAVE.previewing&&!DF_BENCH.running&&!document.getElementById('dkPage')&&DF_BUILD_TARGET==='master';
+ const key=()=> 'darkfall-85-camps-'+st.run;
+ function validate(r){
+   const c=r.story;let a=r.progression85;
+   if(a==null){
+     a=fresh();a.clock=Math.max(0,r.playSeconds);
+     // Legacy index 3 can be the direct eastern shortcut. It proves no middle victory.
+     const end=c.completed||c.stage==='complete',castle=end||c.stage==='castle',wood=castle||c.stage==='forest';
+     const paid=id=>{if(!a.paid.includes(id))a.paid.push(id)};
+     for(const [i,l] of ACT_TRACE.plains.entries())if(validIDs.includes(l.id)&&(wood||c.stage==='plains'&&i<c.index))paid(l.id);
+     if(wood||c.stage==='plains'&&c.index>=6)a.optional.push(L);
+     if(castle||c.stage==='forest'&&c.index>0)paid('woodland-crossing');
+     if(c.stage==='forest'&&c.index===2)paid(F);
+     if(castle||c.stage==='forest'&&c.index>=3)paid(G);
+     if(castle||c.stage==='forest'&&c.index>=2)a.optional.push(D);
+     if(castle||c.bridgeFallen)paid(B);
+     if(end||c.stage==='castle'&&c.index>0)paid('siege-court');
+     if(end||c.lordFallen||c.bossDown)paid('castle-lich');
+     if([0,1,2].includes(c.ftRoute))a.lane=c.ftRoute;
+     // Same legacy record opened twice in this tab shares camp casualties.
+     a.run='old-'+String(r.savedAt||r.playSeconds).replace(/[^0-9]/g,'').slice(0,24);
+   }
+   const check=v=>{if(!v)throw Error('Invalid Act I progression record')};
+   check(a.v===1&&typeof a.run==='string'&&/^[a-z0-9-]{1,64}$/i.test(a.run));
+   check(Number.isFinite(a.clock)&&a.clock>=0&&Number.isFinite(a.quiet)&&a.quiet>=0&&[null,0,1,2].includes(a.lane));
+   for(const k of ['paid','pending','optional'])check(Array.isArray(a[k])&&a[k].length<=validIDs.length&&a[k].every(x=>validIDs.includes(x))&&new Set(a[k]).size===a[k].length);
+   check(!a.pending.some(x=>a.paid.includes(x)));
+   for(const k of ['outside','openings','sites'])check(a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k])&&Object.keys(a[k]).length<4096);
+   for(const [k,v] of Object.entries(a.openings))check(opening.includes(k)&&Number.isInteger(v)&&v>=0&&v<4);
+   const time=t=>Number.isFinite(t)&&t>=0&&t<=a.clock;
+   for(const [k,v] of Object.entries(a.outside))check(['web','den'].includes(k)&&time(v));
+   for(const [k,z] of Object.entries(a.sites)){
+     check(k.startsWith('85:')&&k.length<=320&&z&&Number.isInteger(z.mask)&&z.mask>=0&&z.mask<65536&&(!z.mask||time(z.last))&&Array.isArray(z.slots)&&z.slots.length<=16);
+     check(z.lev==null||Number.isInteger(z.lev)&&z.lev>=1&&z.lev<=13);
+     for(const q of z.slots)if(q)check([0,1,2].includes(q.size)&&typeof q.red==='boolean'&&(q.hp==null||Number.isFinite(q.hp)&&q.hp>0));
+   }
+   return copy(a)
+ }
+ function reset(a){
+   entrance='';occupied.web=occupied.den=true;st=copy(a);rev++;refs=new Map();nextBatch=nextAlert=0;nearRoadAt=-1;warnings=new WeakSet();camps={};notice='';
+   try{camps=JSON.parse(sessionStorage.getItem(key())||'{}')||{}}catch(_){}
+   for(const s of PLAINS_BANDITS.sites){
+     const z=s.den?st.sites[idOf(s,'den','plains')]:camps[idOf(s,'camp','plains')];
+     for(let i=0;i<s.slots.length;i++)if(z?.mask&(1<<i))s.slots[i].hp=0;
+   }
+ }
+ function unload(){
+   capture();refs.clear();
+ }
+ function capture(){
+   for(const [e,{z,i}] of refs)if(alive(e)&&!(z.mask&(1<<i)))z.slots[i].hp=e.hp;
+ }
+ function snapshot(){capture();return copy(st)}
+ function checkBridge(c,lvl){
+   if((c.stage==='castle'||c.stage==='forest'&&c.index>=3||c.bridgeFallen)&&!c.completed&&lvl<10)
+     notice='Bridge recommended level 10. Your leader is '+(10-lvl)+' level'+(lvl===9?'':'s')+' below. Look for gold patrol markers.';
+ }
+ function grant(id){
+   if(!active()||done(id)||!validIDs.includes(id))return;
+   st.pending.push(id);rev++;
+ }
+ function flush(){
+   if(!st.pending.length||!active())return;
+   for(const id of [...st.pending]){
+     const xp=M[id]?.xp||0;
+     if(xp&&!DF_STATS.addXp(xp))continue;
+     st.paid.push(id);st.pending.splice(st.pending.indexOf(id),1);rev++;
+     if(xp)reportGain98(xp,0,0)
+   }
+ }
+ function story(l){return {combatLevel:M[l.id]?.level||1,encounter85:l.id,safe85:true}}
+ function pending(l){
+   if(!opening.includes(l.id))return l.pack.slice();
+   if(st.openings[l.id]==null)st.openings[l.id]=l.pack.reduce((m,_,i)=>eastGateAllows(l,'plains')?m|1<<i:m,0);
+   return l.pack.filter((_,i)=>st.openings[l.id]&(1<<i))
+ }
+ function radius(l,i){
+   if(l.id==='plains-junction')return 7;
+   if(l.ftSite===1)return [4,7,4.5][i];
+   if(l.ftSite===2&&i===0)return 7.4;
+   return l.pack[i]==='skeletonArcher'||l.pack[i]==='dfPoacher'?6.6:4.9
+ }
+ function guide(l){
+   if(![L,'wildwood-approach'].includes(l.id)||player().x<210||player().level||player().stair)return false;
+   return FT02.guidePlain(l)
+ }
+ function next(c){
+   if(c.stage==='plains'&&c.index===6&&!st.optional.includes(L)&&(!done(L)||c.wave?.id===L))return long;
+   if(c.stage==='forest'&&c.index===2&&!st.optional.includes(D)&&(!done(D)||c.wave?.id===D))return deep[lane()];
+   return null
+ }
+ function missed(){
+   const c=CAMPAIGN,a=[];
+   if(c.play!=='story'&&c.play!=='explore')return a;
+   if(st.optional.includes(L)&&!done(L))a.push(long);
+   if((c.stage==='forest'&&c.index>=2||c.stage==='castle'||c.completed)){
+     if(!done(F))a.push({...FT02.posts[lane()],area85:'forest'});
+     if(!done(D)&&(st.optional.includes(D)||c.stage!=='forest'||c.index>=3))a.push(deep[lane()])
+   }
+   return a
+ }
+ function posts(c,list,p){
+   const a=c.stage==='forest'?[storyObjective()]:list.slice(c.index);
+   if(c.stage==='plains'&&!done(L))a.push(long);
+   if(c.stage==='forest'&&c.index===2&&p.x>2060&&!done(G))a.push(FT02.posts[3]);
+   for(const l of missed())if(!a.some(v=>v?.id===l.id))a.push(l);
+   return a
+ }
+ function backtrack(p){if(!p.level&&!p.stair&&missed().length)preparePosts01(p)}
+ function arrive(p){
+   const c=CAMPAIGN;
+   if(c.stage==='plains'&&!p.level&&!p.stair&&alive(p)&&dist(p,ACT_TRACE.plains[3])<3)grant(W);
+   if(c.stage==='forest'&&c.index===2&&!done(D)&&!c.wave&&!c.guided&&p.x>2060&&dist(p,FT02.posts[3])<64)skipDeep()
+ }
+ function skipDeep(){if(!st.optional.includes(D)){st.optional.push(D);rev++}}
+ function advance(l,c){
+   if(l.id===W&&!done(W))return false;
+   if(l.pack?.length&&!done(l.id)){
+     if(opening.includes(l.id)&&!pending(l).length)grant(l.id);
+     else if(l.id===B&&c.bridgeFallen||l.id==='castle-lich'&&c.lordFallen)grant(l.id);
+     else return false;
+   }
+   if(l.id===F){st.lane=l.ftSite;c.ftRoute=l.ftSite}
+   if(l.id===G&&!done(D))skipDeep();
+   if(l.id===B)c.bridgeFallen=true;
+   if(l.id==='castle-lich')c.bossDown=c.lordFallen=true;
+   return true
+ }
+ function credit(e){
+   if(!active())return;
+   const c=CAMPAIGN,w=e.post01;
+   if(c.play==='explore'&&w&&RP01_POSTS.get(w.id)===w&&e.storyGroup===w.token)w.killed++;
+   if(e.siegeId){
+     if(e.siegeStory&&(!c.wave||c.wave.token!==e.storyGroup||c.wave.pending.length||c.wave.killed!==c.wave.spawned))return;
+     grant(e.siegeId);return
+   }
+   if(!w||RP01_POSTS.get(w.id)!==w||e.storyGroup!==w.token||w.pending.length||!w.spawned||w.killed!==w.spawned)return;
+   if(enemy.some(v=>v.storyGroup===w.token&&alive(v)))return;
+   if(w.id===F)st.lane=w.ftSite;
+   grant(w.id)
+ }
+ let roads,previous,previousTrails,broken='';
+ function network(){
+   try{
+     const lines=FT02.build();
+     if(!roads||previous!==lines||previousTrails!==TRAILS){
+       roads=R.fromWorld(TRAILS,lines);previous=lines;previousTrails=TRAILS;broken='';
+     }
+     return roads
+   }catch(err){if(broken!==err.message)console.error('IN85 main roads',broken=err.message);return null}
+ }
+ function idOf(s,kind,zone){return '85:'+ [zone,kind,s.area||s.name||'',s.x,s.z,s.id85||''].join(':')}
+ function info(s,kind,zone){
+   const net=network();if(!net)return null;
+   if(s.cache85?.net===net)return s.cache85.data;
+   const camp=kind==='camp',den=kind==='den',web=s.area==='sb04',upper=s.area==='sb01',aq=zone==='aqueduct';
+   let area='plains',level,base,bonus=0,metres=0,safe=false,dungeon,protectedExit=false;
+   if(aq){area=zone;level=s.rank85}
+   else if(den){level=dist(s,BANDIT_DEN.parties[0])<54?4:5;area='emptyDungeon';dungeon='den'}
+   else if(web){let n=s.post21.s;level=n<600?7:n<1200||n>=2000&&n<2400?8:9;area='emptyDungeon';dungeon='web'}
+   else if(upper){const b=sbRoom(s.x,s.z);level=b&&b.z-s.z>b.depth*.45?6:5;area='upperBurrow'}
+   else if(kind==='alpha')level=9;
+   else if(['plains','forest','castle'].includes(zone)&&s.area!=='shed'){
+     protectedExit=zone==='plains'&&eastGateRunArea(s,zone);
+     const paths=camp?(s.routes||s.camp?.beats||[]).map(points=>({points,loop:true})):(s.slots||[s]).filter(t=>t.path?.length).map(t=>({points:t.path,loop:!!s.loop}));
+     const q=net.classify({zone,home:s,lanes:paths,protectedExit});
+     ({level,base,bonus,metres}=q);
+     safe=protectedExit||zone==='plains'&&base===1&&bonus===0;
+     area=zone==='plains'?(base<=2?'outskirts':'plains'):zone==='forest'?(base<=7?'forest':'deep'):'castle';
+   }else area=zone==='forest'?'forest':zone==='castle'?'castle':'plains';
+   const data={key:idOf(s,kind,zone),area,level,base,bonus,metres,safe,dungeon,camp,permanent:kind==='alpha',aq};
+   Object.defineProperty(s,'cache85',{value:{net,data},configurable:true});
+   return data
+ }
+ function plan(s,kind=s.kind,zone=s.zone){
+   const d=info(s,kind,zone);if(!d)return null;
+   const pool=d.camp?camps:st.sites;
+   const z=pool[d.key]??={mask:0,slots:[],lev:d.level,dungeon:d.dungeon};
+   return {s,d,z}
+ }
+ function options({d,z},i){
+   const q=z.slots[i];
+   return {encounter85:d.key,combatLevel:z.lev,safe85:d.safe,bonus85:d.bonus,variant85:q&&{red:q.red,size:q.size}}
+ }
+ function link(p,e,i){
+   const {z,d}=p,old=z.slots[i];
+   if(old?.hp>0)e.hp=Math.min(old.hp,e.max);
+   z.slots[i]={size:e.spSize??1,red:!!e.spElite,hp:e.hp};
+   if(old?.dye!=null)e.litFinish=old.dye;
+   if(typeof e.litFinish==='string'||Number.isFinite(e.litFinish))z.slots[i].dye=e.litFinish;
+   refs.set(e,{z,d,i});z.mask&=~(1<<i);
+ }
+ function accept(p,actors,indices=[0]){
+   const had=p.z.mask;
+   actors.forEach((e,i)=>link(p,e,indices[i]));
+   if(had&&!p.z.mask){delete p.z.last;delete p.z.red;nextBatch=st.clock+.35;rev++}
+ }
+ function sleep(e){const r=refs.get(e);if(r&&alive(e))r.z.slots[r.i].hp=e.hp;refs.delete(e)}
+ const recorded=new WeakSet();
+ function casualty(e){
+   if(recorded.has(e))return false;recorded.add(e);
+   const r=refs.get(e);if(!r)return true;
+   const {z,d,i}=r;refs.delete(e);
+   z.mask|=1<<i;z.last=st.clock;z.red=z.slots.some(a=>a?.red);st.quiet=0;
+   if(d.camp&&!DF_SAVE.previewing)try{sessionStorage.setItem(key(),JSON.stringify(camps))}catch(_){}
+   if(d.dungeon){occupied[d.dungeon]=true;if(st.outside[d.dungeon]==null&&empty(d.dungeon))st.outside[d.dungeon]=st.clock}
+   rev++;return true
+ }
+ function ready({s,d,z},positions){
+   if(!z.mask)return true;
+   if(d.camp||d.dungeon||d.permanent||nextBatch>st.clock||!active())return false;
+   const rule=R.policy({area:d.area,redPack:z.red});
+   const elapsed=R.age(z.last,st.clock);
+   if(elapsed==null||elapsed<rule.seconds||st.quiet<20||!positions.length)return false;
+   const deckOccupied=d.aq&&party.some(a=>AQ06_WATCH.deck(a)||AQ01.on(a)||a.stair&&a.stair===AQ01.id);
+   if(positions.some(q=>mobSpawnVisible(q.x,q.z)||onScreen(q.x,q.z,30)||
+      enemy.some(e=>alive(e)&&(!d.aq||e.aqGuard)&&dist(e,q)<1.35)))return false;
+   return R.mayRefill(rule,{elapsed,active:!paused&&!document.hidden,allUp:party.every(alive),quietSeconds:st.quiet,
+     disengaged:!s.group04?.members.some(e=>e.aggro||e.returningHome||e.pursuit01)&&!DF_SAVE.fightNow(),
+     visible:false,bossNearby:!!SB04.king23.active||enemy.some(e=>alive(e)&&(e.siegeId||e.def?.boss)&&dist(e,player())<45),
+     scheduleOpen:true,capOK:true,validGround:true,deckOccupied:!!deckOccupied,
+     nearestPartyMetres:Math.min(...positions.flatMap(q=>party.map(a=>dist(q,a)))),sightRadius:enemySightRadius()})
+ }
+ function empty(k){return !party.some(a=>k==='den'?BANDIT_DEN.inside(a):SB04.here(a))}
+ const occupied={web:true,den:true};
+ const dungeonRule=R.policy({area:'emptyDungeon'});
+ function boundary(k){
+   const out=empty(k),start=st.outside[k];
+   if(start!=null&&R.dungeonDue(dungeonRule,start,st.clock,true)){
+     const test=e=>refs.get(e)?.d?.dungeon===k;
+     if(test(focus))focus=null;
+     enemy=enemy.filter(e=>{if(!test(e))return true;refs.delete(e);return false});
+     for(const [id,z] of Object.entries(st.sites))if(z.dungeon===k)delete st.sites[id];
+     if(k==='den')for(const s of PLAINS_BANDITS.sites)if(s.den){s.alert=false;for(const slot of s.slots)slot.hp=slot.dye=null}
+     if(k==='web')RP01.resetDeep85();
+     delete st.outside[k];rev++;
+   }
+   if(!out){
+     if(st.outside[k]!=null){delete st.outside[k];rev++}
+     occupied[k]=true;
+   }else if(occupied[k]){
+     occupied[k]=false;
+     if(st.outside[k]==null&&Object.values(st.sites).some(z=>z.dungeon===k&&z.mask)){st.outside[k]=st.clock;rev++}
+   }
+ }
+ function shelter(e){
+   if(!e||e.aggro||e.pursuit01||(e.hitAt>=0&&now-e.hitAt<2)||player().level||player().stair)return false;
+   if(!e.bonus85){
+     // Ordinary roamers cross these three lanes 12-15 m from the new patrols.
+     // Leave the authored fight alone until a hero deliberately engages them.
+     if(!e.encounter85?.startsWith('85:forest:')||CAMPAIGN.stage!=='forest'||done(D))return false;
+     const q=deep[lane()];
+     return dist(player(),q)<21&&dist(e,q)<32
+   }
+   if(nearRoadAt!==now){
+     nearRoadAt=now;nearRoad=(network()?.classify({zone:'plains',home:player()}).metres??99)<9
+   }
+   return nearRoad
+ }
+ let entrance='';
+ function entranceHint(p){
+   const hint=SB04.here(p)?'Blackweb Deep / 7-9, Brood King 10':
+     BANDIT_DEN.inside(p)?'Bandit Caves / 4-5':
+     AQ01.on(p)?'Aqueduct / 3-4':
+     sbRoom(p.x,p.z)?'Blackweb burrows / 5-6':'';
+   if(hint!==entrance){
+     entrance=hint;
+     if(hint){toast('Suggested levels - '+hint);return true}
+   }
+   return false
+ }
+ function tick(dt,combat){
+   if(!active()||paused||document.hidden||loading||!(dt>0))return;
+   for(const k of ['web','den'])if(st.outside[k]!=null&&!empty(k))boundary(k);
+   st.clock+=dt;st.quiet=combat||party.some(a=>!alive(a))?0:Math.min(20,st.quiet+dt);
+   flush();
+   if(st.clock>=nextAlert){
+     nextAlert=st.clock+.2;
+     boundary('web');boundary('den');
+     const p=player(),lvl=DF_STATS.heroLevel85();
+     if(notice){toast(notice);notice='';return}
+     if(entranceHint(p))return;
+     for(const e of enemy)if(alive(e)&&e.spLevel>=lvl+3&&!warnings.has(e)&&sameFloor(p,e)&&dist(e,p)<Math.max(24,noticeRadius05(e)+8)){
+       warnings.add(e);toast('Danger - '+campaignEnemyName(e)+' level '+e.spLevel+' (you are '+lvl+')');break
+     }
+   }
+ }
+ return {guide,unload,fresh,validate,reset,snapshot,checkBridge,tick,info,plan,options,accept,ready,casualty,sleep,capture,network,story,posts,arrive,advance,credit,flush,done,lane,missed,backtrack,pending,radius,next,shelter,deep,long,get rev(){return rev}};
+})();
 // IN79. Nightbloom combat and HUD callbacks.
 hurt=function(e,n,src){if(!alive(e))return;
  if(e.gq03&&src?.role&&(!GQ03_WATCH.reachable(src)||!lineClear(e,src,.22)))return;
@@ -134,22 +594,22 @@ ctx.beginPath();ctx.arc(q[0],q[1],rr,0,TAU);ctx.fill();ctx.shadowBlur=0;}
 helpPanel=function(){
  openModal(`<h2>Field guide</h2>
  <h3>Start the journey</h3><p>Open the journal with J or the book under the party. Meet the king in Royal Haven and accept his charge. The gold marker shows your objective. Switch to manual movement to stop guided travel.</p>
- <h3>Explore</h3><p>Use the stick, WASD or arrow keys. Tap the ground to walk. Drag to turn, pinch to zoom, or hold Q or E to turn the view. M opens the map. G lists places. Enter examines nearby clues or uses a passage in Blackweb Deep. Walk or tap into the dark gap under the roots at the back of the queen\u2019s hollow to descend.</p>
- <h3>Fight together</h3><p>Hold Attack, the right mouse button or Space to keep attacking. The right button also works while you turn the view with the left one. Tap a foe to focus, or press K to pick the next enemy. Z runs up to your target; hold it to stay with a foe that moves. C selects an ally. 1 uses Ability 2 and 2 uses Ability 1. 3 is kept for a third ability. Hold Shift to guard as the Fighter. Switch leaders with 4, 5 or 6.</p>
- <h3>Party pets</h3><p>All active pets join your attack, even when a companion summoned them. Tap a new enemy or press K to redirect them. Without an order, pets guard every living party member and attack any enemy within 12 m; the one you target comes first. Walls and stairs can block a pet\u2019s approach.</p>
+ <h3>Explore</h3><p>Use the stick, WASD or arrow keys. Tap the ground to walk. Drag to turn, pinch to zoom, or hold [ or ] to turn the view. M opens the map. G lists places. Enter examines nearby clues or uses a passage in Blackweb Deep. Walk or tap into the dark gap under the roots at the back of the queen\u2019s hollow to descend.</p>
+ <h3>Fight together</h3><p>Hold Attack, the right mouse button or Space to keep attacking. The right button also works while you turn the view with the left one. Tap a foe or press Q to select the nearest enemy in view. Press Q again to cycle targets. Tap E to run into attack range. Hold E to follow a moving enemy. K and Z also work for targeting and running. C selects an ally. 1 uses Ability 2 and 2 uses Ability 1. 3 is kept for a third ability. Hold Shift to guard as the Fighter. Switch leaders with 4, 5 or 6.</p>
+ <h3>Party pets</h3><p>All active pets join your attack, even when a companion summoned them. Tap a new enemy or press Q to redirect them. Without an order, pets guard every living party member and attack any enemy within 12 m; the one you target comes first. Walls and stairs can block a pet\u2019s approach.</p>
  <h3>Knight abilities</h3><p>Choose Menu \u2192 Knight abilities. Pick one stance and one second ability, then equip the Knight. 2 activates a stance for 10 seconds. Its 25-second cooldown starts on activation. 1 uses your second ability. Aim Kick by targeting a nearby foe. Bosses resist knockback and Taunt.</p>
- <h3>Monk abilities</h3><p>Open Menu \u2192 Monk abilities. Use 2 for Mend, Rapid Strikes or Agility. They share a 30-second cooldown. Mend restores half your maximum HP. 1 uses Kick, Shorykuken or Focus. Pick a target with K to aim, or face the nearest reachable enemy automatically. Focus strengthens the Monk for 10 seconds and works with either speed boost.</p>
+ <h3>Monk abilities</h3><p>Open Menu \u2192 Monk abilities. Use 2 for Mend, Rapid Strikes or Agility. They share a 30-second cooldown. Mend restores half your maximum HP. 1 uses Kick, Shorykuken or Focus. Pick a target with Q to aim, or face the nearest reachable enemy automatically. Focus strengthens the Monk for 10 seconds and works with either speed boost.</p>
  <h3>Your party</h3><p>Three of four walk with you: Fighter, Caster, Warden and Rogue. Menu \u2192 Change party swaps one of them, outside a fight. Who stays home keeps points and perks. Menu \u2192 Character roster picks the class of each.</p>
  <h3>Rogue, Assassin and Bard</h3><p>Hold Attack for three quick cuts. From behind, the first becomes a backstab. Roll (Rogue) carries you out of a blow, and an attack out of it is a quick cut. Sneak (Assassin) hides you, and the whole party if you lead it, until you strike. Throw sends a knife 12 m. The Bard\u2019s Lute turns Attack into a chord that reaches 10 m, and his Song makes the party stronger for 12 seconds.</p>
  <h3>Ranger abilities</h3><p>The Ranger belongs to the Rogue\u2019s classes. Open Menu \u2192 Ranger abilities. Wolf Spirit (2) speeds up movement and attacks by 25% for 15 seconds. Bow (1) swaps sword and bow in 2.5 seconds. Use Attack or the right mouse button to shoot at up to 18 m. Pick Track instead to lock onto the enemy selected with K or Target and increase party damage against it by 25% for 5 seconds. Bind Wound restores one quarter of maximum HP after 4 seconds without a hit. You can move while switching or bandaging. Attacks pause until you finish.</p>
  <h3>Necromancer abilities</h3><p>Choose spells in Menu \u2192 Necromancer abilities. Press 5 to lead with her. Lifetap (Attack) restores 20% of damage dealt. Summon the Oathbound (2) to attack the enemy marked with K or guard against nearby threats. The 15-second cooldown begins on death. Switch to Greater Lifetap or Bone Shield for a burst of healing or party defense. Bone Spear (1) costs 10% of maximum HP. Fear drives one enemy away. Pact Heal restores 5% of the selected ally\u2019s maximum HP after 3, 6 and 9 seconds. Press C to cycle allies. You can also heal yourself. Recasting refreshes the three ticks. Health costs cannot kill you.</p>
- <h3>Geomancer abilities</h3><p>Choose Geomancer abilities in the menu and press 6 to lead. Great Wind Heal (2) heals and protects the party for ten seconds. Light Wind Heal (1) gives an instant smaller heal. Swap in Stone Armor for shields, Piercing Earth for a spire attack, or Stone Spear for a projectile. Vine Snare cuts movement by 75% for ten seconds. Use K to mark a foe or let him choose the nearest one.</p>
+ <h3>Geomancer abilities</h3><p>Choose Geomancer abilities in the menu and press 6 to lead. Great Wind Heal (2) heals and protects the party for ten seconds. Light Wind Heal (1) gives an instant smaller heal. Swap in Stone Armor for shields, Piercing Earth for a spire attack, or Stone Spear for a projectile. Vine Snare cuts movement by 75% for ten seconds. Use Q to mark a foe or let him choose the nearest one.</p>
  <h3>Druid</h3><p>Choose Druid abilities in the menu. Use 2 to give the party Regeneration or Thorns, or to summon and recall Bracken with Wolf Pet. Use C to pick an ally for Heal. Use K or tap an enemy to direct Bracken within 18 m. A new mark overrides Recall. Use 1 for Root or Fireball.</p>
- <h3>Shaman</h3><p>Choose Shaman abilities in the menu. Use 2 for Bear Pet, Sicken or Torpor. Use 1 for Inner Spirit, Spirit Mending or Frost Strike. Press C to choose a friendly target, K to mark a foe. Press 2 again with a bear to recall it.</p>
- <h3>Sorceress</h3><p>Open Sorceress abilities to select two spells. 2 casts Kindled Fury, Nova or Elemental Pet. 1 casts Giant Fireball, Shock or Ice Spear. K marks an enemy. Drag the Nova icon to aim at open ground within 20 m. Release to cast, or drag back to cancel. Tap or press 2 for a quick cast. Choose Fire, Ice or Storm for Nova and your elemental. Your guardian stays until you press 2 again to dismiss it.</p>
+ <h3>Shaman</h3><p>Choose Shaman abilities in the menu. Use 2 for Bear Pet, Sicken or Torpor. Use 1 for Inner Spirit, Spirit Mending or Frost Strike. Press C to choose a friendly target, Q to mark a foe. Press 2 again with a bear to recall it.</p>
+ <h3>Sorceress</h3><p>Open Sorceress abilities to select two spells. 2 casts Kindled Fury, Nova or Elemental Pet. 1 casts Giant Fireball, Shock or Ice Spear. Q marks an enemy. Drag the Nova icon to aim at open ground within 20 m. Release to cast, or drag back to cancel. Tap or press 2 for a quick cast. Choose Fire, Ice or Storm for Nova and your elemental. Your guardian stays until you press 2 again to dismiss it.</p>
  <h3>Enchantress</h3><p>Nightbloom Bolt alternates two throws. Choose Clarity, Time Rift or Double Image for slot 1 and Mezz, Animation or Alacrity for slot 2. Use Ally Target to select a companion. Unseen lasts up to 12 seconds.</p>
- <h3>Pick up</h3><p>Walk close to gold or a red flask and tap Pick up or press Tab. Any leader can gather nearby loot. XP goes straight to the party. Carry up to 5 potions. With Potion equipped, 1 or H heals the Knight for up to 45 HP.</p>
- <h3>Pull a patrol</h3><p>Watch the gold health bars. When a patrol separates, tap a foe within 20 m or press K to have your Caster fire. If you lead as the Caster, tap the foe or use K and Attack. Back up to draw it toward your party. Melee allies wait nearby. Red bars show who joined the fight. Getting close to another patrol or catching it in a blast can draw it in too.</p>
+ <h3>Pick up</h3><p>Enemies leave no piles. Gold, XP and available potion refills go straight to the party. Tap Pick up or press Tab for other finds. Carry up to 5 potions. With Potion equipped, 1 or H heals the Knight for up to 45 HP.</p>
+ <h3>Pull a patrol</h3><p>Watch the gold health bars. When a patrol separates, tap a foe within 20 m or press Q to have your Caster fire. If you lead as the Caster, tap the foe or use K and Attack. Back up to draw it toward your party. Melee allies wait nearby. Red bars show who joined the fight. Getting close to another patrol or catching it in a blast can draw it in too.</p>
  <h3>Grow your party</h3><p>Use Pause or U for stats, gear, perks and mastery. Discoveries and battles reward the whole party. Level trials and zone previews stay separate from your adventure.</p>
  <h3>Keep your progress</h3><p>Save outside combat. Before changing game files, use Menu \u2192 Export save. Choose Import save in the new file.</p>
  <button id="close">Return to world</button>`);$('close').onclick=closeModal
@@ -367,7 +827,7 @@ padAbility2=function(recipient) {
    return regular(src)
  }
 })();
-if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v="IN82";
+if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v=DF_BUILD.master_revision;
 // IN75-77. One reversible comparison. All controls operate on the current
 // light state. No extra atlas, target, screen pass or camera-dependent cache.
 ;(function finish77(N){
@@ -2919,7 +3379,11 @@ const ACT_TRACE=Object.freeze({
   {id:'castle-lich',label:'Defeat the Skeletal Lich',x:376,z:135,pack:['lich'],boss:true}
  ]
 });
-for(let group of Object.values(ACT_TRACE))for(let l of group)if(!l.ft02)l.x=expandedX(l.x);
+for(let group of Object.values(ACT_TRACE))for(let l of group){
+ if(!l.ft02)l.x=expandedX(l.x);
+ const row=DF_CASTLE_RULES.story.find(r=>r.id===l.id);
+ if(row?.pack.length)l.pack=row.pack.slice()
+}
 // Keep the preceding patrol on the approach so guided travel never doubles back.
 Object.assign(ACT_TRACE.castle[0],{x:BA15_SEAL.x-14,z:BA15_SEAL.z});
 Object.assign(ACT_TRACE.castle[1],BA15_SEAL);
@@ -2946,7 +3410,7 @@ const FT02=(()=>{
   {x:1711.93,z:302.93,pack:['skeleton','skeletonAlt','courtElite'],name:'Chapel shore'},
   {x:1695.99,z:565.98,pack:['skeletonAlt','courtElite','skeleton'],name:'Ravenfall ford'},
   {x:2138.54,z:159.05,pack:['courtElite','courtElite','skeleton'],name:'Eastern barricade'}
- ].map((p,i)=>({...p,id:middle,ftSite:i,label:i===3?'Defeat the captain at the eastern barricade':'Clear one patrol \u00b7 '+p.name}));
+ ].map((p,i)=>({...p,id:i===3?'castle-gate':middle,pack:(DF_CASTLE_RULES.routePacks[i]||ACT_TRACE.forest[2].pack).slice(),ftSite:i,label:i===3?'Defeat the captain at the eastern barricade':'Clear one patrol \u00b7 '+p.name}));
  const point=([x,z])=>({x,z}),position=p=>[p.x,p.z];
  const closest=(line,p)=>{
   let best=Infinity,hit,index;
@@ -2963,9 +3427,10 @@ const FT02=(()=>{
   if(u.index>v.index)return cut(line,b,a).reverse();
   return [u.hit,...line.slice(u.index+1,v.index+1),v.hit]
  }
- let lanes;
+ let lanes,trailSet,routeSet;
  function build(){
-  if(lanes)return lanes;
+  if(lanes&&trailSet===TRAILS&&routeSet===EP_GEO.routes)return lanes;
+  trailSet=TRAILS;routeSet=EP_GEO.routes;lanes=null;
   const road=TRAILS.find(t=>t.name==='East road \u00b7 Royal Plains').points;
   const geo=id=>EP_GEO.routes.find(r=>r.id===id).trail.points;
   const coal=geo('charcoal'),oak=geo('ft01-greyhollow'),hill=geo('xp-hillfoot'),lake=geo('loop'),river=geo('gloam');
@@ -2994,13 +3459,13 @@ const FT02=(()=>{
   return posts[nearest(p)]
  }
  function detach(){
-  const c=CAMPAIGN,w=c.wave;
-  if(w?.ftSite==null)return;
+  const c=CAMPAIGN,w=c.wave||RP01_POSTS.get(middle)||RP01_POSTS.get('castle-gate');
+  if(w?.ftSite==null||P85.done(w.id))return;
   const theirs=e=>e?.storyGroup===w.token;
   enemy=enemy.filter(e=>!theirs(e));
   shots=shots.filter(s=>!theirs(s.source)&&!theirs(s.target));
   if(theirs(focus))focus=null;
-  RP01_POSTS.delete(middle);c.wave=null;
+  if(RP01_POSTS.get(w.id)===w)RP01_POSTS.delete(w.id);c.wave=null;
  }
  function tick(p){
   if(!choice()||p.level||p.stair||camera.plan)return;
@@ -3015,11 +3480,36 @@ const FT02=(()=>{
  function walk(l){
   const c=CAMPAIGN,p=player();
   if(!active()||p.level||p.stair||!l||l.boss||c.index===0||p.x<1100)return false;
-  const lane=c.index===1?l.ftSite:(c.guided&&c.ftRoute!=null?c.ftRoute:nearest(p));
+  const lane=c.index===1?l.ftSite:(l.lane85??(c.guided&&c.ftRoute!=null?c.ftRoute:nearest(p)));
   if(lane===3||lane==null)return false;
   const list=build()[lane],a=closest(list,p),b=closest(list,l);
-  if(a.d>100||b.d>3)return false;
-  const via=cut(list,p,l),steps=[];
+  if(b.d>3)return false;
+  let via;
+  // Switching forks while already on another lane must not ask the general
+  // pathfinder for a single cross-country leg hundreds of metres long.
+  if(a.d>22&&choice()){
+    const old=build().map(t=>({t,...closest(t,p)})).sort((a,b)=>a.d-b.d)[0];
+    if(old.d<20&&old.t!==list){
+      let k=0;
+      while(k<Math.min(a.index,old.index,b.index)&&old.t[k+1][0]===list[k+1][0]&&old.t[k+1][1]===list[k+1][1])k++;
+      const fork=point(list[k]);
+      via=[...cut(old.t,p,fork),...cut(list,fork,l)]
+    }
+  }
+  if(!via&&a.d>100)return false;
+  if(!walkLine(list,p,l,via))return false;
+  c.ftRoute=lane;routeNotice='Following '+routes[lane];return true
+ }
+ function guidePlain(l){
+  const p=player();
+  for(const name of ['East road \u00b7 Royal Plains \u00b7 Haven','East Gate to Royal Plains','East road \u00b7 Royal Plains']){
+   const line=TRAILS.find(t=>t.name===name)?.points;
+   if(line&&closest(line,p).d<55&&closest(line,l).d<12&&walkLine(line,p,l)){routeNotice='Following the Royal Road';return true}
+  }
+  return false
+ }
+ function walkLine(list,p,l,via=cut(list,p,l)){
+  const steps=[];
   let prev=p;
   for(const pair of [...via,position(l)]){
    const q=point(pair);
@@ -3030,11 +3520,11 @@ const FT02=(()=>{
    steps.push(...leg);prev=leg.at(-1)
   }
   if(!steps.length)return false;
-  c.ftRoute=lane;pendingTest=null;route=steps;goal=steps[0];
-  destination={...steps.at(-1),name:l.label};lastRouteRequest=now;routeNotice='Following '+routes[lane];return true
+  pendingTest=null;route=steps;goal=steps[0];
+  destination={...steps.at(-1),name:l.label};lastRouteRequest=now;return true
  }
  function select(i){
-  if(!choice()||!routes[i]||CAMPAIGN.wave&&!CAMPAIGN.wave.approaching)return;
+  if(!choice()||!routes[i]||P85.done(middle))return;
   if(CAMPAIGN.wave?.ftSite!==i)detach();
   cancelRoute();CAMPAIGN.ftRoute=i;CAMPAIGN.guided=true;campaignWalkObjective()
  }
@@ -3043,7 +3533,7 @@ const FT02=(()=>{
    s.index=[0,0,0,1,1,2,2,3][s.index];s.ftRoute=null;s.ft02=true;
   }
  }
- return {choice,active,target,posts,tick,walk,select,migrate,build,routes}
+ return {choice,active,target,posts,tick,walk,select,migrate,build,routes,guidePlain}
 })();
 
 ;
@@ -3863,21 +4353,10 @@ $('attack').onpointerdown=e=>{e.preventDefault();attackHeld=true;attack();try{$(
 for(let e of ['pointerup','pointercancel','lostpointercapture'])$('attack').addEventListener(e,()=>attackHeld=false);
 // M087 (Mark, Dec 11): O is Ability 2 now, so the Menu opens with Esc (Esc still closes a panel, the Menu, or a route
 // first); the pad's new keys P / I / O / K / L are in 21-combat-pad.js, Look moved to Enter (17-lore.js)
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(modalOpen){if(k==='escape')closeModal();return}if(k==='escape'&&HUD_UI.menu){setMenu(false);return}if(k==='q'||k==='e'){
-   if(loading||HUD_UI.menu||camera.plan||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.target?.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName))return;
-   e.preventDefault();if(e.repeat||keys.has(k))return;
-   keys.add(k);keys.add(k==='q'?'[':']');
-   if(!keys.has(k==='q'?'e':'q'))camera.targetYaw+=(k==='q'?-1:1)*.05235987756;
-   return
- }if(k==='['||k===']')keys.add('physical74'+k);
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(modalOpen){if(k==='escape')closeModal();return}if(k==='escape'&&HUD_UI.menu){setMenu(false);return}if(k==='q'||k==='e'||k==='k'||k==='z')return; // Combat pad owns enemy selection and approach.
  if([' ','tab','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='y'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!loading&&!e.target?.isContentEditable&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)){keys.delete(k);DF_AUTO05.toggle();return}if(k==='v'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!loading&&!e.target?.isContentEditable&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)){keys.delete(k);DF_CAVE_CAMERA.toggle();return}if(k==='t'){let next=HUD_PREFS.speed==='fast'?'normal':'fast';setHudPref('speed',next);toast('Exploration speed \u00b7 '+(next==='fast'?'150%':'100%'));return}if(k==='4'||k==='5'||k==='6')choose(+k-4);if(k==='f')useSkill();if(k==='r')dodge();if(k==='h')DF_KA01.bottleKey();if(k==='+'||k==='=')zoom(-1);if(k==='-')zoom(1);if(k==='escape'){if(route.length||destination)cancelRoute('Route cancelled');else setMenu(true)}if(k==='m'){setMenu(false);togglePlan();refreshHudUI()};if(k==='j'&&!loading){keys.delete('j');$('journal').click()}if(k==='g')directoryPanel();if(k==='b')skyPanel();if(k==='shift'&&!DF_KA01.custom(player()))player().guardAt=now});
 window.addEventListener('keyup',e=>{
    const k=e.key.toLowerCase();keys.delete(k);
-   if(k==='q'||k==='e'||k==='['||k===']'){
-     const left=k==='q'||k==='[',b=left?'[':']';
-     if(k===b)keys.delete('physical74'+b);
-     if(keys.has(left?'q':'e')||keys.has('physical74'+b))keys.add(b);else keys.delete(b);
-   }
  });window.addEventListener('blur',releaseControls97);
 // C02: read the stick geometry once per contact or layout change, outside
 // normal movement. Keep steering current even with a second finger orbiting.
@@ -6860,7 +7339,7 @@ const DF_VISTA = (() => {
   const here = L.find(v => Math.hypot(p.x - v.x, p.z - v.z) < v.r) || null;
   if (!here) { S.cancelled = null; S.still = 0; if (S.v) end('away'); return }
   if (S.v) {
-   // someone else moved the camera (a drag, the wheel, Q/E): the view is theirs again
+   // someone else moved the camera (a drag, the wheel, brackets): the view is theirs again
    if (S.set && (Math.abs(camera.targetZoom - S.set.zoom) > .05 || Math.abs(camera.targetYaw - S.set.yaw) > .02)) { end('input'); return }
    if (moving() || busy()) { end('walk'); return }
    S.t = Math.min(1, S.t + dt / 2.4);
@@ -12732,11 +13211,10 @@ padPress('targetAlly', targetAllyNext);
 DF_PHASES.on('input','pad',()=>padBufferTick());
 // M087 (Mark, Dec 11): "k key toggles enemy target. p key is basic attack. make I ability 1 and o ability 2. l will be
 // the target ally toggle." The button lights while its key is down. C (target ally) stays, as do 08's Space, F, R and Tab.
-// DK01 (Mark, Dec 23): the hand on WASD does it all. K target enemy, U run up to it, 1 ability 2, 2 ability 1, 3 kept for a third
-// ability, Tab pick up (Space was to be pick up unless it was taken: it attacks), right button attack. The keys of M087 still work.
-// The leader is chosen with 4, 5 and 6 (was 1, 2, 3), and the keyboard turns the view with Q and E or [ and ].
-const PAD_KEYS = { x: 'pickUp', tab: 'pickUp', p: 'attack', i: 'ability1', o: 'ability2', k: 'targetEnemy', l: 'targetAlly', c: 'targetAlly',
-  z: 'runEnemy', '1': 'ability2', '2': 'ability1', '3': 'ability3' };
+// IN85. Q selects or cycles, E approaches. Keep K and Z as alternate keys.
+// The camera uses the bracket keys or dragging. U still opens the character panel.
+const PAD_KEYS = { x: 'pickUp', tab: 'pickUp', p: 'attack', i: 'ability1', o: 'ability2', q: 'targetEnemy', k: 'targetEnemy', l: 'targetAlly', c: 'targetAlly',
+  e: 'runEnemy', z: 'runEnemy', '1': 'ability2', '2': 'ability1', '3': 'ability3' };
 let ability3At = -9;
 
 ;
@@ -12763,8 +13241,8 @@ const RUN01 = (() => {
   // the way to go this tick; null = no run
   s.step = p => {
     let e = s.foe; if (!e) return null;
-    const held = keys.has('u');
-    if (focus && focus !== e && targetableMob(focus)) { e = s.foe = focus; s.path = null; s.since = now }      // K during the run: the new one
+    const held = keys.has('e') || keys.has('z');
+    if (focus && focus !== e && targetableMob(focus)) { e = s.foe = focus; s.path = null; s.since = now }      // Follow a changed target during the run.
     if (!alive(p) || !alive(e) || !targetableMob(e) || route.length || camera.plan || !held && now - s.since > 15) { s.stop(); return null }
     if (near(p, e)) {
       if (!p.action) faceTo(p, e);
@@ -12791,7 +13269,14 @@ const RUN01 = (() => {
 window.addEventListener('keydown', e => {
   const id = PAD_KEYS[(e.key || '').toLowerCase()];
   if (!id || modalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
-  e.preventDefault();
+  if (id === 'targetEnemy' || id === 'runEnemy') {
+    if (loading || paused || HUD_UI.menu || camera.plan || e.isComposing ||
+        e.target?.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return;
+    e.preventDefault();
+    const k = e.key.toLowerCase();
+    if (e.repeat || keys.has(k)) return;
+    keys.add(k); // Released by the shared keyup and blur handlers.
+  } else e.preventDefault();
   if (e.repeat) return;                       // P held down: attackHeld keeps the attacks coming
   const b = $(id); if (b) b.classList.add('pressed');
   if (id === 'pickUp') DF_KA01.collect();
@@ -13406,7 +13891,7 @@ const RP01 = (() => {
   const key=(x,z)=>x*65536+z;
   const at=(x,z)=>key(Math.floor(x/size),Math.floor(z/size));
   const point=(x,z)=>({x,z});
-  const load=88,retire=113,rest=300;
+  const load=88,retire=113;
   const queue=[];let busy=false;
   function register(zone,kind,area,path,loop,wolfSize){
     const {x,z}=path[1],k=at(x,z);
@@ -13457,13 +13942,17 @@ const RP01 = (() => {
     return d
   }
   function wakeGroup(s,p){
-    const g=s.group04,ready=s.slots.filter(slot=>!(slot.until>now));
+    const g=s.group04,plan=P85.plan(s);if(!plan)return;
+    const gone=s.slots.filter((a,i)=>plan.z.mask&(1<<i));
+    const fill=gone.length&&P85.ready(plan,gone.map(a=>a.path[1]));
+    const ready=s.slots.filter((a,i)=>!a.actor&&(fill||!(plan.z.mask&(1<<i))));
+    const start=g.members.length;
     if(!ready.length||s.zone==='plains'&&roamPlainsCount()+ready.length>ROAM_RULES.plainsLimit)return;
     // Place the whole surviving team outside the fade, never one member at a time.
     for(const slot of ready){
       const q=slot.path[1];
       if(mobSpawnVisible(q.x,q.z)||!free(q.x,q.z,.32)||!viperDry(q.x,q.z)||
-        slot.until&&dist(p,q)<enemySightRadius()+13||
+        
         enemy.some(e=>alive(e)&&dist(e,q)<2.2))return;
       if(!slot.checked){
         if(!validRoute({path:slot.path,loop:s.loop}))return;
@@ -13473,11 +13962,10 @@ const RP01 = (() => {
     g.wait=0;
     for(const slot of ready){
       const q=slot.path[1];
-      const e=slot.saved||roamAdd(slot.kind,q,s.zone,{forced:false,patrol:true,
+      const e=slot.saved||roamAdd(slot.kind,q,s.zone,{forced:false,patrol:true,progress85:P85.options(plan,s.slots.indexOf(slot)),
         wolfSize:slot.kind==='wolf'?(slot===s.slots[0]?'medium':'small'):undefined});
       if(!e){
-        for(const a of g.members)enemy.splice(enemy.indexOf(a),1);
-        g.members.length=0;
+        for(const a of g.members.splice(start)){const at=enemy.indexOf(a);if(at>=0)enemy.splice(at,1);groups04.delete(a)}
         return;
       }
       if(slot.saved)enemy.push(e);
@@ -13491,8 +13979,9 @@ const RP01 = (() => {
     for(let j=0;j<ready.length;j++){
       const slot=ready[j];
       if(!slot.saved)ROAM.stats.patrols++;
-      slot.saved=null;slot.actor=g.members[j];slot.until=0;
+      slot.saved=null;slot.actor=g.members[start+j];slot.until=0;
     }
+    P85.accept(plan,g.members.slice(start),ready.map(a=>s.slots.indexOf(a)));
     active.add(s);s.actor=g.members[0];s.until=0;
   }
   function sweepGroup(s,p,radius){
@@ -13500,15 +13989,16 @@ const RP01 = (() => {
     for(const slot of s.slots){
       const e=slot.actor;
       if(!e||alive(e))continue;
-      slot.until=e.deathAt+rest;slot.actor=null;
+      slot.until=0;slot.actor=null;
       g.members.splice(g.members.indexOf(e),1);
     }
     s.actor=g.members[0]||null;
     if(!s.actor){
       active.delete(s);
-      s.until=Math.min(...s.slots.map(slot=>slot.until));
+      s.until=0;
       return;
     }
+    if(g.members.length<s.slots.length&&eligible(s)&&nearHome2(s,p)<=load*load)wakeGroup(s,p);
     if(!g.members.every(e=>WP01.leaves(s,e,p))&&(nearHome2(s,p)<=radius*radius||g.members.some(e=>dist(e,p)<78)))return;
     // Regroup at the home waypoints only once everyone is out of view.
     for(const slot of s.slots){
@@ -13518,7 +14008,7 @@ const RP01 = (() => {
       if(i>=0)enemy.splice(i,1);
       if(focus===e)focus=null;
       clear(e);e.pursuit01=null;e.returningHome=false;
-      slot.saved=e;slot.actor=null;ROAM.stats.removed++;
+      P85.sleep(e);slot.saved=e;slot.actor=null;ROAM.stats.removed++;
     }
     g.members.length=0;s.actor=null;active.delete(s);
   }
@@ -13611,7 +14101,8 @@ const RP01 = (() => {
   function wake(s,p){
     if(s.actor||s.until>now||!eligible(s)||dist(s,p)>load)return;
     if(s.slots)return wakeGroup(s,p);
-    const q=s.sleep||s;
+    const q=s.sleep||s,plan=P85.plan(s);
+    if(!plan||!P85.ready(plan,[q]))return;
     // On a direct map jump, never create a new hostile under the party or in view.
     const resident=s.kind==='skeletalCaretaker'&&!s.until&&!s.sleep&&dist(q,p)>10;
     if((!resident&&mobSpawnVisible(q.x,q.z)&&!(s.area==='sb04'&&s.until===0&&dist(p,q)>6)&&!(s.area==='sb01'&&s.until===0&&dist(q,p)>7&&(sbRoom(q.x,q.z)!==sbRoom(p.x,p.z)||DF_SAVE.previewing)))||!free(q.x,q.z,.30)||!viperDry(q.x,q.z))return;
@@ -13624,7 +14115,7 @@ const RP01 = (() => {
       // Keep a merged world edit from putting an old route through a new wall.
       if(!validRoute(s))return;
       const role21=s.post21?.role;
-      e=roamAdd(s.kind,s,s.zone,{forced:false,patrol:true,wolfSize:s.wolfSize,
+      e=roamAdd(s.kind,s,s.zone,{forced:false,patrol:true,progress85:P85.options(plan,0),wolfSize:s.wolfSize,
         weaver20:role21==='weaver',huntsman15:role21==='hunter',net17:role21==='net',
         widow18:role21==='widow',stone16:role21==='stone'});
       if(!e)return;
@@ -13639,7 +14130,7 @@ const RP01 = (() => {
       if(s.kind==='forestBear')ROAM.stats.bears++;
       ROAM.stats.patrols++;
     }
-    active.add(s);s.actor=e;s.until=0;
+    P85.accept(plan,[e]);active.add(s);s.actor=e;s.until=0;
   }
   function sweep(p){
     // Keep space for the next bend in busy areas. Never cull a visible actor.
@@ -13651,7 +14142,7 @@ const RP01 = (() => {
       if(s.slots){sweepGroup(s,p,s.zone==='plains'?radius:retire);continue}
       const e=s.actor;
       if(!alive(e)){
-        s.until=s.kind==='alpha'?Infinity:e.deathAt+rest;
+        s.until=s.kind==='alpha'?Infinity:0;
       }else{
         if(!WP01.leaves(s,e,p)&&(dist(s,p)<=(s.zone==='plains'?radius:retire)||dist(e,p)<78))continue;
         const i=enemy.indexOf(e);
@@ -13664,7 +14155,7 @@ const RP01 = (() => {
           clear(e);e.x=s.x;e.z=s.z;restart(e.patrol01);
           e.returningHome=false;e.pursuit01=null;
         }
-        s.sleep=e;ROAM.stats.removed++;
+        P85.sleep(e);s.sleep=e;ROAM.stats.removed++;
       }
       s.actor=null;active.delete(s);
     }
@@ -13810,7 +14301,7 @@ const RP01 = (() => {
       const a=now+j*2.4,q=point(e.x+Math.cos(a)*2.6,e.z+Math.sin(a)*2.6);
       if(dist(q,player())<2.6||roamZoneAt(q.x,q.z)!=='forest'||!viperLine(e,q)||
          enemy.some(b=>alive(b)&&dist(q,b)<.85))continue;
-      const w=spawn('wolf',q.x,q.z,{forced:true,alphaMinion:true});
+      const w=spawn('wolf',q.x,q.z,{forced:true,alphaMinion:true,combatLevel:e.spLevel,encounter85:e.encounter85});
       if(w){w.packLeader01=e;w.roamZone='forest';w.cd=now+.85;faceTo(w,player())}
       return;
     }
@@ -13882,7 +14373,10 @@ const RP01 = (() => {
     residents:sites.length+RP04_GROUPS.reduce((n,r)=>n+r.length-3,0),
     trails:sites.filter(s=>s.area==='trail').length,circuits:sites.filter(s=>s.loop).length,
     returning:enemy.filter(e=>e.returningHome).length}}
-  return {reset,sweep,guard,step,chase,state,summon,dismissPack,homes:()=>sites};
+  function resetDeep85(){
+    for(const s of sites)if(s.area==='sb04'){active.delete(s);s.sleep=s.actor=null;s.until=0}
+  }
+  return {reset,sweep,guard,step,chase,state,summon,dismissPack,homes:()=>sites,resetDeep85};
 })();
 
 // RP01. Small player-independent home ranges replace travel-triggered fights.
@@ -13905,7 +14399,7 @@ const RP01 = (() => {
 
 const AQ06_WATCH=(()=>{
  const W=AQ01,{sample,routes}=aqueductMarch06(z=>W.crowned(z)-4.8*Math.exp(-(((z-754)/11)**2)));
- const roster=routes.map(()=>({mob:null,until:0,sleep:null}));
+ const roster=routes.map(r=>({x:r[0],z:r[1],rank85:r[0]<530?3:4,id85:r.join(','),mob:null,until:0,sleep:null}));
  const deck=p=>!!p&&p.level===W.id&&!p.stair;
  let last=-Infinity;
  const wet=[];
@@ -13940,13 +14434,13 @@ const AQ06_WATCH=(()=>{
      const row=roster[i],q=sample(i,now),distance=dist(p,q);
      let e=row.mob;
      if(e&&!alive(e)){
-       row.until=Math.max(row.until,e.deathAt+143);row.sleep=null;row.mob=null;
+       row.until=0;row.sleep=null;row.mob=null;
        continue
      }
      if(e&&!enemy.includes(e))e=row.mob=null;
      if(e){
        if(dist(e,p)>119&&distance>102){
-         rest(e);row.sleep=e;row.mob=null;
+         rest(e);P85.sleep(e);row.sleep=e;row.mob=null;
          enemy.splice(enemy.indexOf(e),1);if(focus===e)focus=null;
        }
        continue
@@ -13954,11 +14448,13 @@ const AQ06_WATCH=(()=>{
      if(distance>94||now<row.until)continue;
      // Do not reform a defeated sentry in a player's view or on top of a
      // party arriving from Places. Advance its route offscreen instead.
-     if(row.until&&distance<enemySightRadius()+6||deck(p)&&distance<6.5)continue;
+     if(deck(p)&&distance<6.5)continue;
+     const plan=P85.plan(row,'watch','aqueduct');
+     if(!plan||!P85.ready(plan,[q])||plan.z.mask&&!W.upper(q.x,q.z,.18))continue;
      if(row.sleep){
        e=row.sleep;row.sleep=null;enemy.push(e);
      }else{
-       e=spawn(i>=10?'roadThief':'forsworn',q.x,q.z,{aqDeck:true});
+       e=spawn(i>=10?'roadThief':'forsworn',q.x,q.z,{aqDeck:true,...P85.options(plan,0)});
        if(!e)continue;
        e.aqGuard=true;e.aqIndex=i;e.aqBandit13=i>=10;
        if(e.aqBandit13)e.aqJob=i===12?'heat':'edge';
@@ -13972,7 +14468,7 @@ const AQ06_WATCH=(()=>{
      const a=sample(i,now+.19),yaw=Math.atan2(a.x-q.x,a.z-q.z);
      Object.assign(e,W.pt(q.x,q.z),{face:[Math.sin(yaw),0,Math.cos(yaw)],home:W.pt(q.x,q.z),
        aqSpeed:0,aqTurn:yaw,aqAim:null,returningHome:false,cd:now+.9,aqFade:now});
-     row.mob=e;row.until=0
+     P85.accept(plan,[e]);row.mob=e;row.until=0
    }
  }
  function turn(e,dx,dz,dt,rate){
@@ -15246,9 +15742,10 @@ const PLAINS_BANDITS = (() => {
   }
 
   function place(s, members) {
+    const plan=P85.plan(s,s.den?'den':'camp','plains');if(!plan)return;
     const missing=[];
     for(const [i,slot] of s.slots.entries()) {
-      if(slot.hp!==0 && !members.some(e=>e.banditSlot===i)) missing.push(i);
+      if(!(plan.z.mask&(1<<i))&&slot.hp!==0 && !members.some(e=>e.banditSlot===i)) missing.push(i);
     }
     if(!missing.length)return;
     const points=s.camp ? null : formation(s,missing);
@@ -15256,11 +15753,12 @@ const PLAINS_BANDITS = (() => {
     for (const i of missing) {
       const slot=s.slots[i], q=s.camp ? watchPost(s,i) : points[i];
       if(!q)continue;
-      const e = roamAdd(slot.kind,q,'plains',{patrol:true,forced:false,den:s.den});
+      const e = roamAdd(slot.kind,q,'plains',{patrol:true,forced:false,den:s.den,progress85:P85.options(plan,i)});
       if (!e) continue;
       members.push(e);
       e.banditSite = s;
       e.banditSlot = i;
+      P85.accept(plan,[e],[i]);
       e.aggro = false;
       if (!s.camp) e.face = norm([-s.dx,0,-s.dz]);
       if (s.camp) {
@@ -15278,7 +15776,7 @@ const PLAINS_BANDITS = (() => {
 
   function remove(s) {
     const before = enemy.length;
-    enemy = enemy.filter(e => e.banditSite !== s);
+    enemy = enemy.filter(e => {if(e.banditSite!==s)return true;P85.sleep(e);return false});
     ROAM.stats.removed += before - enemy.length;
     if (focus?.banditSite === s) focus = null;
     s.alert = false;
@@ -21226,7 +21724,7 @@ const DF_SAVE=(()=>{
  function snapshot(why){
   const c=CAMPAIGN,p=player();
   return {format:FORMAT,version:ROLES.includes('rogue')?2:1,build:DF_SESSION104.label,savedAt:new Date().toISOString(),why,
-   place:locationLabel(),zone:zoneForPosition(p),playSeconds:Math.round(st.play),
+   place:locationLabel(),zone:zoneForPosition(p),playSeconds:Math.round(st.play),progression85:P85.snapshot(),
    party:{leader:selected,set01:1,rogue:DF_RT01.snapshot(),knight:DF_KA01.snapshot(),brawler:DF_BRA01.save(),monk:DF_KA01.monkSnapshot(),ranger:DF_KA01.rangerSnapshot(),necromancer:DF_NA01.snapshot(),geomancer:DF_GA01.snapshot(),druid:DF_DA01.snapshot(),shaman:DF_SA01.snapshot(),sorceress:DF_SC01.snapshot(),heroes:party.map(a=>{const q=restPlace(a),v=DF_SA01.vitals(a);return {role:a.role,x:r3(q.x),z:r3(q.z),level:q.level,hp:r3(v.hp),max:v.max,
     face:[r3(a.face?.[0]||0),r3(a.face?.[2]||1)],down:alive(a)?null:r3(Math.max(0,now-(a.downAt||now)))}})},
    story:{play:c.play,stage:c.stage,index:c.index,ft02:true,ftRoute:c.ftRoute??null,completed:!!c.completed,bossDown:!!c.bossDown,bridgeFallen:!!c.bridgeFallen,lordFallen:!!c.lordFallen,storyKills:c.storyKills,ambushes:c.ambushes,
@@ -21238,7 +21736,7 @@ const DF_SAVE=(()=>{
  }
  // The start of a new game (what a first start gives, without the Act I record).
  function fresh(){
-  return {format:FORMAT,version:VERSION,why:'new-game',savedAt:new Date().toISOString(),playSeconds:0,
+  return {format:FORMAT,version:VERSION,progression85:P85.fresh(),why:'new-game',savedAt:new Date().toISOString(),playSeconds:0,
    party:{leader:0,set01:1,heroes:ROLES.map((role,i)=>({role,x:START.x+[0,-1.28,1.28][i],z:START.z+[0,1.45,1.45][i],level:null,hp:META[i].hp,face:[0,1],down:null}))},
    story:{play:'idle',stage:'summons',index:0,completed:false,bossDown:false,bridgeFallen:false,lordFallen:false,storyKills:0,ambushes:0,cleared:0,guided:false,
     quests:{survey:{active:false,stone:false,farm:false,done:false},hunt:{discovered:false,active:false,done:false}}},
@@ -21289,6 +21787,17 @@ const DF_SAVE=(()=>{
   if(!r.world.deeds||typeof r.world.deeds!=='object'||Array.isArray(r.world.deeds))r.world.deeds={};   // (M055: saves before it, no deeds)
   r.camera=r.camera&&typeof r.camera==='object'?r.camera:{};if(!fin(r.camera.yaw))r.camera.yaw=.38;if(!fin(r.camera.zoom))r.camera.zoom=13.4;
   if(!fin(r.playSeconds))r.playSeconds=0;
+  // Old field piles did not record their source. Settle the recorded values
+  // into the saved party once on conversion. Keep floor and chest finds.
+  if(r.progression85==null&&r.progress?.v===4&&Array.isArray(r.party.knight?.piles)){
+    const kit=r.party.knight;
+    kit.piles=kit.piles.filter(p=>{
+      if(!p||p.level!=null||!Number.isSafeInteger(p.gold)||p.gold<0||p.gold>1e7||!Number.isSafeInteger(p.potions)||p.potions<0||p.potions>500)return true;
+      r.progress.gold=Math.min(Number.MAX_SAFE_INTEGER,(r.progress.gold||0)+p.gold);
+      kit.flasks=Math.min(5,(kit.flasks??5)+p.potions);return false
+    })
+  }
+  r.progression85=P85.validate(r);
   return r;
  }
  // Puts the world where the record says. Everything the record holds is set; the rest is reset as a fresh start would.
@@ -21297,6 +21806,7 @@ const DF_SAVE=(()=>{
   resetVipers();
   PLAINS_BANDITS.reset();
   resetRoamSites();
+  P85.reset(r.progression85||P85.validate(r));
   const hunt=r.world.hunt;
   Object.assign(ROAM,{forestWolfKills:Number.isSafeInteger(hunt?.wolves)?clamp(hunt.wolves,0,9999999):0,
    alphaSpawned:hunt?.slain===true,alphaSlain:hunt?.slain===true,zone:'hub',last:null,nextWave:0,
@@ -21387,6 +21897,7 @@ const DF_SAVE=(()=>{
 
   DF_CAVE_CAMERA.clear();const p=player();camera.targetYaw=camera.yaw=r.camera.yaw;camera.targetZoom=camera.zoom=clamp(r.camera.zoom,5.8,32);
   camera.x=p.x;camera.z=p.z;camera.y=p.y||0;if(typeof DF_VIEW!=='undefined'){DF_VIEW.pan.x=DF_VIEW.pan.z=0;DF_VIEW.pan.back=false}
+  if(window.DF_STATS)P85.checkBridge(CAMPAIGN,DF_STATS.heroLevel85());
   mapScope='world';basis();st.play=r.playSeconds;updateHUD();
   st.story=storySig();st.place=placeKey();st.placeArmed=false;st.lastAuto=now;st.retryAt=0;st.pending=null;
  }
@@ -21478,7 +21989,7 @@ const DF_SAVE=(()=>{
   if(!st.ready||loading)return 'The game is still starting';if(!party.some(alive))return 'The party is down';
   if(fightNow())return 'You cannot save during a fight';return '';
  }
- function storySig(){const c=CAMPAIGN;return JSON.stringify([c.play,c.stage,c.index,c.completed,c.bossDown,c.bridgeFallen,c.lordFallen,c.quests,ROAM.forestWolfKills,ROAM.alphaSlain,BANDIT_DEN.state.claimed,KEEP_RAID.slain,KEEP_BELLS.count,DF_CK01.rev+DF_CD01.rev,!!GATE_STATE.wood,!!GATE_STATE.castle,typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.sig():0,typeof DF_LORE!=='undefined'?DF_LORE.sig():0,typeof DF_HAPPEN!=='undefined'?DF_HAPPEN.sig():0,window.DF_STATS?window.DF_STATS.sig():0,typeof DF_KA01!=='undefined'?DF_KA01.revision:0,typeof DF_NA01!=='undefined'?DF_NA01.revision:0,typeof DF_GA01!=='undefined'?DF_GA01.revision:0,typeof DF_DA01!=='undefined'?DF_DA01.revision:0,typeof DF_SA01!=='undefined'?DF_SA01.revision:0,typeof DF_SC01!=='undefined'?DF_SC01.revision:0])}   // (M052: a place found autosaves)
+ function storySig(){const c=CAMPAIGN;return JSON.stringify([P85.rev,c.play,c.stage,c.index,c.completed,c.bossDown,c.bridgeFallen,c.lordFallen,c.quests,ROAM.forestWolfKills,ROAM.alphaSlain,BANDIT_DEN.state.claimed,KEEP_RAID.slain,KEEP_BELLS.count,DF_CK01.rev+DF_CD01.rev,!!GATE_STATE.wood,!!GATE_STATE.castle,typeof DF_DISCOVER!=='undefined'?DF_DISCOVER.sig():0,typeof DF_LORE!=='undefined'?DF_LORE.sig():0,typeof DF_HAPPEN!=='undefined'?DF_HAPPEN.sig():0,window.DF_STATS?window.DF_STATS.sig():0,typeof DF_KA01!=='undefined'?DF_KA01.revision:0,typeof DF_NA01!=='undefined'?DF_NA01.revision:0,typeof DF_GA01!=='undefined'?DF_GA01.revision:0,typeof DF_DA01!=='undefined'?DF_DA01.revision:0,typeof DF_SA01!=='undefined'?DF_SA01.revision:0,typeof DF_SC01!=='undefined'?DF_SC01.revision:0])}   // (M052: a place found autosaves)
  function placeKey(){
   const p=player();if(!p||p.stair)return st.place;            // on a staircase: still the place it came from
   let b='';try{b=p.level||insideBuilding(p.x,p.z)?.id||insideHamlet(p.x,p.z)?.id||insideStall(p.x,p.z)?.id||''}catch(_){}
@@ -21493,7 +22004,8 @@ const DF_SAVE=(()=>{
   // without advancing time, issuing autosaves or changing the saved party.
   if(preview){if(typeof DF_LORE!=='undefined')DF_LORE.tick(dt);return}
   if(typeof DF_BENCH!=='undefined'&&DF_BENCH.running)return;   // M086: the benchmark tour moves the party about: no play time, no discovery, no autosave while it runs
-  st.play+=dt;
+  if(paused||document.hidden)return;
+  st.play+=dt;P85.tick(dt,fightNow());
   if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.tick(dt);    // (M052) the places of the new south, found by walking there
   if(typeof DF_LORE!=='undefined')DF_LORE.tick(dt);            // (M054) the Look button
   if(typeof DF_HAPPEN!=='undefined')DF_HAPPEN.tick(dt);        // (M055) the bell in the rain, the owl, the lady
@@ -21644,7 +22156,7 @@ const DF_SAVE=(()=>{
  // Menu entries
  for(const [id,fn] of [['saveGame',saveGame],['loadGame',()=>{setMenu(false);loadPanel()}],['exportSave',()=>{setMenu(false);exportSave()}],['importSave',importSave]]){const b=$(id);if(b)b.onclick=fn}
  const api={FORMAT,VERSION,KEYS,KEPT,MIGRATE,playSeconds:()=>st.play,boot,tick,snapshot,validate,apply,fresh,saveGame,loadPanel,exportSave,importSave,importText,newGamePanel,readSlot,keptList,
-  campaignPS,beginPreview,exitPreview,get previewing(){return !!preview},begin,autoBlock,manualBlock,write,loadRecord,onHide,get state(){return {problem:st.problem,ready:st.ready,booted:st.booted,pending:st.pending,lastAuto:st.lastAuto,place:st.place,count:st.count,log:st.log.slice(),skipped:{...st.skipped},kept:st.kept.slice(),play:st.play,exported:st.exported||null}}};
+  fightNow,campaignPS,beginPreview,exitPreview,get previewing(){return !!preview},begin,autoBlock,manualBlock,write,loadRecord,onHide,get state(){return {problem:st.problem,ready:st.ready,booted:st.booted,pending:st.pending,lastAuto:st.lastAuto,place:st.place,count:st.count,log:st.log.slice(),skipped:{...st.skipped},kept:st.kept.slice(),play:st.play,exported:st.exported||null}}};
  window.DarkFall3D047.save=api;
  return api;
 })();
@@ -24055,7 +24567,7 @@ const DF_CROSSING=(()=>{
       if(k==='lich'&&dist(q,court)>2.85)continue;
       if(i<40&&enemy.some(b=>alive(b)&&dist(q,b)<.9))continue;
       if(i<28&&party.some(b=>alive(b)&&dist(q,b)<1.9))continue;
-      const b=spawn(k,q.x,q.z,{forced:true,campaign:story?'story':'crossing',campaignBoss:story&&k==='lich',storyGroup:token});
+      const b=spawn(k,q.x,q.z,{...P85.story(obj),forced:true,campaign:story?'story':'crossing',campaignBoss:story&&k==='lich',storyGroup:token});
       if(!b)continue;
       b.siegeId=obj.id;b.siegeStory=story;faceTo(b,player());
       b.cd=now+1.35;
@@ -24071,7 +24583,7 @@ const DF_CROSSING=(()=>{
       for(let j=0;j<20;j++){
         const a=i*TAU/n+j*.51+.65,r=2.20+j*.132,q={x:b.x+Math.cos(a)*r,z:b.z+Math.sin(a)*r};
         if(!allowed(b.kind,q)||!free(q.x,q.z,.36)||enemy.some(o=>alive(o)&&dist(o,q)<.73))continue;
-        const s=spawn('skeleton',q.x,q.z,{campaign:b.campaign,forced:true});
+        const s=spawn('skeleton',q.x,q.z,{combatLevel:b.spLevel,encounter85:b.siegeId,campaign:b.campaign,forced:true});
         if(s){s.dkSummoner=b;spawned++;break}
       }
     }
@@ -26507,17 +27019,19 @@ function wear(i,j,id){
  }
  function addXp(n){
    const awards=S.heroes.map((h,i)=>h.level===T.levelCap?0:Array.isArray(n)?n[i]?.exp:n);
-   if(!awards.every(x=>Number.isSafeInteger(x)&&x>=0)||!awards.some(Boolean))return;
+   if(!awards.every(x=>Number.isSafeInteger(x)&&x>=0))return false;
+   if(!awards.some(Boolean))return S.heroes.every(h=>h.level===T.levelCap);
    const live=S.heroes.map((h,i)=>{
      const a={id:h.role,classId:h.role,level:h.level,exp:h.xp};
      C.addExp(a,awards[i]);return a
    });
-   if(!C.canPartyTogether(live))return;
+   if(!C.canPartyTogether(live))return false;
    let ups=0;
    stats.xpGained+=awards[selected]||0;
    S.heroes.forEach((h,i)=>{ups+=live[i].level-h.level;h.level=live[i].level;h.xp=live[i].exp});
    if(ups){apply();toast('Level '+S.heroes[selected].level+' \u00b7 Character (U)'+(S.heroes.some(h=>!h.mastery&&h.level>=10)?' \u00b7 Choose mastery':S.heroes.some(due)?' \u00b7 Perk ready':' \u00b7 Points ready'))}
-   else signature=JSON.stringify(S)
+   else signature=JSON.stringify(S);
+   return true
  }
  function earnsXp(){
    return DF_BUILD_TARGET==='master'&&mode==='haven'&&!DF_SAVE.previewing&&!document.getElementById('dkPage')&&
@@ -26731,10 +27245,15 @@ function wear(i,j,id){
  function setEnemyStats106(e,kind,x,z,opts){
    const larva=kind==='spiderling'||kind==='keepSpiderling',variable=!e.def.boss&&!e.campaign&&!e.alphaMinion&&!e.cd01&&['wolf','forestBear','tusker','rootbound','husklight','strayed','furrowback','pikebill','coyote','barrowcat','bogbelly','candlemoth','mossback','beetleback','knocker'].includes(kind);
    const key=Math.abs(Math.floor(x*47+z*97))%100;
-   e.spLevel=partyLevel();e.spElite=variable&&Math.random()<.08;
+   e.spLevel=opts.combatLevel??e.spLevel??DF_CASTLE_RULES.fixed[kind]??partyLevel();
+   e.encounter85=opts.encounter85??e.encounter85;
+   e.bonus85=opts.bonus85??e.bonus85??0;
+   e.safe85=opts.safe85??e.safe85??false;
+   e.spElite=variable&&!e.safe85&&(opts.variant85?.red??e.spElite??(Math.random()<.08));
    const packSize=kind==='wolf' && variable ? sizes.indexOf(opts.wolfSize) : -1;
    const rolledSize=key<20?0:key>=85?2:1;
-   e.spSize=larva||e.alphaMinion?0:variable?(packSize>=0?packSize:rolledSize):1;
+   e.spSize=opts.variant85?.size??e.spSize??(larva||e.alphaMinion?0:variable?(packSize>=0?packSize:rolledSize):1);
+   if(e.spSize===2&&(e.safe85||e.spElite))e.spSize=1;
    const c=enemyActor(e),q=c.sheet,atk=q.pAtk||q.mAtk;
    e.hitFactor=atk/(e.def.damage||1);e.hp=e.max=c.hp;
    e.interval103=1/q.attacksPerSecond;
@@ -26932,7 +27451,7 @@ function wear(i,j,id){
    const broken=breakLabel(e);if(broken)return broken;
    const warning=cue(e);
    if(warning)return '\u25c6 '+warning[0]+' \u00b7 Stun';
-   return (e.spElite&&!e.cd01?'Red-eyed ':'')+(e.spSize===2?'Large ':e.spSize===0?'Small ':'')+campaignEnemyName(e)+(e.spLevel?' \u00b7 '+e.spLevel:'')+
+   return (e.spLevel>=S.heroes[selected].level+3?'Danger! ':'')+(e.spElite&&!e.cd01?'Red-eyed ':'')+(e.spSize===2?'Large ':e.spSize===0?'Small ':'')+campaignEnemyName(e)+(e.spLevel?' \u00b7 '+e.spLevel:'')+
      (e.markTo>now?' \u25c6':'')+(e.burnTo>now?' \u2726':'')
  }
  function float(a,text,colour='#aadfc0'){effects.push({x:a.x,z:a.z,y:(a.y||groundY(a.x,a.z))+2.8,until:now+.95,text,colour})}
@@ -27309,7 +27828,7 @@ function wear(i,j,id){
    if(!apply())return false;
    S.gold-=price;signature=JSON.stringify(S);return true;
  }
- const api={swapRole,reapply:apply,unlockFang24,get gold46(){return S.gold},trade46,bankLoot,table:T,baseHP:i=>cache[i].hp,profileFor:k=>profiles[k],recommendation,combatant,crowd,pushDistance,breakLabel,cue,wear,computeStats,apply,derive,eff,need,addXp,spend,resetHero,chooseMaster,pick,rank,snapshot,valid,restore,reset,open,discovery,abilityCooldown,effectDuration,buffRate,healMult,controlTime,absorb,healAmount,enemyLabel,pulse,
+ const api={heroLevel85:()=>S.heroes[selected].level,swapRole,reapply:apply,unlockFang24,get gold46(){return S.gold},trade46,bankLoot,table:T,baseHP:i=>cache[i].hp,profileFor:k=>profiles[k],recommendation,combatant,crowd,pushDistance,breakLabel,cue,wear,computeStats,apply,derive,eff,need,addXp,spend,resetHero,chooseMaster,pick,rank,snapshot,valid,restore,reset,open,discovery,abilityCooldown,effectDuration,buffRate,healMult,controlTime,absorb,healAmount,enemyLabel,pulse,
    levelOf:i=>S.heroes[i].level,sig:()=>signature,offers:i=>offers(S.heroes[i]).map(a=>a[1]),get healExtra(){return healExtra},get level(){return partyLevel()},get xp(){return S.heroes[0].xp},get unspent(){return S.heroes.map(bank)},get stats(){return cache.map(d=>Object.fromEntries(ORDER.map((s,i)=>[s,d.raw[i]])))},get counters(){return {...stats}}};
  window.DF_STATS=api;return api
 })();
@@ -28136,17 +28655,20 @@ const DF_SEND83=(()=>{
   let running=false,tail=Promise.resolve(),cutter=null,serial=0,idle=0,last=0;
   const lost=()=>{const g=N.renderer?.getContext();return !g||g.isContextLost()||typeof DF_RECOVERY!=='undefined'&&DF_RECOVERY.waiting()};
   function end(j,ok){
-    j.bm.close();jobs.splice(jobs.indexOf(j),1);
+    const i=jobs.indexOf(j);if(i<0)return;
+    jobs.splice(i,1);j.bm.close();
     if(j.begun){j.tex.source.dataReady=true;if(!ok)j.tex.needsUpdate=true}        // half sent: three.js sends it once more, whole
     if(ok){stats.sent++;stats.mp+=j.w*j.h/1e6}else stats.left++;
     j.ok(ok)
   }
   function step(j){
     const R=N.renderer,gl=R.getContext(),t=j.tex;
+    if(t.version!==j.v86||t.image!==j.src86||R!==j.r86||gl!==j.gl86)return end(j,false);
+    if(j.begun&&R.properties.get(t).__webglTexture!==j.g86)return end(j,false);
     if(!j.begun){                                  // the room on the chip, nothing in it yet
       const mips=gl.generateMipmap;j.begun=true;t.source.dataReady=false;gl.generateMipmap=()=>{};
       try{R.initTexture(t)}finally{gl.generateMipmap=mips}
-      if(!R.properties.get(t).__webglTexture)throw Error('no room');
+      j.g86=R.properties.get(t).__webglTexture;if(!j.g86)throw Error('no room');
     }
     const rows=Math.min(j.h-j.y,Math.max(16,Math.floor(BAND/j.w)));
     R.state.activeTexture(gl.TEXTURE0);R.state.bindTexture(gl.TEXTURE_2D,R.properties.get(t).__webglTexture);
@@ -28176,12 +28698,13 @@ const DF_SEND83=(()=>{
   async function send(tex,im,alive){
     const own=typeof ImageBitmap==='function'&&im instanceof ImageBitmap,w=own?im.width:im?.naturalWidth,h=own?im.height:im?.naturalHeight;let bm=own?im:null;
     if(!w||!own&&w*h<LEAST||lost()){bm?.close();return false}
+    const v86=tex.version,src86=tex.image,r86=N.renderer,gl86=r86.getContext();
     if(!own)try{
       const b=await N.bytesOf01(im);if(!alive())return false;
       bm=await N.decode34(b,{premultiplyAlpha:tex.premultiplyAlpha?'premultiply':'none',colorSpaceConversion:'none'})
     }catch(e){stats.left++;stats.why=String(e?.message||e).slice(0,80);return false}
     if(bm.width!==w||bm.height!==h||!alive()||lost()){bm.close();return false}
-    return new Promise(ok=>{jobs.push({tex,bm,w,h,y:0,ok,alive,begun:false});if(!running){running=true;soon()}})
+    return new Promise(ok=>{jobs.push({tex,bm,w,h,y:0,ok,alive,begun:false,v86,src86,r86,gl86});if(!running){running=true;soon()}})
   }
   // these textures from these pictures, one after another; `alive` says whether they are still wanted
   async function all(texs,images,alive=()=>true){
@@ -28205,10 +28728,13 @@ const DF_SEND83=(()=>{
     if(!cutter){
       const url=URL.createObjectURL(new Blob([CUT],{type:'text/javascript'}));cutter=new Worker(url);
       cutter.onmessage=e=>{const f=asked.get(e.data.id);asked.delete(e.data.id);last=performance.now();if(f)f(e.data.out||null);else e.data.out?.forEach(b=>b.close())};
-      cutter.onerror=e=>{e.preventDefault?.();for(const f of asked.values())f(null);asked.clear();cutter?.terminate();cutter=null};
+      const agent86=cutter;cutter.onerror=cutter.onmessageerror=e=>{e.preventDefault?.();if(cutter!==agent86)return;for(const f of asked.values())f(null);asked.clear();cutter?.terminate();cutter=null};
     }
     idle||=setInterval(tidy,5000);
-    return new Promise(ok=>{const id=++serial;asked.set(id,ok);cutter.postMessage({...q,id})})
+    return new Promise(ok=>{const id=++serial;const worker=cutter;
+      const alarm=setInterval(()=>{if(!document.hidden&&cutter===worker&&asked.has(id))worker.onerror({})},20000);
+      asked.set(id,out=>{clearInterval(alarm);ok(out)});
+      try{worker.postMessage({...q,id})}catch(e){worker.onerror({})}})
   }
   // tiles of one size out of a loaded sheet: for each list of tile numbers one picture. null: this browser cannot
   const grid=(ids,s)=>{const cols=Math.max(1,Math.ceil(Math.sqrt(ids.length)));return {cols,w:cols*s,h:Math.ceil(ids.length/cols)*s}};
@@ -28315,6 +28841,7 @@ const DF_PACK70 = (() => {
   // -> { buf, bytes } packed, or { bm } the picture as before, or null: do it the old way
   async function make(t, what, w, h, opt) {
     const im = t.image; let bm = null, blob = null, pre = false, parts = null;
+    try{
     if (what === 'canvas' && !im.four70 && w * h > 600000) {
       pre = true; parts = []; const n = Math.max(64, Math.floor(524288 / w));
       for (let y = 0; y < h; y += n) { parts.push(await createImageBitmap(im, 0, y, w, Math.min(n, h - y))); if (y + n < h) await new Promise(r => setTimeout(r, 0)) }
@@ -28326,15 +28853,22 @@ const DF_PACK70 = (() => {
     else try { blob = await (N.bytesOf01 ? N.bytesOf01(im) : fetch(im.src).then(r => r.blob())) } catch (_) { im.gone70 = true; stats.main = (stats.main || 0) + 1; bm = await createImageBitmap(im, opt) }      // its address is no longer good (a model's own picture): from the picture itself
     if (bad || kind < 0) { bm?.close(); parts?.forEach(b => b.close()); return null }
     const p = helper(), id = ++serial, k = kind; p.n++;
-    const r = await new Promise(ok => { asked.set(id, { ok, p }); try { p.w.postMessage({ id, bm, parts, blob, opt, w, h, pre, n: levels(w, h), kind: k, max: 65025 / Math.pow(10, LEAST / 10) * 3, max4: FOUR }, parts || (bm ? [bm] : [])) } catch (e) { asked.delete(id); p.n--; bm?.close(); ok(null) } });
+    const r = await new Promise(ok => { // A dead helper must not reserve decoding space forever.
+      const alarm=setInterval(()=>{if(!document.hidden&&asked.has(id)&&pool.includes(p))p.w.onerror({})},30000);
+      const finish=out=>{clearInterval(alarm);ok(out)};
+      asked.set(id, { ok:finish, p }); try { p.w.postMessage({ id, bm, parts, blob, opt, w, h, pre, n: levels(w, h), kind: k, max: 65025 / Math.pow(10, LEAST / 10) * 3, max4: FOUR }, parts || (bm ? [bm] : [])) } catch (e) { asked.delete(id); p.n--; bm?.close(); parts?.forEach(v=>v.close()); finish(null) } });
     if (!r) return null;
     if (r.again) { im.four70 = 1; return t.image === im ? make(t, what, w, h, opt) : null }
     if (r.holes) { stats.holes++; im.raw70 = 1 } else if (r.err !== undefined && !r.buf) { stats.poor++; im.raw70 = 2 } else if (r.failed) { stats.failed++; if (r.failed !== 'size') im.raw70 = 3 }
     if (r.bm) return { bm: r.bm };
     if (parts && !r.buf) return { bm: { close() {} } };      // the canvas itself is still there
-    if (!r.buf || k !== kind) return null;
+    if (!r.buf || k !== kind || bad) return null;
+    let expected86=0;
+    for(let l=0;l<levels(w,h);l++)expected86+=bytes(Math.max(1,w>>l),Math.max(1,h>>l));
+    if(r.buf.byteLength!==expected86){stats.failed++;im.raw70=5;return null}
     stats.made++; stats.ms += r.ms; stats.worst = Math.max(stats.worst, Math.round(r.ms)); stats.inMB += w * h * 16 / 3 / 1048576; stats.outMB += r.buf.byteLength / 1048576;
     return { buf: r.buf, bytes: r.buf.byteLength, w, h, n: levels(w, h), k };
+    }catch(e){bm?.close();parts?.forEach(v=>v.close());stats.failed++;return null}
   }
   // three.js makes and owns the texture as always; only the kind of storage it asks for is exchanged, and nothing is sent yet
   let inside = false; Object.defineProperty(api, 'inside', { get: () => inside });
@@ -28354,7 +28888,7 @@ const DF_PACK70 = (() => {
     if (!checked) clean(); bind(g); const f = format(t);
     if (!at.go) { let x = z.w, y = z.h, o = 0; at.level = []; for (let i = 0; i < z.n; i++) { const b = bytes(x, y); at.level.push([x, y, o, b]); o += b; x = Math.max(1, x >> 1); y = Math.max(1, y >> 1) }
       for (let i = z.n - 1; i > 0; i--) { const [x, y, o, b] = at.level[i]; gl.compressedTexSubImage2D(gl.TEXTURE_2D, i, 0, 0, x, y, f, new Uint8Array(z.buf, o, b)) }
-      at.go = 1; at.y = 0; g.cz70 = z.bytes; if (most < z.bytes && at.level[1][3] > most) { if (!checked) look(); return false } }
+      at.go = 1; at.y = 0; g.cz70 = z.bytes; if (most < z.bytes && at.level[1]?.[3] > most) { if (!checked) look(); return false } }
     const [w, h] = at.level[0], row = Math.ceil(w / 4) * 16, rows = Math.min(Math.ceil(h / 4) - at.y / 4, Math.max(4, Math.floor(most / row))), hh = Math.min(h - at.y, rows * 4);
     gl.compressedTexSubImage2D(gl.TEXTURE_2D, 0, 0, at.y, w, hh, f, new Uint8Array(z.buf, at.y / 4 * row, rows * row)); at.y += hh;
     if (!checked) look();
@@ -28758,6 +29292,9 @@ const DF_WORLDART02 = (() => {
       q.bytes>0&&q.bytes<=12*MiB50&&!x.isVideoTexture&&!x.isDataTexture
   }
   function stage53(){
+    // After context loss draw this view from the original sources first.
+    // No optional packed batches in front of the first recovered frame.
+    if(N.back83?.on){first53=false;return false}
     if(!enabled53||N.travel01?.state!=='prep'||!R.initTexture||!N.active||pending53)return false;
     // Near-town models can arrive asynchronously after the original selection.
     // Only the first sweep may release the old view. Bound subsequent sweeps.
@@ -28844,15 +29381,19 @@ const DF_WORLDART02 = (() => {
       protected50=Math.max(0,protected50-freed);
     }catch(e){log52.fail++;console.warn('HT52 paused',e.message)}
   }
+  // Keep a bounded margin for speculative scenery even when the CPU
+  // memory estimate is low. This is not a limit on the visible view.
+  const desk86=ms50&&!N.room08.phone&&N.room08.on&&N.flag('travel86')!=='0';
   function update50(){
     if(!ms50)return;
     draw50++;
     burst50=draw50<=12||!!guard46||rescan42||N.travel01?.state==='prep';
     const tight=typeof DF_MEMORY!=='undefined'&&DF_MEMORY.tight;
     motion52();
-    limit50=!burst50&&!tight?N.room08.on&&N.room08.phone?CAP02*1.25:Infinity:Math.min(CAP02*(burst50?.75:.9),CAP02);
+    if(burst50||tight)limit50=CAP02*(burst50?.75:.9);
+    else if(!desk86)limit50=N.room08.on&&N.room08.phone?CAP02*1.25:Infinity;
     let bytes=0,drawn=0;
-    if(burst50||tight||draw50%15===0){
+    if(burst50||tight||draw50%15===0||desk86&&draw50%6===0){
       for(const [x,q] of recs)if(live(x)){
         bytes+=cost70(x,q);
         if(q.draw50&&q.draw50>=draw50-4)drawn+=q.bytes;
@@ -28863,6 +29404,10 @@ const DF_WORLDART02 = (() => {
       if(close51)cache51.guarded++;
       const extra51=close51?(burst50?12:24):(burst50?24:48);
       if(burst50||tight)limit50=Math.min(limit50,drawn+extra51*MiB50);
+      if(desk86&&!burst50&&!tight){
+        limit50=Math.min(CAP02,drawn+48*MiB50);
+        stats.limited86=(stats.limited86||0)+1
+      }
       pulse50.peakLive=Math.max(pulse50.peakLive,bytes);
       if(turn52)log52.peakTurn=Math.max(log52.peakTurn,bytes);
       if(!pulse50.transitions)pulse50.first=Math.max(pulse50.first,bytes);
@@ -28877,6 +29422,8 @@ const DF_WORLDART02 = (() => {
     return !j.room&&!j.must70&&!j.t.image?.df21&&!(j.t.md02>=was21);
   }
   function drop50(j,i){
+    if(j.q.job!==j||jobs[i]!==j)return;
+    j.cz=null;
     if(j.bm){j.bm.close();j.bm=null;pulse50.closed++}
     j.q.job=null;j.q.queued=false;
     if(live(j.t))j.q.gone=false;
@@ -28899,7 +29446,8 @@ const DF_WORLDART02 = (() => {
     let n=0;
     for(const [x,q] of recs){
       if(q.queued||q.job||x.md02>=was21||q.near>=was21||
-        (q.draw50||0)>=draw50-4||enabled59&&q.selected52===draw50-1||
+        (q.draw50||0)>=draw50-4||enabled59&&q.selected52>=draw50-1||
+        q.keepUntil52>draw50||stay81(q)||
         !plainUpload(x)||!live(x))continue;
       const kind=source(x);
       if(kind!=='canvas'&&kind!=='picture')continue;
@@ -28932,8 +29480,9 @@ const DF_WORLDART02 = (() => {
   // ME01: after a graphics reset three.js has a new, empty table. MD02 went on asking the old one, took every texture for
   // sent, and let them all go again half a minute later. Now it starts over with the new table.
   function again21() {
-    for (const j of jobs) { j.bm?.close(); j.bm = null } jobs.length = 0;
-    for (const [x, q] of recs) { q.queued = q.gone = false; q.job = null; x.df21full = false; x.low70 = false }
+    if(pending53)end53(true);
+    for (const j of jobs) { j.bm?.close(); j.bm = null; j.cz=null } jobs.length = 0;
+    for (const [x, q] of recs) { q.queued = q.gone = false; q.job = null; q.tail70=null; q.bytes=q.raw70; q.return87=0; q.visit81=-1; x.v70=undefined; x.df21full = false; x.low70 = false }
     if(enabled59)review59.reset();
     stats.resets21 = (stats.resets21 || 0) + 1; hook();
   }
@@ -28947,6 +29496,11 @@ const DF_WORLDART02 = (() => {
     if (o && o.isTexture) {
       o.md02 = tick;
       const q = o.image && recs.get(o);
+      if(!busy70&&!pumping50&&!P70?.inside){
+        if(q?.job)stale86(q.job);
+        if(q?.tail70&&(q.tail70.v86!==o.version||q.tail70.src86!==o.image))q.tail70=null;
+        if(o.faBand86)N.firstAssets01?.finish86?.(o)
+      }
       if (o.v70 !== undefined && o.v70 !== o.version && !busy70 && !P70.inside) { o.v70 = undefined; if (q) q.tail70 = null; if (o.image) o.image.raw70 = 4; o.dispose() }      // IN70: painted anew: as it was before
       if(q?.job?.raw80&&!pumping50&&!busy70)finish80(q.job);
       if (q && P70 && !busy70) {
@@ -28959,7 +29513,7 @@ const DF_WORLDART02 = (() => {
       if(q&&ms50&&!pumping50){
         q.draw50=draw50;
         if(active52&&q.gone&&q.bind52!==draw50&&!get.call(this,o).__webglTexture){
-          q.bind52=draw50;log52.returns++;log52.bytesBack+=q.bytes;
+          q.bind52=draw50;q.return87=draw50;log52.returns++;log52.bytesBack+=q.bytes;
           if(q.release52>0&&draw50-q.release52<=20){
             q.keepUntil52=draw50+45;log52.rebound++
           }
@@ -29139,8 +29693,20 @@ const DF_WORLDART02 = (() => {
   const decoding65=new Set();
   stats.wait65=0;
   // ---- sending a texture back, one piece a frame ----
+  // Never send stale pixels into a repainted texture.
+  function stale86(j){
+    if(j.q.job!==j)return true;
+    const t=j.t;
+    if(!j.state||j.v86===t.version&&j.src86===t.image)return false;
+    const g=j.g70||j.raw80,owned=g&&g===get.call(R.properties,t).__webglTexture;
+    j.q.tail70=null;j.q.bytes=j.q.raw70;
+    drop50(j,jobs.indexOf(j));
+    stats.stale86=(stats.stale86||0)+1;
+    if(owned){busy70=true;try{t.dispose();t.needsUpdate=true}finally{busy70=false}}
+    return true
+  }
   function decode(j) {
-    j.state = 1;
+    j.state = 1;j.v86=j.t.version;j.src86=j.t.image;
     const kind = source(j.t), [w, h] = size(j.t);
     if (broken && kind !== 'packed' || !kind || !plainUpload(j.t)) { j.state = 2; return }
     if (P70?.on && P70.can(j.t, w, h)) {                                                             // IN70: unpacked, made smaller and packed by a helper
@@ -29149,7 +29715,7 @@ const DF_WORLDART02 = (() => {
       j.at65 = performance.now(); decoding65.add(j);
       P70.make(j.t, kind, w, h, opt).then(z => {
         if (!z) return; if (j.q.job !== j) { z.bm?.close(); return }
-        if (z.buf) { j.cz = z; j.strips = true; j.q.bytes = z.bytes; j.q.tail70 = P70.tail(z) }
+        if (z.buf) { j.cz = z; j.strips = true; j.q.bytes = z.bytes; j.q.tail70 = P70.tail(z);if(j.q.tail70){j.q.tail70.v86=j.v86;j.q.tail70.src86=j.src86} }
         else if (kind === 'canvas') { z.bm.close(); j.strips = w * h > BIG02; if (j.swap70) j.stop70 = true; return }
         else if (z.bm.width === w && z.bm.height === h) { j.bm = z.bm; j.strips = true; if (j.swap70) j.stop70 = true } else { z.bm.close(); return }
         stats.decoded++; if (enabled59) review59.decoded(j.q);
@@ -29172,10 +29738,12 @@ const DF_WORLDART02 = (() => {
     }catch(e){decoding65.delete(j);j.state=2;throw e}
   }
   function done(j) {
-    j.bm?.close(); j.bm = null; jobs.splice(jobs.indexOf(j), 1); if (j.cz) { j.cz = null; j.t.low70 = false }
+    const i=jobs.indexOf(j);if(i<0||j.q.job!==j)return;
+    j.bm?.close(); j.bm = null; jobs.splice(i, 1); if (j.cz) { j.cz = null; j.t.low70 = false }
     j.q.queued = false; j.q.gone = false; j.q.job = null; stats.back++;
   }
   function step(j) {
+    if(stale86(j))return;
     const gl = R.getContext(), t = j.t;
     const P21 = t.image?.df21;
     if (j.swap70 && !j.cz) { stats.back--; done(j); return }                                       // it cannot be packed: what is there stays
@@ -29188,7 +29756,7 @@ const DF_WORLDART02 = (() => {
       const z = j.cz;
       try {
         if (!j.room) { busy70 = true; try { j.g70 = P70.room(t, z.w, z.h, z.n) } finally { busy70 = false } if (!j.g70) { done(j); return } j.room = true; j.at70 = {} }
-        if (get.call(R.properties, t).__webglTexture !== j.g70) { j.room = false; j.at70 = null; return }
+        if (get.call(R.properties, t).__webglTexture !== j.g70) { j.room = false; j.at70 = null; j.g70=null; j.sent70=false; return }
         stats.strips++; if (!j.sent70 && !P70.fill(t, j.g70, z, j.at70, j.all21 ? Infinity : STRIP70)) return;
       } catch (e) { console.warn('IN70: ' + e.message); busy70 = true; try { t.dispose() } finally { busy70 = false } if (t.image) t.image.raw70 = 5; j.q.tail70 = null; j.cz = null; j.g70 = null; j.room = j.strips = false; j.state = 0; return }
       if (P21) t.df21full = true; t.low70 = false; done(j); return;
@@ -29198,7 +29766,7 @@ const DF_WORLDART02 = (() => {
     const src = j.bm || t.image, [w, h] = size(t);
     if (!j.room) { const im21 = t.image; t.source.dataReady = false; if (P21) t.image = { width: w, height: h }; try{R.initTexture(t)}finally{if (P21) t.image = im21; t.source.dataReady=true} j.room = true }   // room only, no pixels
     const p = get.call(R.properties, t); if (!p.__webglTexture) { j.raw80=null; j.room = false; j.y = 0; return }
-    if(j.raw80&&j.raw80!==p.__webglTexture)j.y=0;
+    if(j.raw80&&j.raw80!==p.__webglTexture){done(j);return}
     const rows = j.all21 ? h - j.y : Math.min(h - j.y, Math.max(16, Math.floor(STRIP02 / w)));
     R.state.activeTexture(gl.TEXTURE0); R.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
     j.raw80=p.__webglTexture;j.version80=t.version;
@@ -29240,7 +29808,7 @@ const DF_WORLDART02 = (() => {
       j.raw80=null;j.room=false;j.y=0;j.all21=true;
       DF43.event80('transfer retry',DF43.source80(t,j.q.id59),e.message);
       // No partial handle may be sampled. Let Three upload the source.
-      try{t.dispose();t.needsUpdate=true} catch(_){}
+      busy70=true;try{t.dispose();t.needsUpdate=true} catch(_){}finally{busy70=false}
     }finally{
       for(let i=0;i<state.length;i++)gl.pixelStorei(state[i],old[i]);
       gl.bindTexture(gl.TEXTURE_2D,prev);
@@ -29352,8 +29920,11 @@ const DF_WORLDART02 = (() => {
       }
       if(cost<=1.5*MiB50&&q.draw50>0&&q.draw50>=draw50-4)pool.push(q)
     }
+    // Prioritize actual repeat misses over speculative work. Use the
+    // existing travel allowance, never raise the total or the cap.
+    const recent87=q=>q.return87>0&&q.return87>=draw50-180?1:0;
     let space=Math.min(3*MiB50,CAP02*.75-committed);
-    pool.sort((a,b)=>b.draw50-a.draw50||a.bytes-b.bytes);
+    pool.sort((a,b)=>recent87(b)-recent87(a)||b.draw50-a.draw50||a.bytes-b.bytes);
     for(const q of pool)if(q.bytes<=space){
       q.visit81=visit81;q.until81=draw50+24;space-=q.bytes;
       flow81.kept=(flow81.kept||0)+1
@@ -29462,7 +30033,8 @@ const DF_WORLDART02 = (() => {
   function trim(t) {
     if (t - lastTrim < 1) return; lastTrim = t; scan(t);
     let total = 0; const idle = [];
-    const travel42=away42&&t-away42>1&&DF_MEMORY.tight;
+    const travel42=away42&&t-away42>1&&(DF_MEMORY.tight||
+      desk86&&N.flag('worldidle')===null&&t-away42<10&&protected50>CAP02*.65);
     const edge42=travel42?Math.min(away42,was21,t-1):0;
     for (const [x, q] of recs) {
       if (!live(x)) continue;
@@ -29470,14 +30042,18 @@ const DF_WORLDART02 = (() => {
       const used = Math.max(x.md02 ?? 0, q.near);
       if(q.queued||q.job||used>=was21||enabled59&&(x.isRenderTargetTexture||x.isVideoTexture))continue;
       const kind=source(x);if(!kind)continue;
-      if(enabled59&&q.selected52===draw50-1)continue;
+      if(enabled59&&q.selected52>=draw50-1||q.keepUntil52>draw50||stay81(q))continue;
       if(enabled53&&travel52&&N.travel01?.state==='prep'&&
           (kind==='packed'||!plainUpload(x)||q.selected52===draw50-1))continue;
       const away=!!edge42&&used<edge42&&kind!=='packed'&&x.image?.width>0&&x.image?.height>0&&plainUpload(x);
-      if(away||t-used>(DF_MEMORY.tight&&kind!=="packed"&&N.flag("worldidle")===null?Math.min(9,IDLE02):IDLE02))idle.push([x,q,used,away]);
+      const cold86=desk86&&protected50>CAP02&&t-used>12&&N.flag('worldidle')===null&&
+        !stay81(q)&&!(q.keepUntil52>draw50)&&plainUpload(x)&&kind!=='packed'&&q.selected52!==draw50;
+      if(away||cold86||t-used>(DF_MEMORY.tight&&kind!=="packed"&&N.flag("worldidle")===null?Math.min(9,IDLE02):IDLE02))idle.push([x,q,used,away]);
     }
     stats.peak = Math.max(stats.peak, total);
-    idle.sort((a, b) => a[2] - b[2]);
+    // At equal age recover the most memory per disposal. In particular,
+    // avoid retiring twelve small leaves ahead of a whole unused facade.
+    idle.sort((a,b)=>a[2]-b[2]||b[1].bytes-a[1].bytes);
     let n = 0, early66=0;
     for (const [x,q,used,away] of idle) {
       if(n>=12)break;
@@ -29500,7 +30076,7 @@ const DF_WORLDART02 = (() => {
   N.world.selectView = function (w, chunks, hidden, below, skip) {
     if(enabled59&&R)review59.flush();
     was21 = tick; tick = clock();
-    if (!R && N.renderer) hook(); else if (R && R.properties.get !== own21) again21();
+    if (!R && N.renderer) hook(); else if (R && N.renderer && (R !== N.renderer || R.properties.get !== own21)) again21();
     const out = view.apply(this, arguments);
     if (R) try {
       budget46();update50();
@@ -29880,7 +30456,11 @@ const DF_CANVAS21 = (() => {
   function backing48(name){
     const d=Object.getOwnPropertyDescriptor(worldTexture,name);
     if(!d?.get)return;
-    const im=image48.get(d.get);
+    let im=image48.get(d.get);
+    if(!im&&!KEEP.has(name)&&N.flag('share48')!=='0'&&typeof DF_FIN!=='undefined'){
+      im=DF_FIN?.backing86?.(d.get);
+      if(im)file48.add(im)
+    }
     if(im&&im.complete&&im.naturalWidth>0&&file48.has(im)){
       S48.shared++;S48.saved+=im.naturalWidth*im.naturalHeight*4;
       return im
@@ -30446,7 +31026,10 @@ const DF_TP01 = (() => {
     const trip=metrics;
     swDone=false;waitingAt=performance.now();
     Promise.resolve().then(()=>DF_REGIONS.ready(player())).then(()=>{
-      if(metrics===trip&&state==='prep')return N.shaders01?.load?.()
+      // IN87. A restored context has no compiled programs. Do not compile every
+      // district ahead of the watchdog's first real frame. Visible materials
+      // compile normally and SH83 continues once the veil lifts.
+      if(metrics===trip&&state==='prep'&&!N.back83?.on)return N.shaders01?.load?.()
     }).catch(()=>{}).finally(()=>{if(metrics===trip)swDone=true});
   }
 
@@ -30612,10 +31195,20 @@ const DF_TP01 = (() => {
   }
   function again83(){
     if(!installed||!N.active)return;black83=false;
+    // A lost context invalidates every outstanding fence and partial upload,
+    // including those owned by a trip that was already under cover.
+    release63();N.worldArt02?.end53?.(true);N.terrain?.endHF05?.();
+    N.firstAssets01?.reset87?.();
     N.back83={on:true,at:performance.now(),ms:0};clearInterval(beat83);
     beat83=setInterval(()=>{if(N.back83?.on)sceneDirty97=true;else clearInterval(beat83)},60);      // also with a menu open: the picture is drawn until it is done
     if(state==='idle')begin('back');
-    else{why='back';state='cover';frames=quiet=0;swDone=true;veil(true);el.firstChild.textContent='Restoring the world'}
+    else{
+      // Preserve the existing sound handover. Invalidate the old ready promise
+      // and restart the arrival clock only for the replacement context.
+      metrics={...metrics,stages:[]};waitingAt=delay53=0;started53=null;
+      t0=N.back83.at;why='back';state='cover';frames=quiet=0;swDone=true;
+      N.worldArt02?.arrive42?.();veil(true);el.firstChild.textContent='Restoring the world'
+    }
   }
   function over83(){
     const b=N.back83;clearInterval(beat83);if(!b?.on)return;
@@ -30738,6 +31331,7 @@ const DF_FIRSTASSETS01 = (() => {
   }
   let scan65=0;
   function queue65(job){
+    job.v86=job.t.version;job.src86=job.t.image;
     mine.set(job.t,job); jobs.push(job);job.seen65=scan65;
     job.t.addEventListener('dispose',disposed65);
     stats.queue=jobs.length
@@ -30753,6 +31347,15 @@ const DF_FIRSTASSETS01 = (() => {
   function cancel65(j){
     if(j.p)return; // Finish any allocation that may already be sampled.
     work65.cancelled++;drop(j)
+  }
+  function reset87(){
+    // No texture from the lost context is safe to finish. An in-flight
+    // decoder will see a changed owner and close its result in decode().
+    for(const j of jobs.slice())drop(j);
+    checked=false;broken=false;R=N.renderer;gl=R.getContext();frame=0;
+    recent.length=list.length=fresh.length=0;
+    waiting.clear();found.clear();seen.clear();cast.clear();
+    stats.resets87=(stats.resets87||0)+1
   }
   function leave65(profile){
     const before=work65.decoded,n=work65.cancelled;
@@ -30776,7 +31379,8 @@ const DF_FIRSTASSETS01 = (() => {
   const sizeOf = t => { const im = t.image; return [im.naturalWidth || im.width || 0, im.naturalHeight || im.height || 0] };
   const rgba = t => t.format === T.RGBAFormat && t.type === T.UnsignedByteType && (t.unpackAlignment || 4) === 4;
   const mips = t => t.generateMipmaps && t.minFilter !== T.NearestFilter && t.minFilter !== T.LinearFilter;
-  const props = t => R.properties.get(t);
+  let checking86=false;
+  const props=t=>{checking86=true;try{return R.properties.get(t)}finally{checking86=false}};
   const live = t => !!props(t).__webglTexture;
 
   // one scan: every object of the two scenes, its material's textures, how near it is to the view
@@ -30895,6 +31499,8 @@ const DF_FIRSTASSETS01 = (() => {
   function drop(j) {
     if(mine.get(j.t)!==j)return;
     j.t.removeEventListener('dispose',disposed65);
+    if(j.t.faBand86===j)delete j.t.faBand86;
+    j.cz=null;
     // A cancelled decode still counts toward the limit until its promise settles.
     if(j.bm||j.state!==1)forget65(j);
     if (j.bm) { j.bm.close(); j.bm = null }
@@ -30902,8 +31508,15 @@ const DF_FIRSTASSETS01 = (() => {
     mine.delete(j.t); stats.queue = jobs.length;
   }
   // one piece: a whole small canvas, or one strip
-  function piece(j) {
+  function piece(j,all86=false) {
     const t = j.t;
+    if(mine.get(t)!==j)return 0;
+    if(j.p&&props(t).__webglTexture!==j.g86){drop(j);return 0}
+    if(j.v86!==t.version||j.src86!==t.image){
+      work65.cancelled++;drop(j);
+      if(j.p){t.dispose();t.needsUpdate=true}
+      return 0
+    }
     if (!j.p) {
       if (live(t) && !j.swap70) { stats.beaten++; drop(j); return 0 }                         // three.js was quicker
       if (j.cz) {
@@ -30916,13 +31529,14 @@ const DF_FIRSTASSETS01 = (() => {
       j.p = props(t); j.at = clock();
       if (!j.p.__webglTexture) { j.p = null; drop(j); return 0 }
       }
+      j.g86=j.p.__webglTexture;t.faBand86=j;
     }
     if (j.cz) {
       stats.strips++;
-      try { if (!DF_PACK70.fill(t, j.g70, j.cz, j.at70, j.swap70 ? Infinity : STRIP01)) return 1 } catch (e) { console.warn('IN70: ' + e.message); if (t.image) t.image.raw70 = 5; t.dispose(); return 1 }
+      try { if (!DF_PACK70.fill(t, j.g70, j.cz, j.at70, j.swap70 || all86 ? Infinity : STRIP01)) return 1 } catch (e) { console.warn('IN70: ' + e.message); if (t.image) t.image.raw70 = 5; t.dispose(); return 1 }
       stats.done++; stats.bytes += j.cz.bytes; remember65(t); drop(j); return 1;
     }
-    const src = j.bm || t.image, rows = Math.min(j.h - j.y, Math.max(16, Math.floor(STRIP01 / j.w)));
+    const src = j.bm || t.image, rows = all86 ? j.h-j.y : Math.min(j.h - j.y, Math.max(16, Math.floor(STRIP01 / j.w)));
     R.state.activeTexture(gl.TEXTURE0); R.state.bindTexture(gl.TEXTURE_2D, j.p.__webglTexture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, t.colorSpace === T.NoColorSpace ? gl.NONE : gl.BROWSER_DEFAULT_WEBGL);
@@ -30940,21 +31554,37 @@ const DF_FIRSTASSETS01 = (() => {
     stats.done++; stats.bytes += j.w * j.h * 4; remember65(t); drop(j);
     return 1;
   }
+  // Finish an interrupted picture before sampling it. Preserve renderer state.
+  function finish86(t){
+    const j=mine.get(t);
+    if(checking86||!j?.p||j.in86||R!==N.renderer||gl.isContextLost())return;
+    j.in86=true;
+    const state=[gl.UNPACK_FLIP_Y_WEBGL,gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.UNPACK_ALIGNMENT,gl.UNPACK_ROW_LENGTH,gl.UNPACK_SKIP_ROWS];
+    const old=state.map(k=>gl.getParameter(k)),unit=gl.getParameter(gl.ACTIVE_TEXTURE);
+    R.state.activeTexture(gl.TEXTURE0);
+    const was=gl.getParameter(gl.TEXTURE_BINDING_2D);
+    try{stats.rushed++;piece(j,true)}
+    catch(e){stats.refused++;drop(j);t.dispose();t.needsUpdate=true}
+    finally{
+      state.forEach((key,i)=>gl.pixelStorei(key,old[i]));
+      R.state.bindTexture(gl.TEXTURE_2D,was,gl.TEXTURE0);
+      R.state.activeTexture(unit);j.in86=false
+    }
+  }
   function pump(ms, most) {
-    let held=0;for(const j of jobs)if(j.bm)held++;
+    let held=0;for(const j of jobs)if(j.bm||j.cz)held++;
     while (decoding < 2 && held+decoding<4) { let b = null; for (const j of jobs) if (j.state === 0 && (!b || j.d < b.d)) b = j; if (!b) break;
       // Limit simultaneous scratch space. Even the biggest original runs
       // by itself, and surface uploads do not need a decode allocation.
       if(b.kind==='picture'&&work65.decoded&&
-          (DF_MOBILE.phone||DF_MEMORY.tight||N.travel01?.state==='prep')&&
-          work65.decoded+b.w*b.h*4>12*1048576){work65.paused++;break}
+          work65.decoded+b.w*b.h*4>((DF_MOBILE.phone||DF_MEMORY.tight||N.travel01?.state==='prep')?12:24)*1048576){work65.paused++;break}
       decode(b) }
     for (const j of jobs) if (j.state === 3) { drop(j); stats.skipped++; break }
     const t0 = performance.now();
     for (let n = 0; n < most; n++) {
       let j = null;
       for (const x of jobs) if (x.p && x.t.md02 > x.at) { j = x; break }          // drawn while half sent: finish it now
-      if (j) { stats.rushed++; while (mine.get(j.t) === j) piece(j); continue }
+      if (j) { stats.rushed++; piece(j,true); if(performance.now()-t0>ms)return; continue }
       for (const x of jobs) if (x.p) { j = x; break }                              // a texture half sent goes first
       if (!j) for (const x of jobs) if (x.state === 2 && (!j || x.d < j.d)) j = x;
       if (!j) return;
@@ -30982,6 +31612,7 @@ const DF_FIRSTASSETS01 = (() => {
         if (p.isReady && !p.isReady()) ok = false;
         list.length = 0; texOf(m, list);
         for (const t of list) {
+          if(mine.get(t)?.p){ok=false;continue}
           if (!kindOf(t) || live(t)) continue;
           const W = N.worldArt02;
           if (W && W.claim01 && W.claim01(t, 0, true)) { ok = false; continue }
@@ -31070,7 +31701,7 @@ const DF_FIRSTASSETS01 = (() => {
     if (!R) { R = N.renderer; T = N.THREE; gl = R.getContext() }
     armed = true; if (N.flag('firstsight') !== '0') hookScene();
   }
-  N.firstAssets01 = { stats, scan, leave65, get recent(){return recent65()}, arm, get armed() { return armed }, get jobs() { return jobs.length }, get waiting() { return waiting.size } };
+  N.firstAssets01 = { stats, reset87, finish86, scan, leave65, get recent(){return recent65()}, arm, get armed() { return armed }, get jobs() { return jobs.length }, get waiting() { return waiting.size } };
   return N.firstAssets01;
 })();
 
@@ -34738,35 +35369,63 @@ function blinkAt(ms){
   function ask83(c){
     const b=book,H=N.looks01.data[KEY].head,list=H.tiles[c];
     if(!b){early83.add(c);return}
-    if(!list||b.pages.has(list))return;
+    if(!list||b.pages.has(list)||(b.cool86?.get(c)||0)>performance.now())return;
     const ids=new Set(list.filter(Boolean).map(q=>q[2]));
     if(c==='idle'&&H.blink){
       if(KEY==='wakekeeper')for(let i=0;i<10*H.blink.idleFrames;i++)ids.add(H.poseTiles+i);
       else for(let i=0;i<list.length;i++)if(H.blink[i])ids.add(H.blink[i][2]);
     }
+    if(!ids.size)return;
     const p={state:1,clip:c,ids:[...ids],to:null,columns:1,paint:null,normal:null,bytes:0,used:performance.now()};
     b.pages.set(list,p);b.line.push(p);
     if(b.open&&!b.busy&&!b.timer)b.timer=setTimeout(()=>{b.timer=0;read83(b)},60)
   }
+  // Only retry the missing motion. Release failed reservations so a
+  // temporary worker loss cannot hide the sharp face until a restart.
+  function retry86(b,p){
+    if(book!==b||!b.open||p.state!==1||b.line.includes(p))return;
+    p.tries86=(p.tries86||0)+1;
+    if(p.tries86>2){
+      for(const [k,v] of b.pages)if(v===p)b.pages.delete(k);
+      b.cool86??=new Map();b.cool86.set(p.clip,performance.now()+5000);
+      return
+    }
+    b.line.push(p)
+
+  }
   async function read83(b){
-    if(b.busy)return true;b.busy=true;let ok=true;
+    if(b.busy)return true;b.busy=true;let ok=true,active86=[];
     try{
       while(ok&&b===book&&b.line.length){
-        const lot=b.line.splice(0),H=N.looks01.data[KEY].head,s=facePitch80(H);
+        const lot=active86=b.line.splice(0),H=N.looks01.data[KEY].head,s=facePitch80(H);
         const P=await DF_SEND83.cuts(b.images[0],s,H.columns,lot.map(p=>p.ids)),Q=P&&await DF_SEND83.cuts(b.images[1],s/2,H.columns,lot.map(p=>p.ids));
-        if(!P||!Q||b!==book){for(const x of [...P||[],...Q||[]])x.close();ok=!!(P&&Q);break}
-        await Promise.all(lot.map(async(p,i)=>{      // all handed over at once: small sheets, several in one picture
+        if(!P||!Q||P.length!==lot.length||Q.length!==lot.length||b!==book){
+          for(const x of [...P||[],...Q||[]])x?.close();ok=false;break
+        }
+        const results86=await Promise.allSettled(lot.map(async(p,i)=>{      // all handed over at once: small sheets, several in one picture
           const w=P[i].width,h=P[i].height,two=[P[i],Q[i]].map((bm,k)=>{
             const t=N.material.plain(bm,false);t.name='FP83 '+(k?'normals':'paint')+' '+p.clip;
             t.premultiplyAlpha=!k;t.generateMipmaps=!k;if(!k)t.minFilter=N.THREE.LinearMipmapLinearFilter;t.needsUpdate=true;return t});
-          const sent=await Promise.all([DF_SEND83.one(two[0],P[i],()=>b===book),DF_SEND83.one(two[1],Q[i],()=>b===book)]);
-          if(!sent[0]||!sent[1]||b!==book){two.forEach(t=>t.dispose());for(const [k,v] of b.pages)if(v===p)b.pages.delete(k);return}      // asked for again when it is drawn
+          const sent=(await Promise.allSettled([DF_SEND83.one(two[0],P[i],()=>b===book),DF_SEND83.one(two[1],Q[i],()=>b===book)])).map(q=>q.status==='fulfilled'&&q.value);
+          if(!sent[0]||!sent[1]||b!==book){
+            two.forEach(t=>t.dispose());
+            if(b.open)ok=false;
+            else for(const [key,v] of b.pages)if(v===p)b.pages.delete(key);
+            return
+          }      // asked for again when it is drawn
           p.to=new Map(p.ids.map((n,j)=>[n,j]));p.columns=DF_SEND83.grid(p.ids,s).cols;p.paint=two[0];p.normal=two[1];p.bytes=w*h*19/3;p.used=performance.now();p.state=2;sceneDirty97=true;
         }));
+        for(const [i,result] of results86.entries())if(result.status==='rejected'){
+          P[i]?.close();Q[i]?.close();ok=false
+        }
       }
     }catch(e){ok=false;console.warn('FP83',e.message)}
     b.busy=false;
     if(b===book){
+      if(!ok&&b.open){
+        for(const p of active86)retry86(b,p);
+        if(b.line.length&&!b.timer)b.timer=setTimeout(()=>{b.timer=0;if(b===book)read83(b)},350*Math.max(1,...active86.map(p=>p.tries86||0)));
+      }
       let sum=0;const old=[];
       for(const [k,p] of b.pages)if(p.state===2){sum+=p.bytes;if(performance.now()-p.used>40000&&!STAY83.test(p.clip))old.push([k,p])}
       old.sort((x,y)=>x[1].used-y[1].used);
@@ -75880,6 +76539,10 @@ const DF_KA01=(()=>{
  // Save only the earned rewards and kit choices. Unclaimed flasks stay on the ground.
  function drop(e,gold){
    const potions=Number(cycle===0||e.def.boss||e.spElite);cycle=(cycle+1)%3;
+   if(e.kind){
+     DF_STATS.bankLoot(gold);
+     flasks=Math.min(CAP,flasks+potions);scanAt=-1;revision++;return
+   }
    const level=e.level||null;
    const q=piles.find(q=>q.level===level&&dist(e,q)<.82&&clearPath(e,q));
    if(q){q.gold+=gold;q.potions+=potions}
@@ -75990,8 +76653,8 @@ const DF_KA01=(()=>{
    let first=isB?DF_BRA01.S.one:isSC?DF_SC01.one:isS?DF_SA01.one:isD?DF_DA01.one:isG?DF_GA01.one:isN?DF_NA01.one:isM?monkKit.one:one,next=isB?DF_BRA01.S.two:isSC?DF_SC01.two:isS?DF_SA01.two:isD?DF_DA01.two:isG?DF_GA01.two:isN?DF_NA01.two:isM?monkKit.two:two;
    const row=k=>'<button type="button" data-skill="'+k+'" aria-pressed="'+(first===k||next===k)+'"><i>'+svg(k)+'</i><span><strong>'+spec[k][0]+'</strong><small>'+spec[k][3]+'</small><span>'+spec[k][2]+'</span></span><b aria-hidden="true"></b></button>';
    const hint=isB?'Each slot keeps its cooldown when you switch. Only the four-minute protection stacks.':isM?'All three first abilities share a 30-second cooldown. Focus can run alongside Rapid Strikes or Agility.':'Both stances share a cooldown. Switching preserves current effects and timers.';
-   const detail=isSC?'<div class="kaLoot scSchool"><label for="scFuryKF">Kindled Fury</label><select id="scFuryKF" aria-label="Kindled Fury element"><option value="fire">Fire</option><option value="ice">Ice</option><option value="storm">Electric</option></select><label for="scElement">Nova &amp; Elemental Pet</label><select id="scElement" aria-label="Element for Nova and Elemental Pet"><option value="fire">Fire</option><option value="ice">Ice</option><option value="storm">Storm</option></select><span><strong>K</strong> Mark enemy</span></div>':isS?'<div class="kaLoot"><div><strong>L</strong> &nbsp; Choose a hero or heal yourself. &nbsp; <strong>K</strong> &nbsp; Mark a foe for your bear or spells. Attacks can also find the nearest foe.</div></div>':isD?'<div class="kaLoot"><div><strong>L</strong> &nbsp; Choose a hero to heal. &nbsp; <strong>K</strong> &nbsp; Mark a foe for Root or Fireball, or leave the target open to hit the nearest foe.</div></div>':isG?'<div class="kaLoot"><div><strong>Target \u00b7 K</strong> &nbsp; Mark an enemy or cast at the nearest foe in clear reach. Both winds affect all living heroes.</div></div>':isN?'<div class="kaLoot"><div><strong>Lifetap \u00b7 Attack</strong> &nbsp; Basic attacks restore 20% of damage dealt. Use Q to mark an enemy or C to select a Pact Heal target. Without an ally selected, heal yourself.</div></div>':isM?'<div class="kaLoot">'+svg('rapid')+'<div>'+hint+'</div></div>':
-     '<div class="kaLoot">'+svg('loot')+'<div><strong>Pick up \u00b7 X</strong> &nbsp; All classes can collect gold and red flasks for the party.</div><b>'+flasks+' / 5</b></div>';
+   const detail=isSC?'<div class="kaLoot scSchool"><label for="scFuryKF">Kindled Fury</label><select id="scFuryKF" aria-label="Kindled Fury element"><option value="fire">Fire</option><option value="ice">Ice</option><option value="storm">Electric</option></select><label for="scElement">Nova &amp; Elemental Pet</label><select id="scElement" aria-label="Element for Nova and Elemental Pet"><option value="fire">Fire</option><option value="ice">Ice</option><option value="storm">Storm</option></select><span><strong>Q</strong> Mark enemy</span></div>':isS?'<div class="kaLoot"><div><strong>L</strong> &nbsp; Choose a hero or heal yourself. &nbsp; <strong>Q</strong> &nbsp; Mark a foe for your bear or spells. Attacks can also find the nearest foe.</div></div>':isD?'<div class="kaLoot"><div><strong>L</strong> &nbsp; Choose a hero to heal. &nbsp; <strong>Q</strong> &nbsp; Mark a foe for Root or Fireball, or leave the target open to hit the nearest foe.</div></div>':isG?'<div class="kaLoot"><div><strong>Target \u00b7 Q</strong> &nbsp; Mark an enemy or cast at the nearest foe in clear reach. Both winds affect all living heroes.</div></div>':isN?'<div class="kaLoot"><div><strong>Lifetap \u00b7 Attack</strong> &nbsp; Basic attacks restore 20% of damage dealt. Use Q to mark an enemy or C to select a Pact Heal target. Without an ally selected, heal yourself.</div></div>':isM?'<div class="kaLoot">'+svg('rapid')+'<div>'+hint+'</div></div>':
+     '<div class="kaLoot">'+svg('loot')+'<div><strong>Rewards</strong> &nbsp; Gold and potion refills go straight to the party. No enemy piles.</div><b>'+flasks+' / 5</b></div>';
    openModal('<section id="kaOptions" data-role="'+role+'" role="dialog" aria-modal="true" aria-labelledby="kaTitle">'+
      '<header><div><small>COMBAT OPTIONS</small><h2 id="kaTitle">'+label+' abilities</h2></div><button id="kaClose" aria-label="Cancel changes">\u00d7</button></header>'+
      (isSC?detail:'')+'<div class="kaSlots"><div><h3>Ability 1 <kbd>2</kbd></h3>'+primary.map(row).join('')+
@@ -80847,12 +81510,12 @@ var DF_PARTY=(()=>{
  }
  function open(o={}){
    if(loading)return false;
-   const why=o.mode==='first'?'':blocked();if(why){toast(why);return false}
+   const why=o.mode==='first'||o.startup85?'':blocked();if(why){toast(why);return false}
    const mode=o.mode||'change',pick=DF_LOOKS01.get(),s={home:home(),swap:false,cls:Object.fromEntries(BASES.map(r=>[r,DF_LOOKS01.choices[r].includes(pick[r])?pick[r]:DF_LOOKS01.choices[r][0]])),busy:false};
    if(o.want){s.cls.rogue=o.want;s.swap=s.home==='rogue'}
    ui={pics:new Map(),at:0};
-   const names=DF_LOOKS01.names,title=mode==='new'?'New game':mode==='first'&&DF_SAVE.state.booted!=='fresh'?'Your party':'Create your party';
-   const lead=mode==='new'?'Choose three of the four. Then the journey starts again in Royal Haven. Your manual save stays until you save again.':
+   const names=DF_LOOKS01.names,title=mode==='new'?'New Game':mode==='first'&&DF_SAVE.state.booted!=='fresh'?'Your party':mode==='first'?'New Game':'Create your party';
+   const lead=mode==='new'?'Choose three heroes. Begin replaces your autosave and starts in Royal Haven. Your manual save stays.':
      mode==='first'&&DF_SAVE.state.booted!=='fresh'?'The Rogue has joined the Broken Saints. Keep your three, or let the Rogue take someone\u2019s place. Your save stays as it is.':
      mode==='first'?'Three heroes answer the king\u2019s summons. One of the four stays home. You can change the party later in the Menu.':'Choose three of the four. Whoever stays home keeps their skills and comes back at the party\u2019s level.';
    openModal('<section id="pc01" role="dialog" aria-modal="true" aria-labelledby="pcTitle"><header><div><small>DARK FALL</small><h2 id="pcTitle">'+title+'</h2></div><p>'+lead+'</p></header>'+
@@ -80903,7 +81566,7 @@ var DF_PARTY=(()=>{
      requestAnimationFrame(tick)
    }
    const end=()=>{mem.asked=true;keep();closeModal()};
-   if(back)back.onclick=end;
+   if(back)back.onclick=o.startup85?()=>{closeModal();first()}:end;
    go.onclick=async()=>{
      if(s.busy)return;s.busy=true;root.querySelector('.pcCards').inert=true;go.textContent='Getting ready\u2026';go.disabled=true;if(back)back.disabled=true;
      await new Promise(r=>setTimeout(r,30));
@@ -80943,8 +81606,28 @@ var DF_PARTY=(()=>{
    }
    return party.every(a=>{const k=DF_LOOKS01.keyOf(a);if(!k)return true;const c=DF_LOOKS01.data[k].heights[0].clips;return L.ready23(k,c.motion_idle?'motion_idle':'idle')})
  }
- // At the start: the first time on this device, once.
- function first(){if(!mem.asked&&DF_BUILD_TARGET==='master'&&!modalOpen)open({mode:'first'})}
+ // IN85. Opening a save is a read-only choice until the player confirms Begin.
+ function first(){
+   if(DF_BUILD_TARGET!=='master'||modalOpen)return;
+   $('saveBanner')?.classList.remove('show');
+   if(DF_SAVE.state.booted==='fresh'){open({mode:'first'});return}
+   const hero=DF_LOOKS01.names[DF_LOOKS01.get()[ROLES[selected]]]||'Party';
+   openModal('<section aria-labelledby="journeyTitle85" style="text-align:center;padding:clamp(8px,3vh,32px) 10px">'+
+     '<div style="letter-spacing:.22em;color:#d3b37a;font-size:.8em">DARK FALL</div>'+
+     '<h2 id="journeyTitle85" style="margin:10px 0">The Broken Saints</h2>'+
+     '<p id="where85"></p><div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center">'+
+     '<button type="button" id="continue85" style="min-width:138px;border-color:#d3b37a">Continue</button>'+
+     '<button type="button" id="new85" style="min-width:138px">New Game</button></div></section>');
+   $('where85').textContent=hero+' \u00b7 Level '+DF_STATS.heroLevel85()+' \u00b7 '+DF_SAVE.snapshot('location').place;
+   $('continue85').onclick=closeModal;
+   $('new85').onclick=()=>{
+     openModal('<h2>Start a new game?</h2><p>Choose a new party and start in Royal Haven. Pressing Begin on the next screen will replace your autosave. Your manual save will stay.</p><button type="button" id="keep85">Go back</button><button type="button" id="choose85">Choose party</button>');
+     $('keep85').onclick=()=>{closeModal();first()};
+     $('choose85').onclick=()=>open({mode:'new',startup85:true});
+     $('keep85').focus()
+   };
+   $('continue85').focus()
+ }
  return {BASES,BASE,set,places,home,stands,older,boot,open,first,blocked,previewHF06,closeHF06,get pickingHF06(){return !!ui?.first&&!ui.state.busy&&ui.root?.isConnected},get roles(){return ROLES.slice()},get asked(){return mem.asked},get oldRanger(){return mem.ranger}}
 })();
 DF_PARTY.boot();
@@ -84199,7 +84882,8 @@ function world(dt){
      'Bear '+(bear?(DF_RH12.on?'Runehide':'original'):'not summoned'),
      'Image retries '+d.retry+' \u00b7 restored '+d.ok+' \u00b7 failed '+d.failed,
      'File read errors (including retries) '+DF43.report.failures.length,
-     ...DF43.lines80(),...(DF_SEND83?[DF_SEND83.line()]:[]),...(N.light82?.on?[
+     ...DF43.lines80(),
+     ...(typeof DF_FIN!=='undefined'&&DF_FIN?.on?['IN86 \u00b7 reused '+((DF_FIN.stats.reused86||0)/1048576).toFixed(1)+' MiB from scenery header \u00b7 '+(DF_FIN.stats.shared86||0)+' directly shared surfaces \u00b7 '+((DF_FIN.stats.avoided86||0)/1048576).toFixed(1)+' MiB of canvas copies skipped']:[]),...(DF_SEND83?[DF_SEND83.line()]:[]),...(N.light82?.on?[
        'Opening lighting \u00b7 '+N.light82.before+' programs before scene, '+N.light82.after+' prepared in total \u00b7 '+N.light82.forms+' world forms'
      ]:[]),...(N.upload81?.stats.on?[
        'Opening view '+(N.boot79?.maps||0)+' maps in '+(N.boot79?.batches||0)+' batches, '+(N.boot79?.stageMs||0)+' ms',

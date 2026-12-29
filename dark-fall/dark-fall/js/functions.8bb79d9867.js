@@ -71033,6 +71033,8 @@ function storyObjective(){
  let c=CAMPAIGN;if(c.play!=='story')return null;
  if(c.stage==='summons')return {...LOCATIONS.find(l=>l.id==='castle-throne'),label:'Answer the king\u2019s summons',radius:2.2};
  if(c.stage==='briefing')return null;
+ const extra=P85.next(c);
+ if(extra)return extra;
  if(FT02.choice())return FT02.target(player());
  return ACT_TRACE[c.stage]?.[c.index]||null
 }
@@ -71050,7 +71052,7 @@ function clearCampaignEnemies(){RP01_POSTS.clear();enemy=enemy.filter(e=>!e.camp
 function beginStory(){
  if(window.DarkFall3D047?.save?.previewing)DF_SAVE.exitPreview();
  if(!safeHaven(player())||player().level||player().stair){let h=LOCATIONS.find(l=>l.id==='royal-square');closeModal();setDestination(h,'Return to Royal Haven');toast('Return to the city to begin a new run.');return false}
- cancelRoute('New Act I run');beginTestMode('haven');clearCampaignEnemies();let c=CAMPAIGN;c.play='story';c.stage='summons';c.index=0;c.ftRoute=null;c.wave=null;c.bossDown=false;c.bridgeFallen=c.lordFallen=false;c.storyKills=0;c.ambushes=0;c.cleared=0;c.nextWave=now+7;c.rareSpawned=c.quests.hunt.done;c.guided=true;
+ cancelRoute('New Act I run');beginTestMode('haven');clearCampaignEnemies();let c=CAMPAIGN;c.play='story';c.stage='summons';c.index=0;c.ftRoute=null;c.wave=null;c.bossDown=false;c.bridgeFallen=P85.done('moat-regent');c.lordFallen=P85.done('castle-lich');c.storyKills=0;c.ambushes=0;c.cleared=0;c.nextWave=now+7;c.rareSpawned=c.quests.hunt.done;c.guided=true;
  campaignGates(false,false);closeModal();toast('The king has summoned the party to the throne.');campaignWalkObjective();return true
 }
 function acceptRoyalCharge(){
@@ -71058,9 +71060,9 @@ function acceptRoyalCharge(){
 }
 function campaignWalkObjective(){
  let l=storyObjective();if(!l)return false;
- if(FT02.active()&&CAMPAIGN.index===2&&!CAMPAIGN.guided)CAMPAIGN.ftRoute=null;
+ if(FT02.active()&&CAMPAIGN.index===2)CAMPAIGN.ftRoute=P85.lane();
  CAMPAIGN.guided=true;closeModal();
- if(FT02.walk(l))return true;
+ if(FT02.walk(l)||P85.guide(l))return true;
  if(!setDestination(l,l.label||l.name)){CAMPAIGN.guided=false;CAMPAIGN.ftRoute=null;return false}
  if(l.ftSite!=null)CAMPAIGN.ftRoute=l.ftSite;
  // Guide walks the authored road bends, not a straight shortcut across the hills.
@@ -71090,17 +71092,15 @@ function campaignPackPoint(kind,center,i,opts={}){
  return null
 }
 function preparePosts01(p){
-  const c=CAMPAIGN,list=ACT_TRACE[c.stage];
+  const c=CAMPAIGN,list=c.play==='explore'?[]:ACT_TRACE[c.stage];
   if(!list||p.stair||p.level||camera.plan)return;
-  for(let i=c.index;i<list.length;i++){
-    // Only one forest post exists at a time, even where approach radii overlap.
-    if(c.stage==='forest'&&i!==c.index)break;
-    const l=c.stage==='forest'?storyObjective():list[i];
+  for(const l of P85.posts(c,list,p)){
+    if(P85.done(l?.id))continue;
     if(!l||!l.pack||l.boss||Math.abs(l.x-p.x)>90||dist(p,l)>(l.ftSite!=null?64:90))continue;
     let w=RP01_POSTS.get(l.id);
     if(!w){
-      const pending=c.stage==='plains'?l.pack.filter(()=>eastGateAllows(l,c.stage)):l.pack.slice();
-      w={token:'wave-'+(++c.serial),ftSite:l.ftSite,approaching:true,pending,spawned:0,killed:0,boss:false,point:{x:l.x,z:l.z}};
+      const pending=P85.pending(l);
+      w={token:'wave-'+(++c.serial),id:l.id,ftSite:l.ftSite,approaching:true,pending,spawned:0,killed:0,boss:false,point:{x:l.x,z:l.z}};
       RP01_POSTS.set(l.id,w);
     }
     if(w.pending.length)continueStoryWave(l,w);
@@ -71116,7 +71116,7 @@ function storySpawnWave(l,approaching=false){
     if(!post.spawned&&!post.pending.length){if(!approaching)campaignAdvance();return}
     c.wave=post;if(post.ftSite!=null)c.ftRoute=post.ftSite;return;
   }
-  c.wave={token:'wave-'+(++c.serial),approaching:false,pending:l.pack.slice(),spawned:0,killed:0,boss:true,point:DF_CROSSING.post(l)};
+  c.wave={token:'wave-'+(++c.serial),id:l.id,approaching:false,pending:l.pack.slice(),spawned:0,killed:0,boss:true,point:DF_CROSSING.post(l)};
   cancelRoute('Undead encounter');
   toast(l.id==='moat-regent'?'The Dread Lord guards the bridge. Crossing stuns you.':'The Skeletal Lich seals the stronghold door.');
   continueStoryWave(l);
@@ -71125,17 +71125,20 @@ function continueStoryWave(l,w=CAMPAIGN.wave){
   if(!w||!w.pending.length||now<(w.retry||0))return;
   for(let n=w.pending.length-1;n>=0;n--){
     const kind=w.pending[n],e=w.boss?DF_CROSSING.spawnBoss(kind,true,w.token):
-      campaignPackPoint(kind,w.point,n,{campaign:'story',storyGroup:w.token,region:CAMPAIGN.stage,radius:5.2});
+      campaignPackPoint(kind,w.point,n,{...P85.story(l),campaign:'story',storyGroup:w.token,region:l.area85||CAMPAIGN.stage,radius:P85.radius(l,n)});
     if(e){
-      if(!w.boss){e.post01=w;RP01.guard(e,CAMPAIGN.stage,n)}
+      if(!w.boss){e.post01=w;RP01.guard(e,l.area85||CAMPAIGN.stage,n)}
       w.pending.splice(n,1);w.spawned++;
     }
   }
   w.retry=now+1.4;
 }
-function campaignAdvance(){
- let c=CAMPAIGN,l=storyObjective();if(l)RP01_POSTS.delete(l.id);c.wave=null;c.cleared++;c.index++;c.nextWave=now+4.2;
- if(c.stage==='forest'&&l?.ftSite===3){c.index++;c.cleared++}
+function campaignAdvance(l=storyObjective()){
+ let c=CAMPAIGN;if(!l)return;
+ if(!P85.advance(l,c))return;
+ RP01_POSTS.delete(l.id);c.wave=null;c.cleared++;c.nextWave=now+4.2;
+ if(l.ftSite===3)c.index=3;
+ else if(!l.extra85)c.index++;
  if(FT02.choice()&&c.guided){
   cancelRoute('Choose a forest route');c.guided=false;c.ftRoute=null;
   toast('Choose a route through the Wildwood');campaignPanel();return
@@ -71153,6 +71156,7 @@ function completeAct(){
  toast('Act I complete \u00b7 free exploration unlocked.');campaignPanel();return true
 }
 function campaignKilled(e){
+ if(!P85.casualty(e))return;
  if(e.king23)SB04.king23.sever(e);
  if(e.kind==='broodKing')SB04.king23.slain(e);
  if(e.roamZone==='forest'&&!e.alphaMinion&&mode==='haven'){
@@ -71160,7 +71164,8 @@ function campaignKilled(e){
    if(e.kind==='wolf'&&!e.roamCounted){e.roamCounted=true;ROAM.forestWolfKills++;if(ROAM.forestWolfKills===35)toast('Ashen Alpha \u00b7 east of Ashenwood Sanctuary')}
  }
  if(e.siegeId)DF_CROSSING.down(e);
- let c=CAMPAIGN;if(e.campaign==='story'&&c.play==='story'){c.storyKills++;if(e.post01)e.post01.killed++;else if(c.wave&&e.storyGroup===c.wave.token)c.wave.killed++;if(e.campaignBoss)c.bossDown=true}
+ let c=CAMPAIGN;if(e.campaign==='story'&&c.play==='story'){c.storyKills++;if(e.post01&&RP01_POSTS.get(e.post01.id)===e.post01)e.post01.killed++;else if(c.wave&&e.storyGroup===c.wave.token)c.wave.killed++;if(e.campaignBoss&&c.wave?.token===e.storyGroup)c.bossDown=true}
+ P85.credit(e);
  if(e.campaignRare&&c.play==='explore'){let q=c.quests.hunt;q.discovered=q.active=q.done=true;saveCampaign();toast('Rare Hunt complete \u00b7 Hollow Bear defeated.')}
 }
 function expeditionTick(){
@@ -71177,11 +71182,12 @@ function expeditionTick(){
 }
 function campaignTick(){
  DF_CROSSING.wild();
- let c=CAMPAIGN,p=player();if(c.play==='explore'){expeditionTick();return}if(c.play!=='story'||modalOpen)return;
+ let c=CAMPAIGN,p=player();if(c.play==='explore'){expeditionTick();P85.backtrack(p);return}if(c.play!=='story'||modalOpen)return;
  if(c.stage==='summons'){if(dist(p,storyObjective())<2.3&&!p.level&&!p.stair){cancelRoute('Royal audience');c.stage='briefing';campaignPanel()}return}
  if(c.stage==='briefing')return;
- FT02.tick(p);
+ FT02.tick(p);P85.arrive(p);
  let l=storyObjective();if(!l)return;
+ if(!c.wave&&P85.done(l.id)){campaignAdvance(l);return}
  preparePosts01(p);
  if(c.wave){
   const w=c.wave;
@@ -71194,7 +71200,7 @@ function campaignTick(){
     if(w.pending.length||w.killed<w.spawned)toast('Road blocked \u00b7 Defeat the marked patrol');
   }
   if(dist(p,l)<12||DF_CROSSING.reached(l,p))continueStoryWave(l);
-  if(!c.wave.pending.length&&c.wave.spawned>0&&c.wave.killed===c.wave.spawned&&!enemy.some(e=>alive(e)&&e.storyGroup===c.wave.token)&&(!c.wave.boss||!DF_CROSSING.hold(c.wave)))campaignAdvance();
+  if(!c.wave.pending.length&&c.wave.spawned>0&&c.wave.killed===c.wave.spawned&&!enemy.some(e=>alive(e)&&e.storyGroup===c.wave.token)&&(!c.wave.boss||!DF_CROSSING.hold(c.wave)))campaignAdvance(l);
  }else if(l===DF_CROSSING.bridge&&c.bridgeFallen){
   campaignAdvance()
  }else if(DF_CROSSING.reached(l,p)&&!p.level&&!p.stair){
@@ -71215,7 +71221,7 @@ function campaignThreat(e){
  return false
 }
 function campaignStatus(){const hint=DF_CROSSING.hint();if(hint)return hint;
- let c=CAMPAIGN;if(c.play==='story'){if(c.stage==='briefing')return 'Act I \u00b7 Read the royal charge';let l=storyObjective();if(c.wave&&!c.wave.approaching)return 'Act I \u00b7 Defeat '+(c.wave.boss?(l.name||'Skeletal Lich'):'the undead patrol')+' \u00b7 '+(c.wave.pending.length+c.wave.spawned-c.wave.killed)+' remaining';return l?'Act I \u00b7 '+l.label:'Act I'}
+ let c=CAMPAIGN;if(c.play==='story'){if(c.stage==='briefing')return 'Act I \u00b7 Read the royal charge';let l=storyObjective();if(c.wave&&!c.wave.approaching)return 'Act I \u00b7 Defeat '+(c.wave.boss?(l.name||'Skeletal Lich'):'the patrol')+' \u00b7 '+(c.wave.pending.length+c.wave.spawned-c.wave.killed)+' remaining';return l?'Act I \u00b7 '+l.label:'Act I'}
  if(c.play==='explore')return 'Free exploration \u00b7 Journal for missions';return ''
 }
 function startSurvey(){let q=CAMPAIGN.quests.survey;if(!CAMPAIGN.completed||q.done)return false;q.active=true;saveCampaign();closeModal();toast('Mission accepted \u00b7 Signs of the past');return true}
@@ -71329,6 +71335,7 @@ function drawCampaignMarker(){
  if(FT02.choice()&&camera.plan&&!CAMPAIGN.wave&&FT02.target(player()).ftSite!==3){
   for(const l of FT02.posts.slice(0,3))ft02Marker(l);
  }else ft02Marker(storyObjective())
+ for(const l of P85.missed())ft02Marker(l)
 }
 function ft02Marker(l){
  let c=CAMPAIGN;if(!l||cryptView())return;
@@ -71340,7 +71347,7 @@ function campaignSnapshot(){let c=CAMPAIGN;return {play:c.play,stage:c.stage,ind
 function aggroPG01(r){return r*1.5*(DF_CK01?.quiet??1)}
 function fieldMob01(e){return !!(e&&(e.patrol01||e.banditSite||e.roamZone))}
 function as01Assist(a,p){
- if(!focus||!targetableMob(focus)||!sameFloor(a,focus)||!KEEP_RAID.canHit(a,focus))return false;
+ if(!focus||P85.shelter(focus)||!targetableMob(focus)||!sameFloor(a,focus)||!KEEP_RAID.canHit(a,focus))return false;
  const gap=dist(focus,p);
  if(gap>=AS01_REACH)return false;
  if(!fieldMob01(focus))return true;
@@ -71613,6 +71620,12 @@ function drawMapLandmarks(){
  if(mapScope!=='plains'&&GATE_STATE.wood)for(let l of (forest?WILDWOOD.sites:LONG_ROAD.woodlandSites))point(l,'woodland',l.id==='ashen-oak'?-12:12);
  if(local&&!forest&&!small)point(LOCATIONS.find(l=>l.id==='fallen-convoy'),'convoy',-12);
  if(local&&!forest){for(let [id,offset] of [['east-plains-gate',-13],['plains-junction',12],['wildwood-approach',-12]])point(LOCATIONS.find(q=>q.id===id),'route',offset)}
+ if(CAMPAIGN.play==='story'||CAMPAIGN.completed){
+   for(const l of [P85.long,P85.deep[P85.lane()],...P85.missed().filter(v=>!v.extra85)]){
+     if(P85.done(l.id)||(local&&forest!==(l.area85==='forest'))||(l.area85==='forest'&&!GATE_STATE.wood))continue;
+     point({...l,short:l===P85.long?'Longmile 4':l.extra85?'Deep patrol 8':'Forest patrol 7'},'route',-14)
+   }
+ }
  if(typeof DF_DISCOVER!=='undefined')DF_DISCOVER.drawMap(point,local?forest:null);   // (M052) the places of the new south the party has found
  ctx.restore()
 }
@@ -71798,7 +71811,7 @@ function releaseControls97(){
 function openModal(html){setMenu(false);modalOpen=true;paused=true;$('panel').innerHTML=html;$('modal').classList.add('show');releaseControls97()}
 function closeModal(){if(modalOpen){DF_PARTY.closeHF06?.($('pc01'));last=0;lastHUD=-1;sceneDirty97=true}modalOpen=false;paused=false;$('modal').classList.remove('show')}
 function testPanel(){openModal('<h2>Encounter laboratory</h2><p>Royal Haven is peaceful. Combat tests run in the southern outskirts field, reached by a continuous walking route from the town. Choose a fixed practice group or a single foe.</p><button data-mode="haven">End test / peaceful</button><button data-mode="forest">Forest wildlife</button><button data-mode="plains">Plains patrols</button><button data-mode="castle">Boneguard \u2192 Skeletal Lich</button><button data-mode="court">Hollow Castellan</button><button id="banditTest">Raider squad (5)</button><label>Individual encounter</label><select id="bossSel">'+Object.keys(REG).map(k=>'<option value="'+k+'">'+names[k]+' \u00b7 '+REG[k].hp+' HP</option>').join('')+'</select><button id="spawnTest">Start test</button><p><b>Alpha:</b> starting the isolated Ashen Alpha test sets the wolf count to 35. The test summons the Alpha outside the practice circle. Zoom in if no valid entrance is available. <b>Castle:</b> 15 garrison skeletons, then the Skeletal Lich after Boneguard falls.</p><button id="rules">Patrol rules</button><button id="close">Resume</button>');for(let b of $('panel').querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);$('banditTest').onclick=()=>setMode('boss','bandits');$('spawnTest').onclick=()=>setMode('boss',$('bossSel').value);$('close').onclick=closeModal;$('rules').onclick=rulesPanel}
-function rulesPanel(){openModal('<h2>World patrols</h2><p>Enemies have their own routes and lookouts. They pause at turns and return if they lose you. Scout them from a distance. Zoom does not affect when they notice you.</p><p>Most patrols notice you at 9.75\u201311.25 m. Poachers spot you at 15 m. Use the Caster to draw one away from the others. Watch for nearby patrols and avoid splash damage when you want a single fight.</p><p>A defeated patrol can return after five minutes, once its route is out of sight. Camps stay cleared for the session. Defeat 35 Wildwood wolves to unlock the Ashen Alpha east of Ashenwood Sanctuary.</p><button id="back">Back</button>');$('back').onclick=testPanel}
+function rulesPanel(){openModal('<h2>World patrols</h2><p>Enemies have their own routes and lookouts. They pause at turns and return if they lose you. Scout them from a distance. Zoom does not affect when they notice you.</p><p>Most patrols notice you at 9.75\u201311.25 m. Poachers spot you at 15 m. Use the Caster to draw one away from the others. Watch for nearby patrols and avoid splash damage when you want a single fight.</p><p>Follow the main roads for the safest fights. Patrols farther away can be up to four levels stronger. Danger means three or more levels above your leader.</p><p>Patrols return out of sight after 20 quiet seconds and a full party recovery. From the last loss, allow 4 minutes near Haven through the junction, 5 on the plains, 6 in the western wood and upper burrows, 8 in the eastern wood, outer castle and on an empty aqueduct, or 12 for red eyes. Only active play counts.</p><p>Suggested levels &middot; Aqueduct 3-4, Bandit Caves 4-5, Blackweb burrows 5-6, Blackweb Deep 7-9, Brood King 10, bridge 10+. Leave the caves or the Deep empty for 10 continuous minutes to reset ordinary enemies. Camps stay cleared for the session. Story victories and defeated bosses persist. Defeat 35 Wildwood wolves to unlock the Ashen Alpha east of Ashenwood Sanctuary.</p><button id="back">Back</button>');$('back').onclick=testPanel}
 function helpPanel(){
  openModal(`<h2>Field guide</h2>
  <h3>Start the journey</h3><p>Open the journal with J or the book under the party. Meet the king in Royal Haven and accept his charge. The gold marker shows your objective. Switch to manual movement to stop guided travel.</p>
@@ -71816,7 +71829,7 @@ function helpPanel(){
  <h3>Shaman</h3><p>Choose Shaman abilities in the menu. Use 2 for Bear Pet, Sicken or Torpor. Use 1 for Inner Spirit, Spirit Mending or Frost Strike. Press C to choose a friendly target, Q to mark a foe. Press 2 again with a bear to recall it.</p>
  <h3>Sorceress</h3><p>Open Sorceress abilities to select two spells. 2 casts Kindled Fury, Nova or Elemental Pet. 1 casts Giant Fireball, Shock or Ice Spear. Q marks an enemy. Drag the Nova icon to aim at open ground within 20 m. Release to cast, or drag back to cancel. Tap or press 2 for a quick cast. Choose Fire, Ice or Storm for Nova and your elemental. Your guardian stays until you press 2 again to dismiss it.</p>
  <h3>Enchantress</h3><p>2 calls Unseen, her Animation: a weapon and a shield with nobody holding them. It attacks the enemy you mark with Q and guards everyone within 12 m. Press 2 again and it charges your target. Hold 2 to dismiss it. From level 5 it steps before her when a bowman aims at her, and stops arrows and spells. From level 10 its weapon burns and it gets up once after a fall. Otherwise call it again after 15 seconds. 1 lights Kindled Fury, and Unseen strikes faster with it. Menu \u2192 Enchantress abilities gives it an axe, or swaps it for the Big Fireball.</p>
- <h3>Pick up</h3><p>Walk close to gold or a red flask and tap Pick up or press Tab. Any leader can gather nearby loot. XP goes straight to the party. Carry up to 5 potions. With Potion equipped, 1 or H heals the Knight for up to 45 HP.</p>
+ <h3>Pick up</h3><p>Enemies leave no piles. Gold, XP and available potion refills go straight to the party. Tap Pick up or press Tab for other finds. Carry up to 5 potions. With Potion equipped, 1 or H heals the Knight for up to 45 HP.</p>
  <h3>Pull a patrol</h3><p>Watch the gold health bars. When a patrol separates, tap a foe within 20 m or press Q to have your Caster fire. If you lead as the Caster, tap the foe or use Q and Attack. Back up to draw it toward your party. Melee allies wait nearby. Red bars show who joined the fight. Getting close to another patrol or catching it in a blast can draw it in too.</p>
  <h3>Grow your party</h3><p>Use Pause or U for stats, gear, perks and mastery. Discoveries and battles reward the whole party. Level trials and zone previews stay separate from your adventure.</p>
  <h3>Keep your progress</h3><p>Save outside combat. Before changing game files, use Menu \u2192 Export save. Choose Import save in the new file.</p>
@@ -72983,6 +72996,7 @@ function eastGateRunDistance() {
 }
 function eastGateRunArea(p, zone) {
   if (zone !== 'plains') return false;
+  if(dist(p,WORLD_LAYOUT.southGate)<eastGateRunDistance())return true;
   const gate = EASTERN_LAYOUT.gate, direct = dist(p, gate);
   if (direct >= 180) return false; // beyond even a fast Warden at the agility cap
   const limit = eastGateRunDistance();
@@ -73012,7 +73026,7 @@ function roamPlainsCount() {
 }
 function roamSetOn(on) {
   ROAM.on = !!on;
-  if (!on) { resetRoamSites(); resetVipers(); PLAINS_BANDITS.reset() }
+  if (!on) { const claimed=BANDIT_DEN.state.claimed;resetRoamSites();resetVipers();PLAINS_BANDITS.reset();BANDIT_DEN.state.claimed=claimed }
   try { window.localStorage?.setItem('darkfall-roaming-v1', on ? 'on' : 'off') } catch (_) {}
   if (!on) { SB04.king23.leave(); const n = enemy.length; enemy = enemy.filter(e => !e.roamZone || e.campaign); ROAM.stats.removed += n - enemy.length; if (focus && !enemy.includes(focus)) focus = null }
   ROAM.nextSweep=0;
@@ -73070,13 +73084,15 @@ function baseNoticePG01(e){
 function roamAdd(kind,q,zone,opts={}){
   if(zone==='plains'&&!opts.den&&BANDIT_DEN.inside(q))return null;
   if(zone==='plains'&&!opts.bt01&&BT01.near(q.x,q.z,1))return null;
-  const e=spawn(kind,q.x,q.z,{forced:opts.forced!==false,wolfSize:opts.wolfSize,huntsman15:zone==='blackweb'&&opts.huntsman15,weaver20:zone==='blackweb'&&opts.weaver20,stone16:zone==='blackweb'&&opts.stone16,net17:zone==='blackweb'&&opts.net17,widow18:zone==='blackweb'&&opts.widow18});
+  if(zone==='blackweb'&&!opts.progress85&&SB04.king23.active)opts={...opts,progress85:{combatLevel:10,encounter85:'broodKing'}};
+  const e=spawn(kind,q.x,q.z,{...opts.progress85,forced:opts.forced!==false,wolfSize:opts.wolfSize,huntsman15:zone==='blackweb'&&opts.huntsman15,weaver20:zone==='blackweb'&&opts.weaver20,stone16:zone==='blackweb'&&opts.stone16,net17:zone==='blackweb'&&opts.net17,widow18:zone==='blackweb'&&opts.widow18});
   if(!e)return null;
   e.roamZone=zone;e.roamBear=kind==='forestBear';e.roamPatrol=!!opts.patrol;
   e.aggro=opts.forced!==false;ROAM.stats.spawned++;
   return e;
 }
 function resetRoamSites(){
+ P85.unload();
  AQ06_WATCH.reset();GQ03_WATCH.reset();
 
   RP01.reset();ROAM.last=null;ROAM.zone=null;ROAM.travel=null;ROAM.nextSweep=0;
@@ -73579,7 +73595,8 @@ function blackwebBurst(mother) {
     const u = mirror * dx * BLACKWEB_SCALE, v = dy * depth;
     const q = blackwebLanding(mother, R[0]*u - R[2]*v, R[2]*u + R[0]*v, brood);
     if (!q) continue;
-    const e = zone ? roamAdd('spiderling', q, zone) : spawn('spiderling', q.x, q.z, { forced: true });
+    const child={combatLevel:mother.spLevel,encounter85:mother.encounter85,bonus85:mother.bonus85};
+    const e = zone ? roamAdd('spiderling', q, zone,{progress85:child}) : spawn('spiderling', q.x, q.z, { forced: true,...child });
     if (!e) continue;
     // Share a stable origin for the whole brood. Do not tether them to an abandoned nest.
     e.broodOrigin = shell;e.kin20=brood;e.order20=brood.length;
@@ -73622,7 +73639,7 @@ function roamVipers(p, zone) {
       const e = q.actor;
       if (!alive(e)) { q.hp = 0; q.actor = null }
       else if (d > 100 && !mobInView(e.x, e.z, 60, 2)) {
-        q.hp = e.hp;
+        P85.sleep(e);q.hp = e.hp;
         q.actor = null;
         enemy = enemy.filter(a => a !== e);
         if (focus === e) focus = null;
@@ -73630,16 +73647,19 @@ function roamVipers(p, zone) {
       }
       continue;
     }
-    if (q.hp === 0 || zone !== q.zone || d > 80 || d < 12) continue;
+    if (zone !== q.zone || d > 80 || d < 12) continue;
     if (mobSpawnVisible(q.x,q.z) || !viperHomeClear(q)) continue;
     if (enemy.some(e => alive(e) && dist(e, q) < (isBlackweb(e) ? 28 : 7))) continue;
     const cap = DarkFallEncounterRules.nearbyEnemyLimit, counts = roamCounts(p, ROAM_RULES.nearby);
     if (counts.near >= cap || counts.visible >= cap || roamCounts(q, ROAM_RULES.nearby).near >= cap) continue;
     if (zone === 'plains' && enemy.filter(e => alive(e) && e.roamZone === zone).length >= 24) continue;
-    const e = roamAdd('viper', q, zone, { patrol: true, forced: false });
+    const plan=P85.plan(q,'viper',zone);
+    if(!plan||!P85.ready(plan,[q]))continue;
+    const e = roamAdd('viper', q, zone, { patrol: true, forced: false,progress85:P85.options(plan,0) });
     if (!e) continue;
+    P85.accept(plan,[e]);
     q.actor = e;
-    e.hp = Math.min(e.max,q.hp ?? e.max);
+    q.hp=e.hp;
     e.nextSlither = now + 1 + Math.random() * 2;
     const angle = Math.random() * TAU;
     e.face = [Math.cos(angle), 0, Math.sin(angle)];
@@ -77471,6 +77491,7 @@ function reportGain98(xp,gold,level){
  g.xp+=xp;g.gold+=gold;g.level=Math.max(g.level,level);g.until=now+2.4;
 }
 function seenHero02(e) {
+ if(P85.shelter(e))return null;
  if(e.aqGuard)return alive(e)&&!e.returningHome&&AQ06_WATCH.deck(player())&&(e.aggro||dist(e,player())<aggroPG01(7.8))&&AQ06_WATCH.open(e,player())?player():null;
 
   const knight=DF_KA01.lock(e)||DF_NA01.guard(e)||DF_SA01.guard(e)||DF_SC01.guard(e);
