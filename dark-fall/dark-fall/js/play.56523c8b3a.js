@@ -30289,7 +30289,7 @@ const DF_SHADERS01 = (() => {
       if(!light82.on||!R||!p||!N.active||N.lean01.opening()||document.hidden||R.getContext().isContextLost()||typeof DF_RECOVERY!=='undefined'&&DF_RECOVERY.waiting()){await nap(700);continue}
       const t=performance.now(),at=p.x.toFixed(1)+','+p.z.toFixed(1)+','+camera.yaw.toFixed(2)+','+(+camera.zoom).toFixed(1);
       if(at!==was){was=at;since=t}
-      const how=modalOpen?'menu':N.travel01?.state!=='idle'?null:t-since>1400&&!DF_WORK.busy&&!DF_WORK.combat&&!queue.length?'still':null;
+      const how=modalOpen?'menu':N.travel01?.state!=='idle'?null:t-since>2600&&!DF_WORK.busy&&!DF_WORK.combat&&!queue.length?'still':null;
       if(!how){await nap(200);continue}
       const only=R.debug?.linkOnly79;if(R.debug)R.debug.linkOnly79=true;      // hand it over and ask nothing yet: the first question waits for the chip
       let program;try{program=N.lean01.more83()}finally{if(R.debug){if(only===undefined)delete R.debug.linkOnly79;else R.debug.linkOnly79=only}}
@@ -30300,7 +30300,7 @@ const DF_SHADERS01 = (() => {
         N.lean01.tell83(program);
         const ms=performance.now()-t;quiet83.built++;quiet83[how]++;quiet83.ms+=Math.round(ms);quiet83.longest=Math.max(quiet83.longest,Math.round(ms))
       }
-      await nap(how==='menu'?40:450)
+      await nap(how==='menu'?40:850)
     }
   }
   if(N.flag('ahead34')!=='0')quiet().catch(e=>{quiet83.error=String(e?.message||e)});
