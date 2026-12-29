@@ -6052,8 +6052,8 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
   {night:'Pale lights thread their way through the bars.',mist:'The outlines of the faces in the wall come and go.'});
  record04('writ',BA15_SEAL.x,BA15_SEAL.z,4.53,'The Bone Writ','Orders from the stronghold',
   'A command has been cut between the rings of the seal. The strokes are deep enough for a finger. Each one is packed with the brass filings of a name.',
-  'In the necromancer\u2019s hand','Issue the dead their old arms. Set them to their old rounds. Scratch out the words until relieved.',
-  'The necromancer raised the garrison and sent it back to its posts.',
+  'In Atma\u2019s hand','Issue the dead their old arms. Set them to their old rounds. Scratch out the words until relieved.',
+  'Atma raised the garrison and sent it back to its posts.',
   {dusk:'The tips of the towers catch the last sun. The flames keep their colour.',rain:'A thin wash of yellow metal runs off the stone.'});
  EP_LORE.stories.push({id:'ba04-roll',t:'Until Relieved',steps:['ba04-seal','ba04-ranks','ba04-court','ba04-writ'],
   end:'Corporal Rill\u2019s daughter had left her name on both sides of the strip so that her mother would always find her way back.'});
@@ -6106,7 +6106,7 @@ registerRuntimeZone('castle', function castleGroundCS01(c) {
  gardenNote('rose',2428,54,5.67,'The Brass Rose','A key in the stem',
  'The bronze petals strain against a black chain. Under the water, dozens of wedding rings have been threaded onto the stems. Every one bears a different name.',
  'Scratched inside the bowl','He can call them back if he knows their names. I have hidden every one I could find. \u2014 Nell',
- 'Nell hid the names of the fallen in the garden well to keep them from the necromancer.',{mist:'The water in the bowl is perfectly clear.',night:'A little blue flame shines between the petals.'});
+ 'Nell hid the names of the fallen in the garden well to keep them from Atma.',{mist:'The water in the bowl is perfectly clear.',night:'A little blue flame shines between the petals.'});
  EP_LORE.stories.push({id:'ba08-garden',t:'What the Yews Kept',steps:['ba08-gate','ba08-rose'],end:'It took Nell three nights to cross the court with the rings sewn into her apron.'});
  EP_HAPPEN.deeds['ba08-rose']={grand:true,at:'ba08-rose',role:'party',act:'Turn the key in the stem',done:'The chain falls into the water. The brass rose opens. One by one the names wear smooth beneath your thumb. All the way back to the gallery, the thorns break into white bloom.',toast:'The brass rose opens. The names are safe.'};
  if(EP_HAPPEN.ends)EP_HAPPEN.ends['ba08-garden']={deed:'ba08-rose',end:'Kit found the well at daybreak. The white roses had climbed right over the lip.'};
