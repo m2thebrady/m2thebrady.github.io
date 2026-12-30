@@ -30877,6 +30877,7 @@ const DF_CANVAS21 = (() => {
     stats.worst = Math.max(stats.worst, Math.round(performance.now() - t0));
   }
   function tick() {
+    if (DF_CANVAS97.stats.waits) return;      // CN97: after the chip was taken away the canvases are empty for a moment: do not pack nothing
     if (busy || back || !N.active || loading || document.hidden || DF_RECOVERY.settling() || DF_NEXT.travel01?.state && DF_NEXT.travel01.state !== 'idle') return;
     const t = performance.now(); if (!playing) playing = t; if (t - playing < WAIT) return;
     const p = player(); if (p && (Math.abs(p.x - lx) > .05 || Math.abs(p.z - lz) > .05)) { lx = p.x; lz = p.z; movedAt = t }
@@ -31943,6 +31944,78 @@ const DF_TP01 = (() => {
   }
   N.travel01 = { stats, install, again83, workHF05,lines64, get timingHF05(){return state==='prep'?metrics:null}, abort36(){if(state!=='idle'){N.review59?.cancel();lift(0)}else if(black83)veil(false);black83=false},get state() { return state } };
   return N.travel01;
+})();
+/*CN97*/
+// PICTURES THAT LIVE IN A CANVAS, AFTER THE GRAPHICS CHIP WAS TAKEN AWAY. A phone ends the graphics process of a page when it needs the memory. The game gets it back and sends
+// everything again (BK83). But the browser keeps what is painted in a canvas in that same process: after a real end of it every such picture was empty, and about 25 of them in one
+// view (old trunks, field walls, moss, the far mask, the shade under people) stayed black until the game was started again. Now those that come from a file are read again from
+// there, and of the others (painted by the game) a packed copy is kept: a helper makes it in quiet moments, one after the other, so it costs the game itself next to nothing.
+// When the chip is back they are painted again, what can be seen first. Not when only the drawing context was lost: then a canvas keeps its picture.
+// ?canvas97=0: as before.  State: DF_CANVAS97.stats.  Test: tools/check/IN97/black98.py
+const DF_CANVAS97=(()=>{
+ 'use strict';
+ const N=DF_NEXT,on=N.flag('canvas97')!=='0'&&typeof createImageBitmap==='function'&&typeof Worker==='function'&&typeof OffscreenCanvas==='function';
+ const S={on,found:0,kept:0,bytes:0,lost:0,again:0,missing:0,ms:0,first:0,fault:''},copies=new WeakMap();
+ const probe=document.createElement('canvas'),ink=probe.getContext('2d');probe.width=probe.height=64;const mark=()=>{ink.fillStyle='#48a030';ink.fillRect(0,0,64,64)};mark();
+ const empty=()=>{try{return ink.isContextLost?.()||ink.getImageData(32,32,1,1).data[3]===0}catch(e){return true}};
+ // every texture of the picture that is painted in a canvas; those of what is in view come first
+ function all(){
+  const seen=new Set(),out=[],look=t=>{if(!t?.isTexture||seen.has(t))return;seen.add(t);const im=t.image;if(im instanceof HTMLCanvasElement&&im.width>1&&t.version<40)out.push(t)};
+  const mats=new Set(),mat=m=>{if(!m||mats.has(m))return;mats.add(m);look(m.map);look(m.alphaMap);for(const k in m.uniforms||{}){const v=m.uniforms[k]?.value;if(Array.isArray(v))v.forEach(look);else look(v)}};
+  const every=o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])mat(m);mat(o.customDepthMaterial)};
+  N.scene?.traverseVisible(every);S.view=out.length;N.scene?.traverse(every);
+  const L=N.assets?.loaded||{};for(const k in L)for(const p of L[k]?.parts||[]){mat(p.material);mat(p.stock?.material)}
+  try{const U=N.material?.uniforms?.()||{};for(const k in U)look(U[k]?.value)}catch(e){/* not yet */}
+  return out
+ }
+ // painted ones that nothing in the picture uses yet (never through the lazy ones: reading those would unpack them)
+ function spare(seen){const out=[];try{for(const k of Object.keys(worldTexture)){const c=Object.getOwnPropertyDescriptor(worldTexture,k)?.value;if(c instanceof HTMLCanvasElement&&c.width>1&&!seen.has(c)){seen.add(c);out.push(c)}}}catch(e){/* no table */}return out}
+ const own=c=>!c.at96&&!c.k96&&!c.df21;                    // no file, and not packed by ME01
+ // --- the copies
+ const HELP='onmessage=async e=>{const {id,bm}=e.data;try{const c=new OffscreenCanvas(bm.width,bm.height);c.getContext("2d").drawImage(bm,0,0);bm.close();postMessage({id,b:await c.convertToBlob({type:"image/webp",quality:.96})})}catch(x){postMessage({id,x:String(x&&x.message||x)})}}';
+ let list=[],ask=null,next=0,serial=0,helper=null,faults=0,idle=0;
+ function rest(){helper?.terminate();helper=null;ask=null}
+ function quiet(){
+  if(!on||faults>4||!N.active||loading||document.hidden||DF_WORK.busy||DF_TOUCH.turning||N.travel01?.state&&N.travel01.state!=='idle'||DF_RECOVERY.settling())return;
+  const t=performance.now();if(ask){if(t-ask.t>9000){faults++;rest()}return}
+  if(!list.length){
+   if(helper&&t-idle>5000)rest();if(t<next)return;next=t+60000;
+   const T=all(),seen=new Set(T.map(q=>q.image));
+   list=T.concat(spare(seen).map(image=>({image,version:0}))).filter(q=>{const c=q.image,k=copies.get(c);return own(c)&&c.width*c.height<=1100000&&(!k||k.v<q.version)}).reverse();S.found=Math.max(S.found,list.length);return
+  }
+  const q=list.pop(),c=q.image,v=q.version;if(!(c instanceof HTMLCanvasElement)||!own(c)||copies.get(c)?.v>=v)return;
+  try{
+   if(!helper){const url=URL.createObjectURL(new Blob([HELP],{type:'text/javascript'}));try{helper=new Worker(url)}finally{URL.revokeObjectURL(url)}
+    helper.onmessage=e=>{const a=ask,r=e.data;if(!a||a.id!==r.id)return;ask=null;idle=performance.now();if(!r.b){faults++;S.fault=r.x;return}const o=copies.get(a.c);S.kept+=o?0:1;S.bytes+=r.b.size-(o?.b.size||0);copies.set(a.c,{b:r.b,v:a.v})};
+    helper.onerror=e=>{e.preventDefault?.();faults++;rest()}}
+   const id=++serial;ask={id,c,v,t};createImageBitmap(c).then(bm=>{if(ask?.id===id&&helper)helper.postMessage({id,bm},[bm]);else bm.close()},x=>{if(ask?.id===id)ask=null;faults++;S.fault=String(x.message||x)})
+  }catch(x){ask=null;faults++;S.fault=String(x.message||x)}
+ }
+ // --- after the chip came back
+ let round=0;
+ async function back(){
+  if(!on)return;S.waits=true;try{await paint()}finally{S.waits=false}
+ }
+ async function paint(){
+  const t0=performance.now(),me=++round,wait=ms=>new Promise(r=>setTimeout(r,ms));
+  for(let i=0;i<30&&ink.isContextLost?.();i++)await wait(100);      // the browser may need a moment before a canvas can be used again
+  if(!empty())return;                                               // only the drawing context was gone
+  S.lost++;S.again=S.missing=0;rest();list=[];next=t0+60000;const work=new Map();for(const t of all()){const c=t.image;(work.get(c)||work.set(c,[]).get(c)).push(t)}for(const c of spare(new Set(work.keys())))work.set(c,[]);
+  const Q=[...work.keys()],view=Q.length&&S.view;let at=0;
+  const one=async()=>{while(at<Q.length&&me===round){                 // (a new loss starts its own round)
+   const i=at++,c=Q[i],P=c.df21;let ok=false;
+   try{
+    const b=P?.blob||copies.get(c)?.b||(c.at96||c.k96?await DF_FIN.bytes96({at96:c.at96||c.k96}):null);
+    if(b){const w=c.width,h=c.height,bm=await createImageBitmap(b),g=c.getContext('2d');if(g){g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='copy';g.imageSmoothingEnabled=bm.width!==w;g.imageSmoothingQuality='high';g.drawImage(bm,0,0,w,h);g.restore();ok=true}bm.close()}
+   }catch(x){S.fault=String(x?.message||x)}
+   if(ok){S.again++;delete c.raw70;delete c.four70;for(const t of work.get(c)){t.low70=t.df21full=false;t.v70=undefined;t.needsUpdate=true}}else S.missing++;
+   if(i===view)S.first=Math.round(performance.now()-t0);if(typeof sceneDirty97!=='undefined')sceneDirty97=true;if(i>=view)await wait(20)
+  }};
+  await Promise.all([one(),one(),one()]);mark();S.ms=Math.round(performance.now()-t0)
+ }
+ let mounted=false;
+ if(on)setInterval(()=>{if(!mounted&&N.renderer?.domElement){mounted=true;N.renderer.domElement.addEventListener('webglcontextlost',()=>{S.waits=true});N.renderer.domElement.addEventListener('webglcontextrestored',()=>{back().catch(x=>{S.fault=String(x?.message||x)})})}quiet()},150);
+ return {stats:S,all,back,copies}
 })();
 
 // ---- FA01. First-time assets ---------------------------------------------------------------------------------------
