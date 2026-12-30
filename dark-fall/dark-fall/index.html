@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="df-install" content="HF06-shared-bank"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dark Fall · IN96 | The Broken Saints</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172119"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="df-install" content="HF06-shared-bank"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dark Fall · IN97 | The Broken Saints</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172119"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#172119;color:#ead9af;font-family:Georgia,serif;touch-action:auto}button,select{font:600 13px system-ui;color:#e8d9b7;background:linear-gradient(#29362a,#1e2921);border:1px solid #8f8258;border-radius:6px;padding:8px 11px;cursor:pointer;touch-action:none}button:active,button.active{background:#776542;color:#fdf1d6;border-color:#e6c980}button:disabled{opacity:.45}#stage{position:absolute;inset:0;overflow:hidden;touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}#hud button,#hud select,#hud details,#hud aside{pointer-events:auto}.top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;flex-wrap:wrap}.brand{background:#151d17e8;border:1px solid #8e805b;padding:9px 14px;border-radius:6px;text-shadow:0 2px #000;box-shadow:0 4px 18px #0006}.brand b{font-size:24px;letter-spacing:1px}.brand small{display:block;font:10px system-ui;text-transform:uppercase;letter-spacing:2px;color:#bca775}.toolbar{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:100%}#info{background:#19241edc;border:1px solid #8f8258;max-width:300px;padding:10px 12px;border-radius:6px;font:12px system-ui;line-height:1.4}#info b{font:18px Georgia;color:#e7cca1}#status{color:#ddc99a;font-size:11px;line-height:1.4;margin-top:4px}#roster{display:flex;gap:5px;flex-wrap:wrap}.hero{width:86px;text-align:left;padding:6px}.hero small{display:block;font:10px system-ui;color:#d0c8b1}.health{height:5px;background:#332720;border:1px solid #9b785c;margin-top:4px}.health i{display:block;height:100%;background:#a04737}.lower{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}#joystick{height:120px;width:120px;border:1px solid #c3aa747a;border-radius:50%;background:#17241977;display:grid;place-items:center;pointer-events:auto;touch-action:none;box-shadow:inset 0 0 25px #0007}#stick{width:46px;height:46px;border:2px solid #b4a27a;border-radius:50%;background:#8c7c506c;pointer-events:none}#actions{display:grid;grid-template-columns:repeat(3,66px);gap:5px;justify-items:center;pointer-events:auto}#actions button{width:66px;height:50px;font-size:11px;padding:3px}#actions .primary{background:#6d532e;border-color:#d5b36e;color:#fff0c5;font-size:12px}#toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);font:600 15px Georgia;letter-spacing:.5px;text-align:center;color:#f4d5a1;text-shadow:0 2px 4px #000,0 0 8px #000;pointer-events:none;max-width:90%;opacity:0;transition:opacity .25s}#toast.show{opacity:1}#caption{font:10px system-ui;color:#d6c7a8;text-align:center;background:#19211bbc;border-radius:5px;padding:5px;align-self:center}.modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#0f180ecc;z-index:9;pointer-events:auto;touch-action:auto}.modal.show{display:flex}.panel{width:min(590px,92vw);max-height:84vh;overflow:auto;background:#202d23;border:1px solid #a18b59;padding:20px;border-radius:8px;box-shadow:0 10px 70px #0009;touch-action:pan-y}.panel h2{margin:0 0 10px;color:#f2d5a0;font-size:24px}.panel p,.panel li{font:13px/1.5 system-ui;color:#d5cbb4}.panel button{margin:4px}.panel label{font:12px system-ui;display:block;margin:8px 0}.panel select{max-width:100%}.hide{display:none!important}#log{max-height:72px;overflow:hidden;color:#b8c5a9;font:10px system-ui}#mini{font:11px system-ui;color:#b9bfa9}.desktophelp{display:block}@media(max-width:680px){#hud{padding:7px}.brand{padding:6px 8px}.brand b{font-size:18px}.brand small{font-size:8px}.toolbar{gap:3px}.toolbar button{padding:6px;font-size:11px}#info{padding:6px 8px;max-width:220px}#info b{font-size:16px}#roster .hero{width:67px;font-size:11px}.hero small{font-size:9px}#joystick{width:100px;height:100px}#actions{grid-template-columns:repeat(3,57px);gap:3px}#actions button{width:57px;height:48px;font-size:10px}.desktophelp{display:none}#caption{font-size:9px}#status{font-size:10px}#log{max-height:44px}}@media(max-height:430px){#info{padding:4px 8px}#log,#caption,.desktophelp{display:none}.brand b{font-size:15px}#joystick{width:90px;height:90px}#actions button{height:39px}}
 .places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.places button{text-align:left;min-height:48px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;margin:0;padding:9px}.places button small{font-weight:400;color:#b7af9a;font-size:10px}.panel h3{font:600 14px Georgia;margin:16px 0 8px;color:#e4cc9c}.panel{overscroll-behavior:contain}.plan-view #actions,.plan-view #joystick{visibility:hidden}.plan-view #roster{display:none}.plan-view #caption{display:block;max-width:95vw}.plan-view #hud .lower{justify-content:center}.plan-view #caption{margin:0 12px}.plan-view #info{max-width:240px}.top .toolbar button#plan{border-color:#d1b374;color:#f4dda8}.top .toolbar button#places{border-color:#b9aa7f}.brand b{font-size:23px}.brand small{letter-spacing:1.3px}.route-stop{font-size:11px!important;padding:6px 9px!important}.plan-view .desktophelp{display:block}.map-guide{display:none;color:#cdbd94;font-size:10px;line-height:1.5}.plan-view .map-guide{display:block}@media(max-width:680px){.places{grid-template-columns:1fr}.brand b{font-size:18px}.brand small{letter-spacing:.8px}.plan-view .brand{margin-bottom:2px}.plan-view #caption{min-width:160px}.plan-view #info{max-width:210px}} .sky-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:14px 0}.sky-grid button{display:flex;align-items:flex-start;flex-direction:column;text-align:left;gap:5px;min-height:76px;white-space:normal}.sky-grid button small{font-weight:400;line-height:1.3;font-size:11px;color:#c2c1b0}.sky-grid button.current{border-color:#dfbf81;background:linear-gradient(#4c4934,#31392a)}.sky-chip{font:11px system-ui;letter-spacing:.02em;color:#bcb4a1;margin:7px 0}.sky-swatch{width:100%;height:7px;border-radius:2px;opacity:.9}@media(max-width:420px){.sky-grid button{min-height:82px;padding:7px;font-size:12px}}/* 3D041: responsive, minimal field interface. A small menu owns non-combat tools. */
@@ -1115,7 +1115,7 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
     <div class="menu-grid"><button id="kaMenu">Knight abilities</button><button id="maMenu">Monk abilities</button><button id="braMenu">Brawler abilities</button><button id="rtMenu">Rogue abilities</button><button id="asMenu">Assassin abilities</button><button id="raMenu">Ranger abilities</button><button id="bdMenu">Bard abilities</button><button id="naMenu">Necromancer abilities</button><button id="gaMenu">Geomancer abilities</button><button id="daMenu">Druid abilities</button><button id="saMenu">Shaman abilities</button><button id="scMenu">Sorceress abilities</button></div>
     <div class="menu-heading">Explore</div><div class="menu-grid"><button id="journal">Journal</button><button id="places">Places</button><button id="rhTour">Town tour</button><button id="plan">Map</button><button id="sky" title="Atmosphere: Highland light (B)">Weather</button><button id="interface">Interface</button><button id="northTour">Northern views</button><button type="button" id="frameRate78">FPS target · Auto</button><button type="button" id="device78">Profile · Auto</button><button id="cache71" type="button" title="Turn off to clear processed artwork from this build">Art cache · On</button><button id="sharpAuto05" type="button" aria-pressed="true" title="Compare resolution with HL04 (Y)">Sharp Auto · On</button><button id="havenStone06" type="button" title="Compare the castle stone and streets with HL05" aria-pressed="true">Town detail · On</button><button id="worldLight07" type="button" title="Lighting on enemies and NPCs" aria-pressed="true">World light · On</button><button id="partyPaint44" type="button" title="Compare party detail and highlights. Only changes how your party is drawn." aria-pressed="true">Party paint · Refined</button><button id="heroShadeHS01" type="button" title="Painted light on the party: steel, skin and cloth" aria-pressed="true">Hero shading · On</button><button type="button" id="graphicsStatus02">Graphics status</button><div id="scaleMeter05" style="grid-column:1 / -1;color:#e4d4ad;text-align:center;font:11px/1.5 system-ui;font-variant-numeric:tabular-nums;padding:3px 0"></div></div>
     <div class="menu-heading">Game</div><div class="menu-grid save-grid"><button id="saveGame">Save game</button><button id="loadGame">Load game</button><button id="exportSave">Export save</button><button id="importSave">Import save</button></div>
-    <div class="menu-heading">Camera</div><div class="camera-grid"><button id="rotL" title="Rotate left ([)" aria-label="Rotate left">⟲</button><button id="rotR" title="Rotate right (])" aria-label="Rotate right">⟳</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button></div><div class="tilt-row"><label id="tiltLabel" for="tilt">Tilt</label><input id="tilt" type="range" min="2" max="44" step="1" value="44" aria-label="Camera tilt (degrees above the ground)"><span id="tiltValue">44°</span></div><button type="button" id="denCamera" aria-pressed="true" aria-keyshortcuts="V" title="Switch between follow and standard views indoors (V)">Indoors · Follow</button><div class="menu-grid screen-row"><button id="resetCam">Reset view</button><button id="fullscreen" aria-pressed="false">Full screen</button></div>
+    <div class="menu-heading">Camera</div><div class="camera-grid"><button id="rotL" title="Rotate left ([)" aria-label="Rotate left">⟲</button><button id="rotR" title="Rotate right (])" aria-label="Rotate right">⟳</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button></div><div class="tilt-row"><label id="tiltLabel" for="tilt">Tilt</label><input id="tilt" type="range" min="7" max="44" step="1" value="44" aria-label="Camera tilt (degrees above the ground)"><span id="tiltValue">44°</span></div><button type="button" id="denCamera" aria-pressed="true" aria-keyshortcuts="V" title="Switch between follow and standard views indoors (V)">Indoors · Follow</button><div class="menu-grid screen-row"><button id="resetCam">Reset view</button><button id="fullscreen" aria-pressed="false">Full screen</button></div>
     <button id="help">Help &amp; controls</button><details><summary>Developer tools</summary><div class="menu-heading" hidden>Development</div><div class="menu-grid"><button id="zoneMenu">Zones</button><button id="mode">Combat tests</button><button id="roamToggle" aria-pressed="true" title="Enemies in the open world, by the old game's spawn rules">Roaming enemies: On</button></div></details>
     <details><summary>Performance &amp; activity</summary><div id="mini"></div><div id="log"></div></details>
     <div class="menu-note">Drag the world to turn and tilt · two fingers: hold one still and slide the other down to zoom in, up to zoom out (diagonal works too); drag both to look around · tap to walk · Esc closes menus.</div>
@@ -1198,7 +1198,7 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
       </svg>
     </div>
     <p id="loadtext" role="status">Game Loading, Please Wait</p>
-    <small id="loadVersion">Version IN96 · The Broken Saints</small>
+    <small id="loadVersion">Version IN97 · The Broken Saints</small>
   </div>
 </div>
 <script>
@@ -1214,10 +1214,10 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
   document.addEventListener('DOMContentLoaded', () => window.removeEventListener('error', showBootFailure), {once:true});
 })();
 </script>
-<script id="df-build-meta" type="application/json">{"engine":"M012-spatial-lazy-navigation-runtime-hooks","foundation":"3D047","master_revision":"IN96","basedOn":"IN95","castle_revision":"RC11","integrated":["HC60","RT59","RH58b","WM58","PF57","RC56","CW55","WM54","RT53","HT52","RH51","MS50","WC49","SP48","MC47","TR46","MP45","CP44","ST44","W21","ST43","GT42","WL41","CL40","KV12","G19","SA12","SC08","WL01","CA01","EV01","SP05","M13","HK02","RH15","RH14","PT09","DR15","AN05","BG02","FW01","SND01","SP04","CK01","CV01","CD01","CE01","LG01","BN01","BR01","EP11","EP12","MW01","BU01","WR02","WS01","BW01","SK32","NM33","AR01","WP01","BT03","NB01","SP03","PT08","PC01v10","PA01","PB04","CH02","NK07","SP01-Pass","WT01","LV31","HF02","RT02","PS01","TR01","NM31","SZ01","RH12","EP10","PC01","PT05","PET1","OBP17","VL02","DK01","SP02","PT02","SP01","HF01","GM02","GR05","GR04","GR03","GR02","GR01","NP01","SM01","SW01","MC02","CK23","OBP12","CV04","BR41","GM01","ME01","BR03","SL01","HS01","CS01","W09","L10","PL03","PL02","PL01","CL02","CL01","NPC58","NPC57","NPC56","NPC55","NPC54","NPC53","MB02","MB01","PW03","GF01","WM02","HT02","OA01","GP05","FV01","Long-Down-SH06","SB15","BA15","RP04","TF13","NPC42","KA01","MA01","RA01","Monk-SH01","MF01","NA01","OB22","BR19","Geomancer-g12","GA01","DA01","SA01","SC02","DB01","BC05","BS01","BG05","LT04","DP05","HP01","PA07","FG01","KS01","CG03","FT01","FT02","NPC46","NPC45","SB21","OV06","BR24","DP06","NV01","NV02","NV03","SHK01","SHK02","SHK03","SHK04","ICE01","ICE02","WR01","WC01","FV04","FV03","FV02","AQ06","NPC51","NPC50","RG01","RG02","RG03","TH04","DH04","BR38","BR31","BR30","BR29","BR28","BR27","BR26","SB22","SB23","SB24","SB25","SB26","SB27","SB28","OV13","GQ01","AQ07","FG02","RC02","RC01","BR32","WC02","FV06","FV05","GQ02","AQ08","AQ09","DH05","DH06","DH07","NPC52","RC11","RC10","RC09","RC08","RC07","RC06","RC05","RC04","RC03","GQ03","WC04","BA16","BA17","FG07","PA08","PA09","CR01","CR02","CR03","CR04","CR05","CR06","CR07","CR08","CR09","CR10","CR11","CR12","CR13","CR14","CR15","CR16","CR17","CR18","CR19","CR20","CR21","CR22","CR23","CR24","CR25","CR26","CR27","CR28","CR29","CR30","CR31","CR32","CR33","CR34","CR35","CR36","CR37","CR38","CR39","CR40","CR41","CR42","CR43","CR44","CR45","CR46","CR47","CR48","CR49","CR50","CR51","CR52","CR53","CR54","BKH01","CR55","CR56","CR57","CR58","CR59","CR60","CR61","CR62","CR63","CR64","CR65","CR66","CR67","CR68","CR69","CR70","CR71","CR72","CR73","CR74","CR75","CR76","CR77","CR78","CR79","CR80","CR81","CR82","CR83","CR84","CR85","CR86","CR87","CR88","CR89","CR90","CR91","CR92","CR93","CR94","CR95","CR96","CR97","CR98","CR99","CR100","CR101","CR102","CR103","CR104","CR105","CR106","CR107","CR108","CR109","CR110","CR111","CR112","MB03","MB04","DLH01","W01","W02","W03","W04","W05","W06","W07","W08","DH08","RT03","PG01","AQ10","AQ11","AQ12","AQ13","AQ14","NM01","Bess-BS01","DFB07","OBP8","BR33","BR34","BR35","BR36","BR37","FG03","FG04","FG05","FG06","WC03","HR01"],"workstream":"pa06","shared_world":{"base_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","core_sha256":"d7ec30bc9247b1f274921a92b544da6897e62fcbe866a036e041b76c16cae90c","foundation_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","revision":1,"title":"Living Earth"},"source_edition":{"based_on":{"revision":"M015","sha256":"7e0cf8034f007ce6b911f49b46e8944c778e323c18f609152553952c7204c874"},"contracts":{"castle":"3d14d908cf122bdac45fe42b4da3f3a294ff188ccd175ecda3c44b9dffc59869","core":"425a9f5e5e4d3e19926ccc7af66262afefb6226ea961bf0d21e02e4c5d24f5c3","forest":"fa0d8728677d3ebb4c239b517fdfb2f287b8b6b6956e125700a5ee74294f62de","haven":"7006579b8d7d186dbab906175e7a601634553652e319461744dbb888efb4f1e4","next":"8476405ffed402bf7f8c39d71638068694a371b61098b906b56155550a6bcf08","plains":"8f2abae010476acfb12b354313d80033a7b176ac7fa2300098b9024649706d0a"},"edition":"The Royal Charge — party equipment, the Highland road and castle guardians","next_renderer":true,"revision":"M100"},"target":"master","zones":{"castle":{"ancestors":["b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","1befb35d995c066509ff1db221e70e77522ef2d15f9d42278094e7c9cc42fce4","86bbe27fdff25cf58b1eaffb6a585fe34aecb4bb3786b40a2e627ca8f400ae6e","735485dd0b634efe1ecae6f965e99047bf4b2d0267f6da7f393dd1d05762791b","7694d74b0df66075593f3e6315e4dc727dcff8474bc2866408bb701478170208","d93795cdeadd638398c138679f35c1303c2390b7598ddb52b4624253176a4ce9","01d85b17166b75e60736373e986684d0596b42ad89ec6a1013c71de4a534bd09","dd96fb228747f51a38e190b92db2cb2ecdd2ad6190029c8a20a4ba7ae4cfbeb4","7ddb66974814f496c32b10aad70f29efa8328c8cb39cd7c709d4900cce3b1ad2","cf6505ecabf282064eaf2ba8cae992b9aaba0a76c46ede6032013c42f425991c","0bd571cb4697ddbb31c72bff6968d3ddc3bc9b8719407d2c37a895521dc3a385","071845b3cc431fa9a1454ff1f08b4f892d0bcc84232f0f72e444198dc1e972a9","5addcf8b9246f15c1db67627faa90806c4982f2c0a21560741aa39998a5c1bd0","5adedb73328ee107b6f8216065b3cbf50b9515a0be778ea7b8d115ef86e0b036"],"base":"b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","hash":"61fe7cb66692dd1aa588d457d2cc268dc2d664914984ef26ff6970d8bca5d046","revision":14},"forest":{"ancestors":["76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","837d496736843152590728d1e6abee04e8c935c7c805276592e374454c1864a1","3996f62c6ed31416c612e0eb40f319a1c6f875ccf3bd00896bfaa35d591bcd4e","f170b1bbc160e7350ada21d22528fc2a675a096b8c6b7399b00d6c55132f33eb","f85b79089ade2d250bddb14925feaee098ac27ae836c1794ef2c8d691f4f9f5d","cca816525bedb80957436a07d6065828891f4a7e19dab2005105d2cdee1e621a","6232945bafbbfeca2eb7c67f4b835f594b970fe3196d182c8bc04f3e0c423ac9","617226d0a519927422aacd273315a3f736cb55327cd8b12783ab2f069b25c2cf","46335477fc18516d9a498ab5429bb12406a04fc9760a6dad708071f2bba8e961","9a6904fcf36c6dfab347682e8ef4078c069ec85282af62171e23fbfda90b7f3d","29879f4c680393115eb68492cef9cff9e2a538e923e110f654a40752dad002f4","ea4cfcb0656c5463cf1cc71e114177e2166c5de7c52719062740ef0cbe0cbbec","6700758339ae55d27e83095ddb8d52dde094ff6996800c1dae028f13a6358f4c","033057a66628191bcbef1a574cddadc079d57fb5a8ccdaaa61247571fb2cb275","109746014b6d81485c42dbaf9d8f55211e3de104563f6cede9fe4bd48412e882"],"base":"76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","hash":"17ecb57bdede99c63f9e2035dedcc5d1c747bbac8f068e16766fc364ca665182","revision":15},"haven":{"ancestors":["1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","dfff85a20cb2af2d563ed51f0232d19430865903d5caec29d945b27354174a19","f3fb7742cc04f805edee231528c7573b09cb0da7255adf6474f8011ab123d28d","661bec56b9f957ed97aed1db8dad0bd745d93bde5bb0f915b6e8b9fb8c874cc1","5f5493591d606b55766dae803687d3e64a3cb2f2de7e12c2783b58d0b3f77f63","33a8438e1fab2217bcdea5f298610885da27d83683e4736721c87937b7dc69f5","5e3f9806e2fbd12cba3aa786e80aaf4c5143937a628e85532def79f20708e7d0","79c9e70aa96ab27088bfc27a64e766673c5b99ba946b4ed0f9418c3e89d542fd","c73f4c2c6f786d5716967c68908a4a645c5fc4698b9a4bef41e4bfa4efc89a22","565483fbc74c73cbf941ee137112530ff5f37a9e07a0349e8f5ba64839bb93c8","1847be6e5b3ad17c7582e3d47627d364743ad6614357d2b7e91940e7a29b6587","ed1dead90cbd4d6c9a93bea1930e2479e16a61ee9e0f886bd6b0171f54f27e9f","9be9961a13579e5d2554acc8ce9a8b5b2846679369f464944093a87fc540a20a","cd8939f562abc8907b235d9f5d2664b631079174e2344ded870708c201b7ef94","12b70f5e8fcd2b775819a32b0efa9f71e0c56230b4176a146de5adb90459da92","bb1b1e29be46f6d6d913cb2c9ac392317354be274effbe094f8e3422940c3673","deb7c194f2147417d50e228fcfccf1bc7a564703178d80754fe6e2ab13c64714","098a5a4e3949c6f4e52cac78cf756e5eac1efaed870646400ecb7192dff61ffe","7e2a4c38632e409acde5c04f33ea6ddfd93f194f275b77dd8727614d36dfea28"],"base":"1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","hash":"1e3929e0c6769ec197fb237f71cecce7fe75f8fb05cb1ab186114e052b21adc1","revision":19},"plains":{"ancestors":["3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","c77b06f8bfeade087753fc0fe109fb7d514dba52d4ede13d6fbd0609e9efcdc5","d8dbbf63440bc66afbb619bb18b1a0ff9b40586a27c2bf3603bed3376d281c67","9dbcefc421c5ef3344118334d492ab7bc3bba2aa5f71510dfd5b2297865cec12","3fde072ed2b3d07df56ed8dc721e32ffab8867b7b2eedeb075c4f81010d52fbf","c549bfebaeac7c5577a3477ebb08d6cc45ae72d68930a3563c0ca1109a67221b","a61289f5996073c8340979db8b4773a1f025d0a2443df8c967028935fbcdf9df","e98a5afc2ec7b600ca7d7905836185a3b38a05bba5e10a0904a2d7f84910ec8e","1cb8bd04e9e9018031ac4b9d59f4966178804b5afc92f6d268675ad2ce44f5a4","0a567cb603340e9785c844cb1f5b43cb280c0978afed76614181b9458c1840a4","5c038e3464b226b2591fc67a883bb8a119e3abcc19ca111f1b9ef745936e6c32","acbcee92f315eaf1e19d3e1f81a31e8ecca95dd6a8ada71d63a058285365720b","f5e62abb0000886435080c41cf65224114258f5227151c72a2163fde308a6181","9e84b26e24cb6da197b14e7bca84e6b54d6fd6031301cdeb3b5b5d20be8fd21f","29b6c6784f44724e868fb7c75eb3f936a106a5ea5af1032c77dafd53a7a6fbab"],"base":"3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","hash":"582906cd8406d3e44c0e052e86e9abfebbb253478167c8fa74fd76f54005b3b9","revision":15}}}</script>
+<script id="df-build-meta" type="application/json">{"engine":"M012-spatial-lazy-navigation-runtime-hooks","foundation":"3D047","master_revision":"IN97","basedOn":"IN96","castle_revision":"RC11","integrated":["HC60","RT59","RH58b","WM58","PF57","RC56","CW55","WM54","RT53","HT52","RH51","MS50","WC49","SP48","MC47","TR46","MP45","CP44","ST44","W21","ST43","GT42","WL41","CL40","KV12","G19","SA12","SC08","WL01","CA01","EV01","SP05","M13","HK02","RH15","RH14","PT09","DR15","AN05","BG02","FW01","SND01","SP04","CK01","CV01","CD01","CE01","LG01","BN01","BR01","EP11","EP12","MW01","BU01","WR02","WS01","BW01","SK32","NM33","AR01","WP01","BT03","NB01","SP03","PT08","PC01v10","PA01","PB04","CH02","NK07","SP01-Pass","WT01","LV31","HF02","RT02","PS01","TR01","NM31","SZ01","RH12","EP10","PC01","PT05","PET1","OBP17","VL02","DK01","SP02","PT02","SP01","HF01","GM02","GR05","GR04","GR03","GR02","GR01","NP01","SM01","SW01","MC02","CK23","OBP12","CV04","BR41","GM01","ME01","BR03","SL01","HS01","CS01","W09","L10","PL03","PL02","PL01","CL02","CL01","NPC58","NPC57","NPC56","NPC55","NPC54","NPC53","MB02","MB01","PW03","GF01","WM02","HT02","OA01","GP05","FV01","Long-Down-SH06","SB15","BA15","RP04","TF13","NPC42","KA01","MA01","RA01","Monk-SH01","MF01","NA01","OB22","BR19","Geomancer-g12","GA01","DA01","SA01","SC02","DB01","BC05","BS01","BG05","LT04","DP05","HP01","PA07","FG01","KS01","CG03","FT01","FT02","NPC46","NPC45","SB21","OV06","BR24","DP06","NV01","NV02","NV03","SHK01","SHK02","SHK03","SHK04","ICE01","ICE02","WR01","WC01","FV04","FV03","FV02","AQ06","NPC51","NPC50","RG01","RG02","RG03","TH04","DH04","BR38","BR31","BR30","BR29","BR28","BR27","BR26","SB22","SB23","SB24","SB25","SB26","SB27","SB28","OV13","GQ01","AQ07","FG02","RC02","RC01","BR32","WC02","FV06","FV05","GQ02","AQ08","AQ09","DH05","DH06","DH07","NPC52","RC11","RC10","RC09","RC08","RC07","RC06","RC05","RC04","RC03","GQ03","WC04","BA16","BA17","FG07","PA08","PA09","CR01","CR02","CR03","CR04","CR05","CR06","CR07","CR08","CR09","CR10","CR11","CR12","CR13","CR14","CR15","CR16","CR17","CR18","CR19","CR20","CR21","CR22","CR23","CR24","CR25","CR26","CR27","CR28","CR29","CR30","CR31","CR32","CR33","CR34","CR35","CR36","CR37","CR38","CR39","CR40","CR41","CR42","CR43","CR44","CR45","CR46","CR47","CR48","CR49","CR50","CR51","CR52","CR53","CR54","BKH01","CR55","CR56","CR57","CR58","CR59","CR60","CR61","CR62","CR63","CR64","CR65","CR66","CR67","CR68","CR69","CR70","CR71","CR72","CR73","CR74","CR75","CR76","CR77","CR78","CR79","CR80","CR81","CR82","CR83","CR84","CR85","CR86","CR87","CR88","CR89","CR90","CR91","CR92","CR93","CR94","CR95","CR96","CR97","CR98","CR99","CR100","CR101","CR102","CR103","CR104","CR105","CR106","CR107","CR108","CR109","CR110","CR111","CR112","MB03","MB04","DLH01","W01","W02","W03","W04","W05","W06","W07","W08","DH08","RT03","PG01","AQ10","AQ11","AQ12","AQ13","AQ14","NM01","Bess-BS01","DFB07","OBP8","BR33","BR34","BR35","BR36","BR37","FG03","FG04","FG05","FG06","WC03","HR01"],"workstream":"pa06","shared_world":{"base_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","core_sha256":"d7ec30bc9247b1f274921a92b544da6897e62fcbe866a036e041b76c16cae90c","foundation_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","revision":1,"title":"Living Earth"},"source_edition":{"based_on":{"revision":"M015","sha256":"7e0cf8034f007ce6b911f49b46e8944c778e323c18f609152553952c7204c874"},"contracts":{"castle":"3d14d908cf122bdac45fe42b4da3f3a294ff188ccd175ecda3c44b9dffc59869","core":"425a9f5e5e4d3e19926ccc7af66262afefb6226ea961bf0d21e02e4c5d24f5c3","forest":"fa0d8728677d3ebb4c239b517fdfb2f287b8b6b6956e125700a5ee74294f62de","haven":"7006579b8d7d186dbab906175e7a601634553652e319461744dbb888efb4f1e4","next":"8476405ffed402bf7f8c39d71638068694a371b61098b906b56155550a6bcf08","plains":"8f2abae010476acfb12b354313d80033a7b176ac7fa2300098b9024649706d0a"},"edition":"The Royal Charge — party equipment, the Highland road and castle guardians","next_renderer":true,"revision":"M100"},"target":"master","zones":{"castle":{"ancestors":["b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","1befb35d995c066509ff1db221e70e77522ef2d15f9d42278094e7c9cc42fce4","86bbe27fdff25cf58b1eaffb6a585fe34aecb4bb3786b40a2e627ca8f400ae6e","735485dd0b634efe1ecae6f965e99047bf4b2d0267f6da7f393dd1d05762791b","7694d74b0df66075593f3e6315e4dc727dcff8474bc2866408bb701478170208","d93795cdeadd638398c138679f35c1303c2390b7598ddb52b4624253176a4ce9","01d85b17166b75e60736373e986684d0596b42ad89ec6a1013c71de4a534bd09","dd96fb228747f51a38e190b92db2cb2ecdd2ad6190029c8a20a4ba7ae4cfbeb4","7ddb66974814f496c32b10aad70f29efa8328c8cb39cd7c709d4900cce3b1ad2","cf6505ecabf282064eaf2ba8cae992b9aaba0a76c46ede6032013c42f425991c","0bd571cb4697ddbb31c72bff6968d3ddc3bc9b8719407d2c37a895521dc3a385","071845b3cc431fa9a1454ff1f08b4f892d0bcc84232f0f72e444198dc1e972a9","5addcf8b9246f15c1db67627faa90806c4982f2c0a21560741aa39998a5c1bd0","5adedb73328ee107b6f8216065b3cbf50b9515a0be778ea7b8d115ef86e0b036"],"base":"b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","hash":"61fe7cb66692dd1aa588d457d2cc268dc2d664914984ef26ff6970d8bca5d046","revision":14},"forest":{"ancestors":["76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","837d496736843152590728d1e6abee04e8c935c7c805276592e374454c1864a1","3996f62c6ed31416c612e0eb40f319a1c6f875ccf3bd00896bfaa35d591bcd4e","f170b1bbc160e7350ada21d22528fc2a675a096b8c6b7399b00d6c55132f33eb","f85b79089ade2d250bddb14925feaee098ac27ae836c1794ef2c8d691f4f9f5d","cca816525bedb80957436a07d6065828891f4a7e19dab2005105d2cdee1e621a","6232945bafbbfeca2eb7c67f4b835f594b970fe3196d182c8bc04f3e0c423ac9","617226d0a519927422aacd273315a3f736cb55327cd8b12783ab2f069b25c2cf","46335477fc18516d9a498ab5429bb12406a04fc9760a6dad708071f2bba8e961","9a6904fcf36c6dfab347682e8ef4078c069ec85282af62171e23fbfda90b7f3d","29879f4c680393115eb68492cef9cff9e2a538e923e110f654a40752dad002f4","ea4cfcb0656c5463cf1cc71e114177e2166c5de7c52719062740ef0cbe0cbbec","6700758339ae55d27e83095ddb8d52dde094ff6996800c1dae028f13a6358f4c","033057a66628191bcbef1a574cddadc079d57fb5a8ccdaaa61247571fb2cb275","109746014b6d81485c42dbaf9d8f55211e3de104563f6cede9fe4bd48412e882"],"base":"76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","hash":"17ecb57bdede99c63f9e2035dedcc5d1c747bbac8f068e16766fc364ca665182","revision":15},"haven":{"ancestors":["1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","dfff85a20cb2af2d563ed51f0232d19430865903d5caec29d945b27354174a19","f3fb7742cc04f805edee231528c7573b09cb0da7255adf6474f8011ab123d28d","661bec56b9f957ed97aed1db8dad0bd745d93bde5bb0f915b6e8b9fb8c874cc1","5f5493591d606b55766dae803687d3e64a3cb2f2de7e12c2783b58d0b3f77f63","33a8438e1fab2217bcdea5f298610885da27d83683e4736721c87937b7dc69f5","5e3f9806e2fbd12cba3aa786e80aaf4c5143937a628e85532def79f20708e7d0","79c9e70aa96ab27088bfc27a64e766673c5b99ba946b4ed0f9418c3e89d542fd","c73f4c2c6f786d5716967c68908a4a645c5fc4698b9a4bef41e4bfa4efc89a22","565483fbc74c73cbf941ee137112530ff5f37a9e07a0349e8f5ba64839bb93c8","1847be6e5b3ad17c7582e3d47627d364743ad6614357d2b7e91940e7a29b6587","ed1dead90cbd4d6c9a93bea1930e2479e16a61ee9e0f886bd6b0171f54f27e9f","9be9961a13579e5d2554acc8ce9a8b5b2846679369f464944093a87fc540a20a","cd8939f562abc8907b235d9f5d2664b631079174e2344ded870708c201b7ef94","12b70f5e8fcd2b775819a32b0efa9f71e0c56230b4176a146de5adb90459da92","bb1b1e29be46f6d6d913cb2c9ac392317354be274effbe094f8e3422940c3673","deb7c194f2147417d50e228fcfccf1bc7a564703178d80754fe6e2ab13c64714","098a5a4e3949c6f4e52cac78cf756e5eac1efaed870646400ecb7192dff61ffe","7e2a4c38632e409acde5c04f33ea6ddfd93f194f275b77dd8727614d36dfea28"],"base":"1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","hash":"1e3929e0c6769ec197fb237f71cecce7fe75f8fb05cb1ab186114e052b21adc1","revision":19},"plains":{"ancestors":["3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","c77b06f8bfeade087753fc0fe109fb7d514dba52d4ede13d6fbd0609e9efcdc5","d8dbbf63440bc66afbb619bb18b1a0ff9b40586a27c2bf3603bed3376d281c67","9dbcefc421c5ef3344118334d492ab7bc3bba2aa5f71510dfd5b2297865cec12","3fde072ed2b3d07df56ed8dc721e32ffab8867b7b2eedeb075c4f81010d52fbf","c549bfebaeac7c5577a3477ebb08d6cc45ae72d68930a3563c0ca1109a67221b","a61289f5996073c8340979db8b4773a1f025d0a2443df8c967028935fbcdf9df","e98a5afc2ec7b600ca7d7905836185a3b38a05bba5e10a0904a2d7f84910ec8e","1cb8bd04e9e9018031ac4b9d59f4966178804b5afc92f6d268675ad2ce44f5a4","0a567cb603340e9785c844cb1f5b43cb280c0978afed76614181b9458c1840a4","5c038e3464b226b2591fc67a883bb8a119e3abcc19ca111f1b9ef745936e6c32","acbcee92f315eaf1e19d3e1f81a31e8ecca95dd6a8ada71d63a058285365720b","f5e62abb0000886435080c41cf65224114258f5227151c72a2163fde308a6181","9e84b26e24cb6da197b14e7bca84e6b54d6fd6031301cdeb3b5b5d20be8fd21f","29b6c6784f44724e868fb7c75eb3f936a106a5ea5af1032c77dafd53a7a6fbab"],"base":"3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","hash":"582906cd8406d3e44c0e052e86e9abfebbb253478167c8fa74fd76f54005b3b9","revision":15}}}</script>
 <script src="js/art-host.25c2993121.js"></script>
 <script src="js/app-early.d4a2e810d0.js"></script>
-<script src="js/darkfall-three.r170.min.50d6218e73.js" data-version="three.js r170 + GLTFLoader + MeshoptDecoder + BufferGeometryUtils"></script>
+<script src="js/darkfall-three.r170.min.a3b1b4da5d.js" data-version="three.js r170 + GLTFLoader + MeshoptDecoder + BufferGeometryUtils"></script>
 <script>
 // Separate the large embedded payloads from executable source. Keep the six
 // split head sources and 15 current Fighter sources in their native form.
@@ -1596,8 +1596,8 @@ const FB09Bank = (() => {
 })();
 
 </script>
-<script src="js/finished.8afa7af6cf.js"></script>
-<script src="js/loader.8b88df896f.js"></script>
+<script src="js/finished.15ddd8f68d.js"></script>
+<script src="js/loader.d08b8ddbf6.js"></script>
 <script src="js/models.bd0ee54e0d.js"></script>
 <script>FB09Bank.url("assets/bank/258df46dc5cef95c98b7.webp")</script>
 <script>FB09Bank.url("assets/bank/bb5d97e19dc1fbde1559.webp")</script>
@@ -3731,10 +3731,10 @@ const DF_NEXT = (() => {
   const phone = /Android|iPhone|iPad|Mobile/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || '');
   const S = { want: N.flag('keep') !== '0', broken: null, forced: 0, ahead: 0, cells: 0, rects: 0, swaps: 0, megabytes: 0, ms: 0 };
   let R = [null, null, null], next = null, settled = 0, lastNeed = 0, U = null, B = null, scene = null, cam = null, black = null, ids = new WeakMap(), serial = 0, sig = '', kits = new Map(), clean = 0, gen = 1, brush = null, marks = true, soaked = 0;
-  const on = () => S.want && !S.broken && (!N.safe33.why || N.flag('keep') === '1') && (!N.gm01 || N.gm01.on) && (phone || N.qualityName !== 'high');          // Menu, "Drawing: full", and High on a computer: as IN31
+  const on = () => S.want && !S.broken && (!N.safe33.why || N.flag('keep') === '1') && (!N.gm01 || N.gm01.on) && (phone || N.qualityName !== 'high' || N.flag('high97') !== '0');          // Menu, "Drawing: full": as IN31. PC97: High on a computer keeps its ground too, finer than Auto's: it was a quarter to a half of a picture there
   function uniforms() {
     if (U) return U; const T = N.THREE, v = () => ({ value: new T.Vector4(0, 0, -1, 1) }), blank = new T.DataTexture(new Uint8Array([90, 90, 70, 255]), 1, 1); blank.needsUpdate = true;
-    U = { blank, dfKeepA0: { value: blank }, dfKeepB0: { value: blank }, dfKeepA1: { value: blank }, dfKeepB1: { value: blank }, dfKeepA2: { value: blank }, dfKeepR0: v(), dfKeepR1: v(), dfKeepR2: v() };
+    U = { blank, dfKeepA0: { value: blank }, dfKeepB0: { value: blank }, dfKeepA1: { value: blank }, dfKeepB1: { value: blank }, dfKeepA2: { value: blank }, dfKeepG: { value: 0.85 }, dfKeepR0: v(), dfKeepR1: v(), dfKeepR2: v() };
     return U;
   }
   const own = () => { const u = uniforms(), o = {}; for (const k in u) if (k !== 'blank') o[k] = u[k]; return o };
@@ -3762,7 +3762,7 @@ const DF_NEXT = (() => {
   }
   // height of the ground under a cell, from the pages' own meshes (2 m grid)
   const heights = new Map(), soon34 = new Map(); let pages34 = -1, turn34 = 0;      // SP04: soon34 holds what is known of ground that is not all made yet
-  const box = { center: [0, 0, 0], extent: [0, 0, 0] };
+  const box = { center: [.5, .5, .5], extent: [.5, .5, .5] };      // PC97: numbers with a point from the start, so that storing one makes no new object
   function tall(g, i, j) {
     let H = heights.get(g.c); if (!H) heights.set(g.c, H = new Map()); const id = (i + 32768) * 65536 + j + 32768; let h = H.get(id); if (h) return h;
     let Q = soon34.get(g.c); if (!Q) soon34.set(g.c, Q = new Map()); h = Q.get(id); if (h !== undefined) return h;
@@ -3779,20 +3779,29 @@ const DF_NEXT = (() => {
     h = lo <= hi ? [(lo + hi) / 2, (hi - lo) / 2 + .1] : null;
     if (whole) { if (H.size > 6000) H.clear(); H.set(id, h || (h = [NaN, 0])) } else Q.set(id, h); return h;
   }
+  // PC97: the same by the cell's place in the ring. The table above made a new number for every question, 3 MB of litter a second while walking; this one makes none.
+  const flat97 = new Map(); let FT = null;
+  function known97(g, i, j) {                                           // the place of its height in FT, or -1: no ground there, or not made yet
+    let F = g.flat97; if (!F) { F = flat97.get(g.c); if (!F) flat97.set(g.c, F = { k: new Float64Array(n * n).fill(NaN), m: new Float64Array(n * n), e: new Float64Array(n * n) }); g.flat97 = F } FT = F;
+    const s = ((j % n) + n) % n * n + ((i % n) + n) % n, id = (i + 32768) * 65536 + j + 32768; if (F.k[s] !== id) {
+      const h = tall(g, i, j); if (!h) return -1; F.m[s] = h[0]; F.e[s] = h[1]; F.k[s] = heights.get(g.c)?.has(id) ? id : NaN;
+    }
+    return F.m[s] === F.m[s] ? s : -1;
+  }
   // is part of a wide ring's cell in view where the finer ring does not reach? (4 x 4 parts)
   function beyond(g, inner, i, j) {
     if (!inner) return seen(g, i, j, .4); if (holds(inner, i, j, g.c)) return false;
     if (i * g.c > (inner.i0 + n) * inner.c || (i + 1) * g.c < inner.i0 * inner.c || j * g.c > (inner.j0 + n) * inner.c || (j + 1) * g.c < inner.j0 * inner.c) return seen(g, i, j, .4);
-    const h = tall(g, i, j); if (!h || h[0] !== h[0]) return false; const c = g.c / 4, x0 = inner.i0 * inner.c, x1 = x0 + inner.E, z0 = inner.j0 * inner.c, z1 = z0 + inner.E;
+    const at = known97(g, i, j); if (at < 0) return false; const hm = FT.m[at], he = FT.e[at], c = g.c / 4, x0 = inner.i0 * inner.c, x1 = x0 + inner.E, z0 = inner.j0 * inner.c, z1 = z0 + inner.E;
     for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
       const x = i * g.c + a * c, z = j * g.c + b * c; if (x >= x0 && x + c <= x1 && z >= z0 && z + c <= z1) continue;
-      box.center[0] = x + c / 2; box.center[1] = h[0]; box.center[2] = z + c / 2; box.extent[0] = box.extent[2] = c / 2; box.extent[1] = h[1]; if (inViewBox(box, .4)) return true;
+      box.center[0] = x + c / 2; box.center[1] = hm; box.center[2] = z + c / 2; box.extent[0] = box.extent[2] = c / 2; box.extent[1] = he; if (inViewBox(box, .4)) return true;
     }
     return false;
   }
   function seen(g, i, j, pad) {
-    const h = tall(g, i, j); if (!h || h[0] !== h[0]) return false;
-    box.center[0] = (i + .5) * g.c; box.center[1] = h[0]; box.center[2] = (j + .5) * g.c; box.extent[0] = box.extent[2] = g.c / 2; box.extent[1] = h[1];
+    const at = known97(g, i, j); if (at < 0) return false;
+    box.center[0] = (i + .5) * g.c; box.center[1] = FT.m[at]; box.center[2] = (j + .5) * g.c; box.extent[0] = box.extent[2] = g.c / 2; box.extent[1] = FT.e[at];
     return inViewBox(box, pad);
   }
   // --- painting
@@ -3848,7 +3857,7 @@ const DF_NEXT = (() => {
     for(const sizes of [heights,soon34]){
       for(const [c,h] of sizes){
         if(c===next?.c||c===R[0]?.c||c===R[1]?.c||c===R[2]?.c)continue;
-        retired51.discardedSizes++;retired51.heights+=h.size;sizes.delete(c);
+        retired51.discardedSizes++;retired51.heights+=h.size;sizes.delete(c);flat97.delete(c);
       }
     }
   }
@@ -3897,10 +3906,24 @@ const DF_NEXT = (() => {
       while (w < W && todo.has(code(i + w, j))) w++;
       for (; h < H; h++) { let all = true; for (let a = 0; a < w; a++) if (!todo.has(code(i + a, j + h))) { all = false; break } if (!all) break }
       for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) todo.delete(code(i + a, j + b));
-      rect(r, g, i, j, w, h); r.getContext().flush();      // HF33: each job on its own
+      rect(r, g, i, j, w, h); weight97 += w * h * g.px * g.px; if (!lean97 || weight97 > 600000) { weight97 = 0; r.getContext().flush() }      // HF33: each job on its own. PC97: small ones together: every break makes a phone's chip fetch and put back the whole copy
     }
-    const gl = r.getContext(); for (const t of g.rt.textures) { r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D) } r.state.unbindTexture();
+    g.old97 = true; if (!lean97) mips97(r, g);
     list.length = 0;
+  }
+  // PC97. The smaller sizes of a copy are read where the ground lies far from the eye: with the low camera. From above every point of it is as near as the next, and one that is not much
+  // finer than the picture is read as it is. They were made anew, all of them (13 million points), after every painted cell. Now: when they are read, and only if something was painted.
+  let weight97 = 0;
+  function mips97(r, g) {
+    const gl = r.getContext(); for (const t of g.rt.textures) { r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D) } r.state.unbindTexture(); g.old97 = false; S.mips97 = (S.mips97 || 0) + 1;
+  }
+  function read97(r) {
+    if (!lean97) return; const gl = r.getContext(), far = (DF_VIEW.k || 0) > 0 || (DF_VIEW.g || 0) > 0;
+    for (let k = 0; k < 3; k++) {
+      const g = R[k]; if (!g) continue; const step = g.E / g.side, point = 2 * camera.halfHeight / (N.worldRows32 || 1080) * U.dfKeepG.value, small = far || step * 1.75 < point;      // one drawn point covers so much more than one of the copy
+      if (small && g.old97 && (!far || g.fresh97 !== true || g.must97 || ++g.wait97 > 3)) { mips97(r, g); g.fresh97 = true; g.must97 = false; g.wait97 = 0 }      // (with the low camera a cell painted beyond the edge may wait three pictures for its small sizes; one that can be seen may not)
+      if (g.small97 !== small) { g.small97 = small; if (!small) g.fresh97 = false; for (const t of g.rt.textures) { r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(t).__webglTexture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR) } r.state.unbindTexture() }
+    }
   }
   // The square of cells round the middle of what is seen (ahead of the party for the low camera).
   function place(g, share) {
@@ -3910,8 +3933,8 @@ const DF_NEXT = (() => {
   const holds = (g, i, j, c) => g && i * c >= g.i0 * g.c && (i + 1) * c <= (g.i0 + n) * g.c && j * c >= g.j0 * g.c && (j + 1) * c <= (g.j0 + n) * g.c;
   // Which cells are missing: in view (`all`), and up to `more` of those that will be next.
   let missing = 0, stale = 0;
-  function gather(g, inner, most, more) {
-    list.length = 0; missing = stale = 0; let spare = 0; const again = phone ? 8 : 24;
+  function gather(g, inner, most, more, all97) {
+    list.length = 0; missing = stale = 0; let spare = 0; const again = all97 ? Math.max(phone ? 8 : 24, more) : phone ? 8 : 24;
     for (let j = g.j0; j < g.j0 + n; j++) for (let i = g.i0; i < g.i0 + n; i++) {
       if (fresh(g, i, j)) { if (g.gen[slot(i, j)] !== gen && stale < again && list.length < most && beyond(g, inner, i, j)) { stale++; list.push([i, j]) } continue }
       if (beyond(g, inner, i, j)) { missing++; if (list.length < most) list.push([i, j]) }
@@ -3922,10 +3945,16 @@ const DF_NEXT = (() => {
   function wide() {                                                     // how many metres of ground the picture reaches over, corner to corner, for the high camera
     const s = Math.max(Math.sin(camera.pitch), DF_VIEW.k > 0 ? Math.sin(DF_VIEW.PERSP) : .3); return 2 * camera.halfHeight * Math.hypot(camera.aspect, 1 / s) * 1.05 + 1.5;
   }
+  // PC97. A phone's copy had 2,560 points a side whatever the picture was drawn with. On Performance (349 rows on Mark's Pixel) that is four points for one that can be seen, and all of them
+  // went through the chip in three of four pictures while walking. Now: what one drawn point covers (dfKeepG .85), rounded up to the next of three sizes. ?ring97=0: as before
+  const SIZES97 = [1280, 1920, (navigator.deviceMemory || 4) >= 8 ? 2560 : 2040], lean97 = N.flag('ring97') !== '0';
+  const want97 = E => E * (N.worldRows32 || 1080) / (1.7 * camera.halfHeight);
+  const same97 = g => { const w = want97(g.E), top = SIZES97[2]; return SIZES97.includes(g.side) && (g.side >= .9 * w || g.side === top) && (g.side < 2.3 * w || g.side === SIZES97[0]) };
   function fine(E) {                                                    // points a side: some more a metre than the screen shows
+    if (phone && lean97) { const w = want97(E); return SIZES97.find(s => s >= .97 * w) || SIZES97[2] }
     if (phone) return (navigator.deviceMemory || 4) >= 8 ? 2560 : 2048;
     if (N.qualityName === 'performance') return 2048;
-    const want = 1.35 * E * (N.worldRows32 || 1080) / (2 * camera.halfHeight); return want > 2000 ? 3072 : 2048;      // a third finer than the screen: as sharp as mixed anew
+    const want = 1.35 * E * (N.worldRows32 || 1080) / (2 * camera.halfHeight); if (want > 2400 && N.qualityName === 'high' && (navigator.deviceMemory || 8) >= 8 && N.renderer.capabilities.maxTextureSize >= 8192) return 4096; return want > 2000 ? 3072 : 2048;      // a third finer than the screen: as sharp as mixed anew
   }
   function show(k) {
     const g = R[k], u = U; if (k < 2) { u['dfKeepA' + k].value = g ? g.rt.textures[0] : u.blank; u['dfKeepB' + k].value = g ? g.rt.textures[1] : u.blank } else u.dfKeepA2.value = g ? g.rt.textures[0] : u.blank;
@@ -3942,7 +3971,7 @@ const DF_NEXT = (() => {
   function again() { gen++ }
   // GT42. Only switch in place during a covered jump. No part of the
   // old view is needed then. Live zoom still has its original cross-over.
-  let jump42=false;
+  let jump42=false, last97 = 0, turn97 = 0, turn98 = 0, wait98 = false;
   function arrive42(inside,profile){
     jump42=true;
     // Outside ground is never used inside the keep. Give its targets
@@ -3983,14 +4012,14 @@ const DF_NEXT = (() => {
       }
       return;
     }
-    const t0 = performance.now(), was = S.cells; S.forced = S.ahead = 0; tools(); uniforms();
+    const t0 = performance.now(), was = S.cells; S.forced = S.ahead = 0; tools(); uniforms(); U.dfKeepG.value = !phone && N.qualityName === 'high' ? S.sharp97 ?? 0.5 : 0.85;
     try {
       const s = T.shared.texture.version + '|' + (T.shared.detail.value ? 1 : 0) + '|' + (N.gr01?.on) + (N.nat01?.on) + (N.plains01?.on) + (N.light10?.on) + (N.hr01?.on) + '|' + (typeof DF_TOWN06 !== 'undefined' ? DF_TOWN06.switch06.value : 0) + '|' + N.material.uniforms().dfHr.value.x + '|' + (T.decals && T.decals.ready ? 1 : 0);
       if (s !== sig) { const lay = /\|1$/.test(s) !== /\|1$/.test(sig); sig = s; gen++; if (lay) for (const [p, k] of kits) { lose(k); kits.delete(p) } }
       const w = N.material.uniforms().dfWet.value.x, q = w < .04 ? 0 : w < .15 ? .10 : w < .30 ? .22 : w < .50 ? .40 : .62; if (q !== soaked) { soaked = q; gen++ } B.dfWet.value.x = soaked;      // rain fills the hollows and hides the dust
       // ring 0 follows the zoom: at once when the picture grows past it, else when the zoom has come to rest; the old one serves till the new one is painted
       const need = wide(); if (Math.abs(need - lastNeed) > .02) { lastNeed = need; settled = t0 } const rest = t0 - settled > 350;
-      const fits = g => g && need <= g.E * 1.002 && (need > g.E * .66 || g.E < 20) && g.side === n * Math.round(fine(g.E) / n);
+      const fits = g => g && need <= g.E * 1.002 && (need > g.E * .66 || g.E < 20) && (phone && lean97 ? same97(g) : g.side === n * Math.round(fine(g.E) / n));
       if(arrival42&&!fits(R[0])&&!next){
         const E=need*1.08;
         replace42(r,E);
@@ -4002,26 +4031,30 @@ const DF_NEXT = (() => {
         place(next, .22); const first = !R[0]; gather(next, null, first ? 1e9 : phone ? 14 : 40, 0); const open = missing - list.length; fill(r, next);
         if (open <= 0) { for (let q = 0; q < n * n; q++) next.gen[q] = next.gen[q] || 0; drop(R[0]); R[0] = next; next = null; S.swaps++; show(0) }
       }
-      if (R[0]) { place(R[0], .22); const k = gather(R[0], null, 1e9, next ? 0 : phone ? 3 : 6); S.forced += missing; S.ahead += k - missing - stale; fill(r, R[0]) }
+      // PC97: what is in view is painted at once, as always. What comes next is painted in bundles, not a little in every picture: a chip that draws in tiles handles the whole copy each time
+      if (R[0]) { place(R[0], .22); ++turn98; const g = R[0], many = lean97 ? Math.max(3, Math.min(phone ? 14 : 24, Math.floor((phone ? 120000 : 400000) / (g.px * g.px)))) : phone ? 3 : 6, due = !lean97 || turn98 >= (phone ? 6 : 3), k = gather(g, null, 1e9, next ? 0 : many, lean97);
+        if (missing || due || k >= 2 * many) { if (missing) g.must97 = true; S.forced += missing; S.ahead += k - missing - stale; if (k) turn98 = 0; fill(r, g); wait98 = false } else { wait98 = k > 0; list.length = 0 } }
       // the wide rings: only where ring 0 does not reach
-      let inner = R[0];
-      for (let k = 1; k < 3; k++) {
+      // PC97: none of them there, and nobody turns, tilts or zooms: whether a hill now needs one is looked at in every third picture (800 pieces of land each time; a step of the party
+      // in three pictures is less than what is looked beyond the edge)
+      let inner = R[0]; const yaw97 = camera.yaw + camera.zoom * 7 + camera.pitch * 31, quiet97 = yaw97 === last97 && !R[1] && !R[2] && !next && !arrival42 && !(DF_VIEW.k > 0) && ++turn97 % 3; last97 = yaw97;
+      for (let k = quiet97 ? 3 : 1; k < 3; k++) {
         const E = k === 1 ? Math.max(200, (R[0] ? R[0].E : 60) * 4) : 1100, low = (DF_VIEW.k || 0) > 0, size = k === 1 ? (low ? 2048 : 1024) : 1024;
         let g = R[k]; const spare = g || { E, c: E / n, i0: 0, j0: 0, ghost: true }; place(spare, k === 1 ? .34 : .4);
         let use = false; const from = inner; inner = spare;              // what the finer ring reaches needs no wider one, even where the finer one found nothing to show
         for (let j = spare.j0; j < spare.j0 + n && !use; j++) for (let i = spare.i0; i < spare.i0 + n; i++) if (beyond(spare, from, i, j)) { use = true; break }
         if (!use) { if (g && (arrival42 || t0 - g.used > (DF_MEMORY.tight?(clean51&&Math.abs(camera.x)<145&&Math.abs(camera.z)<190?2500:9000):30000))) { drop(g); R[k] = null; show(k) } aim(k); continue }
         if (!g || g.side < n * Math.round(size / n) || k === 1 && (E > g.E * 1.5 || E < g.E * .5)) { drop(g); g = R[k] = ring(E, size,k===2?1:2); place(g, k === 1 ? .34 : .4); show(k); S.rings = (S.rings || 0) + 1 }
-        inner = g; g.used = t0; gather(g, from, 1e9, 0); S.forced += missing; fill(r, g); aim(k);
+        inner = g; g.used = t0; gather(g, from, 1e9, 0); S.forced += missing; if (missing) g.must97 = true; fill(r, g); aim(k);
       }
-      aim(0); r.setRenderTarget(null); S.gen08 = gen; S.more08 = S.cells !== was || !!next;      // HF08
+      aim(0); read97(r); r.setRenderTarget(null); S.gen08 = gen; S.more08 = S.cells !== was || !!next || wait98;      // HF08
       if(arrival42||clean%24===0)prune51();
       if (++clean % 240 === 0) for (const [p, k] of kits) if (p.mesh !== k.src) { lose(k); kits.delete(p) }
     } catch (e) { S.broken = String(e && e.message || e); console.warn('SP03 ground: ' + S.broken); r.setRenderTarget(null); dress(false); S.worn = false; wipe() }
     if (S.cells !== was) { S.ms = performance.now() - t0; N.safe33.painted = t0 }
   }
   N.keep32 = { stats: S, release51, arrive42, get on() { return on() }, set(v) { S.want = !!v; if (typeof sceneDirty97 !== 'undefined') sceneDirty97 = true }, again, update, own, wear, get rings() { return R }, get next() { return next }, get tools() { tools(); return B }, phone, get marks() { return on() && marks && !!R[0] }, set marks(v) { marks = !!v; gen++ },
-    reset() { jump42=false; R = [null, null, null]; next = null; S.megabytes = 0; heights.clear(); soon34.clear(); kits.clear(); brush = null; if (scene) scene.clear(); if (U) for (let k = 0; k < 3; k++) { show(k); aim(k) } } };
+    reset() { jump42=false; R = [null, null, null]; next = null; S.megabytes = 0; heights.clear(); soon34.clear(); flat97.clear(); kits.clear(); brush = null; if (scene) scene.clear(); if (U) for (let k = 0; k < 3; k++) { show(k); aim(k) } } };
 })();
 
 // LV31. LIGHT ON PEOPLE AND ENEMIES, SHADOWS FROM FIRES, A CALMER GROUND. Mark, Dec 24, 2026: "all the simple fixes ... the more time fixes ...
@@ -7332,10 +7365,11 @@ vec3 terrainColor(vec2 p, out float alpha) {
   const keptGLSL = `
 uniform sampler2D dfKeepA0, dfKeepB0, dfKeepA1, dfKeepB1, dfKeepA2;
 uniform vec4 dfKeepR0, dfKeepR1, dfKeepR2;           // middle x, z; how far it serves; 1 / width
+uniform float dfKeepG;                               // PC97: how fine a copy is read: 0.85, on High 0.5
 varying float vMwGust; float mwTurf = 0.0;      // MW01
 vec2 dfLean32 = vec2(0.0);
 vec3 kept32(vec2 p, out float alpha) {
-  vec2 dx = dFdx(p) * 0.85, dy = dFdy(p) * 0.85, a = abs(p - dfKeepR0.xy), b = abs(p - dfKeepR1.xy); vec4 A, B = vec4(0.502, 0.502, 0.0, 0.8);
+  vec2 dx = dFdx(p) * dfKeepG, dy = dFdy(p) * dfKeepG, a = abs(p - dfKeepR0.xy), b = abs(p - dfKeepR1.xy); vec4 A, B = vec4(0.502, 0.502, 0.0, 0.8);
   if (max(a.x, a.y) < dfKeepR0.z) { float k = dfKeepR0.w; A = textureGrad(dfKeepA0, p * k, dx * k, dy * k); B = textureGrad(dfKeepB0, p * k, dx * k, dy * k); }
   else if (max(b.x, b.y) < dfKeepR1.z) { float k = dfKeepR1.w; A = textureGrad(dfKeepA1, p * k, dx * k, dy * k); B = textureGrad(dfKeepB1, p * k, dx * k, dy * k); }
   else { float k = dfKeepR2.w; A = textureGrad(dfKeepA2, p * k, dx * k, dy * k); }
@@ -11592,7 +11626,9 @@ void main() {
     const FEW = N.flag('lean') === '3' ? { 0: 1, 2: 1, 6: 1, 9: 1, 10: 1 } : { 0: 1, 11: 1 }, few = N.flag('lean') === '1' ? { 0: 1 } : FEW, one34 = !!few[11];
     // Computers had all eleven, each built in the background with every form near: 379 shaders on that same minute's walk, each 2 to 9 s of the processor on Windows and a small
     // stop of the game to hand it over. Now they have three: lamps only (day), everything but caves, everything. ?lean=3: IN33's eleven.
-    const DESK = N.flag('lean') === '3' ? null : { 0: 1, 2: 1, 11: 1 }, may34 = i => alone() ? DESK ? DESK[i] : i < 11 : few[i];
+    // PC97: and now one, as on phones. By day it costs 3 to 8 % more of the chip than the day's own; but at dusk, in mist and by a fire nothing has to be built or changed, and all
+    // of it can be ready before play. ?lean=4: IN96's three.
+    const DESK = N.flag('lean') === '3' ? null : N.flag('lean') === '4' ? { 0: 1, 2: 1, 11: 1 } : { 0: 1, 11: 1 }, may34 = i => alone() ? DESK ? DESK[i] : i < 11 : few[i];
     const cheapest = (need, ok) => { let b = 0, c = 99; for (let i = 0; i < KINDS.length; i++) if (!(need & ~KINDS[i]) && COST[i] < c && may34(i) && (!ok || ok(i))) { b = i; c = COST[i] } return b };
     let made32 = 0, seen32 = '', since32 = 0;
     function still32(t) {                        // nobody walks, turns, zooms or fights
@@ -11707,13 +11743,14 @@ void main() {
       if (tick % 20 === 0) keep34();
       if (tick % 12 === 6 && !DF_WORK.busy && (alone() || still32(t))) for (const p of N.renderer.info.programs) if (!told34.has(p) && cooked(p)) { tell34(p); break }
       if (++tick % (urgent >= 0 ? 2 : 6)) return;
-      if (urgent < 0 && alone() && t - T0 > 12000 && !DF_WORK.busy && !left(now) && !left(11)) { known34(); if (queue34 && (queue34.length || caves34.length) && !cooking(now)) { const e = pick96(); if (e) next34(e); return } }      // SP04: a computer: one at a time, in the background
+      const rest97 = DESK && !DESK[2] && alone() && !queue34?.length && !still32(t) && !mouth34();      // PC97: what only a cave needs is built while the party stands, or when a cave is near
+      if (urgent < 0 && alone() && !rest97 && t - T0 > 12000 && !DF_WORK.busy && !left(now) && !left(11)) { known34(); if (queue34 && (queue34.length || caves34.length) && !cooking(now)) { const e = pick96(); if (e) next34(e); return } }      // SP04: a computer: one at a time, in the background
       let kind = urgent >= 0 && left(urgent) ? urgent : -1; if (kind < 0) urgent = -1;
       if (kind < 0 && one34 && !now && best === now && left(now)) kind = urgent = now;      // SP04: inside a cave: at once
       if (kind < 0 && DESK && alone() && DF_WORK.busy) return;      // SP04: not in a fight
       if (kind < 0 && left(now)) kind = now;
       if (kind < 0) for (const a of asked) if (left(a)) { kind = a; break }
-      if (kind < 0 && t - T0 > 6000) for (const a of [cheapest(need | FAR), cheapest(FAR | LAMPS), cheapest(FAR | LAMPS | HEARTH), 0]) if (left(a)) { kind = a; break }     // evening, a low camera, a fire: before they come
+      if (kind < 0 && t - T0 > 6000) for (const a of [cheapest(need | FAR), cheapest(FAR | LAMPS), cheapest(FAR | LAMPS | HEARTH), 0]) if (left(a) && !(rest97 && !a)) { kind = a; break }     // evening, a low camera, a fire: before they come
       if (kind < 0 && left(now, true)) kind = now;
       if (kind < 0) return;
       if (!calm32(kind, t)) return;
@@ -11753,7 +11790,7 @@ void main() {
     }
     function stand34([flags, more]) {
       const T = N.THREE, d = {}, extra = more.replace('!', ''); for (const w of extra.split(' ')) if (w) { const [k, v] = w.split('='); d['DF_' + k] = v === undefined ? 1 : +v }
-      const plant = flags.includes('p'), leaf = plant && plant32.on, a2c = !!(d.DF_CUTOUT && d.DF_ASSET && N.msaa); if (a2c) { delete d.DF_ALPHA_MIP; d.DF_ALPHA_MIP = 1; d.DF_A2C = 1 }
+      const plant = flags.includes('p'), leaf = plant && plant32.on, a2c = !!(d.DF_CUTOUT && (d.DF_ASSET || d.DF_DUSKWOOD) && N.msaa); if (a2c) { if (d.DF_ASSET) { delete d.DF_ALPHA_MIP; d.DF_ALPHA_MIP = 1 } d.DF_A2C = 1 }
       if (d.DF_TERRAIN && !(N.keep32 && N.keep32.on)) return null;
       const m = new T.ShaderMaterial({ name: 'DFMade34', vertexShader: leaf ? plantVert32() : VERT, fragmentShader: frag(), defines: defines(d), side: +flags[1] ? T.DoubleSide : T.FrontSide, transparent: flags.includes('t'), depthWrite: !flags.includes('w'), depthTest: true });
       if (leaf) { m.defines.DF_PLANT32 = 1; if (d.DF_BU01) { delete m.defines.DF_BU01; m.defines.DF_BU01 = d.DF_BU01 } } if (d.DF_CUTOUT && d.DF_ASSET) m.dfA2C = true; if (a2c) m.alphaToCoverage = true; if (flags.includes('f')) { m.dfFull01 = true; m.defines.DF_LEAN = 0 }
@@ -11762,10 +11799,19 @@ void main() {
     }
     function next34(list = queue34) {
       const e = list.shift(); let o = null; if (!e) return null;
-      try { o = stand34(e); if (!o) return null; N.renderer.compile(o, N.camera, N.scene); const n = forms.size; form(o, N.scene); const p = N.renderer.properties.get(o.material).currentProgram; if (e[0].includes('c') || e[1].endsWith('!')) forms.get(plain(p.cacheKey) + (o.material.dfFull01 ? '|full' : '')).cave = true; if (forms.size > n) stats.made34 = (stats.made34 || 0) + 1; return p } catch (x) { console.warn('SP04: ' + x.message); return null }
+      try { o = stand34(e); if (!o) return null; N.renderer.compile(o, N.camera, N.scene); if (first97) first97.push(o); const n = forms.size; form(o, N.scene); const p = N.renderer.properties.get(o.material).currentProgram; if (e[0].includes('c') || e[1].endsWith('!')) forms.get(plain(p.cacheKey) + (o.material.dfFull01 ? '|full' : '')).cave = true; if (forms.size > n) stats.made34 = (stats.made34 || 0) + 1; return p } catch (x) { console.warn('SP04: ' + x.message); return null }
     }
     async function ahead34() {                   // behind the loading screen, on a browser that builds shaders one by one
       known34(); if (!queue34 || alone()) return; let i = 0; while (queue34.length) { next34(); if (i++ % 6 === 5) await new Promise(r => setTimeout(r, 0)) }
+    }
+    // PC97. A computer builds shaders aside, many at a time (one on each core), and until now it did so while the party was already walking: over a hundred in the first minute, each
+    // with a small stop when it was handed over, and long ones where the game came to a thing before its shader. So the whole list is handed over as soon as the graphics start, the
+    // chip's workers build it while the rest is loading, and the loading screen waits for the last of them. The browser keeps them: from the second start on they are there at once.
+    let first97 = null;      // the stand-ins themselves, for the first small draw of each (048, touch97)
+    async function ahead97() {
+      known34(); if (!queue34 || !alone()) return 0; let n = 0; first97 ||= [];
+      const reach = (navigator.hardwareConcurrency || 4) >= 8 ? Infinity : 900, own = caves34; caves34 = [];      // the nearest first; few cores: only what can be reached in the first minutes
+      try { for (let e; e = pick96(reach);) { next34(e); if (++n % 3 === 0) await new Promise(r => setTimeout(r, 0)) } } finally { caves34 = own } stats.ahead97 = (stats.ahead97 || 0) + n; return n;
     }
     // The first time a shader is used three.js asks for its report, its numbers and its inputs, and each question waits until the graphics chip has done everything it was given
     // before. So they are asked once behind the loading screen (phones), or one shader at a time in a quiet moment (computers).
@@ -11780,7 +11826,7 @@ void main() {
     function reset() { forms.clear(); sets.clear(); asked.clear(); urgent = -1; T0 = 0; queue34 = null; caves34 = [] }      // a lost graphics context (BK83: the list of what the world is made of starts again too)
     // SH83: one more of the list above, for the quiet moments play finds (menu, travel veil, standing still). undefined: none left
     const more83 = () => { known34(); if (!queue34) return null; const e = pick96(); return e ? next34(e) : undefined };
-    return { on, prepare, common96, ahead34, keep34, settle34, more83, tell83: p => { if (!told34.has(p)) tell34(p) }, get left83() { return queue34 ? queue34.length + caves34.length : null }, missed34, stats, text, wants, opening, KINDS, form, forms, get aside() { return alone() }, begin, update, ready, left, cooking, reset, tuned: setTune, made, get now() { return now }, hold(k) { now = stats.now = k; for (const m of made) put(m) } };
+    return { on, prepare, common96, ahead34, ahead97, take97() { const L = first97 || [], g = known34.geo; first97 = null; if (g) { const a = g.attributes.position; a.array.set([0, 0, 0, 1, 0, 0, 0, 0, 1]); a.needsUpdate = true } return [L, g] }, keep34, settle34, more83, tell83: p => { if (!told34.has(p)) tell34(p) }, get left83() { return queue34 ? queue34.length + caves34.length : null }, missed34, stats, text, wants, opening, KINDS, form, forms, get aside() { return alone() }, begin, update, ready, left, cooking, reset, tuned: setTune, made, get now() { return now }, hold(k) { now = stats.now = k; for (const m of made) put(m) } };
   })();
   let fragText01 = null;
   const frag = () => fragText01 || (fragText01 = lean01.on ? lean01.text(fragFull01()) : fragFull01());   // one text for all (it was one copy of 200 KB for each material)
@@ -14470,6 +14516,26 @@ void main() {
     return m;
   }
 
+  // PC97. The older figures (spider, raven, tusker, viper ...) have one large sheet for each movement, 5 to 7 MB unpacked. The first picture that showed one unpacked it and sent it to
+  // the chip whole, for its shadow or its body: 10 to 70 ms each on the test machine, in the first moments of a fight. Now a helper unpacks it and it goes up in bands, as the big
+  // pictures do (SM83). Until it is there the figure keeps the pose it had; one that was never seen yet appears a moment later. After a second and a half: as before.
+  const sent97 = new WeakMap(), shown97 = new WeakMap();
+  function ready97(img) {
+    const v = sent97.get(img); if (v === 1) return true; if (v) return performance.now() - v > 1500;
+    let done = !N.send83 || N.flag('sprites97') === '0' || !(img instanceof HTMLImageElement) || img.naturalWidth * img.naturalHeight < 500000 || img.poseVersion15 || img.mb01Version || img.br24Version || loading || N.lean01?.opening() || camera.plan;
+    const tex = spriteMaterial(img).uniforms.map.value;
+    if (!done) { const p = N.renderer.properties.get(tex); done = !!p.__webglTexture && p.__version === tex.version }
+    if (done) { sent97.set(img, 1); return true }
+    sent97.set(img, performance.now()); stats.ahead97 = (stats.ahead97 || 0) + 1; const end = () => { if (sent97.has(img)) sent97.set(img, 1) }; N.send83.one(tex, img, () => sent97.has(img)).then(end, end); return false;
+  }
+  // true: this figure can be drawn now (perhaps in its last pose)
+  function hold97(s) {
+    const who = s.entity || s;
+    if (ready97(s.img)) { let q = shown97.get(who); if (!q) shown97.set(who, q = {}); q.img = s.img; q.rect = s.rect; q.flip = s.flip; q.scale = s.scale; q.at = now; return true }
+    const q = shown97.get(who); if (!q || now - q.at > 3 || !ready97(q.img)) { stats.late97 = (stats.late97 || 0) + 1; return false }
+    s.img = q.img; s.rect = q.rect; s.flip = q.flip; s.scale = q.scale; return true;
+  }
+
   // Share the drawn albedo with the outline for both baked and lit sprites.
   // Only the source material owns its texture. The outline never disposes it.
   function xrayMaterial(img, tex) {
@@ -14742,6 +14808,7 @@ void main(){
     DF_WORLD07.begin();
     let pull04=null,veilDP01=0;
     const add = (s, e, baked = !e) => {
+      if (!e && s.kind !== 'hero' && !hold97(s)) return;                 // PC97
       const img=e?e.img:s.img;
       if(pull04&&s.entity)N.rendFrame06?.(s,e,now);
       const world07=s.kind!=='hero' && !!LIT && DF_WORLD07.on && !camera.plan;
@@ -15059,6 +15126,7 @@ void main(){
     const other = xray?.uniforms.map.value;
     if (other && other !== tex) other.dispose();
     N.sprites.releaseFighterImage(img);
+    sent97.delete(img);
     if (main) { N.heroLit?.forget02(main); main.dispose(); tex.dispose(); sprite.materials.delete(img); }
   }, releaseCasterImage(img) { N.sprites.releaseFighterImage(img); },
   releaseWardenImage(img) { N.sprites.releaseFighterImage(img); },
@@ -15512,11 +15580,13 @@ const DF_SOLES03=(()=>{
 
   // Keep active atlas loads bounded on the phone. The caller gets its Image
   // immediately and can continue to draw the baked pose until this one is ready.
+  // PC97. A computer with many cores unpacks four sheets at a time instead of two: in a first fight the attack of a new enemy is there sooner (58 sheets came late in eight fights)
+  const PAIR97 = !/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) && (navigator.hardwareConcurrency || 2) >= 12 && (navigator.deviceMemory || 4) >= 8 && N.flag('sheets97') !== '0' ? 4 : 2;
   const waitingImages = [];
   let loadingImages = 0;
   function pumpImages() {
     if(DF_RECOVERY.waiting())return;
-    while (loadingImages < 2 && waitingImages.length) {
+    while (loadingImages < PAIR97 && waitingImages.length) {
       let pick = 0;                                    // FF01: the sheet somebody is waiting for goes first
       for (let i = 1; i < waitingImages.length; i++) if (rankOf01(waitingImages[i].slot) < rankOf01(waitingImages[pick].slot)) pick = i;
       if(small34&&jobs01.length+loadingImages>=8){
@@ -15558,7 +15628,7 @@ const DF_SOLES03=(()=>{
   // SP04. SHRINKING STOPPED THE GAME. The browser unpacks a picture beside the game, but the step after that, making it smaller (SZ01: on a phone every enemy sheet, half to two
   // thirds of its size), it does on the thread that asked: 30 to 50 ms for each sheet, measured, and 456 sheets came on the way from the market to the crossroads. Now two
   // helpers ask in the game's place and hand over the finished picture. Used by the enemy sheets, the world's pictures (MD02, FA01) and Bracken. ?picturehelper=0: as in IN33
-  const HELPERS34 = 2, pool34 = [], calls34 = new Map(); let turn34 = 0, call34 = 0, off34 = N.flag('picturehelper') === '0' || typeof Worker !== 'function' || typeof createImageBitmap !== 'function';
+  const HELPERS34 = PAIR97, pool34 = [], calls34 = new Map(); let turn34 = 0, call34 = 0, off34 = N.flag('picturehelper') === '0' || typeof Worker !== 'function' || typeof createImageBitmap !== 'function';
   const plain34 = (blob, opt) => opt ? createImageBitmap(blob, opt) : createImageBitmap(blob);
   function quit34(why) { off34 = true; N.decode34.stats.off = why; for (const w of pool34) w.terminate(); pool34.length = 0; for (const q of calls34.values()) if (q.lay) q.ok({}); else plain34(q.blob, q.opt).then(q.ok, q.no); calls34.clear() }
   N.decode34 = (blob, opt) => {
@@ -15583,7 +15653,7 @@ const DF_SOLES03=(()=>{
   //   - the pixels go up in strips, at most STRIPS01 a frame or 2 ms (pump01, called once a frame by begin);
   //   - a slot says `ok` only when its texture is complete, so a sheet is never seen half sent.
   // A browser that refuses any part of this goes back to whole uploads by itself (broken01).
-  const small34 = /Android|iPhone|iPad|Mobile/.test(navigator.userAgent), STRIP01 = small34 ? 196608 : 393216, STRIPS01 = small34 ? 3 : 2, HELD01 = 3, jobs01 = [];
+  const small34 = /Android|iPhone|iPad|Mobile/.test(navigator.userAgent), STRIP01 = small34 ? 196608 : 393216, STRIPS01 = small34 ? 3 : 2, HELD01 = PAIR97 > 2 ? 6 : 3, jobs01 = [];
   let decoding01 = 0, serial01 = 0, broken01 = false, checked01 = false, frames01 = 0;
   const rankOf01 = slot => slot && slot.rank01 !== undefined ? slot.rank01 : 9;
   const rank01 = c => c === 'idle' ? 0 : /^(walk|run|fly|slither|march|glide|trot|prowl|patrol|stand|hover|scuttle)$/.test(c) ? 1 : c === 'hit' ? 3 : /^(death|vanish|appear|dodge|fidget|backstep|kick)$/.test(c) ? 4 : 2;
@@ -15600,7 +15670,7 @@ const DF_SOLES03=(()=>{
   const best01 = state => { let b = null; for (const j of jobs01) if (j.state === state && (!b || rankOf01(j.slot) < rankOf01(b.slot) || rankOf01(j.slot) === rankOf01(b.slot) && j.n < b.n)) b = j; return b };
   function decode01() {
     if(DF_RECOVERY.waiting())return;
-    while (decoding01 < 2 && decoding01 + jobs01.reduce((n, j) => n + (j.state === 2), 0) < HELD01) {
+    while (decoding01 < PAIR97 && decoding01 + jobs01.reduce((n, j) => n + (j.state === 2), 0) < HELD01) {
       const j = best01(0); if (!j) return;
       if(small34&&N.flag('memory50')!=='0'){
         const cost=q=>4*wide31(q,q.im.naturalWidth)*wide31(q,q.im.naturalHeight);
@@ -15611,10 +15681,19 @@ const DF_SOLES03=(()=>{
       j.state = 1;
       if (broken01 || typeof createImageBitmap !== 'function') { j.state = 2; continue }
       decoding01++;
-      (N.bytesOf01 ? N.bytesOf01(j.im) : fetch(j.im.src).then(r => r.blob())).then(b => N.decode34(b, { premultiplyAlpha: j.slot.premul06 ? 'premultiply' : 'none', colorSpaceConversion: 'none', ...less31(j) }))   // FA01, SL01, SZ01
+      const how97 = { premultiplyAlpha: j.slot.premul06 ? 'premultiply' : 'none', colorSpaceConversion: 'none', ...less31(j) };
+      (j.tries97 === 2 ? createImageBitmap(j.im, how97) : (N.bytesOf01 ? N.bytesOf01(j.im) : fetch(j.im.src).then(r => r.blob())).then(b => N.decode34(b, how97)))   // FA01, SL01, SZ01; the last try from the picture itself
         .then(bm => j.slot.over21&&!j.slot.cancelledPS ? lay21(bm, j.slot.over21, j.slot.tint23) : bm)
-        .then(bm => { if (!j.slot.cancelledPS && bm.width === wide31(j, j.im.naturalWidth) && bm.height === wide31(j, j.im.naturalHeight)) j.bitmap = bm; else bm.close(); }, () => {})
-        .then(() => { j.state = 2; decoding01--; decode01(); });
+        .then(bm => { if (!j.slot.cancelledPS && bm.width === wide31(j, j.im.naturalWidth) && bm.height === wide31(j, j.im.naturalHeight)) j.bitmap = bm; else { bm.close(); if (!j.slot.cancelledPS) j.why97 = 'size' } }, e => { j.why97 = String(e && e.message || e).slice(0, 60) })
+        .then(() => {
+          // PC97. A sheet the browser could not unpack this once (no memory for it at that moment) went to the chip whole, in the middle of a picture: 28 MB, two of them at a time, 0.6 to 0.8 s
+          // each on the test machine. It is asked for again now, twice, a moment later; the figure keeps its pose meanwhile
+          if (!j.bitmap && !j.slot.cancelledPS && !broken01 && (j.tries97 = (j.tries97 || 0) + 1) < 3) {
+            stats09.again97 = (stats09.again97 || 0) + 1; stats09.why97 = j.why97; j.state = 3;
+            setTimeout(() => { if (j.state === 3) { j.state = 0; decode01() } }, 350 * j.tries97);
+          } else j.state = 2;
+          decoding01--; decode01();
+        });
     }
   }
   // ME01. One sheet, another scarf: draw the small overlay over the decoded sheet. If it cannot be read the first colour stays.
@@ -15656,7 +15735,7 @@ const DF_SOLES03=(()=>{
   function step01(j) {
     const r = N.renderer, gl = r.getContext();
     if (!j.bitmap) {                                     // no background decode: whole, as before FF01
-      const tex = texture(j.im, j.mips); if(j.slot.premul06)tex.premultiplyAlpha=true; try{r.initTexture(tex)}catch(err){tex.dispose();throw err} stats09.whole01++; finish01(j, tex); return;
+      const tex = texture(j.im, j.mips); if(j.slot.premul06)tex.premultiplyAlpha=true; try{r.initTexture(tex)}catch(err){tex.dispose();throw err} stats09.whole01++; stats09.whole97 = j.why97 || 'no helper'; finish01(j, tex); return;
     }
     const w = j.bitmap.width, h = j.bitmap.height;
     if (!j.tex) { j.tex = texture(j.im, j.mips); if (j.slot.premul06) j.tex.premultiplyAlpha = true; j.tex.source.dataReady = false; const whole = j.tex.source.data; if (j.slot.part31 < 1) j.tex.source.data = { width: w, height: h }; try { r.initTexture(j.tex) } finally { j.tex.source.data = whole } }   // room only, no pixels
@@ -17519,7 +17598,7 @@ void bend01(vec4 rect) {
     for (const m of mats) { const mesh = new T.Mesh(g, m); kept01.push(mesh); roots.push(mesh) }
     N.scene.traverse(o => { const m = o.material; if (m && !Array.isArray(m) && m.isShaderMaterial && (!m.name || /^(DF(Rain|Splash)$|NB01 )/.test(m.name)) && !r.properties.get(m).currentProgram) roots.push(o) });
     for (const o of roots) attempt(() => r.compile(o, N.camera, N.scene));
-    for (const o of roots) attempt(() => r.properties.get(o.material).currentProgram?.getUniforms());      // waits for the link, here and not in a fight
+    if (!r.extensions.get('KHR_parallel_shader_compile')) for (const o of roots) attempt(() => r.properties.get(o.material).currentProgram?.getUniforms());      // waits for the link, here and not in a fight
     N.lean01?.keep34(); return stats09.programs01 = r.info.programs.length - before;
   }
   function shadowMaterial(e, grounded, plain) {
@@ -17560,7 +17639,7 @@ void bend01(vec4 rect) {
     if (opt.mode !== 'lit' || !shared) return null;
     const slowCR=DF_MOBILE.phone&&(DF_MOBILE.budget===0||DF_TOUCH.turning||DF_TOUCH.queued);
     if(DF_RECOVERY.settling()){pumpImages();decode01()}
-    if(waitingImages.length&&loadingImages<2)pumpImages();
+    if(waitingImages.length&&loadingImages<PAIR97)pumpImages();
     const urgent39=jobs01.some(j=>j.state===2&&rankOf01(j.slot)<=-3);
     pump01(urgent39?2:slowCR?.9:2,urgent39?STRIPS01:slowCR?1:STRIPS01);
     trim02();
@@ -18541,8 +18620,8 @@ void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * vec3(0.7
     if (show && sky.glow > .04 && !sky.indoor) {
       const reach = persp ? Math.min(60, reachOf(10)) : Math.min(34, camera.halfWidth + 10), list = [];
       for (const l of SKY_LAMPS) {
-        const d = Math.hypot(l.x - ax, l.z - az);
-        if (d < reach && !l.dfRetired && (!l.aq12||!N.hiddenSet?.has(l.aq12)) && (!l.normal || dot(l.normal, B) > -.10)) list.push([d, l]);
+        const u = l.x - ax, v = l.z - az; if (u * u + v * v >= reach * reach) continue; const d = Math.sqrt(u * u + v * v);      // PC97: all the world's lamps, every picture
+        if (!l.dfRetired && (!l.aq12||!N.hiddenSet?.has(l.aq12)) && (!l.normal || dot(l.normal, B) > -.10)) list.push([d, l]);
       }
       for (const l of N.lights.halos) { if(l.rhRow && (sky.glow<.48 || l.cover && N.hiddenSet?.has(l.cover)))continue; const d = Math.hypot(l.x - ax, l.z - az); if (d < reach) list.push([d, l]); }      // M019: lanterns that are placed assets
       list.sort((a, b) => a[0] - b[0]);
@@ -22145,7 +22224,14 @@ void main() {
     state.on = north.visible = false;
     north.skyOaks = north.layers = 0;
   }
-  N.sky = { setup, update, state, PAINT, now, hide, get natU() { return U && U.dfSkyNat }, get natBird() { return U && U.dfSkyBird }, get natBank() { return U && U.dfSkyBank } };     // M069: now = this weather's colours, eased (the water mirrors them)
+  // PC97. What the first low view of a session had to build in one picture (the upper pass: 120 ms on the test machine; the far land's and far woods' first things): made
+  // behind the loading screen (049, firstView). Each is what the first look would have made, only earlier.
+  function prime97() {
+    const W = N.material.uniforms(); if (!U || typeof keepActive === 'function' && keepActive()) return;
+    if (!shoulder && north.enabled && north.rockReady && W.dfCragSun && camera.x < 1240 + 442) shoulder = northOutcrop(N, N.THREE, W);
+    N.bg01.prime97?.();
+  }
+  N.sky = { setup, prime97, update, state, PAINT, now, hide, get natU() { return U && U.dfSkyNat }, get natBird() { return U && U.dfSkyBird }, get natBank() { return U && U.dfSkyBank } };     // M069: now = this weather's colours, eased (the water mirrors them)
 })();
 // ---- BG01 + BG02. Steady, painted backgrounds ----------------------------------------------------------------------------------------
 // Mark, Dec 25: "sometimes they look kind of buggy where they sink and elevate unnaturally."
@@ -22452,7 +22538,7 @@ void main() {
     b.onclick = () => { set(!S.on); if (typeof toast === 'function') toast(b.textContent) };
     row.appendChild(b); label(); N.bg01.label = label;
   }
-  N.bg01 = { AIR, broken, get on() { return S.on }, set, update, hide, landY, stand, inMap, stats, label: null,
+  N.bg01 = { AIR, prime97() { if (S.on && !T && typeof terrainVertex === 'function') { setup(); N.bg02?.prime97?.() } }, broken, get on() { return S.on }, set, update, hide, landY, stand, inMap, stats, label: null,
     // for the far trees: 1 = steady, and how far the eye stands behind the middle of the picture (their depth)
     get steady() { return N.material.uniforms().dfSteady }, mark() { const v = N.bg01.steady; v.value.set(S.on ? 1 : 0, Math.min(1e6, DF_VIEW.dist), 0, 0); return v },
     open };
@@ -22589,7 +22675,7 @@ void main() {
     let left = 2;
     const load = (src, key) => {
       const im = new Image(); im.decoding = 'async';
-      im.onload = () => { const m = N.material.plain(im, false); m.name = 'BG02 ' + key; m.generateMipmaps = true; m.minFilter = T.LinearMipmapLinearFilter; m.magFilter = T.LinearFilter; m.premultiplyAlpha = false; m.anisotropy = 1; m.needsUpdate = true; U[key].value = m; if (!--left) stats.ready = true };
+      im.onload = () => { const m = N.material.plain(im, false); m.name = 'BG02 ' + key; m.generateMipmaps = true; m.minFilter = T.LinearMipmapLinearFilter; m.magFilter = T.LinearFilter; m.premultiplyAlpha = false; m.anisotropy = 1; m.needsUpdate = true; U[key].value = m; if (early97) try { N.renderer.initTexture(m) } catch (_) { /* at its first use then */ } if (!--left) stats.ready = true };
       im.onerror = () => { stats.failed = key }; im.src = src;
     };
     load(COL, 'bgTrees'); load(LIGHT, 'bgLight');
@@ -22632,7 +22718,7 @@ void main() {
     g.instanceCount = m; stats.drawn = m; stats.sorts++; stats.ms = performance.now() - t0;
   }
 
-  let got96 = null, wait96 = 0;
+  let got96 = null, wait96 = 0, early97 = false;
   function fresh96(L) { all = L; order = new Uint32Array(all.length); list = new Uint32Array(all.length); bins = new Uint8Array(all.length); faces = new Uint8Array(all.length).fill(255); last = null; room(1) }
   // Once per frame, from the far land
   function update(share, limit, end) {
@@ -22654,7 +22740,12 @@ void main() {
     mesh.visible = stats.drawn > 0;
   }
   function hide() { if (mesh) mesh.visible = false }
-  N.bg02 = { update, hide, stats, get all() { return all }, get mesh() { return mesh }, again() { all = null }, gather96: gather, VERT, FRAG };
+  function prime97() {
+    if (U || !N.assets?.ready || typeof N.renderer === 'undefined') return; early97 = true; setup();
+    const file = N.flag('far96') !== '0' && DF_FIN.on && N.terrain?.read96 && (!N.bu01 || N.bu01.on) && DF_FIN.ground96?.()?.woods;
+    if (file && !all && !got96) { got96 = 1; N.terrain.read96(file[0]).then(o => { got96 = tally96({ length: file[1], f: o.A.wf, b: o.A.wb, file: true }) }, () => { got96 = null; wait96 = performance.now() + 4000 }) }
+  }
+  N.bg02 = { update, prime97, hide, stats, get all() { return all }, get mesh() { return mesh }, again() { all = null }, gather96: gather, VERT, FRAG };
 })();
 
 // ---- BG02. Houses, walls and towers, far off -----------------------------------------------------------------------------
@@ -26832,11 +26923,12 @@ const DF_ASSETS = (() => {
     const fail=e=>done(e?.message||String(e||'decode failed'));
     const kind=family07(name);
     const art=kind?sheet07(kind):null;
-    function parse(buffer) {
+    function parse(buffer,mine) {
       if(signal.aborted)return;
       loader93().parse(buffer,'',gltf=>{
         if(settled||signal.aborted)return;
         tag51(gltf,buffer);
+        DF_FIN.free97?.(gltf.parser?.extensions?.KHR_binary_glTF?.body);if(mine)DF_FIN.free97?.(buffer);      // PC97: every part has its own copy by now
         const assign=()=>{
           if(settled||signal.aborted)return;
           complete.arrived34?.();inSteps34(name,build(name,gltf),()=>{if(settled||signal.aborted){unplace34(name);return true}return false},done,e=>{unplace34(name);fail(e)});      // SP04
@@ -26846,13 +26938,13 @@ const DF_ASSETS = (() => {
     }
     try {
       const def=A.table[name],src=def.glb;
-      if(src?.compressed18)parse(FB09Bank.expand(src.compressed18));
+      if(src?.compressed18)parse(FB09Bank.expand(src.compressed18),true);
       else if(src instanceof ArrayBuffer)parse(src);
       else if(src.startsWith('data:'))parse(bytesOf(src).buffer);
       else fetch(src,{signal}).then(r=>{
         if(!r.ok)throw Error('HTTP '+r.status);
         return r.arrayBuffer();
-      }).then(parse).catch(fail);
+      }).then(b=>parse(b,true)).catch(fail);
     } catch(e) { fail(e); }
   }
   // SP04. A model that arrived (a tree, a house, a fence) was shaped and all its copies placed in one go: 70 to 230 ms in one picture on the test machine, at the edge of
@@ -28884,6 +28976,7 @@ const DF_ASSETS = (() => {
     }
     // a page that waits outside the picture is sent to the chip now, one at a time, not in the picture that first shows it
     if (!placed && send96.length) { const p = send96.shift(); if (p.tex113 && !p.parked && !N.renderer.properties?.get(p.tex113)?.__webglTexture) try { N.renderer.initTexture(p.tex113) } catch (_) { /* it is sent when it is drawn */ } }
+    if (gone97.length) empty97();
     st.busy = want96.length > 0; P96.stats.waiting = want96.length;
   }
   // behind the travel veil: what will be seen first, then what lies round it
@@ -28963,7 +29056,15 @@ const DF_ASSETS = (() => {
   }
 
   // M029: a page far out of view gives its mesh, maps and decals back; it is painted again (the same) when it comes near.
+  // PC97: what a page's file held (0.6 to 1 MB) is given back a moment after the page is gone, not left for the browser's great clean-up
+  const gone97 = [];
+  function leave97(page) {
+    const at = performance.now() + 2500, raw = (o, k) => { const v = o && Object.getOwnPropertyDescriptor(o, k)?.value; if (v?.byteLength >= 32768) gone97.push([at, v]) };
+    raw(page.tex113?.image, 'data'); for (const m of [page.mesh, page.under02, page.verge06, page.decals]) if (m?.geometry) { for (const k in m.geometry.attributes) raw(m.geometry.attributes[k], 'array'); raw(m.geometry.index, 'array') }
+  }
+  function empty97() { const t = performance.now(); let n = 0; while (gone97.length && gone97[0][0] < t && n++ < 6) DF_FIN.free97?.(gone97.shift()[1]) }
   function dropPage(page) {
+    if (P96.on && page.f96) leave97(page);
     N.keep32?.release51?.(page);
     if (page.mesh) {
       T.group.remove(page.mesh); page.mesh.geometry.dispose(); N.material.forget(page.material); page.material.dispose();
