@@ -2294,8 +2294,8 @@ registerRuntimeZone('plains',function plainsR9LongmileLandscape(c){
  // against all earlier R007/R008 features before choosing these positions.
  const sites=[
   {id:'flintback-edge',name:'Flintback Edge',x:520,z:127.68,mode:'shale',head:.31,k:0,visit:true,stones:[[-2.8,.4,5.0,2.30,2.1,.23,-.22],[.5,-.5,5.6,2.70,2.9,.29,-.15],[3.1,.9,4.2,2.1,1.5,.36,.13],[-.6,2.8,3.3,1.8,.83,.44,.05],[4.65,2.5,1.65,1.2,.68,.16,.04]]},
-  {id:'southfield-hawthorns',name:'Southfield Hawthorns',x:592,z:220.51,mode:'copse',head:.48,k:2,trees:[[-3.55,-.65,1.08],[1.0,1.55,.89],[3.95,-1.7,.75]],stones:[[-.8,-2.4,2.25,1.4,.72,.41,.05],[4.4,1.6,1.7,1.03,.60,.17,-.09]]},
-  {id:'cloven-granite',name:'Cloven Granite',x:622,z:170.81,mode:'cleft',head:-.57,k:1,stones:[[-1.56,-.55,3.30,2.55,3.15,-.49,-.20],[1.57,.42,3.1,2.42,2.62,-.64,.20],[-3.65,1.95,2.82,1.6,1.08,-.29,-.05],[3.6,-1.75,2.32,1.53,.84,-.55,.04],[-.64,3.18,2.1,1.46,.62,-.74,.0]]},
+  {id:'southfield-hawthorns',name:'Southfield Hawthorns',x:603,z:218.51,mode:'copse',head:.48,k:2,trees:[[-3.55,-.65,1.08],[1.0,1.55,.89],[3.95,-1.7,.75]],stones:[[-.8,-2.4,2.25,1.4,.72,.41,.05],[4.4,1.6,1.7,1.03,.60,.17,-.09]]},
+  {id:'cloven-granite',name:'Cloven Granite',x:631,z:165.81,mode:'cleft',head:-.57,k:1,stones:[[-1.56,-.55,3.30,2.55,3.15,-.49,-.20],[1.57,.42,3.1,2.42,2.62,-.64,.20],[-3.65,1.95,2.82,1.6,1.08,-.29,-.05],[3.6,-1.75,2.32,1.53,.84,-.55,.04],[-.64,3.18,2.1,1.46,.62,-.74,.0]]},
   {id:'highgrass-scar',name:'Highgrass Scar',x:738,z:204.08,mode:'ledge',head:.81,k:1,stones:[[-3.4,-.6,4.1,2.1,1.07,.63,-.03],[-.6,.6,5.2,2.65,1.68,.85,.08],[2.7,.0,4.0,2.5,1.29,.91,.03],[1.7,3.0,3.45,2.08,.66,.68,.0],[4.8,-2.2,1.9,1.38,.63,.95,-.08]]},
   {id:'ridgeway-thorns',name:'Ridgeway Thorns',x:770,z:125.75,mode:'copse',head:.58,k:0,trees:[[-2.6,1.5,1.10],[2.75,-1.05,.89]],stones:[[.7,3.1,2.8,1.6,.72,.4,.07],[-3.8,-1.65,1.85,1.32,.58,.65,.04]]},
   {id:'ironwatch-verge',name:'Ironwatch Verge',x:810,z:165.86,mode:'low shelf',head:-.33,k:1,stones:[[-2.65,1.22,3.3,1.64,.95,-.30,-.08],[.18,-.45,3.6,2.03,1.17,-.41,.06],[3.35,.8,2.2,1.43,.67,-.35,.11]]},
@@ -4199,7 +4199,7 @@ const PLAINS_CAMPS = (() => {
       beats:beats.map(pair => pair.map(([u,v]) => point(u,v)))};
   }
   return {
-    'East Reach':site('broken-wheel','Broken Wheel Camp',345,220,-.08936,[0,3.35],[
+    'East Reach':site('broken-wheel','Broken Wheel Camp',552,254,-.08936,[0,3.35],[
       [[-3.88,2.05],[-1.98,2.65]], [[1.55,2.35],[2.95,2.8]], [[1.18,-1.57],[-.49,-1.73]]
     ]),
     'Ridge Path fork':site('hollow-toll','Hollow Toll Hideout',924,264,0,[0,14.4],[
@@ -4212,10 +4212,10 @@ const PLAINS_CAMPS = (() => {
 const PLAINS_BANDIT_POSTS = [
   // Landmark, off-trail anchor, direction into the clearing, group size.
   // The two built camps use PLAINS_CAMPS for positions and patrols.
-  ['East Reach',          345, 220,   .09, -.996, 3],
+  ['East Reach',          552, 254,   .09, -.996, 3],
   ['Millstream Way fork', 684, 151,  -.18, -.984, 3],
   ['Ridge Path fork',     924, 264,     0,    -1, 4],
-  ['Millford approach',   278, 304,  -.51,   .86, 2],
+  ['Millford approach',   693, 256,  -.51,   .86, 2],
   ['The Holloway',        414, 378,   .96,  -.27, 3],
   ['Quarry Track',        261, 543,   .94,   .34, 3],
   ['Barrow Way well',     575, 449,  -.95,  -.30, 3],
@@ -4324,7 +4324,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
 
   for (const s of Object.values(PLAINS_CAMPS)) {
     const large = s.id === 'hollow-toll', first = geometry.length, startSolid = solids.length;
-    const base = c.heightAt(s.x,s.z), A = s.angle, at = s.point;
+    let base = c.heightAt(s.x,s.z), A = s.angle, at = s.point;
     const Y = (u,v) => { const p=at(u,v); return c.heightAt(p.x,p.z)-base; };
     const P = (u,h,v) => { const p=at(u,v); return V(p.x,base+h,p.z); };
     function B(u,h,v,w,high,d,m,t=1,a=0) {
@@ -4705,6 +4705,8 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
       }
       lodge(6.28,-5.83,6.48,5.89,-.372,0);
       lodge(-6.35,-7.89,6.08,5.93,.362,1);
+      base=c.heightAt(345,220);
+      at=(u,v)=>({x:345+u*Math.cos(A)+v*Math.sin(A),z:220-u*Math.sin(A)+v*Math.cos(A)});
       // A mender's yard folds around the back of camp. None of the
       // timber, cloth or pots span the two approaches from the road.
       {
@@ -4864,6 +4866,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
         }
         for(const s of [-1,1])beam(f(s*.762,.729,0),f(s*.762,1.862,0),.105,.119,'dbOak',.9)
       }
+      base=c.heightAt(s.x,s.z);at=s.point;
       // The raiders' mess sits between the wheelwright's wagon and the
       // approach from the south. Keep both passageways between the patrols.
       {
@@ -5032,7 +5035,7 @@ registerRuntimeZone('plains', function brokenWheelCamps(c) {
                 r[2]+.134*v+.084*sin(19*u-2*v)*v+.054*sin(9*u)]
             },.962)
           }
-          for(let i=start;i<geometry.length;i++)geometry[i].roofId='aq-yard'
+          for(let i=start;i<geometry.length;i++)geometry[i].roofId='aq-clothes95'
         }
               // A confiscated market awning tacks onto the cook's side of the camp.
         // Two patched corners carry the remains of a Royal Haven sunburst.

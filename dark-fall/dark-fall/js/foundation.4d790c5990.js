@@ -13084,8 +13084,82 @@ const RW_RUN={
 
 // AQ01. The upper carriageway shares the outdoor scene with the open arches.
 // Its walk polygon and channel, stonework and map all use the same survey.
+// IN95. Survey in final metres. Station is distance along the road on the deck.
+// North and south share one seam and the existing southern pier numbers.
+const V95=(()=>{
+ const old=[[456,59],[456,72],[452,86],[446,100],[439,115],[431,146],[428,159],[424,179],[417,190],[413,201],[408,211],[398,226],[387,239],[376,252],[364,265],[356,279],[338,308]];
+ const centres=[[630,98],[624,116],[618.5,131.5],[613,147],[605,166],[589,198],[575,208],[559,216.62],[529,227.62],[517,231],[497,234],[477,237],[459,239.42],[442,241.71],[425,244],[407.5,248.5],[390,253],[370,265],[361.82,279],[343.82,308]];
+ const track=[[545.3,150.6],[544.6,159],[539,176],[539,199],[544,223],[539,236],[535,247],[537,256],[544,260.5],[548,260],[551.7,257.34]],cart=[[551.7,257.34],[557,261.4],[565,262.5],[571,251],[576,248],[587,247],[603,244],[630,230.6],[637,225],[665,220]],ridge=[[630,74],[636,81],[640,92],[643.3,111],[639,125],[620,127],[615,125.5],[610,125.77]];
+ const pts=centres.map(([x,z],i)=>{
+   const a=centres[i-1]||centres[i],b=centres[i+1]||centres[i],len=Math.hypot(b[1]-a[1],b[0]-a[0]);
+   return {x,z,nx:i===centres.length-1?1:(b[1]-a[1])/len,nz:i===centres.length-1?0:(a[0]-b[0])/len,s:0}
+ });
+ const last=pts.at(-1);
+ for(let i=1;i<pts.length;i++)pts[i].s=pts[i-1].s+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z);
+ const length=last.s;
+ function at(s,u=0){
+   if(s>length)return {x:AQ01.crowned(308+s-length)+u,z:308+s-length};
+   let i=1;while(i<pts.length-1&&pts[i].s<s)i++;
+   const a=pts[i-1],b=pts[i],t=clamp((s-a.s)/(b.s-a.s),0,1);
+   return {x:lerp(a.x+a.nx*u,b.x+b.nx*u,t),z:lerp(a.z+a.nz*u,b.z+b.nz*u,t)}
+ }
+ function station(z){
+   if(z>=308)return length+z-308;
+   let i=1;while(i<pts.length-1&&pts[i].z<z)i++;
+   const a=pts[i-1],b=pts[i];return lerp(a.s,b.s,clamp((z-a.z)/(b.z-a.z),0,1))
+ }
+ function project(x,z){
+   if(z>=308)return {s:length+z-308,u:x-AQ01.crowned(z),gap:Math.abs(x-AQ01.crowned(z))};
+   let best=Infinity,s=0,u=0;
+   for(let i=1;i<pts.length;i++){
+     const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,dl=b.s-a.s;
+     let t=((x-a.x)*dx+(z-a.z)*dz)/(dl*dl);
+     if(t<-.95||t>1.95)continue;
+     // Invert the same ruled quadrilateral as the paired deck edges.
+     const ex=b.nx-a.nx,ez=b.nz-a.nz;
+     for(let k=0;k<3;k++){
+       const rx=x-a.x-t*dx,rz=z-a.z-t*dz,nx=a.nx+t*ex,nz=a.nz+t*ez;
+       t-=(rx*nz-rz*nx)/(-dx*nz+dz*nx+rx*ez-rz*ex)
+     }
+     const f=clamp(t,0,1),rx=x-a.x-f*dx,rz=z-a.z-f*dz,nx=a.nx+f*ex,nz=a.nz+f*ez;
+     const d=rx*rx+rz*rz+(t-f)*(t-f)*100000;
+     if(d<best){best=d;s=a.s+f*dl;u=(rx*nx+rz*nz)/(nx*nx+nz*nz)}
+   }
+   return {s,u,gap:Math.sqrt(best)}
+ }
+ // The old tollhouse was authored facing west. Turn it onto the camp side.
+ const ax=559,az=216.62,angle=Math.atan2(30,-11),c=Math.cos(angle),h=Math.sin(angle);
+ function toll(x,z){return {x:ax+c*(x-412.5)+h*(z-201),z:az-h*(x-412.5)+c*(z-201)}}
+ function local(x,z){return {x:412.5+c*(x-ax)-h*(z-az),z:201+h*(x-ax)+c*(z-az)}}
+ const gate={x:610,top:103.7,bottom:124.45};
+ const bounds={x0:Math.min(284,...centres.map(a=>a[0]-13)),x1:Math.max(...centres.map(a=>a[0]))+16,z0:centres[0][1]-1,z1:870};
+ const near=(x,z,r=0)=>x>=bounds.x0-r&&x<=bounds.x1+r&&z>=bounds.z0-r&&z<=bounds.z1+r;
+ function alcove(x,z,r){
+   const l=local(x,z);
+   return l.x>=382.7+r&&l.x<=412.6&&Math.abs(l.z-201)<=9-r
+ }
+ const landing=(x,z,r)=>x>=gate.x-1.61+r&&x<=630&&z>=98.54+r&&z<=gate.top;
+ const raw=(s,u)=>{const p=at(s,u);return AQ01.pt(p.x,p.z)};
+ function migrate(p){
+   if(!p||!Number.isFinite(p.x+p.z))return p;
+   if(p.level==="aq-roost"&&p.x<420)return {...p,x:p.x+207,z:p.z+34};
+   if(p.stair==='aq-beacon-stair')return {...p,x:gate.x,z:gate.top+clamp(p.z-65.7,.12,20.63)};
+   if(p.level!=='aq-high-walk'||p.z>=308)return p;
+   if(p.x<409&&p.z>=191.5&&p.z<=210.5)return {...p,...AQ01.snap(toll(p.x,p.z),.65)};
+   if(p.z<66&&p.x<453)return {...p,...AQ01.stairs[2].landing};
+   let d=0,total=0,u=0;
+   for(let i=1;i<old.length;i++){
+     const a=old[i-1],b=old[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),t=clamp((p.z-a[1])/(b[1]-a[1]),0,1);
+     total+=l;d+=l*t;if(t>0)u=(p.x-lerp(a[0],b[0],t)-5.82)*(b[1]-a[1])/l
+   }
+   const q=raw(clamp(length*d/total,1.6,length),clamp(u,-6.9,6.9));
+   return {...p,...(AQ01.upper(q.x,q.z,.5)?q:AQ01.stairs[0].landing)}
+ }
+ return {centres,pts,length,track,cart,ridge,gate,at,raw,project,station,near,bounds,toll,local,alcove,landing,angle,migrate}
+})();
+
 const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()=>center,crowned:()=>crowned,flight:()=>flight,crossing:()=>crossing,escort:()=>escort,on:()=>on,rooms:()=>rooms,piers:()=>piers,north:()=>north,course:()=>course,width13:()=>width13,offset13:()=>offset13,mount13:()=>mount13,cuts:()=>cuts,huts:()=>huts,stats:()=>stats,notes:()=>notes,mid:()=>mid,upper:()=>upper,snap:()=>snap,pt:()=>pt,deckPath:()=>deckPath,path:()=>path,make:()=>make,tap:()=>tap,hide:()=>hide,protectedSite:()=>protectedSite},v:{}};/*door*/
- const id='aq-high-walk',end='aq-spring-stair',H=15.65,N=59,S=870;
+ const id='aq-high-walk',end='aq-spring-stair',H=15.65,N=98,S=870;
  const stairs=[{x:326.2,top:314.5,bottom:333.5,side:'Millford'},
                {x:312.5,top:844,bottom:862.5,side:'Wendhead'}];
  // AQ13. Add the northern survey only after the original light bake.
@@ -13105,7 +13179,7 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
  function mount13(){
    if(north.length)return;
    const X=EP_XP;
-   const pts=[[456,59],[456,72],[452,86],[446,100],[439,115],[431,146],[428,159],[424,179],[417,190],[413,201],[408,211],[398,226],[387,239],[376,252],[364,265],[356,279],[338,308]];
+   const pts=V95.centres.map(([x,z])=>[x-5.82,z]);
    let added=0;
    for(let i=0;i<pts.length;i++){
      const [x,z]=pts[i],a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,pts.length-1)];
@@ -13116,23 +13190,23 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
    course.push(...north.slice(0,-1),...piers);
    X.aqPiers=course;
    X.aqSpans=course.slice(1).map((p,i)=>({a:i,b:i+1,repair:p.z===567}));
-   X.aqLine=epGeoLine(course.map(p=>[p.x,p.z]).reverse());
+   X.aqLine=epGeoLine(course.map(p=>[p.x+5.82,p.z]).reverse());
    const total=course.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-course[i].x,p.z-course[i].z),0);
    Object.assign(X.stats.aqueduct,{piers:course.length,spans:course.length-1,length:Math.round(total)});
    stats.aq13={added,total,newArches:pts.length-1,foundations:0};
-   const x=443.3,top=65.7,bottom=86.45,side='Beacon',entry={x,z:bottom+1.32,y:groundY(x,bottom+1.32)};
+   const {x,top,bottom}=V95.gate,side='Ridge',entry={x,z:bottom+1.32,y:groundY(x,bottom+1.32)};
    const g={...stairs[1],id:ridge13,x,top,bottom,side,baseHeight:groundY(x,bottom+.49),entry,landing:pt(x,top-1.4),target:pt(crowned(top-2.6),top-2.6)};
    stairs.push(g);GALLERIES.push(g);
-   rooms.push({l:x-1.611,a:59.54,b:top,north:true},{l:382.7,a:192,b:210,roost:true});
-   LOCATIONS.push({...entry,id:'aq-foot-2',name:'Old Aqueduct \u00b7 Beacon stair',category:'plains',short:'Beacon stair'});
-   for(const [k,z,label,u] of [[0,65,'Beacon Gate',5],[1,207,'The Crooked Toll',10]]){
-     LOCATIONS.push({...pt(offset13(z,u),z),id:'aq-ridge13-'+k,name:'The High Walk \u00b7 '+label,short:label,category:'upper',gallery:stairs[0]})
+   rooms.push({l:x-1.611,a:98.54,b:top,north:true},{...V95.toll(390,201),roost:true});
+   LOCATIONS.push({...entry,id:'aq-foot-2',name:'Old Aqueduct \\u00b7 Ridge stair',category:'plains',short:'Ridge stair'});
+   for(const [k,p,label] of [[0,V95.at(4),'Ridge Gate'],[1,V95.toll(398,201),'The Crooked Toll']]){
+     LOCATIONS.push({...pt(p.x,p.z),id:'aq-ridge13-'+k,name:'The High Walk \\u00b7 '+label,short:label,category:'upper',gallery:stairs[0]})
    }
    const key='aq-high-coffer13';
-   EP_LORE.extra[key]={x:383.23,z:201.1,r:3.06};
+   EP_LORE.extra[key]={...V95.toll(383.23,201.1),r:3.06};
    EP_LORE.entries[key]={t:'The Crooked Toll',s:'Ironbound pay chest',d:'A royal seal hangs from a bent nail. Under it a second ledger lists the same wagons again. The last line reads \u201cTie the basket below the western arch. No fires after dawn.\u201d',log:'Bandits have been collecting a second toll on the Beacon road.'};
    EP_HAPPEN.deeds['aq13-toll']={at:key,role:'party',act:'Open the pay chest',done:'The pay chest is empty.',toast:'The Crooked Toll'};
-   notes.push({id:key,x:383.23,z:201.1});
+   notes.push({id:key,...V95.toll(383.23,201.1)});
  }
  const piers=[],cuts=[],huts=[],rooms=[],notes=[],stats={};
  const on=a=>!!a&&(a.level===id||a.stair===id||a.stair===end||a.stair===ridge13);
@@ -13217,17 +13291,28 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
    return moved
  }
  function upper(x,z,r=.34){
-   if(!Number.isFinite(x+z)||z<N+.38+r||z>S-.38-r)return false;
-   const u=5.82+(x-center(z)-5.82)/width13(z);
-   if(u>east-r*1.08)return false;
-   if(u>=west+r*1.08)return true;
-   return rooms.some(d=>x>=d.l+r&&z>=d.a+r&&z<=d.b-r)
+   if(!Number.isFinite(x+z)||!V95.near(x,z,4)||z>S-.38-r)return false;
+   if(z<308){
+     const q=V95.project(x,z);
+     return (q.s>.38+r&&q.gap<=9&&Math.abs(q.u)<=8.8-r*1.08)||V95.alcove(x,z,r)||V95.landing(x,z,r)
+   }
+   const u=x-center(z);
+   return u<=east-r*1.08&&(u>=west+r*1.08||rooms.some(d=>!d.north&&!d.roost&&x>=d.l+r&&z>=d.a+r&&z<=d.b-r))
  }
  const pt=(x,z)=>({x,z,y:H,level:id,stair:null});
  function snap(p,r=.48){
-   const z=clamp(p.z,N+.46+r,S-.46-r),x=center(z);
-   let q=pt(clamp(p.x,offset13(z,west+.02+r*1.09),offset13(z,east-.02-r*1.09)),z);
+   if(p.z<308){
+     if(upper(p.x,p.z,r))return pt(p.x,p.z);
+     const q=V95.project(p.x,p.z),w=8.75-r*1.09;
+     let best=V95.raw(clamp(q.s,.54+r,V95.length),clamp(q.u,-w,w));
+     const l=V95.local(p.x,p.z),d=V95.toll(clamp(l.x,382.74+r,412),clamp(l.z,192.04+r,209.96-r));
+     for(const a of [d,{x:clamp(p.x,608.44+r,628),z:clamp(p.z,98.61+r,103.65)}])if(dist(a,p)<dist(best,p)&&upper(a.x,a.z,r))best=pt(a.x,a.z);
+     return best
+   }
+   const z=clamp(p.z,308,S-.46-r),x=center(z);
+   let q=pt(clamp(p.x,x+west+.02+r*1.09,x+east-.02-r*1.09),z);
    for(const d of rooms){
+     if(d.north||d.roost)continue;
      const v=clamp(z,d.a+r+.03,d.b-r-.03),u=clamp(p.x,d.l+r+.03,mid(v));
      if(Math.hypot(u-p.x,v-p.z)<Math.hypot(q.x-p.x,z-p.z))q=pt(u,v)
    }
@@ -13235,22 +13320,24 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
  }
  function deckPath(a,b){
    const from=snap(a,.34),to=snap(b,.48),out=[];
-   if(Math.abs(from.z-to.z)<24&&galleryLine(stairs[0],from,to))return [to];
-   // A side room joins the west carriageway at its own depth. Elsewhere
-   // interpolate the traveller's lateral offset at each bend, so a long
-   // tap along the new lane doesn't send the party across the road.
-   const lane=p=>clamp(5.82+(p.x-center(p.z)-5.82)/width13(p.z),west+.72,east-.72);
-   const l=lane(from),r=lane(to),length=to.z-from.z,dir=length>=0?1:-1;
+   if(dist(from,to)<24&&galleryLine(stairs[0],from,to))return [to];
    const push=p=>{if(dist(out.at(-1)||a,p)>.035)out.push(p)};
-   if(from.x<offset13(from.z,west+.38))push(pt(offset13(from.z,l),from.z));
-   const chain=course.length?course:piers;
-   for(let i=0;i<chain.length;i++){
-     const q=chain[dir>0?i:chain.length-i-1];
-     if((q.z-from.z)*dir>.02&&(to.z-q.z)*dir>.02)
-       push(pt(offset13(q.z,lerp(l,r,(q.z-from.z)/length)),q.z))
+   function leg(p){
+     if(V95.alcove(p.x,p.z,0)&&V95.local(p.x,p.z).x<405){
+       const entry=V95.toll(402,201);
+       return {leg:[pt(entry.x,entry.z),V95.raw(V95.pts[7].s)],s:V95.pts[7].s}
+     }
+     if(V95.landing(p.x,p.z,0)&&p.x<623)return {leg:[pt(618,101.45),V95.raw(3.56)],s:3.56};
+     const q=V95.project(p.x,p.z);
+     return {leg:Math.abs(q.u)>7?[V95.raw(q.s)]:[],s:q.s}
    }
-   if(to.x<offset13(to.z,west+.52))push(pt(offset13(to.z,r),to.z));
-   out.push(to);return out
+   const l=leg(from),r=leg(to),dir=r.s>=l.s?1:-1;
+   l.leg.forEach(push);
+   for(let i=0;i<course.length;i++){
+     const q=course[dir>0?i:course.length-i-1],s=V95.station(q.z);
+     if((s-l.s)*dir>.02&&(r.s-s)*dir>.02)push(V95.raw(s))
+   }
+   r.leg.reverse().forEach(push);push(to);return out.length?out:[to]
  }
  const stairPt=(g,z)=>({x:g.x,z,y:stairY(g,z),stair:g.id,level:null});
  function path(a,b){
@@ -13268,7 +13355,7 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
        ...(gb?.aq?[stairPt(gb,b.z)]:[])]
    }
    const up=on(b),outside=up?a:b,inside=up?b:a;
-   const score=g=>Math.hypot(outside.x-g.x,outside.z-g.entry.z)+Math.abs(inside.z-g.landing.z);
+   const score=g=>Math.hypot(outside.x-g.x,outside.z-g.entry.z)+Math.abs(V95.project(inside.x,inside.z).s-V95.station(g.landing.z));
    const flights=inside.stair?[getGallery(inside.stair)]:stairs.slice().sort((g,h)=>score(g)-score(h));
    for(const g of flights){
      const ext=up?findPath(outside,g.entry):findPath(g.entry,outside);
@@ -13284,10 +13371,10 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
  }
  function make(){
    rooms.push({l:324.56,a:308.5,b:314.5},{l:310.86,a:838,b:844},{l:center(534.4)-8.73,a:530.6,b:538.2},{l:306.94,a:415.97,b:426.03},{l:293.64,a:751.2,b:756.8});
-   const deck={x0:284,x1:476,z0:N,z1:S};
+   const deck={...V95.bounds};
    for(const [i,g] of stairs.entries()){
      const baseHeight=groundY(g.x,g.bottom+.49);
-     Object.assign(g,{id:i?end:id,aq:true,number:2,baseHeight,building:{id:'aq01',name:'The High Walk',x:380,z:(N+S)/2,w:192,d:S-N},
+     Object.assign(g,{id:i?end:id,aq:true,number:2,baseHeight,building:{id:'aq01',name:'The High Walk',x:(deck.x0+deck.x1)*.5,z:(N+S)/2,w:deck.x1-deck.x0,d:S-N},
        name:'The High Walk',height:H,width:3.15,parentId:null,...deck,area:17.6*851,rooms:[],decks:[deck],obstacles:[],
        entry:{x:g.x,z:g.bottom+1.32,y:groundY(g.x,g.bottom+1.32)},landing:pt(g.x,g.top-1.4),target:pt(mid(g.top-2.6),g.top-2.6)});
      if(i){g.endLevel=id;g.connectorOnly=true}
@@ -13300,7 +13387,7 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
    }
  }
  function tap(e){
-   const p=player();if(camera.plan||p.x<260||p.x>510||p.z<16||p.z>920)return false;
+   const p=player();if(camera.plan||!V95.near(p.x,p.z,50))return false;
    // Intersect the actual slope. Tap below or above the current tread to choose a direction.
    for(const g of stairs){
      if(Math.abs(p.z-g.top)>45||Math.abs(p.x-g.x)>36)continue;
@@ -13322,7 +13409,7 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
  }
  function hide(){
    const p=player(),out=[];
-   if(!p||p.x<227||p.x>530||p.z<1||p.z>929)return out;
+   if(!p||!V95.near(p.x,p.z,90))return out;
    AQ08.cuts(p,out);
    const sn=Math.sin(camera.yaw),cs=Math.cos(camera.yaw),rise=Math.tan(camera.pitch);
    const y=(p.y||0)+1.33;
@@ -13340,7 +13427,8 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
          if((inside||k<0)&&dot>.10)out.push(o.id+tag)
      }
    }
-   if(p.z<243&&(between(345.42,216.27,3.99,7.23,3.184)||Math.hypot(345.42-p.x,216.27-p.z)<3.042||out.some(k=>k.startsWith('aq-lodge-'))))out.push('aq-yard');
+   if(p.z<243&&(between(345.42,216.27,3.99,7.23,3.184)||Math.hypot(345.42-p.x,216.27-p.z)<3.042))out.push('aq-yard');
+   if(Math.hypot(p.x-552,p.z-254)<8||out.some(k=>k.startsWith('aq-lodge-')))out.push('aq-clothes95');
    if(p.z>=252&&p.z<365){
      if(between(325.28,290.74,4.367,8.48,.05)||Math.hypot(325.28-p.x,290.74-p.z)<2.38)out.push('aq-willow')
      if(between(piers[1].x,319,1.28,H+6.15,H+3.28)||on(p)&&Math.hypot(p.x-piers[1].x,p.z-319)<1.28)out.push('aq-bronze');
@@ -13385,11 +13473,13 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
    }
    if(on(p)&&Math.abs(p.z-588)<28&&between(280.72,588,5.26,H+12.32,H-.2))out.push('aq-king12');
       if(on(p)){
-     if(Math.abs(p.z-201)<35&&p.x<427){
-       if(p.x<401&&p.z>190&&p.z<212||between(388.4,201,10.7,H+7.28,H+2.77))out.push('aq13-roof');
-       if(between(381,201,9.88,H+4.71,H-.15)&&sn<-.06)out.push('aq13-west');
-       for(const s of [-1,1])if(cs*s>.06&&between(390,201+s*9.72,11.5,H+4.69,H-.61))out.push('aq13-wall'+s);
-       if(between(399.4,211.69,2.33,H+6.41,H))out.push('aq13-hoist')
+     const L=V95.local(p.x,p.z);
+     if(Math.abs(L.z-201)<35&&Math.abs(L.x-396)<38){
+       const ray=(x,z,r,h,b)=>{const q=V95.toll(x,z);return between(q.x,q.z,r,h,b)};
+       if(L.x<401&&L.x>379&&L.z>190&&L.z<212||ray(388.4,201,10.7,H+7.28,H+2.77))out.push('aq13-roof');
+       if(ray(381,201,9.88,H+4.71,H-.15)&&Math.sin(camera.yaw-V95.angle)<-.06)out.push('aq13-west');
+       for(const s of [-1,1])if(Math.cos(camera.yaw-V95.angle)*s>.06&&ray(390,201+s*9.72,11.5,H+4.69,H-.61))out.push('aq13-wall'+s);
+       if(ray(399.4,211.69,2.33,H+6.41,H))out.push('aq13-hoist')
      }
    }
    if(on(p))return out;
@@ -13401,7 +13491,7 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
        const [a,b]=o.aq13;
        for(let i=0;i<11;i++){
          const z=lerp(a.z,b.z,i*.1),r=2.47;
-         if([0,3.36,6.67,10,13.37,15.42].some(u=>between(offset13(z,u),z,r,o.h,o.base))){out.push(o.tag);break}
+         if([0,3.36,6.67,10,13.37,15.42].some(u=>((q)=>between(q.x,q.z,r,o.h,o.base))(V95.at(z,u-5.82)))){out.push(o.tag);break}
        }
        continue
      }
@@ -13431,12 +13521,10 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
    return out
  }
  function protectedSite(x,z,r){
-   if(north.length&&z>=54-r&&z<=309+r){
-     if(x>=379-r&&x<=425+r&&z>=188-r&&z<=214+r)return true;
-     if(x>=438-r&&x<=478+r&&z>=54-r&&z<=91+r)return true;
-     if(x>=offset13(z,-5)-r&&x<=offset13(z,18)+r)return true
+   if(z<310+r&&V95.near(x,z,r+16)){
+     if(V95.alcove(x,z,-r-3)||V95.landing(x,z,-r-3)||Math.abs(x-610)<3+r&&z>97-r&&z<128+r||V95.project(x,z).gap<12+r)return true
    }
-   return (x>301-r&&x<321+r&&z>411-r&&z<431+r)||(x>304-r&&x<361+r&&(z>207-r&&z<225+r&&x>331-r||z>267.8-r&&z<285+r&&x>318-r&&x<340+r||
+   return (x>301-r&&x<321+r&&z>411-r&&z<431+r)||(x>304-r&&x<361+r&&(z>267.8-r&&z<285+r&&x>318-r&&x<340+r||
      z>296-r&&z<337+r&&x>322-r&&x<343+r||z>835-r&&z<866+r&&x<326+r))
  }
  return {extra,crowned,flight,crossing,escort,id,end,on,stairs,rooms,piers,north,course,width13,offset13,mount13,cuts,huts,stats,notes,H,N,S,center,mid,upper,snap,pt,deckPath,path,make,tap,hide,protectedSite};
@@ -13444,7 +13532,7 @@ const AQ01=(()=>{DF_FIN.doors["foundation/AQ01"]={c:{stairs:()=>stairs,center:()
 // AQ08. The footboards share world space with the crossing and the wheel.
 // Both floors are reached by Look. They have no artificial stair volumes.
 const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>rooms},v:{}};/*door*/
- DF_FIN.fns.axis08=i=>[z=>W.center(z)-.73,()=>334.65,()=>289.39,()=>283.58,()=>289.46,()=>289.8,()=>361.8][i];
+ DF_FIN.fns.axis08=i=>[z=>W.center(z)-.73,()=>334.65,()=>289.39,()=>283.58,()=>289.46,()=>289.8,()=>568.8][i];
  const W=AQ01,walk='aq-reeve',well='aq-sump',notes=new Map(),rooms=new Map();
  const is=a=>rooms.has(a?.level);
  const where=(g,x,z,r=.34)=>{
@@ -13517,7 +13605,7 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
    zone(rise,'The split crown',751.21,756.79,DF_FIN.mk('axis08',[3]),2.77,24.65,W.id);
    zone(below,'The iron store',750.13,757.87,DF_FIN.mk('axis08',[4]),3.53,10.48,W.id);
    zone(vault,'The thirteenth sluice',747.37,760.57,DF_FIN.mk('axis08',[5]),2.62,5.67,W.id);
-   zone(nest,'The crow\u2019s roost',237.38,241.74,DF_FIN.mk('axis08',[6]),2.32,groundY(361.8,239.56)+5.37,null);
+   zone(nest,'The crow\u2019s roost',271.38,275.74,DF_FIN.mk('axis08',[6]),2.32,groundY(568.8,273.56)+5.37,null);
    for(const [id,at] of [['aq09-knell','aq-high-call'],['aq09-brass','aq-high-ward']])EP_HAPPEN.deeds[id]={at,act:'Keep watch',role:'party',done:'The watch is over.',toast:'Wendhead'};
    const door=(id,f,x,z,k,name,s,act,to,u,v,r=1.96)=>note(id,f,x,z,r,k,name,s,act,here(to,u,v));
    door('aq-high-ward',W.id,294.71,754,'A fire door','Wendhead Watch','Three sets of hobnails lead in. On the threshold somebody has scratched a warning. \u201cLeave your hooks outside. He still knows the shape of them.\u201d','Enter the barracks',bunk,292.59,754,2.46);
@@ -13535,11 +13623,11 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
    door('aq-hole-back',vault,289.78,759.82,'The outer grille','The south grate','Outside, the reeds sweep the stone.','Climb out by the sling',null,289.86,762.43);
    door('aq-vault-back',vault,289.66,748.23,'Roots through the mortar','The hollow culvert','A long slit in the bank leads away from the barracks. You can see a faint path through the marsh.','Slip out into the marsh',null,289.79,745.23);
    note('aq-chain-seal',vault,291.07,753.44,2.2,'Thirteen names','The ones who answered','Thirteen names in a child\u2019s hand. Eleven crossed out. The last two are repeated on the soles of the boots standing in the water. A bronze tube holds the families\u2019 ransom.','Take back the ransom',null,23);
-   door('aq-roost-up',null,361.79,242.67,'A stolen ladder','Above Broken Wheel','The rungs are old measuring rods. Every one bears the seal of the keeper\u2019s office.','Climb to the lookout',nest,361.73,240.88,2.19);
-   door('aq-roost-down',nest,361.74,241.09,'Lashed rungs','The camp below','The stakes point south towards the bell and away from the road.','Climb down',null,361.79,242.67,1.55);
-   note('aq-roost-chart',nest,361.48,238.22,1.43,'A torn bill','No fire after dark','\u201cHe counts us when the lamps are lit. Keep the bell quiet and the cages covered.\u201d The last man on watch left his stake on the board.','Take the stake',null,4);
+   door('aq-roost-up',null,568.79,276.67,'A stolen ladder','Above Broken Wheel','The rungs are old measuring rods. Every one bears the seal of the keeper\u2019s office.','Climb to the lookout',nest,568.73,274.88,2.19);
+   door('aq-roost-down',nest,568.74,275.09,'Lashed rungs','The camp below','The stakes point south towards the bell and away from the road.','Climb down',null,568.79,276.67,1.55);
+   note('aq-roost-chart',nest,568.48,272.22,1.43,'A torn bill','No fire after dark','\u201cHe counts us when the lamps are lit. Keep the bell quiet and the cages covered.\u201d The last man on watch left his stake on the board.','Take the stake',null,4);
    for(const [id,x,z,title,short,desc,gold] of [
-    ['aq-bars',375.36,225.42,'The bent bars','Two heel marks','The keepers twisted a spoke until the staples came out. One set of bare feet crosses the cart track towards the mill. The other stops at the watch ladder.',5],
+    ['aq-bars',582.36,259.42,'The bent bars','Two heel marks','The keepers twisted a spoke until the staples came out. One set of bare feet crosses the cart track towards the mill. The other stops at the watch ladder.',5],
     ['aq-split-axle',312.51,389.36,'The tipped watch','A satchel under the roots','A map of the underground locks has been sewn into the lining. The last lock has no number. A crescent hangs above a bell.',6],
     ['aq-headstones',251.94,778.47,'The three badges','Strips of a royal coat','Three badges facedown in the mud. A ditch runs all the way back to the hoist. One of the badges is pinned to a purse.',8],
     ['aq-stranded',346.24,725.91,'The intercepted wagons','A nail through a waybill','Thirteen sacks of grain for Millford. Three sacks of iron for Wendhead. No receipt. The raiders left their white hook carved in the axle.',9]
@@ -13577,7 +13665,7 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
     }
  }
  function cuts(p,out){
-   if(Math.hypot(p.x-333.58,p.z-217.76)<5.15)out.push('aq-galley');
+   if(Math.hypot(p.x-540.58,p.z-251.76)<5.15)out.push('aq-galley');
    const high=p.level==='aq-crown',barracks=p.level==='aq-bunks',supply=p.level==='aq-store',vault=p.level==='aq-culvert';
    if(Math.abs(p.z-754)<39&&Math.abs(p.x-289)<37){
      const near=p.level===W.id&&p.x<300&&Math.abs(p.z-754)<4.21;
@@ -13590,8 +13678,8 @@ const AQ08=(()=>{DF_FIN.doors["foundation/AQ08"]={c:{notes:()=>notes,rooms:()=>r
      if(vault)out.push('aq-store-base','aq-culvert-cap');
      if(typeof DF_HAPPEN!=='undefined'&&DF_HAPPEN.done('aq09-knell'))out.push('aq-sluice-bars')
    }
-   if(Math.hypot(p.x-369,p.z-234)<5.84)out.push('aq-rag-store');
-   if(p.level==='aq-roost')out.push('aq-roost-shade');else if(Math.hypot(p.x-361.8,p.z-239.56)<5)out.push('aq-roost-floor','aq-roost-shade');
+   if(Math.hypot(p.x-576,p.z-268)<5.84)out.push('aq-rag-store');
+   if(p.level==='aq-roost')out.push('aq-roost-shade');else if(Math.hypot(p.x-568.8,p.z-273.56)<5)out.push('aq-roost-floor','aq-roost-shade');
    if(p.level===walk)out.push('aq-span-17','aq-rung-cap','aq-under-front','aq-head-17');
    if(p.level===well)out.push('aq-pump-roof','aq-pump-facade','aq-pump-flank');
    if(!p.level&&Math.abs(p.x-335)<4.6&&Math.abs(p.z-288)<5)out.push('aq-pump-roof','aq-pump-facade');

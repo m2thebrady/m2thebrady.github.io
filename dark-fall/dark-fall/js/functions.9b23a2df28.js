@@ -41261,6 +41261,7 @@ function aqRoadworks11(W,first){
  const bar=(a,b,w,d=w,m=wood,t=.85)=>beam(a,b,w,d,m,t);
  const Q=(a,b,c,d,m,t=1,w=1,h=1,x=0,y=0)=>clothQuad(a,b,c,d,m,[x,y+h],[x+w,y+h],[x+w,y],[x,y],t);
  const F=(u,h,z)=>[W.offset13(z,u),H+h,z];
+ const span95=(u,h,s)=>{const p=V95.at(s,u-5.82);return [p.x,H+h,p.z]};
  // AQ12. The head of the seated king has slipped against one shoulder.
  // Along the back, the ring of a broken diadem still grips the hair.
  // AQ14. Shared atlas for stone, wood, madder wool and slate. Keep a
@@ -41557,7 +41558,7 @@ function aqRoadworks11(W,first){
    tile([u(-1,0),u(1,0),u(1,1),u(-1,1)],3,1.21)
  }
  const locations=[319,421,456,567,679,754,776,843];
- function pave(a,b,i){
+ function pave(a,b,i,point=F){
    const n=max(3,Math.round((b.z-a.z)/(1.67+.203*sin(a.z*.31)))),steps=[a.z];
    for(let j=1;j<n;j++)steps.push(lerp(a.z,b.z,j/n)+pm(.664));
    steps.push(b.z);
@@ -41576,7 +41577,7 @@ function aqRoadworks11(W,first){
          const lost=band&&((z>476&&z<621)||sin(z*.399+section)*.53+cos(z*.815)*.37<-.28);
          const dip14=exp(-(((z-147)/6)**2))+exp(-(((z-337)/5.5)**2))+exp(-(((z-735)/7)**2));
          const h=-.007+pm(.012)-(broken?noise()*.021:0)-.025*dip14,gap=.012+R()*(lost?.031:.012)+(broken?.017:0);
-         const top=(p,d)=>F(p,h+pm(.003),d);
+         const top=(p,d)=>point(p,h+pm(.003),d);
          const p=top(v+gap,back-gap),q=top(y-gap,back-gap),r0=top(x-gap,front+gap),s=top(u+gap,front+gap);
          const shade=(band&&!lost?.762:1.006)+pm(.16)-burnt*.16-(edge?.084:0)+.039*cos(.82*z+k*2);
          const chip=broken&&R()<.82||!band&&M14()<.106;
@@ -41599,7 +41600,7 @@ function aqRoadworks11(W,first){
          if(broken)info.cracked++;
          info.slabs++;u=x;v=y;
          if(band&&!broken&&!lost&&R()<(i<10?.82:.40)){
-           const f=(o,d)=>F((l+r)*.5+o,.002,d);
+           const f=(o,d)=>point((l+r)*.5+o,.002,d);
            Q(f(-.036,back-.045),f(.036,back-.045),f(.036,front+.045),f(-.036,front+.045),gold,1.29,.074,.91);
            if(j%3===1)Q(f(0,z+.212),f(.137,z),f(0,z-.212),f(-.137,z),ash,1.21,.38,.45)
          }
@@ -41974,7 +41975,7 @@ function aqRoadworks11(W,first){
  // AQ13. A high ribbed crossing over Millstream Way and the east road.
  // Course width is measured perpendicular to the span at the bends.
  function beaconRoad13(){
-   const L=W.north,R=localRandom(130417),n=W.stats.aq13;
+   const L=V95.pts.map(p=>({...p,z:p.s})),F=span95,R=localRandom(130417),n=W.stats.aq13;
    const A=(x,y,z)=>[x,H+y,z],post=(x,z,w,d,kind)=>{
      const y=groundY(x,z);
      solids.push({x,z,w:w*.5,d:d*.5,angle:0,aq:kind});
@@ -42016,39 +42017,37 @@ function aqRoadworks11(W,first){
      })
    }
    for(let i=0;i<L.length-1;i++){
-     const {z}=L[i],tag='aq13-bank-'+i;
-     const pos=[W.offset13(z,0),W.offset13(z,E)];
-     const clear=pos.map(x=>freeFoot(x,z,3.04));
-     const mid=clear.some(Boolean)?-1:[3.6,6.6,9.6].map(u=>W.offset13(z,u)).find(x=>freeFoot(x,z,2.98));
-     if(mid>0)foot(mid,z,tag);
-     for(let d=0;d<2;d++)if(clear[d])foot(pos[d],z,tag);
-     const x=(pos[0]+pos[1])/2;
-     W.cuts.push({tag,x,z,r:(pos[1]-pos[0])*.5+2.67,h:H,base:H-6.93});
+     const s=L[i].z,tag='aq13-bank-'+i,axis=u=>V95.at(s,u-5.82);
+     const m=axis(6.6),points=[axis(0),axis(E)],clear=p=>freeFoot(p.x,p.z,3.1)&&
+        Math.hypot(p.x-597.16,p.z-182.74)>12&&Math.hypot(p.x-544.17,p.z-223.36)>10&&
+        !V95.track.concat(V95.cart).some((v,k,a)=>k&&epSegDist(p.x,p.z,a[k-1],v)<4.8);
+     const stand=points.filter(clear);
+     if(!stand.length)for(const u of [6.6,3.6,9.6])if(clear(axis(u))){stand.push(axis(u));break}
+     for(const p of stand)foot(p.x,p.z,tag);
+     W.cuts.push({tag,x:m.x,z:m.z,r:10,h:H,base:H-6.93});
      group(tag,()=>{
+       const T=(u,y)=>F(u,y,s);
        for(let d=0;d<2;d++){
-         const u=pos[d],v=d?-1:1;
-         if(!clear[d]){
-           const link=mid>0?mid:pos[1-d];
-           bar(A(link,-6.293,z),A(u,-2.379,z),1.16,1.73,lim,.813);
-           if(!clear[1-d]&&!(mid>0)){
-             for(const j of [i-1,i+1])if(L[j])bar(A(W.offset13(L[j].z,d?E:0),-6.296,L[j].z),A(u,-3.204,z),1.42,1.91,dark,.759)
-           }
+         const u=d?E:0,v=d?-1:1,base=stand.includes(points[d])?-6.04:-3.22;
+         if(base>-5){
+           if(stand.length)bar([stand[0].x,H-6.11,stand[0].z],T(u,-2.38),1.16,1.73,lim,.813);
+           else for(const j of [i-1,i+1])if(L[j])bar(F(u,-6.296,L[j].z),T(u,-3.204),1.42,1.91,dark,.759)
          }
-         block(A(u,clear[d]?-6.04:-3.22,z),4.26,clear[d]?5.48:2.76,2.9,dark,.817);
-         for(const s of S){
-           const a=z+s*1.182;
-           bar(A(u+v*1.76,clear[d]?-5.86:-3.061,a),A(x,-1.302,a),.837,.805,lim,.83);
-           bar(A(u-v*1.13,-4.716,a),A(u-v*3.214,-1.156,a),.642,.718,rock,.823)
+         block(T(u,base),4.26,base<-5?5.48:2.76,2.9,dark,.817);
+         for(const side of S){
+           const q=(u,h)=>F(u,h,clamp(s+side*1.182,0,V95.length));
+           bar(q(u+v*1.76,base+.16),q(6.6,-1.302),.837,.805,lim,.83);
+           bar(q(u-v*1.13,-4.716),q(u-v*3.214,-1.156),.642,.718,rock,.823)
          }
        }
-       block(A(x,-1.731,z),pos[1]-pos[0]+5.792,.837,3.087,rock,.755);
-       block(A(x,-1.12,z),pos[1]-pos[0]+6.13,.374,3.38,lim,.938)
+       bar(T(-2.89,-1.315),T(E+2.89,-1.315),3.087,.837,rock,.755);
+       bar(T(-3.06,-.933),T(E+3.06,-.933),3.38,.374,lim,.938)
      });
    }
    for(let i=1;i<L.length;i++){
      const a=L[i-1],b=L[i],len=b.z-a.z,tag='aq13-bay-'+i;
      const F0=(u,y,t)=>F(u,y,a.z+len*t);
-     W.cuts.push({tag,x:(a.x+b.x)*.5+6.6,z:(a.z+b.z)*.5,r:hypot(len*.5,14.1),h:H+1.27,base:H-6.58,aq13:[a,b]});
+     W.cuts.push({tag,...V95.at((a.z+b.z)*.5),r:hypot(len*.5,14.1),h:H+1.27,base:H-6.58,aq13:[a,b]});
      group(tag,()=>{
        const strip=(l,h,r,y,m,k,til=.318)=>Q(F0(l,h,1),F0(r,y,1),F0(r,y,0),F0(l,h,0),m,k,max(.135,hypot(l-r,y-h)*til),len*.28);
        strip(-3.48,-.84,16.63,-.84,dark,.593);
@@ -42069,15 +42068,8 @@ function aqRoadworks11(W,first){
          };
          for(let k=0;k<steps;k++){
            let p=a.z+len*k/steps+.014,q=a.z+len*(k+1)/steps-.017;
-           if(sign<0){
-             if(q<65.78)continue;
-             p=max(p,65.78);
-             if(q>191.83&&p<210.17){
-               if(p<191.83)rail(p,191.83);
-               if(q<=210.17)continue;
-               p=210.17
-             }
-           }
+           const lo=sign<0?0:V95.pts[7].s-9.9,hi=sign<0?7.44:V95.pts[7].s+9.9;
+           if(q>lo&&p<hi){if(p<lo)rail(p,lo);if(q<=hi)continue;p=hi}
            if((k+i*7+sign*4)%17!==6)rail(p,q)
          }
          // Keystone ribs are dressed on the outer faces. The wide central
@@ -42104,13 +42096,13 @@ function aqRoadworks11(W,first){
          strip(u-.12,.287,u+.12,.287,ash,.938)
        }
        strip(14.86,.144,15.99,.144,water,1.086,.756);
-       pave(a,b,-i);
-       if(i===1)bar(F(-3.36,.341,59.14),F(16.391,.341,59.14),.653,.793,lim,.968);
+       pave(a,b,-i,F);
+       if(i===1)bar(F(-3.36,.341,.14),F(16.391,.341,.14),.653,.793,lim,.968);
        if(i%3===2||i===1||i===16){
          const u=16.454,z=a.z+.586;
          block(F(u,-.462,z),.743,1.637,.798,rock);
          block(F(u,1.128,z),.787,.143,.815,lim);
-         lantern(F(u,0,z)[0],1.625,z,tag,i===8)
+         lantern(F(u,0,z)[0],1.625,F(u,0,z)[2],tag,i===8)
        }
        for(let k=0;k<6;k++){
          const z=a.z+.83+R()*(len-1.73),u=16.641,w=.316+.309*R(),h=.742+R()*1.836;
@@ -42144,22 +42136,22 @@ function aqRoadworks11(W,first){
        block([X,y-.68,Z],3.616,.653,1.88,lim,.87)
      }
      post(x,z+d*.5,3.71,d,'Beacon flight');
-     const u=x-1.968,v=west(62.2)+.15;
-     block(A((u+v)*.5,-.837,62.543),v-u,.822,6.352,rock,.829);
-     for(const p of [59.992,65.161]){
+     const u=x-1.968,v=622.5;
+     block(A((u+v)*.5,-.837,101.543),v-u,.822,6.352,rock,.829);
+     for(const p of [98.992,104.161]){
        const X=x+1.02;
        block([X,groundY(X,p)-.577,p],2.12,H-groundY(X,p)+.046,1.686,rock,.814);post(X,p,2.12,1.683,'Beacon landing');
        bar(A(X,-4.772,p),A(v,-1.064,p),.596,.665,lim);
      }
      for(let k=0;k<7;k++)for(let i=0;i<4;i++){
-       const pt=(a,b)=>A(lerp(u,v,(k+a)/7),-.012,59.416+(i+b)*1.558);
+       const pt=(a,b)=>A(lerp(u,v,(k+a)/7),-.012,98.416+(i+b)*1.558);
        floor12([pt(.007,.991),pt(.993,.991),pt(.993,.008),pt(.007,.008)],R()*16|0,.904+R()*.14,i%4)
      }
-     for(let [a,b] of [[[u+.12,65.77],[u+.12,59.363]],[[u+.12,59.363],[v,59.363]],[[x+1.986,65.794],[v,65.794]]])bar(A(a[0],.38,a[1]),A(b[0],.38,b[1]),.409,.797,lim,.957);
+     for(let [a,b] of [[[u+.12,104.77],[u+.12,98.363]],[[u+.12,98.363],[v,98.363]],[[x+1.986,104.794],[v,104.794]]])bar(A(a[0],.38,a[1]),A(b[0],.38,b[1]),.409,.797,lim,.957);
      for(let X of [u,v-.42]){
-       block(A(X,-.15,59.292),.929,1.591,.878,dark);
-       block(A(X,1.424,59.292),1.012,.173,.971,lim);
-       lantern(X,1.964,59.292,j)
+       block(A(X,-.15,98.292),.929,1.591,.878,dark);
+       block(A(X,1.424,98.292),1.012,.173,.971,lim);
+       lantern(X,1.964,98.292,j)
      }
    })
  }
@@ -42176,31 +42168,31 @@ function aqRoadworks11(W,first){
      W.cuts.push({tag:id,x,z,r,base:H+lo,h:H+hi});
      group(id,fn)
    };
-   const west=z=>W.offset13(z,-2.963);
+   const west=z=>404.18;
    tag('aq13-loft',395,Z,17.4,-7.6,1.24,()=>{
      for(let s of S){
-       const z=Z+s*8.66,base=groundY(385.21,z);
+       const z=Z+s*8.66,real=V95.toll(385.21,z),base=groundY(real.x,real.z);
        const low=H-6.45;
        const x=385.21;
        // The original tollhouse stands on two massive ribs. If the
        // footpath is too close carry the additional load out on timbers.
-       let clear=!solids.some(o=>hypot(o.x-x,o.z-z)<max(o.w||0,o.d||0,o.r||0)+3.3);
+       let clear=!solids.some(o=>hypot(o.x-real.x,o.z-real.z)<max(o.w||0,o.d||0,o.r||0)+3.3);
        for(const w of TRAILS){
          const p=w.points;if(!p)continue;
-         for(let k=1;k<p.length;k++)if(epSegDist(x,z,p[k-1],p[k])<(w.width||3)*.5+3.12)clear=false
+         for(let k=1;k<p.length;k++)if(epSegDist(real.x,real.z,p[k-1],p[k])<(w.width||3)*.5+3.12)clear=false
        }
        if(clear){
          block([x,base-.662,z],4.83,1.47,4.38,dark,.667);
          block([x,base+.61,z],4.92,.43,4.423,lim,.857);
          block([x,base+.829,z],3.994,low-base-.48,3.449,rock,.799);
-         solids.push({x,z,w:2.47,d:2.206,angle:0,aq:'Tollhouse'});shadows.push({x,z,y:base,ground:true,rx:3.94,rz:3.2,alpha:.34})
+         solids.push({...real,w:2.47,d:2.206,angle:V95.angle,aq:'Tollhouse'});shadows.push({...real,y:base,ground:true,rx:3.94,rz:3.2,alpha:.34})
        }
        B(x,-6.638,z,4.178,5.92,3.556,rock,.809);
        B(x,-6.834,z,4.7,.693,3.863,lim,.946);
        for(let v of [-1.34,1.34]){
          stick([x,-6.43,z+v],[380.98,-.87,z+v],.761,rock,.932);
          stick([x,-6.41,z+v],[396.68,-.86,z+v],.681,tar,.775);
-         stick([W.center(z),-6.41,z+v],[396.22,-.92,z+v],.743,tar,.793)
+         stick([412.5,-6.41,z+v],[396.22,-.92,z+v],.743,tar,.793)
        }
        const end=west(z)+.695;
        const vault=(a,h,v)=>A(x+(end-x)*(.5-.5*cos(a)),-6.72+(4.665+h)*sin(a),z+v);
@@ -42602,9 +42594,16 @@ function aqRoadworks11(W,first){
      B(399.49,-4.369,t,1.36,1.092,1.29,'aqFlax',.847,J(.427));
    })
  }
+ const i0_95=geometry.length,c0_95=W.cuts.length,l0_95=SKY_LAMPS.length;
  crookedToll13();
- // Weather enters through gaps in the coping and the broken ridge.
+ const end95=geometry.length;
+ for(const q of [...W.cuts.slice(c0_95),...SKY_LAMPS.slice(l0_95)])Object.assign(q,V95.toll(q.x,q.z));
+ let ivy95;
+ function stretch95(u,h,z){
+    return z<308?span95(u,h,V95.station(z)):F(u,h,z)
+ }
  function ruins14(){
+   const F=stretch95;
    const {course}=W,ivy='gardenCanopyDB1',moss='wwMoss';
    const bay=z=>z<308?'aq13-bay-'+max(1,W.north.findIndex(v=>v.z>=z)):span(z);
    const near=(z,a,b)=>z>=a&&z<=b;
@@ -42664,9 +42663,9 @@ function aqRoadworks11(W,first){
      }
      report14.faults++
    }
-   const faults=[[66,-1.7,7.1],[91,6.3,6],[139,1.6,9.65],[151,-2.13,8.7],[182,8.81,5.12],[226,1.6,6.6],[267,6.5,7.1],[337,-1.9,8.83],[362,7.2,5.8],[434,6,7.7],[491,1.6,9.6],[535,5.27,7.82],[569,6.2,6.72],[612,-1.93,8.1],[684,2.2,10.2],[733,3.32,9.61],[781,-2.35,7.8],[816,6.5,6.39],[855,4.03,8.74]];
+   const faults=[[106,-1.7,7.1],[118,6.3,6],[139,1.6,9.65],[151,-2.13,8.7],[182,8.81,5.12],[226,1.6,6.6],[267,6.5,7.1],[337,-1.9,8.83],[362,7.2,5.8],[434,6,7.7],[491,1.6,9.6],[535,5.27,7.82],[569,6.2,6.72],[612,-1.93,8.1],[684,2.2,10.2],[733,3.32,9.61],[781,-2.35,7.8],[816,6.5,6.39],[855,4.03,8.74]];
    for(const [z,x,w] of faults)group(bay(z),()=>fault(z,x,w));
-   const opening=z=>near(z,59,67)||near(z,189,212)||near(z,308,315)||near(z,414,428)||near(z,530,539)||near(z,581,595)||near(z,749,758)||near(z,837,845);
+   const opening=z=>near(z,98,106)||near(z,210,222)||near(z,308,315)||near(z,414,428)||near(z,530,539)||near(z,581,595)||near(z,749,758)||near(z,837,845);
    for(let i=1;i<course.length;i++){
      const a=course[i-1],b=course[i],z=(a.z+b.z)*.5;
      if(near(z,539,567))continue;
@@ -42709,9 +42708,9 @@ function aqRoadworks11(W,first){
      })
    }
    // Fallen facing stones reveal the older buttress and putlog holes at Beacon.
-   for(const [i,z] of [[0,59],[1,72],[2,86]]){
+   for(const i of [0,1,2]){
      group('aq13-bank-'+i,()=>{
-       const x=W.offset13(z,13.2);
+       const {x,z}=V95.at(V95.pts[i].s,7.38);
        for(let k=0;k<6;k++){
          const y=-5.61+k*.719;
          for(const s of S){
@@ -42772,7 +42771,7 @@ function aqRoadworks11(W,first){
      }
      report14.trees++
    }
-   for(const [z,s,h] of [[78,1,3.16],[131,-1,3.74],[170,1,4.64],[233,-1,3.11],[391,1,3.44],[604,1,3.56],[659,-1,4.27],[803,1,2.7]])group(bay(z),()=>thorn(z,s,h));
+   for(const [z,s,h] of [[115,1,3.16],[131,-1,3.74],[170,1,4.64],[233,-1,3.11],[391,1,3.44],[604,1,3.56],[659,-1,4.27],[803,1,2.7]])group(bay(z),()=>thorn(z,s,h));
    // Attach roots to solid piers only. Their lower ends stay at the footing.
    let k=0;
    for(const o of solids){
@@ -42791,6 +42790,7 @@ function aqRoadworks11(W,first){
        drape(root(6,0),2.571,3.767,s*1.586,.71)
      })
    }
+   ivy95=geometry.length;
    group('aq13-roof',()=>{
      for(const [x,h,z,r] of [[395.91,4.09,196,.93],[395.937,4.28,197.13,1.36],[395.76,4.439,207.71,1.114],[380.24,4.118,192.53,1.67],[383.18,5.193,212.028,1.4],[387.36,6.349,212.03,1.65]]){
        drape(flat(x,h,z),r*2.39,r*2.18,x>395?1.54:x<381?-1.57:0,.951);
@@ -42838,7 +42838,7 @@ function aqRoadworks11(W,first){
        if(y<13.3)depth+=.079*max(0,1-abs(u-E*.5)/6);
        if(k===0&&f.mat===rock&&abs(f.n[1])<.2)f.uv=f.v.map(([a,b,d])=>[(abs(f.n[0])>.68?d:a)*.211,.43-b*.286])
      }else if(isRoad&&h<.12){
-       const edge=id==='aq13-loft'?min(x-380.6,11-abs(z-201)):id==='aq13-stair'?min(x-441.36,3.16-abs(z-62.56)):id.startsWith('aq13-')?min(x-W.offset13(z,-3),W.offset13(z,14.82)-x):id==='aq-terrace12'?min(x-284.72,4.84-abs(z-588)):min(u+3,14.82-u);
+       const edge=id==='aq13-loft'?min(x-380.6,11-abs(z-201)):id==='aq13-stair'?min(x-608.03,3.16-abs(z-101.56)):id.startsWith('aq13-')?8.8-abs(V95.project(x,z).u):id==='aq-terrace12'?min(x-284.72,4.84-abs(z-588)):min(u+3,14.82-u);
        depth+=.309*max(0,1-edge*.784);
        for(const a of locations)depth+=.159*max(0,1-abs(z-a)/(a===754?6.2:2.847));
        for(const a of W.aqCrowns11)depth+=.126*max(0,1-abs(z-a.z)/2.836)
@@ -42861,6 +42861,14 @@ function aqRoadworks11(W,first){
      bits|=min(118,Math.round(255*depth))<<(8*k)
    }
    f.rhSoft=bits;info.shade++
+ }
+ const rotate95=([x,y,z])=>{const p=V95.toll(x,z);return [p.x,y,p.z]};
+ for(let i=i0_95;i<geometry.length;i++){
+    if(i>=end95&&i<ivy95)continue;
+    const t=geometry[i],c=Math.cos(V95.angle),s=Math.sin(V95.angle);
+    t.v=t.v.map(rotate95);
+    if(t.fallbackV)t.fallbackV=t.fallbackV.map(rotate95);
+    if(t.n){const [x,y,z]=t.n;t.n=[x*c+z*s,y,z*c-x*s]}
  }
  info.added=geometry.length-begin;
  if(typeof DF_NEXT!=='undefined'&&DF_NEXT.onFrame)aqAir11(W,spills);
@@ -45193,11 +45201,6 @@ function aqBuild(){
      const x=326.2+s*2.37,z=333.81,y=media(x,z);
      wall(x,y,z,-s*.264,1.722,2.918,6);hit(x,z,1.633,.47,-s*.264,"toll-wall");
      shield(x+s*.348,y+.21,z+.549,-s*.167,.973);
-     if(s>0)standard(x+.062,y,z-.15,-.29,5.766,2.059);
-     else{
-       pike([x,y,z],[x+.286,y+4.168,z+.215],.168);
-       skull(x+.277,y+3.858,z+.198,-.245,1.485)
-     }
    }
    // Bandit cloth at the mill, a shuttered loft and a holding pen.
    {
@@ -45205,7 +45208,6 @@ function aqBuild(){
      tag('aq-mill-s',()=>{
        line([329.066,y+6.214,280.151],[331.396,y+6.214,280.151],.166,bark);
        for(const x of [329.193,331.231])line([x,y+6.233,279.22],[x,y+6.241,280.265],.148,oak);
-       herons((u,h,v)=>[330.253+u,y+6.197-h,280.213+v],1.919,3.429,319);
        for(let i=0;i<5;i++)bolt([322.91+rand()*1.557,y+1.32+rand()*2.102,279.874],[drift(.53),.219,.741]);
      });
      tag('aq-mill-w',()=>{
@@ -45213,7 +45215,6 @@ function aqBuild(){
          wall(320.832,y-.124,274.717+d*3.137,-PI/2,2.637,2.734,8);hit(320.832,274.717+d*3.137,.61,2.684,0,"mill");
          shade(320.79,274.717+d*3.137,1.331,1.977,.36)
        }
-       standard(320.55,y,277.605,-1.473,4.434,1.864);
        shield(320.212,y+.076,272.293,-1.955,1.142)
      });
      tag('aq-mill-roof',()=>{
@@ -45223,14 +45224,14 @@ function aqBuild(){
      })
    }
    // Broken Wheel. Rough defenses leave the threshold and fire open.
-   for(const [x,z,a,w,n] of [[335.8,220.375,-.662,5.061,14],[354.984,221.524,.804,5.686,16]]){
+   for(const [x,z,a,w,n] of [[542.8,254.375,-.662,5.061,14],[561.984,255.524,.804,5.686,16]]){
      const y=media(x,z),f=local(x,y,z,a);
      wall(x,y,z,a,w,3.424,n);hit(x,z,w+.11,.52,a,"camp-wall");shade(x,z,3.357,1.721,.372);
      shield(...f(-1.301,.208,.493),a-.125,1.336);
-     const u=x<340?1.523:-1.776;
+     const u=x<547?1.523:-1.776;
      pike(f(u,-.131),f(u-.308,4.622,.371),.169);
      skull(...f(u-.268,4.331,.36),a,1.693);
-     if(x<340)standard(...f(-1.645,0,-.112),a,5.421,2.165);
+     if(x<547)standard(...f(-1.645,0,-.112),a,5.421,2.165);
      else{
        line(f(-1.74,3.511,.167),f(2.48,3.768,.163),.248,oak);
        chain(f(1.098,3.656,.701),f(1.098,3.218,.701),0,6,.061);
@@ -45523,7 +45524,9 @@ function aqBuild(){
      const dl=hypot(x-u,z-v)/3.31;
      if(prev)for(let t=0;t<pts.length-1;t++){
        const wet=stream&&(t===2||t===3);
-       q(prev[t],prev[t+1],pts[t+1],pts[t],wet?flow:mire,(wet?.957:stream?.731:.824)+D9(.084),1/(pts.length-1),dl,t/(pts.length-1),-len-dl)
+       const tone=(wet?.957:stream?.731:.824)+D9(.084),n=pts.length-1;
+       if(wet)q(prev[t],prev[t+1],pts[t+1],pts[t],flow,tone,1/n,dl,t/n,-len-dl);
+       else q(prev[t+1],prev[t],pts[t],pts[t+1],mire,tone,-1/n,dl,(t+1)/n,-len-dl)      // IN96: the tracks faced the ground, so no sun fell on them and they were black
      }
      if(i%3===0&&stream){
        const p=F(w*(i%2?-.54:.52)),sz=.44+R9()*.65;
@@ -45900,9 +45903,62 @@ function aqBuild(){
 // Split wagon. The white hooks lead out of the camp to the mill. South of
 // the bell, the same sign has been hacked off the intercepted grain wagons.
  {
-   path9([[345,222],[351,227.3],[356,229.7],[362,229.1],[369.7,228.9],[376.9,224],[381,217]],2.996);
-   path9([[362,228.9],[361,234],[359.73,238.32],[361.8,243],[358,252],[349.2,261.48],[343,273]],2.082);
-   path9([[355,228],[351,237],[342,242],[334.6,255],[330.77,263.81]],1.89);
+   // A broken mile shrine above the old ford. Reuse the mill's dressed stone.
+   {
+     const x=431.5,z=118.5,y=groundY(x,z);
+     for(let i=-3;i<4;i++){
+       const u=x+i*1.22,v=z-.11*i*i,h=groundY(u,v);
+       B(u,h-.17,v,1.21,.51,.93,flint,.87,.11*i);
+       if(i>-3&&i<1)B(u+.2,h+.32,v,1.12,.36,.81,stone,.78,.08*i)
+     }
+     B(x,y+.38,z,1.52,2.25,1.16,flint,.89);
+     B(x,y+2.63,z,1.88,.31,1.44,stone,.89);
+     for(const sign of signs)line([x+sign*1.15,y+2.81,z],[x,y+3.71,z],.28,rough,.97,1.66);
+     B(x,y+.92,z+.56,1.27,1.46,.12,oak,.76);
+     for(let i=0;i<8;i++){
+       const f=r=>[x+r*cos(i*PI/4),y+1.66+r*sin(i*PI/4),z+.66];
+       line(f(.11),f(.54),.074,'dbBell',1.13)
+     }
+     hit(x,y*0+z,8.1,1.6,0,'shrine');shade(x,z,4.43,1.46,.37);
+     LOCATIONS.push({id:'viaduct-old-yard95',x:345,z:220,name:'Wheelwright Yard',short:'Wheelwright Yard',category:'plains'});
+     LOCATIONS.push({id:'viaduct-shrine95',x:x+2,z:z+2.4,name:'Old road shrine',short:'Road shrine',category:'plains'})
+   }
+   // The axle and upper wheel project from a cart rolled onto its right side.
+   {
+     const x=486,z=147,y=groundY(x,z),f=(u,h,v)=>[x+u,y+h+.16*u,z+v];
+     for(let i=-2;i<=2;i++)line(f(-1.59,1+i*.38,0),f(1.59,1+i*.38,0),.35,rough,.99,.14);
+     for(const s of signs){
+       line(f(s*1.38,.06,-1.06),f(s*1.38,.06,.31),.18,oak);
+       line(f(-1,.98+s*.81,0),f(-3.86,.81+s*.75,.63),.13,oak);
+       const p=(a,r)=>f(.49+cos(a)*r,1+s*.95,-.27+sin(a)*r);
+       for(let k=0;k<16;k++){
+         const a=PI*k/8;
+         line(p(a,.91),p(a+PI/8,.91),.14,oak);
+         if(!(k%2))line(p(a,0),p(a,.85),.066,rough)
+       }
+     }
+     line(f(.49,0,-.27),f(.49,2.09,-.27),.18,oak);
+     for(const [u,v] of [[1.97,1.66],[3.02,.7],[6.51,1.35]]){
+       const h=groundY(x+u,z+v);
+       B(x+u,h,z+v,.88,.56,.76,oak,.94,.17);
+       for(const s of signs)B(x+u+s*.24,h+.53,z+v,.062,.06,.761,iron)
+     }
+     hit(x,z,3.38,1.34,.02,'cart');shade(x,z,2.64,1.38,.42)
+   }
+   {
+     const x=523,z=132,y=groundY(x,z);
+     for(let i=-2;i<3;i++){
+       for(let k=0;k<3-Math.abs(i);k++)B(x+i*1.15,y-.32+k*.66,z,1.13,.67,.86,flint,.89);
+     }
+     for(const s of signs)line([x+s*2,y,z],[x+s*2+.26,y+(s===1?3.93:2.61),z],.32,oak);
+     line([x-2.27,y+2.2,z],[x+2.48,y+3.55,z],.29,rough);
+     line([x-1.85,y+2.15,z],[x+.82,y+.52,z+2.41],.22,rough);
+     hit(x,z,5.85,1.11,.03,'post');shade(x,z,3.69,1.19,.42)
+   }
+   path9(V95.ridge,2.47);path9(V95.track,2.62);path9(V95.cart,2.11);
+   path9([[559,258],[566,261],[575,260],[582,259],[587,251]],2.2);
+   path9([[567,261],[572,266],[572,274],[569,277]],1.9);
+   path9([[345,215],[345,220],[350,225],[351,237],[342,242],[334.6,255],[330.77,263.81]],1.89);
    path9([[319,352.11],[321.59,359.14],[322.1,368],[319.53,377],[319,382],[315.61,389],[311.89,390]],1.963);
    path9([[280,761.21],[277.08,759.62],[271,761.26],[267.63,769.8],[260,776.24],[251,778.63],[244,790.4]],1.755);
    path9([[281,762.4],[288,765],[303.6,761],[309.53,753],[316,742.2],[327,735.89],[339.74,730.94],[347,725.8],[350.88,718]],2.694);
@@ -45927,10 +45983,10 @@ function aqBuild(){
        hit((X+x)*.5,(Z+z)*.5,L,.394,Math.atan2(z-Z,X-x),'palisade')
      }
    }
-   row9([[328.1,225],[331.8,230.12],[338.3,231.48]],1.771,.51,-1,true);
-   row9([[344.54,232.914],[350.3,235.14],[351.2,238.81]],2.177,.63,-1,true);
-   row9([[365.82,243.3],[371.25,244.71],[377.48,242.63]],1.84,.533,-1,true);
-   row9([[378,232.21],[381.4,229],[381.72,223]],1.58,.671,-1,false);
+   row9([[535.1,259],[538.8,264.12],[545.3,265.48]],1.771,.51,-1,true);
+   row9([[551.54,266.914],[557.3,269.14],[558.2,272.81]],2.177,.63,-1,true);
+   row9([[572.82,277.3],[578.25,278.71],[584.48,276.63]],1.84,.533,-1,true);
+   row9([[585,266.21],[588.4,263],[588.72,257]],1.58,.671,-1,false);
    // Prison yard. The last two bars were folded around a stolen cart spoke.
    const cage=(x,z,s)=>{
      const y=groundY(x,z),F=(a,b,c)=>[x+s*a,y+b*s,z+s*c];
@@ -45956,12 +46012,12 @@ function aqBuild(){
      B(...F(-.71,.173,-.22),1.176*s,.163*s,1.713*s,'aqFur',.812,.175);
      hit(x,z,3.43*s,3.061*s);shade(x,z,s*2.56,s*2.41,.51);lamp(...F(1.699,2.01,1.769),.73)
    };
-   cage(375.36,221.73,1.156);
-   cage(369.62,218.14,.923);
-   for(let i=0;i<3;i++)thread9(373.83-i,groundY(373.83-i,217.82),217.82,1.07,.86,i*.13);
+   cage(582.36,255.73,1.156);
+   cage(576.62,252.14,.923);
+   for(let i=0;i<3;i++)thread9(580.83-i,groundY(580.83-i,251.82),251.82,1.07,.86,i*.13);
    // Store tent, the west pole has snapped just above its lashing.
    {
-     const x=369,z=234,y=groundY(x,z);
+     const x=576,z=268,y=groundY(x,z);
      const cloth=(u,v)=>[x+6.33*(u-.5)+v*.61,y+.206+(.619+u*.62)*(1.42+1.833*(1-abs(v*2-1)))-1.11*(1-u)*v+.086*sin(35*u+v),z+(v-.5)*6.32+.18*sin(6*u)];
      tag('aq-rag-store',()=>{
        for(let i=0;i<11;i++)for(let j=0;j<10;j++){
@@ -45971,7 +46027,7 @@ function aqBuild(){
        }
        for(const u of [.026,.972])for(const v of [0,.5,1])line(cloth(u,v),Y9(cloth(u,v)[0]+.26,-.117+cloth(u,v)[2],-.18),.142,rough);
        line(cloth(0,.5),cloth(1,.5),.193,bark);
-       line(cloth(0,.52),[370.18,y+.11,235.88],.174,oak);
+       line(cloth(0,.52),[577.18,y+.11,269.88],.174,oak);
      });
      for(let i=0;i<5;i++){
        const X=x-2+i*.99,Z=z+1.769+D9(.366);
@@ -45979,11 +46035,11 @@ function aqBuild(){
        if(i===4||i===3)thread9(X,groundY(X,Z)+.736,Z,.957,.695,.183)
      }
      hit(x,z+1.86,4.91,.971);shade(x,z,3.913,3.332,.54);
-     lamp(370.738,y+1.839,233.93,.82)
+     lamp(577.738,y+1.839,267.93,.82)
    }
    // The wounded man's stretcher, stained compress, splints and cup.
    {
-     const x=358.97,z=212.79,y=groundY(x,z);
+     const x=565.97,z=246.79,y=groundY(x,z);
      for(const d of signs)line([x+.75*d,y+.29,z-1.81],[x+.75*d,y+.31,z+1.787],.133,bark);
      B(x,y+.27,z,1.456,.161,2.627,'aqFur');B(x,y+.488,z-.927,1.183,.118,.56,'furnHempSack',.876,.076);
      B(x,y+.446,z+.279,1.37,.072,1.38,'aqRag',.817,-.064);
@@ -45998,7 +46054,7 @@ function aqBuild(){
    }
    // Scavenged lookout. The deck and route up use the same local survey.
    {
-     const x=361.8,z=239.56,y=groundY(x,z)+5.37;
+     const x=568.8,z=273.56,y=groundY(x,z)+5.37;
      for(const s of signs){
        for(const m of signs){
          const X=x+s*2.103,Z=z+m*1.933;
@@ -49317,12 +49373,14 @@ function epXpDrawAtlas(g) {
  }
  g.restore();
 
+ g.save();g.strokeStyle='#ad8559';g.lineWidth=1.6;g.setLineDash([3,1.6]);
+ for(const line of [V95.track,V95.cart,V95.ridge]){g.beginPath();line.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.stroke()}g.restore();
  const P=AQ01.course; g.save(); g.lineCap='butt'; g.lineJoin='round';
  g.beginPath(); P.forEach((p,i)=>i?g.lineTo(AQ01.crowned(p.z),p.z):g.moveTo(AQ01.crowned(p.z),p.z));
  g.strokeStyle='#4a463c';g.lineWidth=20.1;g.stroke();g.strokeStyle='#958973';g.lineWidth=17.6;g.stroke();
- g.strokeStyle='#ded2b3';g.lineWidth=1.35;g.setLineDash([5,2]);g.stroke();g.setLineDash([]); g.fillStyle='#75583a';g.fillRect(381,192,31,18);g.strokeStyle='#ccaa74';g.lineWidth=1.4;g.strokeRect(381,192,31,18);
- g.strokeStyle='#cfa15b';g.beginPath();g.moveTo(394,201);g.lineTo(419,201);g.stroke();
-
+ g.strokeStyle='#ded2b3';g.lineWidth=1.35;g.setLineDash([5,2]);g.stroke();g.setLineDash([]); g.fillStyle='#75583a';g.save();g.translate(559,216.62);g.rotate(-V95.angle);g.translate(-412.5,-201);
+ g.fillRect(381,192,24,18);g.strokeStyle='#ccaa74';g.lineWidth=1.4;g.strokeRect(381,192,24,18);
+ g.strokeStyle='#cfa15b';g.beginPath();g.moveTo(394,201);g.lineTo(412.5,201);g.stroke();g.restore();
  const S = X.slots.find(s => s.id === 'chalk-giant'); g.strokeStyle = '#e8e6d8'; g.lineWidth = 1.6;
  for(const [w,pts] of epXpGiant.cuts||[]){
   g.beginPath();g.lineWidth=w;pts.forEach(([x,z],i)=>i?g.lineTo(S.x+x,S.z+z):g.moveTo(S.x+x,S.z+z));g.stroke()
@@ -69689,7 +69747,13 @@ function floorStep(o,x,z,r){
    if(AQ01.upper(x,z,r+.035)||AQ01.stairs.some(g=>pass(g,x,z)&&z>g.top-.67&&z<=g.top))
      return commit(AQ01.id,null,AQ01.H);
    // Sliding along a curved parapet should follow the bend, never step off it.
-   if(z!==o.z&&Math.abs(o.x-AQ01.crowned(o.z))<2.28+AQ01.extra*.5){
+   if(o.z<308){
+     const l=V95.project(o.x,o.z),q=V95.project(x,z);
+     if(l.gap<9&&q.gap<11&&Math.abs(l.s-q.s)<2){
+       const t=V95.at(q.s,clamp(l.u,-8.1,8.1));if(AQ01.upper(t.x,t.z,r+.034)){x=t.x;z=t.z;return commit(AQ01.id,null,AQ01.H)}
+     }
+   }
+   if(o.z>=308&&z!==o.z&&Math.abs(o.x-AQ01.crowned(o.z))<2.28+AQ01.extra*.5){
      const u=x+AQ01.center(z)-AQ01.center(o.z);
      if(AQ01.upper(u,z,r+.034))return commit(AQ01.id,null,AQ01.H);
    }
@@ -70619,7 +70683,7 @@ function locationLabel(){let p=player();
  if(p&&(p.level||p.stair)==='crypt-wc02')return 'Stillwick \u00b7 Honey cellar';if(p&&(p.level||p.stair)==='wc02-loft')return 'Stillwick \u00b7 Sleeping loft';
  if(AQ08.is(p))return AQ08.rooms.get(p.level).name;
 
- if(AQ01.on(p))return 'The High Walk \u00b7 '+(p.stair?getGallery(p.stair).side+' stair':p.z<92?'Beacon Gate':p.z<190?'Beacon arcade':p.z>=192&&p.z<=210&&p.x<AQ01.offset13(p.z,-2.98)?'The Crooked Toll':p.z<297?'North arches':p.z<325?'Millford sluice':p.z>414&&p.z<428&&p.x<318?'The Suncourt':p.z>830?'Wendhead watch':p.z>583.34&&p.z<592.63&&p.x<AQ01.center(p.z)-2.98?'The Fallen Crown':p.z>=530&&p.z<538.4&&p.x<AQ01.center(p.z)-3?'Surveyor\u2019s Rest':p.z>533&&p.z<572?'Timber breach':p.z>769&&p.z<810?'Arch Ford':'Old Aqueduct');
+ if(AQ01.on(p))return 'The High Walk \u00b7 '+(p.stair?getGallery(p.stair).side+' stair':p.z<121?'Ridge Gate':V95.alcove(p.x,p.z,0)?'The Crooked Toll':p.z<191?'East Road arcade':p.z<297?'North arches':p.z<325?'Millford sluice':p.z>414&&p.z<428&&p.x<318?'The Suncourt':p.z>830?'Wendhead watch':p.z>583.34&&p.z<592.63&&p.x<AQ01.center(p.z)-2.98?'The Fallen Crown':p.z>=530&&p.z<538.4&&p.x<AQ01.center(p.z)-3?'Surveyor\u2019s Rest':p.z>533&&p.z<572?'Timber breach':p.z>769&&p.z<810?'Arch Ford':'Old Aqueduct');
  if(p.z>267&&p.z<281&&Math.abs(p.x-328)<7)return 'Millford \u00b7 The gristmill';
 if(BANDIT_DEN.inside(p))return BANDIT_DEN.label(p);if(p.stair==="keep-floor-1")return "Undercroft stair";if(p.level==="keep-floor-1"&&p.x<3968&&!getGallery(p.level).rooms.some(r=>r.id?.startsWith('m011-')&&p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1))return "Stronghold interior \u00b7 Level 1 \u00b7 Garrison";if(p.level){let g=getGallery(p.level),room=g.rooms?.find(r=>p.x>=r.x0&&p.x<=r.x1&&p.z>=r.z0&&p.z<=r.z1);return (room?room.name:g.name)+(g.id==='keep-floor-basement'?' \u00b7 Basement':g.subterranean?' \u00b7 Royal crypt':' \u00b7 Level '+g.number)}if(p.stair)return getGallery(p.stair).subterranean?(p.stair==='crypt-service-stair'?'North court \u00b7 Service stairs':'Royal Chapel \u00b7 Crypt stairs'):getGallery(p.stair).building.name+' \u00b7 Stairs to level '+getGallery(p.stair).number;let b=insideBuilding(p.x,p.z),r=insideRoom(b,p.x,p.z),stall=insideStall(p.x,p.z);let ham=insideHamlet(p.x,p.z);return ham?ham.name+' \u00b7 '+hamletRoom(ham,p.x,p.z):b?b.name+(r?' \u00b7 '+r.name:''):stall?stall.name+' \u00b7 market pavilion':groundDistrict(p.x,p.z)}
 function roadProjection(e,y=0){if(DF_VIEW.g>0){let q=viewRayAt((e.clientX-W/2)/(W/2),(H/2-e.clientY)/(H/2),y);return {x:q[0],z:q[2]}} // M038: the ray of the perspective camera
@@ -73114,7 +73178,7 @@ function aqueductMarch06(mid){
    const z=(lo+hi)*.5+half*Math.sin(a),v=Math.cos(a);
    if(i>=10){
      const x=[401.08,394.63,386.21][i-10]+[2.43,2.31,1.47][i-10]*Math.cos(a+.39);
-     return {x,z,v,lo,hi,side}
+     const pos=V95.toll(x,z);return {...pos,v,lo:pos.z-9,hi:pos.z+9,side}
    }
    const x=mid(z)+side*2.23+(side?.87:1.56)*Math.cos(a+.23)+.178*Math.sin(z*.36+i);
    const lost=i===3?.68*Math.sin(t*.433)+.181*Math.cos(t*1.1):0;
@@ -79243,6 +79307,7 @@ function setup(N){
      .412,.001,-.149,.48,.052,.128,1.007,-.035,-.108,.412,.001,-.149,1.007,-.035,-.108,.812,-.051,-.248
    ]));
    function place(o,x,y,z,w,h,d,a=0,b=camera.yaw,c=0){
+     if(x>378&&x<411&&z>186&&z<219){const q=V95.toll(x,z);x=q.x;z=q.z}
      m.position.set(x,y,z);m.rotation.set(a,b,c,'YXZ');m.scale.set(w,h,d);
      m.updateMatrix();o.setMatrixAt(o.count++,m.matrix)
    }
@@ -79251,9 +79316,9 @@ function setup(N){
 return function tollLife14(N){
    const p=player(),on=p&&W.on(p);
    if(state)for(const o of state.objects){o.count=0;o.visible=false}
-   if(!p||camera.plan||p.level&&!on||p.z<26||p.z>896||abs(p.x-W.center(p.z)-6)>54)return;
+   if(!p||camera.plan||p.level&&!on||!V95.near(p.x,p.z,55))return;
    const time=now,wind=N.options?.wind!==false,hour=rhBakeHour(),sun=clamp(min(hour-6,19-hour)*.47,0,1);
-   const d=hypot(p.x-390,p.z-201),near=d<49,fly=on&&sun>.06;
+   const d=dist(p,V95.toll(390,201)),near=d<49,fly=on&&sun>.06;
    if(!near&&(!fly||!nests.some(z=>abs(z-p.z)<38)))return;
    if(!state)state=setup(N);
    const {objects,place,flames,embers,smoke,glow,shafts,flecks,crow,wings}=state;
