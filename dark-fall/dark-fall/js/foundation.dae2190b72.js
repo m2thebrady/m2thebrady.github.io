@@ -10824,7 +10824,7 @@ var EP_NORTH_CAVES = [];
 var EP_GEO = {
  lakeLevel: .35,
  lake: { x: 1640, z: 380, rx: 172, rz: 66 },
- isle: { x: 1676, z: 372, r: 22 },
+ isle: { x: 1676, z: 372, r: 44 },
  causeway: [[1684, 304], [1683, 322], [1681, 340], [1679, 356], [1678, 363]],     // (M051: on to the isle's shore \u2014 M050's ended a metre short of it)
  rivers: {
   wend: { w: 3.0, pts: [[255, 862], [285, 820], [325, 775], [380, 735], [440, 705], [470, 692], [520, 684], [580, 676], [650, 670], [720, 662], [760, 646], [810, 630], [860, 606], [910, 576], [955, 546], [1000, 516], [1050, 488], [1100, 462], [1150, 442], [1200, 437], [1280, 430], [1350, 418], [1420, 402], [1478, 390], [1500, 388]] },
@@ -12692,7 +12692,7 @@ var EP_XP = {
   { id: 'hollow-king', n: 'W1', name: 'The Hollow King', kind: 'W', x: 1960, z: 430, r: 18, reach: 'the Lakeshore Loop\u2019s east end, or the Rootway', hint: 'the Elder Oak, grown over the whole wood', hook: 'a bear sleeps in its hollow on the relic', heroes: 'Warden: calms the bear' },
   { id: 'ravens-gallery', n: 'W2', name: 'The Ravens\u2019 Gallery', kind: 'S', x: 1731, z: 481, r: 7, reach: 'the ledge from the Lakeshore Loop, beside Ravenfall', hint: 'a cave behind the falls; Gravewing nests', hook: '', heroes: '' },
   { id: 'stilt-house', n: 'W3', name: 'The Stilt House', kind: 'P', x: 1494, z: 402, r: 6, reach: 'a plank walk from the Lakeshore Loop', hint: 'a crooked house on stilts in Wildmere\u2019s reed bay', hook: 'its owner trades in curses and the Fairy Ring\u2019s mushrooms', heroes: '' },
-  { id: 'chapel-crypt', n: 'W4', name: 'The Chapel Crypt', kind: 'S', x: 1677, z: 371, r: 0, reach: 'the stepping stones to Chapel Isle', hint: 'a stair under the drowned chapel; candles in its window at night', hook: 'skeletons below', heroes: '' },
+  { id: 'chapel-crypt', n: 'W4', name: 'The Chapel Crypt', kind: 'S', x: 1677, z: 371, r: 0, reach: 'the stepping stones to Chapel Isle', hint: 'a stair beneath the broken rose window, below an ancient flood mark', hook: 'skeletons below', heroes: '' },
   { id: 'lantern-grove', n: 'W5', name: 'Lantern Grove', kind: 'P', x: 1418, z: 252, r: 15, reach: 'a faint trail from the Charcoal Road', hint: 'old yews round a ring of stones; lights drift there at night', hook: 'a spirit tells the Wildwood\u2019s history', heroes: 'Caster: lights the stones' },
   { id: 'mirewatch', n: 'W6', name: 'Mirewatch', kind: 'W', x: 1580, z: 482, r: 7, reach: 'a path from the Lakeshore Loop', hint: 'an overgrown watchtower on a knoll by the south shore', hook: 'the last watchman\u2019s journal points to the Moat Mill', heroes: '' },
   { id: 'rootbridge', n: 'W7', name: 'The Rootbridge', kind: 'S', x: 1913, z: 369, r: 0, reach: 'the Rootway from the Gloam Path', hint: 'a fallen giant over the Gloam', hook: 'the short way to the Hollow King', heroes: '' },
@@ -16531,6 +16531,8 @@ const EP_LORE = {
   'guild-cart':{t:'The empty wagon',s:'Cart book',d:'A greasy thumbprint marks the only row where the weight of the cart never changes, no matter what it carried.',note:{h:'Under the driver\u2019s mark',b:'Turn the brass scale in the east wing of the Exchange. It lifts the grille just north of the counter. You can check the figures for yourself.'},log:'A carter left directions for the brass scales in the east wing of Highmead Exchange.'},
   'guild-scales':{t:'A measure of mercy',s:'Brass scales',d:'Two empty pans hang level. Under the counter a chain runs away north through a cut in the floor.',note:{h:'Stamped on the balance',b:'To open the strongroom, turn both pans to face the grille.'},log:'The scales in the east wing of Highmead operate the strongroom grille to the north.'},
   'guild-register':{t:'A cargo of names',s:'Strongroom ledger',d:'Only three coins lie on the ledger. Someone has entered the same charge a hundred times. One copper for an empty wagon.',note:{h:'Written across the last page',b:'The gate clerks counted the bales. They never thought to count the children underneath. We brought every one of them out.'},log:'The cloth guild hid children under the bales and brought them out through the gate.'},
+  'rainbell-sash':{t:'No fire here',s:'A torn sash',d:'A knife pins a strip of bandit red to the gatepost. Someone has cut a message into the oak beneath it.',note:{h:'For the second watch',b:'Keep to the road. We saw Bren in the herb beds last night. I buried him myself, boots and all. He still had the boots on.'},log:'The road gang will not camp at Rainbell.'},
+  'rainbell-mint':{t:'The herb beds',s:'A lifted stone',d:'A hand grips the lip of a grave from inside. There is fresh mint between its fingers.',note:{h:'On the little slate at the foot',b:'Mint for the sick ward. Leave the flowers for the bees.'},log:'The dead have broken through the abbey gardens.'},
   'abbey-glass':{t:'The seventh pane',s:'Chapel glass',d:'The window shows a woman holding a bell rope. Her other hand points west, towards a door without a handle.',note:{h:'In the margin of the prayer book',b:'Pull the bell rope in the garden court. Watch the western door at the far end of the nave.'},log:'The bell in the abbey court opens the western reliquary.'},
   'abbey-ink':{t:'Ink from a reed',s:'Lake chart',d:'The ink has run in the shape of a little fleet. Beneath the stains a dozen bearings converge on the abbey.',note:{h:'On the reverse',b:'In fog we could scarcely see the bow. We steered for the sound of the bell until someone on shore caught our line.'},log:'The abbey bell once guided lake boats home through a thick fog.'},
   'abbey-rope':{t:'The ferryman\u2019s bell',s:'Bell rope',d:'The great bell is green with age. The pull is new hemp, coiled to fit a small hand.',note:{h:'A brass plate',b:'One pull for those on the water. The grille in the west end of the church will rise.'},log:'The bell pull releases a catch at the western end of the nave.'},
@@ -16639,6 +16641,35 @@ const EP_LORE = {
  // the Southern Pass is not a place of M051; its spot (16c's LOCATIONS entry) and how near counts
  extra: { pass: { x: 520, z: 866, r: 16 } },
 };
+
+// CI01. First visits and the three readings use the existing journal.
+// CI02. The flood story survives in cuts in wood, stone and metal.
+Object.assign(EP_LORE.extra,{
+ 'ci-oars':{x:1656.4,z:373.71,r:4.1},
+ 'ci-roll':{x:1677,z:378.92,r:3.95},
+ 'ci-glass':{x:1690,z:376,r:5.6}
+});
+Object.assign(EP_LORE.entries,{
+ 'ci-oars':{t:'Seven moorings',s:'The boat pegs',d:'Seven deep sockets in an old oak beam. The pegs have rotted down to stumps. Beside the last one a child scratched a boat with a square sail and a dog much too large for it.',note:{h:'Cut in the underside',b:'One notch for each boat out. Cross yours when you get home.'},log:'Seven boats were out when the water rose.'},
+ 'ci-roll':{t:'The seventh mark',s:'The flood stone',d:'The pale line across the pillars passes through a row of names on the wall. A broken piece of the list lies on the altar. Six marks are crossed. Under the seventh you can still read Nell.',note:{h:'A deeper cut in the slate',b:'Da went up the stair. He said she could see him from there, even if the whole wood went under.'},log:'The keeper went above the trees to guide Nell home.'},
+ 'ci-glass':{t:'The last light',s:'The empty frame',d:'Only a green crescent of the old brass lens frame remains. Inside it someone scratched a square sail and four little toes above the pad of a paw.',note:{h:'On the sheltered side',b:'You can come down now, Da.'},log:'Nell climbed up to leave her answer.'}
+});
+EP_LORE.stories.push({id:'ci-wildmere',t:'The Last Light of Wildmere',steps:['ci-oars','ci-roll','ci-glass'],end:'All seven made it home.'});
+
+// CI18. These interactions are level-specific. Keep them out of extra, which
+// projects its entries on to the surface even if they are below ground.
+Object.assign(EP_LORE.entries,{
+ 'ci-enter':{s:'Descend the root stair',t:'The chapel crypt'},
+ 'ci-up':{s:'Climb to the chapel',t:'The root stair'},
+ 'ci-root':{s:'Slip out beneath the willow',t:'The keeper’s way'},
+ 'ci-shard':{s:'A piece of blue glass',t:'The missing petal',d:'A flake of the western rose has washed into the grooves of a name. Held against the light, the bubbles in it form a small constellation. You keep the shard.',log:'A blue petal from the rose, tucked between the pages.'},
+ 'ci-map':{s:'A water-stained chart',t:'A chart in two hands',d:'Someone drew the island from the high room. In the margin a smaller hand has added seven boats. One has gone quite off the edge of the paper.',note:{h:'Below the smaller tower',b:'Take the little steps down the north side. Set the star in the green stone and look through the blue.'},log:'The green dial rests north of the smaller tower. Find the glass and the keeper’s star.'},
+ 'ci-relic':{s:'The keeper’s star',t:'The keeper’s star',d:'When you lift the bronze wheel from its bed the inner ring swings free. A hairline notch catches on the sharp point of a star. There is a narrow slot for a piece of glass.',log:'An old mariner’s astrolabe, small enough to carry in one hand.'},
+ 'ci-kin':{s:'Two worn effigies',t:'The keeper’s family',d:'The taller stone bears a carving of the keeper’s wheel. Beneath the smaller figure, a clumsy dog is asleep with its muzzle on a pair of slippers.',note:{h:'In the joint between the stones',b:'I used to climb the long way up, just to have the walk back down with you.'},log:'The keeper’s family lies through the eastern crack in the sanctuary.'},
+ 'ci-secret':{s:'Sight through the glass',t:'The eighth bearing',d:'The shard turns the lake the colour of deep winter. In the green dial you see a path beneath the water and a little landing under the willow. Seven lines lead away from it. A finer one comes back.',note:{h:'In the keeper’s hand',b:'If the stair ever floods, walk to the northwest corner of the sanctuary. Let the roots lead you home. Beyond the lake, cross the Rootbridge to the hollow oak. Nell scratched our boats there too.'},log:'The buried landing reaches the willow through a cleft in the northwest wall of the sanctuary. The chart continues across the Rootbridge to the Hollow King.'}
+});
+EP_LORE.stories.push({id:'ci-bearing',t:'The keeper’s bearing',steps:['ci-shard','ci-map','ci-relic','ci-secret'],end:'The old way under the willow is still open.'});
+EP_LORE.stories.push({id:'ci-family',t:'In the family vault',steps:['ci-kin'],end:'A flower grows in the crack between the stones.'});
 
 // BT01 \u00b7 what there is to read at the Barrow Tomb. "The Ninth Cup" stands beside "The Giant's Sword", which is unchanged.
 if(BT01&&BT01.on){
@@ -17280,6 +17311,7 @@ var EP_FIREFLY_PLACES = [
  { id: 'ring', x: 1212, z: 393, r: 12, n: 4, wisp: true },               // the Broken Ring
  { id: 'beavers', x: 1371, z: 430, r: 9, n: 3, wisp: true },             // the beavers' pool
  { id: 'dell', x: 1630, z: 704, r: 18, n: 0, flies: 26 },                // the hidden dell: a cloud of fireflies
+ { id:'ci-rushes',x:1652,z:371,r:7,n:0,flies:14 },
  { id: 'saint', x: 1189, z: 467, r: 10, n: 0, flies: 12 }                // the Mossy Saint's ford
 ];
 

@@ -10891,7 +10891,10 @@ registerRuntimeZone('forest', function forestM088Wildwood(c) {
   const block = new Uint8Array(NC); block.fill0 = 1;
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
    const x = gx0 + (i + .5) * GS, z = gz0 + (j + .5) * GS;
-   block[j * gw + i] = epXpBlocks(x, z, 1.5) || (x > ENTRY[0] - 1 && x < ENTRY[2] + 1 && z > ENTRY[1] - 1 && z < ENTRY[3] + 1) ? 1 : 0;
+   // CI01. No trunks in the nave, no reeds in the footpath. Keep the wet fringe.
+   const onIsle=x>1644&&x<1708&&z>348&&z<396&&Math.hypot(x-1676,(z-372)*1.35)<31;
+   const ford=x>1673&&x<1691&&z>309&&z<=352&&epGeoNear(EP_GEO.causewayLine,x,z).d<3.6;
+   block[j * gw + i] = onIsle || ford || epXpBlocks(x, z, 1.5) || (x > ENTRY[0] - 1 && x < ENTRY[2] + 1 && z > ENTRY[1] - 1 && z < ENTRY[3] + 1) ? 1 : 0;
   }
   const deepK = x => { const w = N.look.weightsAt(x); return w[3] + .5 * w[4]; };       // 0 at the entry .. 1 in the deep wood
   TM.grid = Math.round(performance.now() - t0);
@@ -10994,6 +10997,13 @@ registerRuntimeZone('forest', function forestM088Wildwood(c) {
    else if (kind === 'snag') { name = pick(h1, ['snag_wildwood_a', 'snag_wildwood_b']); s = .9 + .2 * (sz - 1.4); }
    else { if (own[qi(x, z)]) { a.place('stump_plains_a', { x, z, scale: Math.min(1.5, .9 + .3 * sz), seed: seedT++, collide: false }); made.stump_plains_a = (made.stump_plains_a || 0) + 1; } continue; }
    s = Math.min(1.24, Math.max(.70, s));
+   // RB01. The ruined inner garden should frame the bell. Use
+   // the existing deadwood model in six slots. Keep one plant and seed per
+   // tree, so later draws in the Wildwood retain their sequence.
+   if (t.tag === 'rw03-abbey' && t.kind === 'spruce' && Math.abs(t.x - 1650) < 12 &&
+       t.z > 517 && t.z < 538 && (t.z < 520 || Math.abs(t.x - 1650) < 7) && a.has('snag_wildwood_a')) {
+    name = 'snag_wildwood_a'; s = .52 + .21 * h1;
+   }
    if (/^foliage-xp-grove/.test(t.tag)) { name = pick(h1, ['yew_wildwood_b', 'yew_wildwood_a']); s = 1.12 + .1 * h2; }   // Lantern Grove's old yews
    if (t.tag === 'foliage-ep-elder-oak' && a.has('oak_hollowking_a')) {          // the Hollow King: its own model, set exactly (the game's dark hollow, where the
     a.retire({ note: 'the Hollow King\'s M015 roots (M088: the Elder Oak grown)', groups: ['m051-hollow-king'], spare: { mats: /^smithCoal$/ } });   // bear sleeps, stays in its south side)
@@ -11173,6 +11183,25 @@ registerRuntimeZone('forest', function forestM088Wildwood(c) {
    if (dry && dist < 1.8 && walk[q] && h3 > .965) { a.place('rock_plains_c', { x, z, scale: .08 + .14 * h1, seed: seedT++, collide: false, contact: false, wear: .95 }); bankStones++; }
   }
   made.reed_wild_a = reeds; made.iris_wild_a = irises; made.lily_wild_a = lilies;
+  // CI01. Hand-position the old trees beyond the cloister, clear of the
+  // stair entrance and of the north-south sight line through the rose.
+  const islandRand=localRandom(194201);
+  for(const [dx,dz,name,scale] of [
+
+    [21,9,'spruce_wildwood_a',.64],[18,12,'yew_wildwood_a',.73],[-12,11,'hazel_wildwood_a',.94],
+    [-20,-11,'holly_wildwood_a',1.12],[26,0,'hazel_wildwood_a',.85]
+   ])if(a.has(name)){
+    const x=1676+dx,z=372+dz;
+    a.place(name,{x,z,scale,rot:islandRand()*TAU,seed:87105,collide:false,contact:true});
+    if(name!=='holly_wildwood_a'&&name!=='hazel_wildwood_a')solids.push({x,z,w:.38,d:.38,angle:0});
+   }
+  for(const [x0,z0,n] of [[-21,6,22],[-10,9,12],[10,13,18],[-9,-9,13],[21,5,12],[11,-14,13],[-14,-14,17],[21,-11,13],[-24,-6,19]]){
+   for(let i=0;i<n;i++){
+    const angle=TAU*islandRand(),r=4.1*Math.sqrt(islandRand()),x=1676+x0+Math.cos(angle)*r,z=372+z0+Math.sin(angle)*r;
+    const name=i%4?'tuft_wild_a':'fern_a';
+    if(a.has(name)&&groundY(x,z)>.61)a.place(name,{x,z,scale:.51+islandRand()*.55,rot:angle,seed:87106+i,contact:false,collide:false});
+   }
+  }
   TM.water = Math.round(performance.now() - t0);
 
   // what the rest of the game reads: the canopy map (sunbeams), the numbers (handoff, ?m088log=1)
