@@ -26,7 +26,7 @@ const DF_FIN=(()=>{
  // --- may this start use it? ------------------------------------------------------------------------------------------------------------------
  // Switches in the Menu that change what gets built or painted, with the value that means "the old way". The files hold the world with none of them.
  const SETTINGS={"df-castleground-v1":["original"],"df-hillrock-v1":["old"],"df-ground-v1":["previous"],"df-grass-v1":["original"],"df-bushes-v1":["off"],"df-farwood-v1":["old"],"df-worldlook-v1":["classic"],"df-backgrounds-v1":["before"],"df-barrow-v1":["original"],"df-nine-barrows-v1":["original"],"df-southpass-v1":["0"],"darkfall-charcoal-hollow-v1":["0"],"darkfall-wats-hut-v1":["0"],"df-wr02":["off"],"df-world-v1-stone":["0"],"df-world-v1-world":["0"],"df-water-look09":["0"],"df-world-light10":["0"],"df-light-v1":["old"],"df-air05-v1":["old"]};
- const QUERY=new Set(['high97','warm97','early97','free97','ring97','canvas97','town94','early98','rows99','light99','order99','cut100','aside100','again100','units100','calm100','partymb','cast97','touch97','prime97','sprites97','sheets97','ground96','tails96','far96','opening94','stages93','scenery92','portraits91','faces91','faces89','start90','looks','light79','startup78','app','sw','source','launch','utm_source','utm_medium','utm_campaign','bench','bench07','walktest','v','r','t','party','fresh','bake']);
+ const QUERY=new Set(['high97','warm97','early97','free97','ring97','canvas97','town94','early98','rows99','light99','order99','cut100','aside100','again100','units100','calm100','knight60','partymb','cast97','touch97','prime97','sprites97','sheets97','ground96','tails96','far96','opening94','stages93','scenery92','portraits91','faces91','faces89','start90','looks','light79','startup78','app','sw','source','launch','utm_source','utm_medium','utm_campaign','bench','bench07','walktest','v','r','t','party','fresh','bake']);
  // The files belong to exactly this code. When a script that has to do with the world was changed and the files were not made again, they are left alone.
  F.code=()=>{let a=5381,b=52711,n=0;for(const s of document.scripts){if(s.src||s.dataset.art||s.type&&!/javascript/.test(s.type))continue;const t=s.textContent;n+=t.length;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a,33)^c;b=Math.imul(b,31)+c|0}}
   return ['foundation','functions','highlands','plains','woods','keep','districts'].map(k=>DF43.files[k].slice(3,-3)).join()+','+n+','+(a>>>0).toString(36)+(b>>>0).toString(36)};
@@ -339,7 +339,7 @@ const DF_FIN=(()=>{
   stop=new AbortController();const A=reader(await records64(await fetched(PARTS.data)));await A.things();A.none();const d=A.val();A.release73();F.data.ground=d.ground;F.data.shore=d.shore
  };
  F.begin=async()=>{
-  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN100';
+  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN101';
   F.why=allowed();if(F.why){DF43.record?.('Building the world: '+F.why);return false}
   const t=performance.now();want=PARTS.sizes.reduce((a,b)=>a+b,0)-PARTS.mesh.flatMap(m=>m.files).reduce((n,i)=>n+PARTS.sizes[i],0)-Object.values(PARTS.tails||{}).reduce((n,q)=>n+PARTS.sizes[q.file],0);stop=new AbortController();say();
   // IN73. Progress on a slow first visit is useful. Do not switch to the much

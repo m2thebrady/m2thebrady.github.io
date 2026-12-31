@@ -37009,7 +37009,7 @@ const DF_MONK_FOCUS=(()=>{
    const s=spriteList.find(el=>el.kind==='hero'&&el.entity===monk);
    if(!s||cryptView()&&s.y>-.12)return;
    if(!mesh||mesh.parent!==N.scene)setup(N);
-   const hand=s.clip==='focusPower'&&s.focusFists;
+   const hand=/^(focusPower|strideFocus|link25)$/.test(s.clip)&&s.focusFists;
    const small=smooth((67-(window.DF_VIEW01?.h||canvas.height)/(2*camera.halfHeight))/52);
    const low=N.qualityName==='performance'||N.qualityName==='auto'&&small>.68;
    const other=(typeof DF_FURY!=='undefined'&&DF_FURY.active());
@@ -56869,7 +56869,7 @@ const DF_DA01=(()=>{
    if(c!=='idle'&&c!=='town_idle'||frames<4||i<0||i>=frames)return i;
    // Each outfit has a different high point and a different loop length.
    const peak=k==='sorceress'&&frames===16?6:k==='wakekeeper'?5:k==='shaman'?8:
-     k==='monk'?2:k==='geomancer'?2:1;
+     k==='monk'?(frames===16?5:2):k==='geomancer'?2:1;
    const ramp=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
    const blend=ramp(u/.36)*ramp((1-u)/.54);
    const to=(peak-i+frames+Math.floor(frames/2))%frames-Math.floor(frames/2);
@@ -77440,11 +77440,11 @@ const DF_KA01=(()=>{
    if(key==='mend'){
      const amount=Math.min(hero.max-hero.hp,hero.max*.50);
      if(!(amount>0)){toast('Mend \u00b7 Already at full health');return false}
-     hero.hp+=amount;
+     hero.hp+=amount;hero.monkMove56={key,at:now};
      say(hero,'+'+Math.round(amount)+' HP','#b0ffd3');flash(hero,'#9ce4b5');
      toast('Mend \u00b7 +'+Math.round(amount)+' HP');
    }else{
-     m.technique=key;m.end=now+durations[key];
+     m.technique=key;m.end=now+durations[key];hero.monkMove56={key:'rapid',at:now};
      flash(hero,key==='rapid'?'#f7bd6f':'#8fe3d7');
      toast(spec[key][0]+' \u00b7 '+durations[key]+'s');
    }
@@ -77454,7 +77454,7 @@ const DF_KA01=(()=>{
    const m=monkKit,key=m.two;
    if(key==='focus'){
      hero.monkFocusUntil=m.focusEnd=now+durations.focus;
-     hero.monkFocusStart=now;
+     hero.monkFocusStart=now;hero.monkMove56={key:'focus',at:now};
      hero.monkFocusGesture=!hero.action&&!hero.move&&!hero.guard&&!hero.stair;
      toast('Focus \u00b7 +25% Might and defense \u00b7 10s');
    }else if(key==='monkKick'){
@@ -77516,7 +77516,7 @@ const DF_KA01=(()=>{
      effects.push({x:t.x,z:t.z,y:s.y,at:now,until:now+.24,impact98:true,ring:true,colour:'#b0ffdf'});
    }else if(s.traveled>=BOLT_RANGE-.0001)s.done=true;
  }
- const releaseHand=[[5.47,-71.76],[74.53,-84.18],[99.93,-111.25],[66.79,-137.12],[-5.47,-146.63],[-74.53,-134.22],[-99.93,-107.15],[-66.79,-81.28]];
+ const releaseHand=[[8.07,-72.67],[76.13,-85.74],[99.59,-113],[64.71,-138.5],[-8.07,-147.28],[-76.13,-134.22],[-99.59,-106.95],[-64.71,-81.46]];
  function drawBolt(s){
    if(!sameFloor(s,player()))return;
    const q=project(V(s.x,s.y,s.z)),tail=project(V(s.px,s.py,s.pz));
@@ -77586,7 +77586,7 @@ const DF_KA01=(()=>{
    if(power){ctx.save();ctx.globalAlpha*=.57;arc(.84,(monkKit.focusEnd-now)/durations.focus,'#ceecf5');ctx.restore()}
  }
  function clear(){
-   monkKit.technique='';monkKit.end=monkKit.focusEnd=hero.monkFocusUntil=hero.monkFocusStart=0;hero.monkFocusGesture=false;
+   monkKit.technique='';monkKit.end=monkKit.focusEnd=hero.monkFocusUntil=hero.monkFocusStart=0;hero.monkFocusGesture=false;hero.monkMove56=null;
    if(hero.action?.palm)hero.action=null;
    stance='';until=rallyUntil=hero.shieldUntil01=0;forced=new WeakMap();
    if(hero.action?.knightKick)hero.action=null;
@@ -77625,6 +77625,7 @@ const DF_KA01=(()=>{
    if(now<stanceAt)return false;
    stance=one;until=now+10;a.skillAt=stanceAt=now+25;a.guardAt=now;a.guard=guardHeld=false;
    hero.shieldUntil01=defending(a)?until:0;
+   if(typeof DF_NEXT!=='undefined'&&DF_NEXT.active)DF_NEXT.heroLit?.foreground40?.('knight',['1a','1b','2a','2b','3a'].map(n=>'k60_'+stance+n));      // KN60: the strokes of this stance
    flash(a,defending(a)?'#9fddff':'#ff9563');toast(spec[stance][0]+' \u00b7 10s');
    meter();return true;
  }
@@ -81866,57 +81867,168 @@ function cueIndex(ms,hit,action,time){
     if(s.clip==='idle'||s.clip==='run')return travel02(a,s,q,t,s.clip==='run',motion,lute?'lute_':'',k,clips);
     return [move?'motion_run':'motion_idle',0]
   }
-  // M13. Track world heading on the Monk's render state only. Rotating the camera cannot start a turn.
-  function monk13(a,s,q,c,clips,t,guarding,ac){
-    if(c==='death'){
-      q.m13=null;
-      const down=(now-a.downAt)*1000-duration02(clips.death);
-      if(down>=-1e-6)return ['downed',getFrame(clips.downed,Math.max(0,down))];
-      return null;
-    }
-    if(guarding||ac||a.stair||(a.evade24<=now&&now-a.evade24<.18)||a.stun>now||
-       (c!=='idle'&&c!=='run')||(typeof camera!=='undefined'&&camera.plan)){
-      q.m13=null;return null;
-    }
-    let r=q.m13;
+  // MK56. The Monk M56.1. His connecting sheets are made of parts; which drawing joins which was found by laying the drawings over each other:
+  //   run_stop   0-5 stops on the one foot, 6-10 (and 5) on the other; 11-14 the first step from standing
+  //   turn       0-4 to the one side, 5-9 to the other; 12, 13 on the run, 10, 11 back into the run
+  //   release54  three drawings after each of the five strikes, back to the fighting stand; settle27 5-9 the same on the run
+  //   link25     the first drawings of Focus (0-4), of the star (5-7), of Mend (8-10) and of Rapid Strikes (11-13) with the fists already up
+  //   brake46, ease42, combatRun, the stride sheets: one drawing for each of the 16 steps of the run, so every change keeps the foot where it is
+  // Only the drawing is chosen here. Damage, speed and cooldowns are not touched.
+  const STOP56=[60,60,70,85,110,160],TURN56=[70,60,60,80,90],RUNTURN56=[45,45,50,50];
+  const part56=(ms,t)=>{let i=0;while(i<ms.length-1&&t>=ms[i])t-=ms[i++];return i};
+  const near56=a=>typeof enemy!=='undefined'&&enemy.some(e=>e.aggro&&alive(e)&&(e.x-a.x)**2+(e.z-a.z)**2<18*18&&sameFloor(a,e));
+  function monk56(a,s,q,c,i,clips,t,move,guarding,ac){
+    const have=n=>!!clips[n]&&(!lit()||!N.heroLit.ready23||N.heroLit.ready23('monk',n));
+    s.focusFists=null;
+    let r=q.m56;
     if(!r||r.id!==a.id||r.level!==a.level||t<r.at||t-r.at>340||Math.hypot(a.x-r.x,a.z-r.z)>2.1)
-      r=q.m13={id:a.id,level:a.level,start:null,stop:null,turn:null};
+      r=q.m56={id:a.id,level:a.level,war:-1,check:0,arms:false,armsAt:-1e9,carry:null,carryAt:-1e9,start:null,stop:null,turn:null,last:null,hit:null,ac:null,from:false,g:null,p:0};
     r.at=t;r.x=a.x;r.z=a.z;
-    // The stock pose coasts briefly after input ends. Start braking on the actual release.
-    if(a.move){
-      const oct=(Math.round(Math.atan2(a.face[0],a.face[2])/(Math.PI/4))+8)%8;
-      if(r.start==null)r.start=t;
-      else if(oct!==r.oct && Math.abs(((oct-r.oct+12)%8)-4)>=3)r.turn=t;
-      r.stop=null;r.oct=oct;
-      if(r.turn!=null){
-        const elapsed=t-r.turn;
-        if(elapsed<190-1e-6){
-          s.row=dirIndex(a.face);
-          return ['turn',getFrame(clips.turn,elapsed+1e-6)];
+    if(c==='death'){
+      r.start=r.stop=r.turn=r.last=r.g=null;r.arms=false;r.war=-1;
+      const down=(now-a.downAt)*1000-duration02(clips.death);
+      return down>=-1e-6?['downed',getFrame(clips.downed,Math.max(0,down))]:[c,i];
+    }
+    if(t>=r.check||r.check>t+400){r.check=t+140;if(near56(a))r.war=Math.max(r.war,t+1300)}
+    if(ac||guarding)r.war=Math.max(r.war,t+2600);
+    const war=t<r.war&&have('combatIdle')&&have('combatRun');
+    if(ac){
+      if(r.ac!==ac||r.acAt!==ac.at){r.ac=ac;r.acAt=ac.at;r.from=r.arms}
+      r.start=r.stop=r.turn=r.g=null;
+      r.last=/punch/.test(c)?{n:q.combo,end:ac.end*1000,run:move,c,i}:null;
+      if(c==='shorykuken'&&i<3&&r.from&&have('link25'))return ['link25',5+i];
+      if(!ac.broodPush&&c!=='hit')r.arms=true;
+      return [c,i];
+    }
+    r.ac=null;
+    if(c==='hit'){
+      r.start=r.stop=r.turn=r.last=r.g=null;
+      if(r.hit!==a.hitAt){
+        // From where the blow came: the nearest enemy that is after him.
+        r.hit=a.hitAt;r.side='hit';let best=36;
+        for(const e of enemy)if(e.aggro&&alive(e)){
+          const dx=e.x-a.x,dz=e.z-a.z,d=dx*dx+dz*dz;
+          if(d<best){best=d;const turn=Math.atan2(dx,dz)-Math.atan2(a.face[0],a.face[2]),w=Math.atan2(Math.sin(turn),Math.cos(turn));
+            r.side=Math.abs(w)<.8?'hit':Math.abs(w)>2.36?'fromRear49':w>0?'fromLeft49':'fromRight49'}
+        }
+      }
+      if(war&&i>=4){r.arms=true;return ['guard_raise',i===4?2:4]}
+      if(war&&i===0)i=1;      // the first drawing has the hands down
+      return [r.side!=='hit'&&have(r.side)?r.side:'hit',i];
+    }
+    if(guarding){
+      // The fists are up already: he need not lower them first.
+      if(!r.guard){r.guard=true;r.guardFrom=r.arms}
+      r.start=r.stop=r.turn=r.last=r.g=null;r.arms=true;
+      if(r.guardFrom&&/^guard_(raise|hold)$/.test(c)){c=move?'guard_walk':'guard_hold';i=getFrame(clips[c],move?(a.gaitClock||0):t)}
+      return [c,i];
+    }
+    r.guard=false;
+    if(c!=='idle'&&c!=='run')return [c,i];
+    const running=c==='run';
+    if(running)r.p=i&15;
+    // Mend, Rapid Strikes and Focus: a gesture of the hands, standing or on the run. It ends where he is needed for something else.
+    const m=a.monkMove56;
+    if(m&&now>=m.at&&!(a.hitAt>m.at)&&!a.stair&&!(a.stun>now)){
+      const long=m.key==='focus'?1150:m.key==='mend'?850:400,u=(now-m.at)*1000;
+      if(!r.g||r.g.at!==m.at)r.g={at:m.at,from:r.arms,off:u>220};      // begun during a strike: the strike keeps his hands
+      if(u<long&&!r.g.off){
+        r.start=r.stop=r.turn=r.last=null;
+        if(running){
+          const n=m.key==='focus'?'strideFocus':m.key==='mend'?'strideMend':'strideRapid';
+          if(have(n)){if(clips[n].fists)s.focusFists=clips[n].fists[s.row*16+r.p];r.arms=false;return [n,r.p]}
+        }else{
+          const n=m.key==='focus'?'focusPower':m.key==='mend'?'mend25':'rapid25';
+          if(have(n)){
+            let j=getFrame(clips[n],Math.min(u,long-1)),d=n;
+            const first=n==='focusPower'?[0,5]:n==='mend25'?[8,3]:[11,3];
+            if(n==='rapid25')r.arms=true;
+            else if(war&&j>=clips[n].frames-2){r.arms=true;return ['guard_raise',j===clips[n].frames-2?1:3]}
+            else r.arms=false;
+            if(r.g.from&&j<first[1]&&have('link25')){d='link25';j+=first[0]}
+            if(clips[d].fists&&m.key==='focus')s.focusFists=clips[d].fists[s.row*clips[d].frames+j];
+            return [d,j];
+          }
+        }
+      }
+    }
+    if(typeof camera!=='undefined'&&camera.plan){r.start=r.stop=r.turn=null;return [c,i]}
+    const calm=a.stair||a.stun>now||(a.evade24<=now&&now-a.evade24<.18);
+    if(calm)r.start=r.stop=r.turn=null;
+    else if(a.move){
+      const ang=Math.atan2(a.face[0],a.face[2]),oct=(Math.round(ang/(Math.PI/4))+8)%8;
+      if(r.start==null){r.start=t;r.soft=t-(r.stood??-1e9)<120}
+      else if(oct!==r.oct&&Math.abs(((oct-r.oct+12)%8)-4)>=3)r.turn={at:t,left:Math.sin(ang-r.ang)<0};
+      r.stop=null;r.oct=oct;r.ang=ang;
+      if(r.turn){
+        const u=t-r.turn.at;
+        if(u<190-1e-6){
+          s.row=dirIndex(a.face);r.arms=false;r.carry=null;
+          const j=part56(RUNTURN56,u);
+          return ['turn',j<2?j+(r.turn.left?5:0):j===2?(r.turn.left?13:12):r.p<8?10:11];
         }
         r.turn=null;
       }
     }else{
       if(r.start!=null){
-        if(r.turn==null&&t-r.start>=250-1e-6)r.stop=t;
+        if(!r.turn&&t-r.start>=250-1e-6)r.stop={at:t,p:r.p,war};
         r.start=null;
       }
-      if(r.turn!=null){
-        const elapsed=t-r.turn;
-        if(elapsed<duration02(clips.turn)-1e-6){
-          s.row=dirIndex(a.face);
-          return ['turn',getFrame(clips.turn,elapsed+1e-6)];
-        }
+      if(r.turn){
+        const u=t-r.turn.at;
+        if(u<360-1e-6){s.row=dirIndex(a.face);r.arms=false;return ['turn',part56(TURN56,u)+(r.turn.left?5:0)]}
         r.turn=null;
       }
-      if(r.stop!=null){
-        const elapsed=t-r.stop;
-        if(elapsed<duration02(clips.run_stop)-1e-6)
-          return ['run_stop',getFrame(clips.run_stop,elapsed+1e-6)];
+      if(r.stop){
+        const u=t-r.stop.at,p=r.stop.p;
+        if(r.stop.war){
+          if(u<88&&have('brake46')){r.arms=true;return ['brake46',p]}
+        }else if(u<545-1e-6){
+          r.arms=false;const j=part56(STOP56,u);
+          return ['run_stop',j===5?5:j+(p>2&&p<11?6:0)];
+        }
         r.stop=null;
       }
     }
-    return null;
+    const L=r.last;
+    if(L&&t-L.end>=0&&t-L.end<50&&L.run===!!(running||move)){r.arms=true;r.carry=true;return [L.c,L.i]}      // the next strike follows at once: he stays where the last one ended
+    if(running||move){
+      if(L&&t-L.end<125&&t>=L.end&&have('settle27')){r.carry=true;r.arms=true;return ['settle27',4+L.n]}
+      if(!war&&r.start!=null&&r.soft&&t-r.start<110){const p=r.p;r.carry=false;r.arms=false;return ['run_stop',p>0&&p<5?11:p>4&&p<9?14:p>8&&p<13?12:13]}
+      if(r.carry!==war){if(r.carry!=null)r.carryAt=t;r.carry=war}
+      r.arms=war;r.last=null;
+      if(t-r.carryAt<100&&have('ease42'))return ['ease42',r.p];
+      return [war?'combatRun':'run',r.p];
+    }
+    r.stood=t;r.carry=null;
+    if(L){
+      const u=t-L.end-50;
+      if(u>=0&&u<126&&have('release54')){r.arms=true;return ['release54',3*(L.n-1)+Math.min(2,Math.floor(u/42))]}
+      if(u>=126)r.last=null;
+    }
+    if(r.arms!==war){
+      if(r.want!==war||t-(r.seen??-1e9)>90){r.want=war;r.armsAt=t}
+      r.seen=t;
+      const u=t-r.armsAt;
+      if(u<(war?210:300))return ['guard_raise',war?getFrame(clips.guard_raise,u):4-Math.min(4,Math.floor(u/60))];
+      r.arms=war;r.since=t;
+    }
+    r.want=r.arms;
+    if(r.arms)return ['combatIdle',getFrame(clips.combatIdle,t-(r.since||0))];
+    return [c,i];
+  }
+  // KN60. The Knight's strokes of the KV60 set (25 and 23 drawings in place of 12), one set for each of his two stances. They begin and end in his stand.
+  // Each stroke lies in two sheets; as long as one is not there the strokes of his kit are shown. ?knight60=0: always those.
+  function knight60(a,c,i,move,ac,clips){
+    const K=DATA.knight.k60;if(!K||typeof N!=='undefined'&&N.flag?.('knight60')==='0')return null;
+    const stance=DF_KA01.defending(a)?'defensive':DF_KA01.aggressive(a)?'aggressive':'ready';
+    const have=n=>(T=>['a','b'].slice(0,T.parts.length).every(p=>!lit()||!N.heroLit.ready23||N.heroLit.ready23('knight',n+p)))(K[n]);
+    let n=null;
+    if(ac?.knightKick)n=stance==='ready'?null:'k60_'+stance+'3';
+    else if(ac&&!move&&!ac.broodPush&&/slash/.test(ac.clip||''))n='k60_'+stance+(ac.clip.endsWith('2')?2:1);
+    if(!n||!K[n]||!have(n))return null;
+    const T=K[n],j=cueIndex(T.ms,T.hit,ac,now);
+    return j<T.parts[0]?[n+'a',j]:[n+'b',j-T.parts[0]];
   }
   function pose02(a,s,k) {
     const data=DATA[k], clips=data.heights[0].clips, motion=data.motion;
@@ -81990,9 +82102,6 @@ function cueIndex(ms,hit,action,time){
       else{
         c=move?'bow_run':'bow_idle';i=getFrame(clips[c],move?(a.gaitClock||0):t);
       }
-    }else if(k==='monk'&&c==='idle'&&a.monkFocusGesture&&!ac&&!move&&!guarding&&a.monkFocusUntil>now&&now>=a.monkFocusStart&&now-a.monkFocusStart<duration02(clips.focusPower)/1000){
-      c='focusPower';i=getFrame(clips[c],(now-a.monkFocusStart)*1000);
-      s.focusFists=clips[c].fists[s.row*clips[c].frames+i];
     }else if(k==='monk'&&ac?.palm){
       c='shorykuken';i=cueIndex(clips[c].ms,clips[c].events.release,ac,now);
     }else if((k==='knight'||k==='monk')&&ac?.knightKick){
@@ -82066,7 +82175,12 @@ function cueIndex(ms,hit,action,time){
         if(i==null)i=packFrame(a,c,clips[c],s.index);
       }
     }else if(k==='monk' && /slash/.test(c)){
-      if(q.attack!==ac || q.at!==ac?.at){q.combo=q.combo%3+1;q.attack=ac;q.at=ac?.at}
+      if(q.attack!==ac || q.at!==ac?.at){
+        // MK56: five strikes, each begins where the one before it ended. After a pause he starts with the first.
+        q.combo=ac&&now-(q.end??-9)<.9&&(!lit()||!N.heroLit.ready23||N.heroLit.ready23('monk',(move?'run_':'')+'punch'+(q.combo%5+1)))?q.combo%5+1:1;
+        q.attack=ac;q.at=ac?.at;
+      }
+      if(ac)q.end=ac.end;
       c=(move?'run_':'')+'punch'+q.combo;
     }else if(motion && (c==='slash1'||c==='slash2') && ac){
       const m=motion[c], [source,index]=m.cues[cueIndex(m.ms,m.hit,ac,now)];
@@ -82086,11 +82200,13 @@ function cueIndex(ms,hit,action,time){
       i=k==='sorceress' && m.frames===9 ? s.index : cueIndex(m.ms,m.events?.spawn??4,{at:ac.at,impact:ac.at+.395,end:ac.end},now);
     }
     if(k==='monk'){
-      const change=monk13(a,s,q,c,clips,t,guarding,ac);
-      if(change)[c,i]=change;
+      const u=i??(ac?cueIndex(clips[c].ms,clips[c].events.hit??clips[c].events.release??0,ac,now):s.index);
+      [c,i]=monk56(a,s,q,c,u,clips,t,move,guarding,ac);
     }
     // CL40. Keep these decisions local to the drawing, even when an action interrupts a transition.
     if(k==='knight'){
+      const stroke=alive(a)&&c!=='hit'&&c!=='death'&&knight60(a,c,i,move,ac,clips);
+      if(stroke)[c,i]=stroke;
       const walking=/^(motion_)?(idle|turn|run)$/.test(c);
       const pad=q.inTown40?1:0;
       q.inTown40=!a.level&&!a.stair&&a.x>=TOWN.minX-1-pad&&a.x<=TOWN.maxX+.1+pad&&a.z>=TOWN.minZ-1-pad&&a.z<=TOWN.maxZ+.1+pad;
