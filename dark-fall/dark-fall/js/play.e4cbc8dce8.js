@@ -17435,7 +17435,7 @@ const DF_BENCH=(()=>{
      let m=late.get(b);if(!m)late.set(b,m=new Map());m.set(at,arguments.length>3?d.slice(o0,len?o0+len:undefined):d.slice())});
     undo.push(()=>{for(const [b,m] of late)if(g.isBuffer(b)){own.bindBuffer.call(g,36663,b);for(const [at,d] of m)own.bufferSubData.call(g,36663,at,d)}own.bindBuffer.call(g,36663,null)})}
   };
-  const afresh=what=>{if(/nodraw|tiny/.test(what)){n.shadow?.invalidate?.();n.keep32?.reset?.()}};      // what was painted for later while nothing was drawn
+  const afresh=what=>{if(/nodraw|tiny/.test(what)){n.shadow?.invalidate?.();n.keep32?.reset?.(true)}};      // what was painted for later while nothing was drawn
   const marks=[];
   async function hold(sec,b){
    const t0=performance.now();rec=b;prevT0=0;
@@ -17460,6 +17460,7 @@ const DF_BENCH=(()=>{
      const q=sum(b),L=b.lag.sort((x,y)=>x-y);P.rows.push({label,fps:q.fps??null,median:q.median??null,mean:q.mean??null,cpu:q.cpu??null,lag:L.length?r1(L[L.length>>1]):null,orders:q.calls??null})
     }
     holdResolution(false);
+    if(!S.stop)try{const q=n.keep32?.try100?.();if(q)P.ground=q.why?q.why:'fourteen pieces of ground painted: '+q.inPlace+' ms in place, '+q.aside+' ms aside'}catch(e){P.ground=String(e)}      // KG100
    }
   }catch(e){report.error=String(e&&e.stack||e).slice(0,600);console.error(e)}
   finally{
@@ -17474,6 +17475,7 @@ const DF_BENCH=(()=>{
   for(const P of report.places){
    const base=P.rows.filter(q=>/^Everything( again)?$/.test(q.label)&&q.mean).map(q=>q.mean),all=base.length?base.reduce((a,b)=>a+b,0)/base.length:0;
    T.push('',P.name+'   (a second | picture ms | page ms | chip done after ms | saves ms)');
+   if(P.ground)T.push(' '+P.ground);
    for(const q of P.rows)T.push(' '+q.label.padEnd(26)+pad(q.fps,6)+' |'+pad(q.mean,6)+' |'+pad(q.cpu,6)+' |'+pad(q.lag,6)+' |'+pad(/^Everything( again)?$/.test(q.label)||!q.mean?'':r1(all-q.mean),6));
   }
   if(report.error)T.push('Error: '+report.error);if(report.restoreError)T.push('Restore error: '+report.restoreError);
@@ -31510,7 +31512,9 @@ const DF_SHADERS01 = (() => {
   const SMALL34 = DF_TABLES83.SMALL34_08;
   async function small34(first48=false) {
     if (small34.done || N.flag('ahead34') === '0') return; small34.done = true; const T = N.THREE, R = N.renderer, scene = N.scene, t0 = performance.now(); let n = 0;
+    const here100 = who => typeof party === 'undefined' || typeof DF_LOOKS01 === 'undefined' || party.some(a => DF_LOOKS01.keyOf?.(a) === who);      // SV100: what only one class shows (the Shaman's bear) is made only when that class walks along
     for (const q of SMALL34) {
+      if (q.who && !here100(q.who)) continue;
       try {
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(6), 2)); if (q.color) g.setAttribute('color', new T.BufferAttribute(new Float32Array(3 * q.color), q.color));
         const o = { side: q.side, transparent: !!q.tr, forceSinglePass: !!q.one, blending: q.bl, toneMapped: q.tone !== 0 }, m = q.v ? new T.ShaderMaterial(Object.assign(o, { vertexShader: q.v, fragmentShader: q.f, defines: q.d || {} })) : new T[q.type](Object.assign(o, q.map ? { map: small34.dot ||= new T.DataTexture(new Uint8Array(4), 1, 1) } : null));
@@ -88058,7 +88062,7 @@ const DF_REC95=(()=>{
    (()=>{try{const L=DF_NEXT.heroLit.list97(),g=k=>L.filter(r=>r.kind===k),m=q=>q.reduce((a,r)=>a+r.MB,0),R=DF_RECOVERY.info();return 'Figures on the chip: party '+m(g('look'))+' MB ('+g('look').map(r=>r.role+' '+r.MB).join(', ')+'), enemies '+m(g('enemy'))+' MB ('+g('enemy').length+' kinds) \u00b7 let go '+DF_NEXT.heroLit.party97.dropped+'\u00d7 \u00b7 graphics lost '+R.losses+'\u00d7'+(R.fault?' ('+R.fault+')':'')}catch(e){return 'Figures: '+e.message}})(),
    ...((window.DF_STARTLOG?.lines()||[]).slice(0,5)),
    ...(pace98.length?['Speed of the device: the same sum took '+pace98[0]+' ms at the start, '+pace98[pace98.length-1]+' ms at the end ('+Math.min(...pace98)+' to '+Math.max(...pace98)+')'+(cell98?' \u00b7 battery '+cell98.level+' %'+(cell98.charging?' charging':''):'')]:[]),
-   ...(d.chip?['Chip: done '+d.chip.half+' ms after a picture was handed over (half of them), '+d.chip.p95+' ms (95 %) \u00b7 '+d.chip.kinds.map(q=>q[0]+' '+q[2]+' ms ('+q[1]+'\u00d7, '+q[3]+' over 60 ms)').join(' \u00b7 ')+' \u00b7 kept ground '+(DF_NEXT.keep32?.rings?.[0]?.side||'none')]:[]),
+   ...(d.chip?['Chip: done '+d.chip.half+' ms after a picture was handed over (half of them), '+d.chip.p95+' ms (95 %) \u00b7 '+d.chip.kinds.map(q=>q[0]+' '+q[2]+' ms ('+q[1]+'\u00d7, '+q[3]+' over 60 ms)').join(' \u00b7 ')+' \u00b7 kept ground '+(DF_NEXT.keep32?.rings?.[0]?.side||'none')+(q=>q?', '+(q.way?'aside':'in place')+(q.why?' ('+q.why+')':' ('+q.inPlace+' ms in place, '+q.aside+' aside)'):'')(DF_NEXT.keep32?.stats?.try100)]:[]),
    'Why: '+(d.why.map(w=>w[0]+' '+w[1]+'\u00d7 '+w[2]+' ms (worst '+w[3]+')').join(' \u00b7 ')||'no stops'),
    'A picture: '+d.parts.slice(0,16).map(q=>q[0]+' '+q[1]).join(', ')+' ms',
    'Longest:',...d.worst.slice(0,16).map(s=>' '+line(s))].join('\n')

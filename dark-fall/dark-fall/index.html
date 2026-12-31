@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="df-install" content="HF06-shared-bank"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dark Fall · IN99 | The Broken Saints</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172119"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="df-install" content="HF06-shared-bank"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dark Fall · IN100 | The Broken Saints</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172119"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#172119;color:#ead9af;font-family:Georgia,serif;touch-action:auto}button,select{font:600 13px system-ui;color:#e8d9b7;background:linear-gradient(#29362a,#1e2921);border:1px solid #8f8258;border-radius:6px;padding:8px 11px;cursor:pointer;touch-action:none}button:active,button.active{background:#776542;color:#fdf1d6;border-color:#e6c980}button:disabled{opacity:.45}#stage{position:absolute;inset:0;overflow:hidden;touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}#hud button,#hud select,#hud details,#hud aside{pointer-events:auto}.top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;flex-wrap:wrap}.brand{background:#151d17e8;border:1px solid #8e805b;padding:9px 14px;border-radius:6px;text-shadow:0 2px #000;box-shadow:0 4px 18px #0006}.brand b{font-size:24px;letter-spacing:1px}.brand small{display:block;font:10px system-ui;text-transform:uppercase;letter-spacing:2px;color:#bca775}.toolbar{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:100%}#info{background:#19241edc;border:1px solid #8f8258;max-width:300px;padding:10px 12px;border-radius:6px;font:12px system-ui;line-height:1.4}#info b{font:18px Georgia;color:#e7cca1}#status{color:#ddc99a;font-size:11px;line-height:1.4;margin-top:4px}#roster{display:flex;gap:5px;flex-wrap:wrap}.hero{width:86px;text-align:left;padding:6px}.hero small{display:block;font:10px system-ui;color:#d0c8b1}.health{height:5px;background:#332720;border:1px solid #9b785c;margin-top:4px}.health i{display:block;height:100%;background:#a04737}.lower{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}#joystick{height:120px;width:120px;border:1px solid #c3aa747a;border-radius:50%;background:#17241977;display:grid;place-items:center;pointer-events:auto;touch-action:none;box-shadow:inset 0 0 25px #0007}#stick{width:46px;height:46px;border:2px solid #b4a27a;border-radius:50%;background:#8c7c506c;pointer-events:none}#actions{display:grid;grid-template-columns:repeat(3,66px);gap:5px;justify-items:center;pointer-events:auto}#actions button{width:66px;height:50px;font-size:11px;padding:3px}#actions .primary{background:#6d532e;border-color:#d5b36e;color:#fff0c5;font-size:12px}#toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);font:600 15px Georgia;letter-spacing:.5px;text-align:center;color:#f4d5a1;text-shadow:0 2px 4px #000,0 0 8px #000;pointer-events:none;max-width:90%;opacity:0;transition:opacity .25s}#toast.show{opacity:1}#caption{font:10px system-ui;color:#d6c7a8;text-align:center;background:#19211bbc;border-radius:5px;padding:5px;align-self:center}.modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#0f180ecc;z-index:9;pointer-events:auto;touch-action:auto}.modal.show{display:flex}.panel{width:min(590px,92vw);max-height:84vh;overflow:auto;background:#202d23;border:1px solid #a18b59;padding:20px;border-radius:8px;box-shadow:0 10px 70px #0009;touch-action:pan-y}.panel h2{margin:0 0 10px;color:#f2d5a0;font-size:24px}.panel p,.panel li{font:13px/1.5 system-ui;color:#d5cbb4}.panel button{margin:4px}.panel label{font:12px system-ui;display:block;margin:8px 0}.panel select{max-width:100%}.hide{display:none!important}#log{max-height:72px;overflow:hidden;color:#b8c5a9;font:10px system-ui}#mini{font:11px system-ui;color:#b9bfa9}.desktophelp{display:block}@media(max-width:680px){#hud{padding:7px}.brand{padding:6px 8px}.brand b{font-size:18px}.brand small{font-size:8px}.toolbar{gap:3px}.toolbar button{padding:6px;font-size:11px}#info{padding:6px 8px;max-width:220px}#info b{font-size:16px}#roster .hero{width:67px;font-size:11px}.hero small{font-size:9px}#joystick{width:100px;height:100px}#actions{grid-template-columns:repeat(3,57px);gap:3px}#actions button{width:57px;height:48px;font-size:10px}.desktophelp{display:none}#caption{font-size:9px}#status{font-size:10px}#log{max-height:44px}}@media(max-height:430px){#info{padding:4px 8px}#log,#caption,.desktophelp{display:none}.brand b{font-size:15px}#joystick{width:90px;height:90px}#actions button{height:39px}}
 .places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.places button{text-align:left;min-height:48px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;margin:0;padding:9px}.places button small{font-weight:400;color:#b7af9a;font-size:10px}.panel h3{font:600 14px Georgia;margin:16px 0 8px;color:#e4cc9c}.panel{overscroll-behavior:contain}.plan-view #actions,.plan-view #joystick{visibility:hidden}.plan-view #roster{display:none}.plan-view #caption{display:block;max-width:95vw}.plan-view #hud .lower{justify-content:center}.plan-view #caption{margin:0 12px}.plan-view #info{max-width:240px}.top .toolbar button#plan{border-color:#d1b374;color:#f4dda8}.top .toolbar button#places{border-color:#b9aa7f}.brand b{font-size:23px}.brand small{letter-spacing:1.3px}.route-stop{font-size:11px!important;padding:6px 9px!important}.plan-view .desktophelp{display:block}.map-guide{display:none;color:#cdbd94;font-size:10px;line-height:1.5}.plan-view .map-guide{display:block}@media(max-width:680px){.places{grid-template-columns:1fr}.brand b{font-size:18px}.brand small{letter-spacing:.8px}.plan-view .brand{margin-bottom:2px}.plan-view #caption{min-width:160px}.plan-view #info{max-width:210px}} .sky-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:14px 0}.sky-grid button{display:flex;align-items:flex-start;flex-direction:column;text-align:left;gap:5px;min-height:76px;white-space:normal}.sky-grid button small{font-weight:400;line-height:1.3;font-size:11px;color:#c2c1b0}.sky-grid button.current{border-color:#dfbf81;background:linear-gradient(#4c4934,#31392a)}.sky-chip{font:11px system-ui;letter-spacing:.02em;color:#bcb4a1;margin:7px 0}.sky-swatch{width:100%;height:7px;border-radius:2px;opacity:.9}@media(max-width:420px){.sky-grid button{min-height:82px;padding:7px;font-size:12px}}/* 3D041: responsive, minimal field interface. A small menu owns non-combat tools. */
@@ -1198,7 +1198,7 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
       </svg>
     </div>
     <p id="loadtext" role="status">Game Loading, Please Wait</p>
-    <small id="loadVersion">Version IN99 · The Broken Saints</small>
+    <small id="loadVersion">Version IN100 · The Broken Saints</small>
   </div>
 </div>
 <script>
@@ -1214,10 +1214,10 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
   document.addEventListener('DOMContentLoaded', () => window.removeEventListener('error', showBootFailure), {once:true});
 })();
 </script>
-<script id="df-build-meta" type="application/json">{"engine":"M012-spatial-lazy-navigation-runtime-hooks","foundation":"3D047","master_revision":"IN99","basedOn":"IN96","castle_revision":"RC11","integrated":["HC60","RT59","RH58b","WM58","PF57","RC56","CW55","WM54","RT53","HT52","RH51","MS50","WC49","SP48","MC47","TR46","MP45","CP44","ST44","W21","ST43","GT42","WL41","CL40","KV12","G19","SA12","SC08","WL01","CA01","EV01","SP05","M13","HK02","RH15","RH14","PT09","DR15","AN05","BG02","FW01","SND01","SP04","CK01","CV01","CD01","CE01","LG01","BN01","BR01","EP11","EP12","MW01","BU01","WR02","WS01","BW01","SK32","NM33","AR01","WP01","BT03","NB01","SP03","PT08","PC01v10","PA01","PB04","CH02","NK07","SP01-Pass","WT01","LV31","HF02","RT02","PS01","TR01","NM31","SZ01","RH12","EP10","PC01","PT05","PET1","OBP17","VL02","DK01","SP02","PT02","SP01","HF01","GM02","GR05","GR04","GR03","GR02","GR01","NP01","SM01","SW01","MC02","CK23","OBP12","CV04","BR41","GM01","ME01","BR03","SL01","HS01","CS01","W09","L10","PL03","PL02","PL01","CL02","CL01","NPC58","NPC57","NPC56","NPC55","NPC54","NPC53","MB02","MB01","PW03","GF01","WM02","HT02","OA01","GP05","FV01","Long-Down-SH06","SB15","BA15","RP04","TF13","NPC42","KA01","MA01","RA01","Monk-SH01","MF01","NA01","OB22","BR19","Geomancer-g12","GA01","DA01","SA01","SC02","DB01","BC05","BS01","BG05","LT04","DP05","HP01","PA07","FG01","KS01","CG03","FT01","FT02","NPC46","NPC45","SB21","OV06","BR24","DP06","NV01","NV02","NV03","SHK01","SHK02","SHK03","SHK04","ICE01","ICE02","WR01","WC01","FV04","FV03","FV02","AQ06","NPC51","NPC50","RG01","RG02","RG03","TH04","DH04","BR38","BR31","BR30","BR29","BR28","BR27","BR26","SB22","SB23","SB24","SB25","SB26","SB27","SB28","OV13","GQ01","AQ07","FG02","RC02","RC01","BR32","WC02","FV06","FV05","GQ02","AQ08","AQ09","DH05","DH06","DH07","NPC52","RC11","RC10","RC09","RC08","RC07","RC06","RC05","RC04","RC03","GQ03","WC04","BA16","BA17","FG07","PA08","PA09","CR01","CR02","CR03","CR04","CR05","CR06","CR07","CR08","CR09","CR10","CR11","CR12","CR13","CR14","CR15","CR16","CR17","CR18","CR19","CR20","CR21","CR22","CR23","CR24","CR25","CR26","CR27","CR28","CR29","CR30","CR31","CR32","CR33","CR34","CR35","CR36","CR37","CR38","CR39","CR40","CR41","CR42","CR43","CR44","CR45","CR46","CR47","CR48","CR49","CR50","CR51","CR52","CR53","CR54","BKH01","CR55","CR56","CR57","CR58","CR59","CR60","CR61","CR62","CR63","CR64","CR65","CR66","CR67","CR68","CR69","CR70","CR71","CR72","CR73","CR74","CR75","CR76","CR77","CR78","CR79","CR80","CR81","CR82","CR83","CR84","CR85","CR86","CR87","CR88","CR89","CR90","CR91","CR92","CR93","CR94","CR95","CR96","CR97","CR98","CR99","CR100","CR101","CR102","CR103","CR104","CR105","CR106","CR107","CR108","CR109","CR110","CR111","CR112","MB03","MB04","DLH01","W01","W02","W03","W04","W05","W06","W07","W08","DH08","RT03","PG01","AQ10","AQ11","AQ12","AQ13","AQ14","NM01","Bess-BS01","DFB07","OBP8","BR33","BR34","BR35","BR36","BR37","FG03","FG04","FG05","FG06","WC03","HR01"],"workstream":"pa06","shared_world":{"base_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","core_sha256":"d7ec30bc9247b1f274921a92b544da6897e62fcbe866a036e041b76c16cae90c","foundation_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","revision":1,"title":"Living Earth"},"source_edition":{"based_on":{"revision":"M015","sha256":"7e0cf8034f007ce6b911f49b46e8944c778e323c18f609152553952c7204c874"},"contracts":{"castle":"3d14d908cf122bdac45fe42b4da3f3a294ff188ccd175ecda3c44b9dffc59869","core":"425a9f5e5e4d3e19926ccc7af66262afefb6226ea961bf0d21e02e4c5d24f5c3","forest":"fa0d8728677d3ebb4c239b517fdfb2f287b8b6b6956e125700a5ee74294f62de","haven":"7006579b8d7d186dbab906175e7a601634553652e319461744dbb888efb4f1e4","next":"8476405ffed402bf7f8c39d71638068694a371b61098b906b56155550a6bcf08","plains":"8f2abae010476acfb12b354313d80033a7b176ac7fa2300098b9024649706d0a"},"edition":"The Royal Charge — party equipment, the Highland road and castle guardians","next_renderer":true,"revision":"M100"},"target":"master","zones":{"castle":{"ancestors":["b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","1befb35d995c066509ff1db221e70e77522ef2d15f9d42278094e7c9cc42fce4","86bbe27fdff25cf58b1eaffb6a585fe34aecb4bb3786b40a2e627ca8f400ae6e","735485dd0b634efe1ecae6f965e99047bf4b2d0267f6da7f393dd1d05762791b","7694d74b0df66075593f3e6315e4dc727dcff8474bc2866408bb701478170208","d93795cdeadd638398c138679f35c1303c2390b7598ddb52b4624253176a4ce9","01d85b17166b75e60736373e986684d0596b42ad89ec6a1013c71de4a534bd09","dd96fb228747f51a38e190b92db2cb2ecdd2ad6190029c8a20a4ba7ae4cfbeb4","7ddb66974814f496c32b10aad70f29efa8328c8cb39cd7c709d4900cce3b1ad2","cf6505ecabf282064eaf2ba8cae992b9aaba0a76c46ede6032013c42f425991c","0bd571cb4697ddbb31c72bff6968d3ddc3bc9b8719407d2c37a895521dc3a385","071845b3cc431fa9a1454ff1f08b4f892d0bcc84232f0f72e444198dc1e972a9","5addcf8b9246f15c1db67627faa90806c4982f2c0a21560741aa39998a5c1bd0","5adedb73328ee107b6f8216065b3cbf50b9515a0be778ea7b8d115ef86e0b036"],"base":"b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","hash":"61fe7cb66692dd1aa588d457d2cc268dc2d664914984ef26ff6970d8bca5d046","revision":14},"forest":{"ancestors":["76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","837d496736843152590728d1e6abee04e8c935c7c805276592e374454c1864a1","3996f62c6ed31416c612e0eb40f319a1c6f875ccf3bd00896bfaa35d591bcd4e","f170b1bbc160e7350ada21d22528fc2a675a096b8c6b7399b00d6c55132f33eb","f85b79089ade2d250bddb14925feaee098ac27ae836c1794ef2c8d691f4f9f5d","cca816525bedb80957436a07d6065828891f4a7e19dab2005105d2cdee1e621a","6232945bafbbfeca2eb7c67f4b835f594b970fe3196d182c8bc04f3e0c423ac9","617226d0a519927422aacd273315a3f736cb55327cd8b12783ab2f069b25c2cf","46335477fc18516d9a498ab5429bb12406a04fc9760a6dad708071f2bba8e961","9a6904fcf36c6dfab347682e8ef4078c069ec85282af62171e23fbfda90b7f3d","29879f4c680393115eb68492cef9cff9e2a538e923e110f654a40752dad002f4","ea4cfcb0656c5463cf1cc71e114177e2166c5de7c52719062740ef0cbe0cbbec","6700758339ae55d27e83095ddb8d52dde094ff6996800c1dae028f13a6358f4c","033057a66628191bcbef1a574cddadc079d57fb5a8ccdaaa61247571fb2cb275","109746014b6d81485c42dbaf9d8f55211e3de104563f6cede9fe4bd48412e882"],"base":"76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","hash":"17ecb57bdede99c63f9e2035dedcc5d1c747bbac8f068e16766fc364ca665182","revision":15},"haven":{"ancestors":["1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","dfff85a20cb2af2d563ed51f0232d19430865903d5caec29d945b27354174a19","f3fb7742cc04f805edee231528c7573b09cb0da7255adf6474f8011ab123d28d","661bec56b9f957ed97aed1db8dad0bd745d93bde5bb0f915b6e8b9fb8c874cc1","5f5493591d606b55766dae803687d3e64a3cb2f2de7e12c2783b58d0b3f77f63","33a8438e1fab2217bcdea5f298610885da27d83683e4736721c87937b7dc69f5","5e3f9806e2fbd12cba3aa786e80aaf4c5143937a628e85532def79f20708e7d0","79c9e70aa96ab27088bfc27a64e766673c5b99ba946b4ed0f9418c3e89d542fd","c73f4c2c6f786d5716967c68908a4a645c5fc4698b9a4bef41e4bfa4efc89a22","565483fbc74c73cbf941ee137112530ff5f37a9e07a0349e8f5ba64839bb93c8","1847be6e5b3ad17c7582e3d47627d364743ad6614357d2b7e91940e7a29b6587","ed1dead90cbd4d6c9a93bea1930e2479e16a61ee9e0f886bd6b0171f54f27e9f","9be9961a13579e5d2554acc8ce9a8b5b2846679369f464944093a87fc540a20a","cd8939f562abc8907b235d9f5d2664b631079174e2344ded870708c201b7ef94","12b70f5e8fcd2b775819a32b0efa9f71e0c56230b4176a146de5adb90459da92","bb1b1e29be46f6d6d913cb2c9ac392317354be274effbe094f8e3422940c3673","deb7c194f2147417d50e228fcfccf1bc7a564703178d80754fe6e2ab13c64714","098a5a4e3949c6f4e52cac78cf756e5eac1efaed870646400ecb7192dff61ffe","7e2a4c38632e409acde5c04f33ea6ddfd93f194f275b77dd8727614d36dfea28"],"base":"1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","hash":"1e3929e0c6769ec197fb237f71cecce7fe75f8fb05cb1ab186114e052b21adc1","revision":19},"plains":{"ancestors":["3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","c77b06f8bfeade087753fc0fe109fb7d514dba52d4ede13d6fbd0609e9efcdc5","d8dbbf63440bc66afbb619bb18b1a0ff9b40586a27c2bf3603bed3376d281c67","9dbcefc421c5ef3344118334d492ab7bc3bba2aa5f71510dfd5b2297865cec12","3fde072ed2b3d07df56ed8dc721e32ffab8867b7b2eedeb075c4f81010d52fbf","c549bfebaeac7c5577a3477ebb08d6cc45ae72d68930a3563c0ca1109a67221b","a61289f5996073c8340979db8b4773a1f025d0a2443df8c967028935fbcdf9df","e98a5afc2ec7b600ca7d7905836185a3b38a05bba5e10a0904a2d7f84910ec8e","1cb8bd04e9e9018031ac4b9d59f4966178804b5afc92f6d268675ad2ce44f5a4","0a567cb603340e9785c844cb1f5b43cb280c0978afed76614181b9458c1840a4","5c038e3464b226b2591fc67a883bb8a119e3abcc19ca111f1b9ef745936e6c32","acbcee92f315eaf1e19d3e1f81a31e8ecca95dd6a8ada71d63a058285365720b","f5e62abb0000886435080c41cf65224114258f5227151c72a2163fde308a6181","9e84b26e24cb6da197b14e7bca84e6b54d6fd6031301cdeb3b5b5d20be8fd21f","29b6c6784f44724e868fb7c75eb3f936a106a5ea5af1032c77dafd53a7a6fbab"],"base":"3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","hash":"582906cd8406d3e44c0e052e86e9abfebbb253478167c8fa74fd76f54005b3b9","revision":15}}}</script>
+<script id="df-build-meta" type="application/json">{"engine":"M012-spatial-lazy-navigation-runtime-hooks","foundation":"3D047","master_revision":"IN100","basedOn":"IN96","castle_revision":"RC11","integrated":["HC60","RT59","RH58b","WM58","PF57","RC56","CW55","WM54","RT53","HT52","RH51","MS50","WC49","SP48","MC47","TR46","MP45","CP44","ST44","W21","ST43","GT42","WL41","CL40","KV12","G19","SA12","SC08","WL01","CA01","EV01","SP05","M13","HK02","RH15","RH14","PT09","DR15","AN05","BG02","FW01","SND01","SP04","CK01","CV01","CD01","CE01","LG01","BN01","BR01","EP11","EP12","MW01","BU01","WR02","WS01","BW01","SK32","NM33","AR01","WP01","BT03","NB01","SP03","PT08","PC01v10","PA01","PB04","CH02","NK07","SP01-Pass","WT01","LV31","HF02","RT02","PS01","TR01","NM31","SZ01","RH12","EP10","PC01","PT05","PET1","OBP17","VL02","DK01","SP02","PT02","SP01","HF01","GM02","GR05","GR04","GR03","GR02","GR01","NP01","SM01","SW01","MC02","CK23","OBP12","CV04","BR41","GM01","ME01","BR03","SL01","HS01","CS01","W09","L10","PL03","PL02","PL01","CL02","CL01","NPC58","NPC57","NPC56","NPC55","NPC54","NPC53","MB02","MB01","PW03","GF01","WM02","HT02","OA01","GP05","FV01","Long-Down-SH06","SB15","BA15","RP04","TF13","NPC42","KA01","MA01","RA01","Monk-SH01","MF01","NA01","OB22","BR19","Geomancer-g12","GA01","DA01","SA01","SC02","DB01","BC05","BS01","BG05","LT04","DP05","HP01","PA07","FG01","KS01","CG03","FT01","FT02","NPC46","NPC45","SB21","OV06","BR24","DP06","NV01","NV02","NV03","SHK01","SHK02","SHK03","SHK04","ICE01","ICE02","WR01","WC01","FV04","FV03","FV02","AQ06","NPC51","NPC50","RG01","RG02","RG03","TH04","DH04","BR38","BR31","BR30","BR29","BR28","BR27","BR26","SB22","SB23","SB24","SB25","SB26","SB27","SB28","OV13","GQ01","AQ07","FG02","RC02","RC01","BR32","WC02","FV06","FV05","GQ02","AQ08","AQ09","DH05","DH06","DH07","NPC52","RC11","RC10","RC09","RC08","RC07","RC06","RC05","RC04","RC03","GQ03","WC04","BA16","BA17","FG07","PA08","PA09","CR01","CR02","CR03","CR04","CR05","CR06","CR07","CR08","CR09","CR10","CR11","CR12","CR13","CR14","CR15","CR16","CR17","CR18","CR19","CR20","CR21","CR22","CR23","CR24","CR25","CR26","CR27","CR28","CR29","CR30","CR31","CR32","CR33","CR34","CR35","CR36","CR37","CR38","CR39","CR40","CR41","CR42","CR43","CR44","CR45","CR46","CR47","CR48","CR49","CR50","CR51","CR52","CR53","CR54","BKH01","CR55","CR56","CR57","CR58","CR59","CR60","CR61","CR62","CR63","CR64","CR65","CR66","CR67","CR68","CR69","CR70","CR71","CR72","CR73","CR74","CR75","CR76","CR77","CR78","CR79","CR80","CR81","CR82","CR83","CR84","CR85","CR86","CR87","CR88","CR89","CR90","CR91","CR92","CR93","CR94","CR95","CR96","CR97","CR98","CR99","CR100","CR101","CR102","CR103","CR104","CR105","CR106","CR107","CR108","CR109","CR110","CR111","CR112","MB03","MB04","DLH01","W01","W02","W03","W04","W05","W06","W07","W08","DH08","RT03","PG01","AQ10","AQ11","AQ12","AQ13","AQ14","NM01","Bess-BS01","DFB07","OBP8","BR33","BR34","BR35","BR36","BR37","FG03","FG04","FG05","FG06","WC03","HR01"],"workstream":"pa06","shared_world":{"base_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","core_sha256":"d7ec30bc9247b1f274921a92b544da6897e62fcbe866a036e041b76c16cae90c","foundation_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","revision":1,"title":"Living Earth"},"source_edition":{"based_on":{"revision":"M015","sha256":"7e0cf8034f007ce6b911f49b46e8944c778e323c18f609152553952c7204c874"},"contracts":{"castle":"3d14d908cf122bdac45fe42b4da3f3a294ff188ccd175ecda3c44b9dffc59869","core":"425a9f5e5e4d3e19926ccc7af66262afefb6226ea961bf0d21e02e4c5d24f5c3","forest":"fa0d8728677d3ebb4c239b517fdfb2f287b8b6b6956e125700a5ee74294f62de","haven":"7006579b8d7d186dbab906175e7a601634553652e319461744dbb888efb4f1e4","next":"8476405ffed402bf7f8c39d71638068694a371b61098b906b56155550a6bcf08","plains":"8f2abae010476acfb12b354313d80033a7b176ac7fa2300098b9024649706d0a"},"edition":"The Royal Charge — party equipment, the Highland road and castle guardians","next_renderer":true,"revision":"M100"},"target":"master","zones":{"castle":{"ancestors":["b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","1befb35d995c066509ff1db221e70e77522ef2d15f9d42278094e7c9cc42fce4","86bbe27fdff25cf58b1eaffb6a585fe34aecb4bb3786b40a2e627ca8f400ae6e","735485dd0b634efe1ecae6f965e99047bf4b2d0267f6da7f393dd1d05762791b","7694d74b0df66075593f3e6315e4dc727dcff8474bc2866408bb701478170208","d93795cdeadd638398c138679f35c1303c2390b7598ddb52b4624253176a4ce9","01d85b17166b75e60736373e986684d0596b42ad89ec6a1013c71de4a534bd09","dd96fb228747f51a38e190b92db2cb2ecdd2ad6190029c8a20a4ba7ae4cfbeb4","7ddb66974814f496c32b10aad70f29efa8328c8cb39cd7c709d4900cce3b1ad2","cf6505ecabf282064eaf2ba8cae992b9aaba0a76c46ede6032013c42f425991c","0bd571cb4697ddbb31c72bff6968d3ddc3bc9b8719407d2c37a895521dc3a385","071845b3cc431fa9a1454ff1f08b4f892d0bcc84232f0f72e444198dc1e972a9","5addcf8b9246f15c1db67627faa90806c4982f2c0a21560741aa39998a5c1bd0","5adedb73328ee107b6f8216065b3cbf50b9515a0be778ea7b8d115ef86e0b036"],"base":"b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","hash":"61fe7cb66692dd1aa588d457d2cc268dc2d664914984ef26ff6970d8bca5d046","revision":14},"forest":{"ancestors":["76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","837d496736843152590728d1e6abee04e8c935c7c805276592e374454c1864a1","3996f62c6ed31416c612e0eb40f319a1c6f875ccf3bd00896bfaa35d591bcd4e","f170b1bbc160e7350ada21d22528fc2a675a096b8c6b7399b00d6c55132f33eb","f85b79089ade2d250bddb14925feaee098ac27ae836c1794ef2c8d691f4f9f5d","cca816525bedb80957436a07d6065828891f4a7e19dab2005105d2cdee1e621a","6232945bafbbfeca2eb7c67f4b835f594b970fe3196d182c8bc04f3e0c423ac9","617226d0a519927422aacd273315a3f736cb55327cd8b12783ab2f069b25c2cf","46335477fc18516d9a498ab5429bb12406a04fc9760a6dad708071f2bba8e961","9a6904fcf36c6dfab347682e8ef4078c069ec85282af62171e23fbfda90b7f3d","29879f4c680393115eb68492cef9cff9e2a538e923e110f654a40752dad002f4","ea4cfcb0656c5463cf1cc71e114177e2166c5de7c52719062740ef0cbe0cbbec","6700758339ae55d27e83095ddb8d52dde094ff6996800c1dae028f13a6358f4c","033057a66628191bcbef1a574cddadc079d57fb5a8ccdaaa61247571fb2cb275","109746014b6d81485c42dbaf9d8f55211e3de104563f6cede9fe4bd48412e882"],"base":"76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","hash":"17ecb57bdede99c63f9e2035dedcc5d1c747bbac8f068e16766fc364ca665182","revision":15},"haven":{"ancestors":["1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","dfff85a20cb2af2d563ed51f0232d19430865903d5caec29d945b27354174a19","f3fb7742cc04f805edee231528c7573b09cb0da7255adf6474f8011ab123d28d","661bec56b9f957ed97aed1db8dad0bd745d93bde5bb0f915b6e8b9fb8c874cc1","5f5493591d606b55766dae803687d3e64a3cb2f2de7e12c2783b58d0b3f77f63","33a8438e1fab2217bcdea5f298610885da27d83683e4736721c87937b7dc69f5","5e3f9806e2fbd12cba3aa786e80aaf4c5143937a628e85532def79f20708e7d0","79c9e70aa96ab27088bfc27a64e766673c5b99ba946b4ed0f9418c3e89d542fd","c73f4c2c6f786d5716967c68908a4a645c5fc4698b9a4bef41e4bfa4efc89a22","565483fbc74c73cbf941ee137112530ff5f37a9e07a0349e8f5ba64839bb93c8","1847be6e5b3ad17c7582e3d47627d364743ad6614357d2b7e91940e7a29b6587","ed1dead90cbd4d6c9a93bea1930e2479e16a61ee9e0f886bd6b0171f54f27e9f","9be9961a13579e5d2554acc8ce9a8b5b2846679369f464944093a87fc540a20a","cd8939f562abc8907b235d9f5d2664b631079174e2344ded870708c201b7ef94","12b70f5e8fcd2b775819a32b0efa9f71e0c56230b4176a146de5adb90459da92","bb1b1e29be46f6d6d913cb2c9ac392317354be274effbe094f8e3422940c3673","deb7c194f2147417d50e228fcfccf1bc7a564703178d80754fe6e2ab13c64714","098a5a4e3949c6f4e52cac78cf756e5eac1efaed870646400ecb7192dff61ffe","7e2a4c38632e409acde5c04f33ea6ddfd93f194f275b77dd8727614d36dfea28"],"base":"1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","hash":"1e3929e0c6769ec197fb237f71cecce7fe75f8fb05cb1ab186114e052b21adc1","revision":19},"plains":{"ancestors":["3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","c77b06f8bfeade087753fc0fe109fb7d514dba52d4ede13d6fbd0609e9efcdc5","d8dbbf63440bc66afbb619bb18b1a0ff9b40586a27c2bf3603bed3376d281c67","9dbcefc421c5ef3344118334d492ab7bc3bba2aa5f71510dfd5b2297865cec12","3fde072ed2b3d07df56ed8dc721e32ffab8867b7b2eedeb075c4f81010d52fbf","c549bfebaeac7c5577a3477ebb08d6cc45ae72d68930a3563c0ca1109a67221b","a61289f5996073c8340979db8b4773a1f025d0a2443df8c967028935fbcdf9df","e98a5afc2ec7b600ca7d7905836185a3b38a05bba5e10a0904a2d7f84910ec8e","1cb8bd04e9e9018031ac4b9d59f4966178804b5afc92f6d268675ad2ce44f5a4","0a567cb603340e9785c844cb1f5b43cb280c0978afed76614181b9458c1840a4","5c038e3464b226b2591fc67a883bb8a119e3abcc19ca111f1b9ef745936e6c32","acbcee92f315eaf1e19d3e1f81a31e8ecca95dd6a8ada71d63a058285365720b","f5e62abb0000886435080c41cf65224114258f5227151c72a2163fde308a6181","9e84b26e24cb6da197b14e7bca84e6b54d6fd6031301cdeb3b5b5d20be8fd21f","29b6c6784f44724e868fb7c75eb3f936a106a5ea5af1032c77dafd53a7a6fbab"],"base":"3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","hash":"582906cd8406d3e44c0e052e86e9abfebbb253478167c8fa74fd76f54005b3b9","revision":15}}}</script>
 <script src="js/art-host.25c2993121.js"></script>
 <script src="js/app-early.d4a2e810d0.js"></script>
-<script src="js/darkfall-three.r170.min.a3b1b4da5d.js" data-version="three.js r170 + GLTFLoader + MeshoptDecoder + BufferGeometryUtils"></script>
+<script src="js/darkfall-three.r170.min.0d9c084ad5.js" data-version="three.js r170 + GLTFLoader + MeshoptDecoder + BufferGeometryUtils"></script>
 <script>
 // Separate the large embedded payloads from executable source. Keep the six
 // split head sources and 15 current Fighter sources in their native form.
@@ -1596,8 +1596,8 @@ const FB09Bank = (() => {
 })();
 
 </script>
-<script src="js/finished.f8e0d22824.js"></script>
-<script src="js/loader.7d49f3d13c.js"></script>
+<script src="js/finished.5af50605c8.js"></script>
+<script src="js/loader.71e4f7bf02.js"></script>
 <script src="js/models.bd0ee54e0d.js"></script>
 <script>FB09Bank.url("assets/bank/258df46dc5cef95c98b7.webp")</script>
 <script>FB09Bank.url("assets/bank/bb5d97e19dc1fbde1559.webp")</script>
@@ -3507,7 +3507,8 @@ const DF_NEXT = (() => {
     for (const s of spriteList) {
       const a = s.entity || s.actor || s, d = a.def || {}; if (d.flight || a.flying || a.level || a.stair || a.airborne || !Number.isFinite(s.x) || !Number.isFinite(s.z)) continue;
       const c = Math.hypot(s.x - camera.x, s.z - camera.z); if (c > 16 || Number.isFinite(s.y) && Math.abs(s.y - groundY(s.x, s.z)) > .9) continue;
-      let m = seen.get(a); if (!m) seen.set(a, m = { x: s.x, z: s.z, v: 0 }); const go = dt > 0 ? Math.hypot(s.x - m.x, s.z - m.z) / dt : 0; m.v += (Math.min(1, go / 3) - m.v) * (1 - Math.exp(-dt * 5)); m.x = s.x; m.z = s.z; L.push([c, s.x, s.z, m.v, d.height || s.h || 1.8]);
+      let m = seen.get(a); if (!m) seen.set(a, m = { x: s.x, z: s.z, v: 0 }); const go = dt > 0 ? Math.hypot(s.x - m.x, s.z - m.z) / dt : 0; m.v += (Math.min(1, go / 3) - m.v) * (1 - Math.exp(-dt * 5)); if (m.v < 1e-4) m.v = 0;      // (KG101: it faded for ever; numbers near 1e-38 make a processor ten times slower)
+      m.x = s.x; m.z = s.z; L.push([c, s.x, s.z, m.v, d.height || s.h || 1.8]);
     }
     L.sort((a, b) => a[0] - b[0]);
     for (let i = 0; i < 6; i++) L[i] ? W[i].set(L[i][1], L[i][2], P.part * Math.min(1.5, .55 + .25 * L[i][4]) * (N.mw01 && N.mw01.on ? .55 : 1), P.rustle * L[i][3]) : W[i].set(0, 0, 0, 0);      // MW01 bends low plants aside as well
@@ -3792,6 +3793,7 @@ const DF_NEXT = (() => {
   function beyond(g, inner, i, j) {
     if (!inner) return seen(g, i, j, .4); if (holds(inner, i, j, g.c)) return false;
     if (i * g.c > (inner.i0 + n) * inner.c || (i + 1) * g.c < inner.i0 * inner.c || j * g.c > (inner.j0 + n) * inner.c || (j + 1) * g.c < inner.j0 * inner.c) return seen(g, i, j, .4);
+    if (!seen(g, i, j, .4)) return false;      // KG101: none of it, so none of its sixteen parts
     const at = known97(g, i, j); if (at < 0) return false; const hm = FT.m[at], he = FT.e[at], c = g.c / 4, x0 = inner.i0 * inner.c, x1 = x0 + inner.E, z0 = inner.j0 * inner.c, z1 = z0 + inner.E;
     for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
       const x = i * g.c + a * c, z = j * g.c + b * c; if (x >= x0 && x + c <= x1 && z >= z0 && z + c <= z1) continue;
@@ -3799,7 +3801,15 @@ const DF_NEXT = (() => {
     }
     return false;
   }
+  // KG101. While walking, some 500 cells were asked for in every picture, each with a box of its own and a look into the table of heights. Seen from above, the picture's left and right edge do not
+  // depend on the height: that alone answers most of them. The same numbers as inViewBox.
   function seen(g, i, j, pad) {
+    if (!(DF_VIEW.g > 0)) {
+      const c = g.c, r = camera.right, u = camera.up, x = (i + .5) * c - camera.x, z = (j + .5) * c - camera.z, h = c / 2;
+      if (r[1] === 0 && Math.abs(x * r[0] + z * r[2]) > camera.halfWidth + (Math.abs(r[0]) + Math.abs(r[2])) * h + pad) return false;
+      const at = known97(g, i, j); if (at < 0) return false; const y = FT.m[at] - camera.y, e = FT.e[at];
+      return Math.abs(x * r[0] + y * r[1] + z * r[2]) <= camera.halfWidth + (Math.abs(r[0]) + Math.abs(r[2])) * h + Math.abs(r[1]) * e + pad && Math.abs(x * u[0] + y * u[1] + z * u[2]) <= camera.halfHeight + (Math.abs(u[0]) + Math.abs(u[2])) * h + Math.abs(u[1]) * e + pad;
+    }
     const at = known97(g, i, j); if (at < 0) return false;
     box.center[0] = (i + .5) * g.c; box.center[1] = FT.m[at]; box.center[2] = (j + .5) * g.c; box.extent[0] = box.extent[2] = g.c / 2; box.extent[1] = FT.e[at];
     return inViewBox(box, pad);
@@ -3823,6 +3833,7 @@ const DF_NEXT = (() => {
     if (p.decals && p.decals.regions && N.terrain.decals.ready) {                // the page's marks: the same corners, all of them (the drawn list holds only those in view)
       const g = p.decals.geometry, h = new T.BufferGeometry(); for (const q in g.attributes) h.setAttribute(q, g.attributes[q]); h.setIndex(new T.BufferAttribute(p.decals.regions.source, 1)); h.boundingSphere = g.boundingSphere;
       brush ||= N.material.bakeMark32(p.decals.material.uniforms.map.value, B); const d = k.d = new T.Mesh(h, brush); d.renderOrder = 1; d.frustumCulled = false; d.matrixAutoUpdate = false; d.visible = false; scene.add(d);
+      const n = p.decals.regions.ends?.length || 0; if (cut100 && n) { d.isBatchedMesh = true; d._multiDrawStarts = new Int32Array(n); d._multiDrawCounts = new Int32Array(n); d._multiDrawCount = 0; d._multiDrawInstances = d._colorsTexture = d.colorTexture = d._matricesTexture = d._indirectTexture = null; k.r100 = p.decals.regions }      // KG100: as in 007
     }
     return k;
   }
@@ -3861,6 +3872,16 @@ const DF_NEXT = (() => {
       }
     }
   }
+  // KG100. A page has some thousand marks (9,000 to 34,000 triangles), and each piece of ground sent all of them to the chip, five to ten pieces in one picture while walking.
+  // Now only those that lie on the piece, in the same order. ?cut100=0: as before
+  const cut100 = N.flag('cut100') !== '0';
+  function marks100(k, x, z, W, H) {
+    const { source, boxes, ends } = k.r100, d = k.d, S1 = d._multiDrawStarts, C1 = d._multiDrawCounts, unit = source.BYTES_PER_ELEMENT, x1 = x + W + .02, z1 = z + H + .02; x -= .02; z -= .02; let n = 0, first = 0, sent = 0;
+    for (let i = 0, b = 0; i < ends.length; i++, b += 6) {
+      const end = ends[i]; if (boxes[b] < x1 && boxes[b + 3] > x && boxes[b + 2] < z1 && boxes[b + 5] > z) { const c = end - first; if (n && S1[n - 1] + C1[n - 1] * unit === first * unit) C1[n - 1] += c; else { S1[n] = first * unit; C1[n++] = c } sent += c } first = end;
+    }
+    d._multiDrawCount = n; d.visible = n > 0; S.marks100 = (S.marks100 || 0) + sent / 3; S.all100 = (S.all100 || 0) + source.length / 3;
+  }
   const list = [];
   // EV01. The off-screen terrain painter maps (x,z) directly to the
   // requested rectangle. Only ask for its rows, with one extra row on
@@ -3884,30 +3905,69 @@ const DF_NEXT = (() => {
     }
     baking37.length=0;
   }
-  function rect(r, g, i, j, w, h) {
+  function rect(r, g, i, j, w, h, at = null) {
     const P = N.terrain.PAGE, x = i * g.c, z = j * g.c, W = w * g.c, H = h * g.c, u = ((i % n) + n) % n * g.px, v = ((j % n) + n) % n * g.px;
     look(x + W / 2, z + H / 2); B.dfBakeAt.value.set(x, z, 2 / W, 2 / H);
     for (const k of kits.values()) { k.o.visible = false; if (k.d) k.d.visible = false }
     try {
-    for (let a = Math.floor((x - 3) / P); a * P < x + W + 3; a++) for (let b = Math.floor((z - 3) / P); b * P < z + H + 3; b++) { const p = page(a, b); if (p && p.mesh && !p.parked) { const k = kit(p); k.o.visible = a * P < x + W && b * P < z + H && (a + 1) * P > x && (b + 1) * P > z; if(k.o.visible)limit37(k,p,z,H); if (k.d) k.d.visible = marks } }
+    for (let a = Math.floor((x - 3) / P); a * P < x + W + 3; a++) for (let b = Math.floor((z - 3) / P); b * P < z + H + 3; b++) { const p = page(a, b); if (p && p.mesh && !p.parked) { const k = kit(p); k.o.visible = a * P < x + W && b * P < z + H && (a + 1) * P > x && (b + 1) * P > z; if(k.o.visible)limit37(k,p,z,H); if (k.d) { if (!marks) k.d.visible = false; else if (k.r100) marks100(k, x, z, W, H); else k.d.visible = true } } }
+    if (at) { const o = aside100; o.viewport.set(at[0], at[1], w * g.px, h * g.px); o.scissor.set(at[0], at[1], w * g.px, h * g.px); o.scissorTest = true; r.setRenderTarget(o); r.render(scene, cam) } else {
     g.rt.viewport.set(u, v, w * g.px, h * g.px); g.rt.scissor.set(u, v, w * g.px, h * g.px); g.rt.scissorTest = true;
-    r.setRenderTarget(g.rt); r.setClearColor(black, 0); r.clear(true, false, false); r.render(scene, cam);
+    r.setRenderTarget(g.rt); r.setClearColor(black, 0); r.clear(true, false, false); r.render(scene, cam) }
     } finally { restore37() }
     for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) { const s = slot(a, b); under(g, a, b); g.key[s] = code(a, b); g.gen[s] = gen; for (let k = 0; k < 4; k++) g.got[s * 4 + k] = near[k] }
     S.cells += w * h; S.rects++;
   }
   // `list` holds the cells to paint: laid together into rectangles, up to about 14 m wide (the zones' shares change slowly from west to east)
+  // KG100. A chip that draws in tiles may fetch and put back the whole copy (two pictures of 1920 x 1920) for every handful of cells painted into it. So on a phone a handful is painted into a small
+  // picture beside it, all in one go, and only the finished pieces are copied over. Which of the two is quicker is tried out once behind the loading screen (try100). ?aside100=1 | 0: always | never
+  const WAY = N.flag('aside100'), side100 = 1024; let aside100 = null, way100 = WAY === '1' ? 1 : 0;
+  function small100(r, g) {                                             // false: too much for the small picture
+    const jobs = []; let x = 0, y = 0, tall = 0; cut(g, (i, j, w, h) => jobs.push([i, j, w, h])); jobs.sort((a, b) => b[3] - a[3]);
+    for (const q of jobs) { const W = q[2] * g.px, H = q[3] * g.px; if (x + W > side100) { x = 0; y += tall; tall = 0 } if (W > side100 || y + H > side100) return false; q.push([x, y]); x += W; tall = Math.max(tall, H) }
+    const T = N.THREE, gl = r.getContext(); if (!aside100) { aside100 = new T.WebGLRenderTarget(side100, side100, { count: 2, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); S.megabytes += side100 * side100 * 8 / 1048576 }
+    if (g.rt.textures.length !== 2) return false; r.initRenderTarget(g.rt);
+    aside100.scissorTest = false; r.setRenderTarget(aside100); r.setClearColor(black, 0); r.clear(true, false, false);
+    for (const q of jobs) rect(r, g, q[0], q[1], q[2], q[3], q[4]);
+    r.setRenderTarget(aside100);
+    for (let k = 0; k < 2; k++) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(g.rt.textures[k]).__webglTexture); for (const [i, j, w, h, at] of jobs) gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, ((i % n) + n) % n * g.px, ((j % n) + n) % n * g.px, at[0], at[1], w * g.px, h * g.px) }
+    gl.readBuffer(gl.COLOR_ATTACHMENT0); r.state.unbindTexture(); S.aside100 = (S.aside100 || 0) + 1; return true;
+  }
+  // Which way is quicker on this phone? The same 14 cells painted in turn both ways, waited for each time. Behind the loading screen, once for each build of the game; less than a second. The small portions may cost a tenth more in
+  // all: each picture then carries a quarter of it.
+  let tried100 = false; const behind100 = () => { const e = document.getElementById('loading'); return !!e && !/hide|failed/.test(e.className) };
+  function try100(r, g, now = false) {
+    if (!now && (tried100 || WAY !== null || !phone || !lean97 || !behind100()) || !g || g.rt.textures.length !== 2) return; tried100 = true; const KEYS = 'df-ground100', name = DF_BUILD.master_revision + ' ' + g.side;
+    if (!now) try { const o = JSON.parse(localStorage.getItem(KEYS) || 'null'); if (o && o.name === name) { way100 = o.way; S.try100 = o; return } } catch (_) { /* tried again */ }
+    const gl = r.getContext(), px = new Uint8Array(4), look1 = new Uint8Array(1024), look2 = new Uint8Array(1024), I = g.i0 + 3, J = g.j0 + 5, T1 = [[], []], began = performance.now();
+    // in place: fourteen in one go, as they come while walking; aside: the same in four small portions, as they come then
+    const once = way => { way100 = way; const t = performance.now(); for (let k = 0; k < (way ? 4 : 1); k++) { list.length = 0; for (let a = way ? k * 14 >> 2 : 0; a < (way ? (k + 1) * 14 >> 2 : 14); a++) list.push([I + a, J + (a >> 1)]); fill(r, g) } r.setRenderTarget(g.rt); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t };
+    const seen100 = to => gl.readPixels(((I + 6) % n + n) % n * g.px + 8, ((J + 3) % n + n) % n * g.px + 8, 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, to);
+    try {
+      while (gl.getError()) { /* old ones */ }
+      once(0); seen100(look1); once(1); seen100(look2); let far = 0; for (let i = 0; i < 1024; i++) far = Math.max(far, Math.abs(look1[i] - look2[i])); const bad = gl.getError();
+      if (bad || far > 6) { S.try100 = { name, way: way100 = 0, why: bad ? 'error ' + bad : 'other picture ' + far }; once(0) } else {
+        for (let q = 0; q < 5 && (q < 1 || performance.now() - began < 350); q++) { T1[0].push(once(0)); T1[1].push(once(1)) }
+        const mid = L => +L.slice().sort((a, b) => a - b)[L.length >> 1].toFixed(2), a = mid(T1[0]), b = mid(T1[1]); S.try100 = { name, way: way100 = b < a * 1.1 ? 1 : 0, inPlace: a, aside: b, took: Math.round(performance.now() - began) };
+      }
+      try { localStorage.setItem(KEYS, JSON.stringify(S.try100)) } catch (_) { /* tried again next time */ }
+    } catch (e) { way100 = 0; S.try100 = { name, way: 0, why: String(e && e.message || e) } }
+    list.length = 0; r.setRenderTarget(null);
+  }
   const todo = new Set();
-  function fill(r, g) {
-    if (!list.length) return; todo.clear(); for (const q of list) todo.add(code(q[0], q[1])); const most = Math.max(1, Math.floor(14 / g.c)), left = i => n - ((i % n) + n) % n;
+  function cut(g, job100) { todo.clear(); for (const q of list) todo.add(code(q[0], q[1])); const most = Math.max(1, Math.floor(14 / g.c)), left = i => n - ((i % n) + n) % n;
     list.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
     for (const [i, j] of list) {
       if (!todo.has(code(i, j))) continue; let w = 1, h = 1; const job = Math.max(1, Math.floor(1024 / g.px)), W = Math.min(most, left(i), job), H = Math.min(left(j), job);      // HF33: at most 1,024 x 1,024 points in one job
       while (w < W && todo.has(code(i + w, j))) w++;
       for (; h < H; h++) { let all = true; for (let a = 0; a < w; a++) if (!todo.has(code(i + a, j + h))) { all = false; break } if (!all) break }
       for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) todo.delete(code(i + a, j + b));
-      rect(r, g, i, j, w, h); weight97 += w * h * g.px * g.px; if (!lean97 || weight97 > 600000) { weight97 = 0; r.getContext().flush() }      // HF33: each job on its own. PC97: small ones together: every break makes a phone's chip fetch and put back the whole copy
+      job100(i, j, w, h);
     }
+  }
+  function fill(r, g) {
+    if (!list.length) return;
+    if (!(way100 && list.length <= 60 && small100(r, g))) cut(g, (i, j, w, h) => { rect(r, g, i, j, w, h); weight97 += w * h * g.px * g.px; if (!lean97 || weight97 > 600000) { weight97 = 0; r.getContext().flush() } });      // HF33: each job on its own. PC97: small ones together: every break makes a phone's chip fetch and put back the whole copy
     g.old97 = true; if (!lean97) mips97(r, g);
     list.length = 0;
   }
@@ -3938,7 +3998,7 @@ const DF_NEXT = (() => {
     for (let j = g.j0; j < g.j0 + n; j++) for (let i = g.i0; i < g.i0 + n; i++) {
       if (fresh(g, i, j)) { if (g.gen[slot(i, j)] !== gen && stale < again && list.length < most && beyond(g, inner, i, j)) { stale++; list.push([i, j]) } continue }
       if (beyond(g, inner, i, j)) { missing++; if (list.length < most) list.push([i, j]) }
-      else if (spare < more && list.length < most && !inner && seen(g, i, j, g.c * .8)) { spare++; list.push([i, j]) }
+      else if (spare < more && list.length < most && !inner && seen(g, i, j, g.c * (way100 ? 1.2 : .8))) { spare++; list.push([i, j]) }
     }
     return list.length;
   }
@@ -4032,7 +4092,7 @@ const DF_NEXT = (() => {
         if (open <= 0) { for (let q = 0; q < n * n; q++) next.gen[q] = next.gen[q] || 0; drop(R[0]); R[0] = next; next = null; S.swaps++; show(0) }
       }
       // PC97: what is in view is painted at once, as always. What comes next is painted in bundles, not a little in every picture: a chip that draws in tiles handles the whole copy each time
-      if (R[0]) { place(R[0], .22); ++turn98; const g = R[0], many = lean97 ? Math.max(3, Math.min(phone ? 14 : 24, Math.floor((phone ? 120000 : 400000) / (g.px * g.px)))) : phone ? 3 : 6, due = !lean97 || turn98 >= (phone ? 6 : 3), k = gather(g, null, 1e9, next ? 0 : many, lean97);
+      if (R[0]) { place(R[0], .22); ++turn98; try100(r, R[0]); const g = R[0], many = way100 && phone ? Math.max(3, Math.min(8, Math.floor(45000 / (g.px * g.px)))) : lean97 ? Math.max(3, Math.min(phone ? 14 : 24, Math.floor((phone ? 120000 : 400000) / (g.px * g.px)))) : phone ? 3 : 6, due = !lean97 || way100 || turn98 >= (phone ? 6 : 3), k = gather(g, null, 1e9, next ? 0 : many, lean97);
         if (missing || due || k >= 2 * many) { if (missing) g.must97 = true; S.forced += missing; S.ahead += k - missing - stale; if (k) turn98 = 0; fill(r, g); wait98 = false } else { wait98 = k > 0; list.length = 0 } }
       // the wide rings: only where ring 0 does not reach
       // PC97: none of them there, and nobody turns, tilts or zooms: whether a hill now needs one is looked at in every third picture (800 pieces of land each time; a step of the party
@@ -4053,8 +4113,8 @@ const DF_NEXT = (() => {
     } catch (e) { S.broken = String(e && e.message || e); console.warn('SP03 ground: ' + S.broken); r.setRenderTarget(null); dress(false); S.worn = false; wipe() }
     if (S.cells !== was) { S.ms = performance.now() - t0; N.safe33.painted = t0 }
   }
-  N.keep32 = { stats: S, release51, arrive42, get on() { return on() }, set(v) { S.want = !!v; if (typeof sceneDirty97 !== 'undefined') sceneDirty97 = true }, again, update, own, wear, get rings() { return R }, get next() { return next }, get tools() { tools(); return B }, phone, get marks() { return on() && marks && !!R[0] }, set marks(v) { marks = !!v; gen++ },
-    reset() { jump42=false; R = [null, null, null]; next = null; S.megabytes = 0; heights.clear(); soon34.clear(); flat97.clear(); kits.clear(); brush = null; if (scene) scene.clear(); if (U) for (let k = 0; k < 3; k++) { show(k); aim(k) } } };
+  N.keep32 = { stats: S, check101() { const g = R[0]; let n = 0, bad = 0, yes = 0; if (!g) return null; for (let j = g.j0 - 6; j < g.j0 + n + 26; j++) for (let i = g.i0 - 6; i < g.i0 + 26; i++) for (const pad of [.4, 2.4]) { const a = seen(g, i, j, pad), at = known97(g, i, j); let b = false; if (at >= 0) { box.center[0] = (i + .5) * g.c; box.center[1] = FT.m[at]; box.center[2] = (j + .5) * g.c; box.extent[0] = box.extent[2] = g.c / 2; box.extent[1] = FT.e[at]; b = inViewBox(box, pad) } if (a !== b) bad++; if (b) yes++; if (++n > 4000) return [n, yes, bad] } return [n, yes, bad] }, try100() { const was = way100; list.length = 0; try100(N.renderer, R[0], true); if (WAY !== null) way100 = was; return S.try100 }, release51, arrive42, get on() { return on() }, set(v) { S.want = !!v; if (typeof sceneDirty97 !== 'undefined') sceneDirty97 = true }, again, update, own, wear, get rings() { return R }, get next() { return next }, get tools() { tools(); return B }, phone, get marks() { return on() && marks && !!R[0] }, set marks(v) { marks = !!v; gen++ },
+    reset(give = false) { if (give) { for (const g of [...R, next]) drop(g); aside100?.dispose() } jump42=false; R = [null, null, null]; next = null; aside100 = null; S.megabytes = 0; heights.clear(); soon34.clear(); flat97.clear(); kits.clear(); brush = null; if (scene) scene.clear(); if (U) for (let k = 0; k < 3; k++) { show(k); aim(k) } } };
 })();
 
 // LV31. LIGHT ON PEOPLE AND ENEMIES, SHADOWS FROM FIRES, A CALMER GROUND. Mark, Dec 24, 2026: "all the simple fixes ... the more time fixes ...
@@ -16276,12 +16336,10 @@ void main() {
 #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
 }`;
+  // SV100. How much smaller a hero's sheet is on a phone was a line in the shader's text: each size made two more large shaders, one of them built in the middle of the first fight. Now it is a number.
   const litFrag = () => `
-#ifdef DF_PART98
-#define DFPX98 (vec2(textureSize(map,0))*DF_PART98)
-#else
-#define DFPX98 vec2(textureSize(map,0))
-#endif
+uniform float dfPart98;
+#define DFPX98 (vec2(textureSize(map,0))*(1.+dfPart98))
 varying vec4 vMist04;
 #define DP_LIT02 1
 varying vec4 vDraw04;
@@ -17616,7 +17674,7 @@ void bend01(vec4 rect) {
       e.mat = new T.ShaderMaterial({ name: 'DFSpriteLit', vertexShader: sheet.sway01 ? plantVert01() : LIT_VERT, fragmentShader: sheet.sway01 ? plantFrag01() : kind==='skeletalLich' ? litFrag().replace('vec3(1.0, 0.86, 0.52) * (smoothstep(dfHeroF.w','vec3(0.16, 0.72, 1.0) * (smoothstep(dfHeroF.w') : litFrag(),
         uniforms: worldUniforms({ map: { value: e.tex }, dfNE: { value: ne.tex }, dfGlowColor:{value:new T.Vector3(...(glow || (kind==='skeletalLich'?[.24,.74,1]:[1,.56,.24])))}, dfSheet: { value: new T.Vector4(Math.sin(el), Math.cos(el), 0, 0) } }, kind),
         defines: { DF_CONTACT02: +!!N.contact02, DF_LAMPS: N.quality.lamps }, transparent: true, depthWrite: true, depthTest: true, side: T.DoubleSide });
-      if (kind==='hero' && e.part31 < 1) e.mat.defines.DF_PART98 = (1 / e.part31).toFixed(4);
+      e.mat.uniforms.dfPart98 = { value: kind==='hero' && e.part31 < 1 ? 1 / e.part31 - 1 : 0 };
       e.mat.defines.DF_HL01=1; if (sheet.sway01) Object.assign(e.mat.uniforms, N.flora01());
       if(kind!=='hero')e.mat.defines.DF_WORLD07=1;
       if (N.light31.able()) e.mat.defines.DF_FIRE31 = 1;
@@ -31274,6 +31332,9 @@ const DF_ASSETS = (() => {
       if (ctx.getParameter(ctx.MAX_TEXTURE_SIZE) < 2562) throw Error('GPU texture limit below original hero atlas size');
       setup113(ctx);
       const r = N.renderer = new T.WebGLRenderer({ canvas, context: ctx });
+      // TU100. Five pictures are read by nearly every shader (noise, the den's mask, the ground field, two of the mist). Each shader numbered its pictures by itself, so all five were handed over again and
+      // again: 370 of 1,170 calls to the chip in the market. Now they keep a place of their own. ?units100=0: as before
+      if (N.flag('units100') !== '0' && r.shared08 && r.capabilities.maxTextures >= 16) { r.shared08.$own = 11; r.shared08.$unit = new Map([['dfNoise', 15], ['dfField36', 14], ['dfDenMask', 13], ['dfMistBed', 12], ['dfMistNoise', 11]]) }
       r.autoClear = false; r.setPixelRatio(1); r.outputColorSpace = T.LinearSRGBColorSpace; r.sortObjects = true;
       N.shaderEvents114={count:0,last:''};
       r.debug.onShaderError = (g, program, vs, fs) => {
@@ -31308,6 +31369,7 @@ const DF_ASSETS = (() => {
       const setupError02=ctx.getError();if(setupError02!==ctx.NO_ERROR)throw Error('Painted world setup failed \u00b7 GL 0x'+setupError02.toString(16));
       gl = ctx; N.active = true;
       renderMode = 'WebGL2 \u00b7 painted renderer ' + N.version;
+      canvas.addEventListener('webglcontextlost',lost100);
       DF_RECOVERY.attach(canvas,N,ctx,()=>{
         shaderError=null;N.lost33=null;rs01Limit=null;textureCache.clear();
         N.renderer.resetState();N.heroLit?.resumeCR?.();N.shadow?.lost02();N.material.applyQuality();N.terrain.applyQuality();
@@ -31329,7 +31391,7 @@ const DF_ASSETS = (() => {
         }
       },reason=>{
         N.error=reason;N.active=false;why97(reason);
-        if(DF_FACES.restart07(reason))return;      // HF07
+        if(again100(reason))return;      // HF07, RS100
         try{N.assets.undoAll()}catch{}
         N.travel01?.abort36?.();initFallback();resize();last=0;sceneDirty97=true;
         DF_GRAPHICS02.warm();note('Using compatibility graphics \u00b7 '+reason)
@@ -31337,7 +31399,7 @@ const DF_ASSETS = (() => {
     } catch (e) {
       // No WebGL 2, or this layer failed to start: carry on exactly as M015 does.
       N.error = e.message; N.active = false;
-      if (DF_FIN.on && DF_FACES.restart07('start \u00b7 ' + e.message)) return;      // HF09
+      if (DF_FIN.on && again100('start \u00b7 ' + e.message)) return;      // HF09
       console.warn('Next renderer unavailable, using the M015 renderer: ' + e.message);
       try { N.assets.undoAll(); } catch (_) { /* collision of the M015 world is back as it was */ }
       startLegacy(ctx);
@@ -31356,11 +31418,47 @@ const DF_ASSETS = (() => {
   // A shader that does not compile on some GPU, or any error while drawing: stop this layer for the
   // rest of the session and let the M015 renderer draw. The game keeps running.
   // PB97. Kept over the new start, so that the next Play report can say why the graphics stopped
+  // CS100. Some settings never come to rest: a lamp's flicker by day (a hundredth of a colour step), an air that eases toward its value for ever (10 to the power of -22 at last), the drift of the clouds'
+  // shadows. Each change goes to every shader that reads it: half of all settings handed over in the market. These are handed over once they have moved by more than an eye can see:
+  // a colour by three quarters of a step of 255, a cloud's shadow by 19 cm, the leaves' shade by 12 mm. ?calm100=0: every change
+  const CALM100 = { dfLampC0: .003, dfLampC1: .003, dfLampC2: .003, dfLampC3: .003, dfLampC4: .003, dfLampC5: .003, dfLampC6: .003, dfLampC7: .003, dfAir36: .002, dfBiome78: .002, dfFogColor: .0008, dfFogRange: .004, dfWildDepth: .0002, dfCloud: .0012, dfClimate78: .012, dfViewOrigin: .002, dfGrove07: .01 };
+  let calmed100 = null;
+  function calm100() {
+    const Q = N.renderer?.shared08; if (!Q || calmed100 === Q || N.flag('calm100') === '0' || N.frames < 2) return; calmed100 = Q; const U = N.material.uniforms(), L = [];
+    for (const k in CALM100) { const c = U[k]; if (!c?.value?.isVector3 && !c?.value?.isVector4) continue; c.$s = c.value.clone(); L.push([c, CALM100[k], !!c.value.isVector4]) }
+    Q.$calm = () => {
+      for (let i = 0; i < L.length; i++) {
+        const q = L[i], c = q[0], v = c.value, s = c.$s, e = q[1];
+        if (!(Math.abs(v.x - s.x) <= e && Math.abs(v.y - s.y) <= e && Math.abs(v.z - s.z) <= e && (!q[2] || Math.abs(v.w - s.w) <= e)) || v.x === 0 && v.y === 0 && v.z === 0 && (s.x !== 0 || s.y !== 0 || s.z !== 0)) s.copy(v);
+      }
+    };
+  }
+  // RS100. When the graphics stopped for good the game loaded again and built the whole world on the phone itself, so that the older renderer could take over if they stopped once more: two minutes
+  // in place of half a one, and far more memory, at every start until the app was closed. On Mark's phone the graphics had only stopped because memory was short. So the first time it simply loads
+  // again. Only when they stop a second time within ten minutes is everything kept as before; and once it has run well for three minutes that is forgotten.
+  let leaving100=false;
+  function again100(reason,quick=false){
+    if(leaving100)return true;
+    if(DF_FIN.on&&N.flag('again100')!=='0')try{
+      const K='df-again100',last=+sessionStorage.getItem(K)||0;
+      if(Date.now()-last>600000){sessionStorage.setItem(K,String(Date.now()));leaving100=true;console.warn('RS100: starting again \u00b7 '+reason);location.reload();return true}
+    }catch(_){/* no storage: as before */}
+    return quick?false:DF_FACES.restart07(reason)
+  }
+  // A chip that comes back does so within a few seconds. The game waited half a minute with a still picture; now twelve seconds (counted only while it can be seen), then it loads again.
+  const lost100=()=>{let left=12;const look=setInterval(()=>{
+    if(document.hidden)return;if(!N.active||!N.renderer?.getContext?.().isContextLost()){clearInterval(look);return}
+    if(--left<=0){clearInterval(look);if(!loading)again100('GPU did not restore the context (12 s)',true)}
+  },1000)};
+  { let well=0;const look=setInterval(()=>{
+      if(!N.active||loading||document.hidden)return;if((well+=10)<180)return;clearInterval(look);
+      try{for(const k of ['df-keep-records-v1','df-build-world-v1'])sessionStorage.removeItem(k)}catch(_){/* no storage */}
+    },10000) }
   const why97=reason=>{try{window.DF_STARTLOG?.note('graphics','Graphics',{why:String(reason).slice(0,220)})}catch(_){/* no log */}};
   function fail(reason) {
     N.error = String(reason).slice(0, 900); N.active = false;
     why97(N.error);
-    if (DF_FACES.restart07(N.error)) return;      // HF07
+    if (again100(N.error)) return;      // HF07
     console.warn('Next renderer stopped, using the M015 renderer: ' + N.error);
     DF_RECOVERY.abandon();
     try { N.assets.undoAll(); } catch (_) { /* best effort */ }
@@ -31653,6 +31751,7 @@ function makeFlock04(T,parent){
     }
     if(typeof gq02Frame==='function')gq02Frame(N,below||debug.spritesOnly||camera.plan,look);
     if (N.flag('send08') !== '0' && (N.frames < 3 || N.frames % 240 === 0)) { const U = N.material.uniforms(); for (const k in U) if (U[k] && typeof U[k] === 'object' && U[k].$g !== 1) U[k].$g = 1 }      // HF08: the settings every material of the world shares (light, weather, air, the party's places)
+    calm100();
     N.lean01?.update(N.material.uniforms());           // SP01: the cheapest shader that holds all that is on
     if (N.lean01?.stats.peek) return;                  // SP01: before the first picture: the hour's light and the zone are known, nothing is drawn, so only the shaders needed are built
     N.worldRows32 = height; N.keep32?.update();                                // SP03: the cells of ground that came into view

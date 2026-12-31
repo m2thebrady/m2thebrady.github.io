@@ -315,7 +315,7 @@ const DF43=(()=>{
    const el=document.getElementById('loadtext');if(el)el.textContent='Dark Fall could not start. '+String(err).slice(0,170);
    document.getElementById('loading')?.classList.add('failed');console.error(err)
  }
- const files={"functions": "js/functions.9b23a2df28.js", "foundation": "js/foundation.4d790c5990.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.9e8313f574.js", "districts": "js/districts.a8af0d58ea.js", "play": "js/play.82292d53ed.js"};
+ const files={"functions": "js/functions.9b23a2df28.js", "foundation": "js/foundation.4d790c5990.js", "highlands": "js/highlands.b8596f9a74.js", "plains": "js/plains.281d0935d0.js", "woods": "js/woods.6ac48b9e2c.js", "keep": "js/keep.9e8313f574.js", "districts": "js/districts.a8af0d58ea.js", "play": "js/play.e4cbc8dce8.js"};
  // IN73. A restored browser can bring two copies of a full world back at once.
  // Reserve the world before the foundation script. Never touch a save to arbitrate.
  let reservation73;
@@ -351,7 +351,7 @@ const DF43=(()=>{
  }
  // DT83. The large tables of the game script (poses, places on sheets, sounds) are data and lie in a file of their own. As script they were read
  // twice and kept as text for the whole visit (13 MB). play.js finds them as DF_TABLES83.name. Made by tools/merge/IN83/tables.js, never by hand.
- const TABLES83="js/play-data.73073eef63.json";
+ const TABLES83="js/play-data.9b24cbeae5.json";
  async function tables83(){
    let why='';
    for(let i=0;i<3;i++)try{
