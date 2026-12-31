@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="df-install" content="HF06-shared-bank"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dark Fall · IN98 | The Broken Saints</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172119"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="df-install" content="HF06-shared-bank"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dark Fall · IN99 | The Broken Saints</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172119"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#172119;color:#ead9af;font-family:Georgia,serif;touch-action:auto}button,select{font:600 13px system-ui;color:#e8d9b7;background:linear-gradient(#29362a,#1e2921);border:1px solid #8f8258;border-radius:6px;padding:8px 11px;cursor:pointer;touch-action:none}button:active,button.active{background:#776542;color:#fdf1d6;border-color:#e6c980}button:disabled{opacity:.45}#stage{position:absolute;inset:0;overflow:hidden;touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}#hud button,#hud select,#hud details,#hud aside{pointer-events:auto}.top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;flex-wrap:wrap}.brand{background:#151d17e8;border:1px solid #8e805b;padding:9px 14px;border-radius:6px;text-shadow:0 2px #000;box-shadow:0 4px 18px #0006}.brand b{font-size:24px;letter-spacing:1px}.brand small{display:block;font:10px system-ui;text-transform:uppercase;letter-spacing:2px;color:#bca775}.toolbar{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:100%}#info{background:#19241edc;border:1px solid #8f8258;max-width:300px;padding:10px 12px;border-radius:6px;font:12px system-ui;line-height:1.4}#info b{font:18px Georgia;color:#e7cca1}#status{color:#ddc99a;font-size:11px;line-height:1.4;margin-top:4px}#roster{display:flex;gap:5px;flex-wrap:wrap}.hero{width:86px;text-align:left;padding:6px}.hero small{display:block;font:10px system-ui;color:#d0c8b1}.health{height:5px;background:#332720;border:1px solid #9b785c;margin-top:4px}.health i{display:block;height:100%;background:#a04737}.lower{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}#joystick{height:120px;width:120px;border:1px solid #c3aa747a;border-radius:50%;background:#17241977;display:grid;place-items:center;pointer-events:auto;touch-action:none;box-shadow:inset 0 0 25px #0007}#stick{width:46px;height:46px;border:2px solid #b4a27a;border-radius:50%;background:#8c7c506c;pointer-events:none}#actions{display:grid;grid-template-columns:repeat(3,66px);gap:5px;justify-items:center;pointer-events:auto}#actions button{width:66px;height:50px;font-size:11px;padding:3px}#actions .primary{background:#6d532e;border-color:#d5b36e;color:#fff0c5;font-size:12px}#toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);font:600 15px Georgia;letter-spacing:.5px;text-align:center;color:#f4d5a1;text-shadow:0 2px 4px #000,0 0 8px #000;pointer-events:none;max-width:90%;opacity:0;transition:opacity .25s}#toast.show{opacity:1}#caption{font:10px system-ui;color:#d6c7a8;text-align:center;background:#19211bbc;border-radius:5px;padding:5px;align-self:center}.modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#0f180ecc;z-index:9;pointer-events:auto;touch-action:auto}.modal.show{display:flex}.panel{width:min(590px,92vw);max-height:84vh;overflow:auto;background:#202d23;border:1px solid #a18b59;padding:20px;border-radius:8px;box-shadow:0 10px 70px #0009;touch-action:pan-y}.panel h2{margin:0 0 10px;color:#f2d5a0;font-size:24px}.panel p,.panel li{font:13px/1.5 system-ui;color:#d5cbb4}.panel button{margin:4px}.panel label{font:12px system-ui;display:block;margin:8px 0}.panel select{max-width:100%}.hide{display:none!important}#log{max-height:72px;overflow:hidden;color:#b8c5a9;font:10px system-ui}#mini{font:11px system-ui;color:#b9bfa9}.desktophelp{display:block}@media(max-width:680px){#hud{padding:7px}.brand{padding:6px 8px}.brand b{font-size:18px}.brand small{font-size:8px}.toolbar{gap:3px}.toolbar button{padding:6px;font-size:11px}#info{padding:6px 8px;max-width:220px}#info b{font-size:16px}#roster .hero{width:67px;font-size:11px}.hero small{font-size:9px}#joystick{width:100px;height:100px}#actions{grid-template-columns:repeat(3,57px);gap:3px}#actions button{width:57px;height:48px;font-size:10px}.desktophelp{display:none}#caption{font-size:9px}#status{font-size:10px}#log{max-height:44px}}@media(max-height:430px){#info{padding:4px 8px}#log,#caption,.desktophelp{display:none}.brand b{font-size:15px}#joystick{width:90px;height:90px}#actions button{height:39px}}
 .places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.places button{text-align:left;min-height:48px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;margin:0;padding:9px}.places button small{font-weight:400;color:#b7af9a;font-size:10px}.panel h3{font:600 14px Georgia;margin:16px 0 8px;color:#e4cc9c}.panel{overscroll-behavior:contain}.plan-view #actions,.plan-view #joystick{visibility:hidden}.plan-view #roster{display:none}.plan-view #caption{display:block;max-width:95vw}.plan-view #hud .lower{justify-content:center}.plan-view #caption{margin:0 12px}.plan-view #info{max-width:240px}.top .toolbar button#plan{border-color:#d1b374;color:#f4dda8}.top .toolbar button#places{border-color:#b9aa7f}.brand b{font-size:23px}.brand small{letter-spacing:1.3px}.route-stop{font-size:11px!important;padding:6px 9px!important}.plan-view .desktophelp{display:block}.map-guide{display:none;color:#cdbd94;font-size:10px;line-height:1.5}.plan-view .map-guide{display:block}@media(max-width:680px){.places{grid-template-columns:1fr}.brand b{font-size:18px}.brand small{letter-spacing:.8px}.plan-view .brand{margin-bottom:2px}.plan-view #caption{min-width:160px}.plan-view #info{max-width:210px}} .sky-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:14px 0}.sky-grid button{display:flex;align-items:flex-start;flex-direction:column;text-align:left;gap:5px;min-height:76px;white-space:normal}.sky-grid button small{font-weight:400;line-height:1.3;font-size:11px;color:#c2c1b0}.sky-grid button.current{border-color:#dfbf81;background:linear-gradient(#4c4934,#31392a)}.sky-chip{font:11px system-ui;letter-spacing:.02em;color:#bcb4a1;margin:7px 0}.sky-swatch{width:100%;height:7px;border-radius:2px;opacity:.9}@media(max-width:420px){.sky-grid button{min-height:82px;padding:7px;font-size:12px}}/* 3D041: responsive, minimal field interface. A small menu owns non-combat tools. */
@@ -1198,7 +1198,7 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
       </svg>
     </div>
     <p id="loadtext" role="status">Game Loading, Please Wait</p>
-    <small id="loadVersion">Version IN98 · The Broken Saints</small>
+    <small id="loadVersion">Version IN99 · The Broken Saints</small>
   </div>
 </div>
 <script>
@@ -1214,7 +1214,7 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
   document.addEventListener('DOMContentLoaded', () => window.removeEventListener('error', showBootFailure), {once:true});
 })();
 </script>
-<script id="df-build-meta" type="application/json">{"engine":"M012-spatial-lazy-navigation-runtime-hooks","foundation":"3D047","master_revision":"IN98","basedOn":"IN96","castle_revision":"RC11","integrated":["HC60","RT59","RH58b","WM58","PF57","RC56","CW55","WM54","RT53","HT52","RH51","MS50","WC49","SP48","MC47","TR46","MP45","CP44","ST44","W21","ST43","GT42","WL41","CL40","KV12","G19","SA12","SC08","WL01","CA01","EV01","SP05","M13","HK02","RH15","RH14","PT09","DR15","AN05","BG02","FW01","SND01","SP04","CK01","CV01","CD01","CE01","LG01","BN01","BR01","EP11","EP12","MW01","BU01","WR02","WS01","BW01","SK32","NM33","AR01","WP01","BT03","NB01","SP03","PT08","PC01v10","PA01","PB04","CH02","NK07","SP01-Pass","WT01","LV31","HF02","RT02","PS01","TR01","NM31","SZ01","RH12","EP10","PC01","PT05","PET1","OBP17","VL02","DK01","SP02","PT02","SP01","HF01","GM02","GR05","GR04","GR03","GR02","GR01","NP01","SM01","SW01","MC02","CK23","OBP12","CV04","BR41","GM01","ME01","BR03","SL01","HS01","CS01","W09","L10","PL03","PL02","PL01","CL02","CL01","NPC58","NPC57","NPC56","NPC55","NPC54","NPC53","MB02","MB01","PW03","GF01","WM02","HT02","OA01","GP05","FV01","Long-Down-SH06","SB15","BA15","RP04","TF13","NPC42","KA01","MA01","RA01","Monk-SH01","MF01","NA01","OB22","BR19","Geomancer-g12","GA01","DA01","SA01","SC02","DB01","BC05","BS01","BG05","LT04","DP05","HP01","PA07","FG01","KS01","CG03","FT01","FT02","NPC46","NPC45","SB21","OV06","BR24","DP06","NV01","NV02","NV03","SHK01","SHK02","SHK03","SHK04","ICE01","ICE02","WR01","WC01","FV04","FV03","FV02","AQ06","NPC51","NPC50","RG01","RG02","RG03","TH04","DH04","BR38","BR31","BR30","BR29","BR28","BR27","BR26","SB22","SB23","SB24","SB25","SB26","SB27","SB28","OV13","GQ01","AQ07","FG02","RC02","RC01","BR32","WC02","FV06","FV05","GQ02","AQ08","AQ09","DH05","DH06","DH07","NPC52","RC11","RC10","RC09","RC08","RC07","RC06","RC05","RC04","RC03","GQ03","WC04","BA16","BA17","FG07","PA08","PA09","CR01","CR02","CR03","CR04","CR05","CR06","CR07","CR08","CR09","CR10","CR11","CR12","CR13","CR14","CR15","CR16","CR17","CR18","CR19","CR20","CR21","CR22","CR23","CR24","CR25","CR26","CR27","CR28","CR29","CR30","CR31","CR32","CR33","CR34","CR35","CR36","CR37","CR38","CR39","CR40","CR41","CR42","CR43","CR44","CR45","CR46","CR47","CR48","CR49","CR50","CR51","CR52","CR53","CR54","BKH01","CR55","CR56","CR57","CR58","CR59","CR60","CR61","CR62","CR63","CR64","CR65","CR66","CR67","CR68","CR69","CR70","CR71","CR72","CR73","CR74","CR75","CR76","CR77","CR78","CR79","CR80","CR81","CR82","CR83","CR84","CR85","CR86","CR87","CR88","CR89","CR90","CR91","CR92","CR93","CR94","CR95","CR96","CR97","CR98","CR99","CR100","CR101","CR102","CR103","CR104","CR105","CR106","CR107","CR108","CR109","CR110","CR111","CR112","MB03","MB04","DLH01","W01","W02","W03","W04","W05","W06","W07","W08","DH08","RT03","PG01","AQ10","AQ11","AQ12","AQ13","AQ14","NM01","Bess-BS01","DFB07","OBP8","BR33","BR34","BR35","BR36","BR37","FG03","FG04","FG05","FG06","WC03","HR01"],"workstream":"pa06","shared_world":{"base_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","core_sha256":"d7ec30bc9247b1f274921a92b544da6897e62fcbe866a036e041b76c16cae90c","foundation_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","revision":1,"title":"Living Earth"},"source_edition":{"based_on":{"revision":"M015","sha256":"7e0cf8034f007ce6b911f49b46e8944c778e323c18f609152553952c7204c874"},"contracts":{"castle":"3d14d908cf122bdac45fe42b4da3f3a294ff188ccd175ecda3c44b9dffc59869","core":"425a9f5e5e4d3e19926ccc7af66262afefb6226ea961bf0d21e02e4c5d24f5c3","forest":"fa0d8728677d3ebb4c239b517fdfb2f287b8b6b6956e125700a5ee74294f62de","haven":"7006579b8d7d186dbab906175e7a601634553652e319461744dbb888efb4f1e4","next":"8476405ffed402bf7f8c39d71638068694a371b61098b906b56155550a6bcf08","plains":"8f2abae010476acfb12b354313d80033a7b176ac7fa2300098b9024649706d0a"},"edition":"The Royal Charge — party equipment, the Highland road and castle guardians","next_renderer":true,"revision":"M100"},"target":"master","zones":{"castle":{"ancestors":["b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","1befb35d995c066509ff1db221e70e77522ef2d15f9d42278094e7c9cc42fce4","86bbe27fdff25cf58b1eaffb6a585fe34aecb4bb3786b40a2e627ca8f400ae6e","735485dd0b634efe1ecae6f965e99047bf4b2d0267f6da7f393dd1d05762791b","7694d74b0df66075593f3e6315e4dc727dcff8474bc2866408bb701478170208","d93795cdeadd638398c138679f35c1303c2390b7598ddb52b4624253176a4ce9","01d85b17166b75e60736373e986684d0596b42ad89ec6a1013c71de4a534bd09","dd96fb228747f51a38e190b92db2cb2ecdd2ad6190029c8a20a4ba7ae4cfbeb4","7ddb66974814f496c32b10aad70f29efa8328c8cb39cd7c709d4900cce3b1ad2","cf6505ecabf282064eaf2ba8cae992b9aaba0a76c46ede6032013c42f425991c","0bd571cb4697ddbb31c72bff6968d3ddc3bc9b8719407d2c37a895521dc3a385","071845b3cc431fa9a1454ff1f08b4f892d0bcc84232f0f72e444198dc1e972a9","5addcf8b9246f15c1db67627faa90806c4982f2c0a21560741aa39998a5c1bd0","5adedb73328ee107b6f8216065b3cbf50b9515a0be778ea7b8d115ef86e0b036"],"base":"b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","hash":"61fe7cb66692dd1aa588d457d2cc268dc2d664914984ef26ff6970d8bca5d046","revision":14},"forest":{"ancestors":["76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","837d496736843152590728d1e6abee04e8c935c7c805276592e374454c1864a1","3996f62c6ed31416c612e0eb40f319a1c6f875ccf3bd00896bfaa35d591bcd4e","f170b1bbc160e7350ada21d22528fc2a675a096b8c6b7399b00d6c55132f33eb","f85b79089ade2d250bddb14925feaee098ac27ae836c1794ef2c8d691f4f9f5d","cca816525bedb80957436a07d6065828891f4a7e19dab2005105d2cdee1e621a","6232945bafbbfeca2eb7c67f4b835f594b970fe3196d182c8bc04f3e0c423ac9","617226d0a519927422aacd273315a3f736cb55327cd8b12783ab2f069b25c2cf","46335477fc18516d9a498ab5429bb12406a04fc9760a6dad708071f2bba8e961","9a6904fcf36c6dfab347682e8ef4078c069ec85282af62171e23fbfda90b7f3d","29879f4c680393115eb68492cef9cff9e2a538e923e110f654a40752dad002f4","ea4cfcb0656c5463cf1cc71e114177e2166c5de7c52719062740ef0cbe0cbbec","6700758339ae55d27e83095ddb8d52dde094ff6996800c1dae028f13a6358f4c","033057a66628191bcbef1a574cddadc079d57fb5a8ccdaaa61247571fb2cb275","109746014b6d81485c42dbaf9d8f55211e3de104563f6cede9fe4bd48412e882"],"base":"76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","hash":"17ecb57bdede99c63f9e2035dedcc5d1c747bbac8f068e16766fc364ca665182","revision":15},"haven":{"ancestors":["1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","dfff85a20cb2af2d563ed51f0232d19430865903d5caec29d945b27354174a19","f3fb7742cc04f805edee231528c7573b09cb0da7255adf6474f8011ab123d28d","661bec56b9f957ed97aed1db8dad0bd745d93bde5bb0f915b6e8b9fb8c874cc1","5f5493591d606b55766dae803687d3e64a3cb2f2de7e12c2783b58d0b3f77f63","33a8438e1fab2217bcdea5f298610885da27d83683e4736721c87937b7dc69f5","5e3f9806e2fbd12cba3aa786e80aaf4c5143937a628e85532def79f20708e7d0","79c9e70aa96ab27088bfc27a64e766673c5b99ba946b4ed0f9418c3e89d542fd","c73f4c2c6f786d5716967c68908a4a645c5fc4698b9a4bef41e4bfa4efc89a22","565483fbc74c73cbf941ee137112530ff5f37a9e07a0349e8f5ba64839bb93c8","1847be6e5b3ad17c7582e3d47627d364743ad6614357d2b7e91940e7a29b6587","ed1dead90cbd4d6c9a93bea1930e2479e16a61ee9e0f886bd6b0171f54f27e9f","9be9961a13579e5d2554acc8ce9a8b5b2846679369f464944093a87fc540a20a","cd8939f562abc8907b235d9f5d2664b631079174e2344ded870708c201b7ef94","12b70f5e8fcd2b775819a32b0efa9f71e0c56230b4176a146de5adb90459da92","bb1b1e29be46f6d6d913cb2c9ac392317354be274effbe094f8e3422940c3673","deb7c194f2147417d50e228fcfccf1bc7a564703178d80754fe6e2ab13c64714","098a5a4e3949c6f4e52cac78cf756e5eac1efaed870646400ecb7192dff61ffe","7e2a4c38632e409acde5c04f33ea6ddfd93f194f275b77dd8727614d36dfea28"],"base":"1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","hash":"1e3929e0c6769ec197fb237f71cecce7fe75f8fb05cb1ab186114e052b21adc1","revision":19},"plains":{"ancestors":["3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","c77b06f8bfeade087753fc0fe109fb7d514dba52d4ede13d6fbd0609e9efcdc5","d8dbbf63440bc66afbb619bb18b1a0ff9b40586a27c2bf3603bed3376d281c67","9dbcefc421c5ef3344118334d492ab7bc3bba2aa5f71510dfd5b2297865cec12","3fde072ed2b3d07df56ed8dc721e32ffab8867b7b2eedeb075c4f81010d52fbf","c549bfebaeac7c5577a3477ebb08d6cc45ae72d68930a3563c0ca1109a67221b","a61289f5996073c8340979db8b4773a1f025d0a2443df8c967028935fbcdf9df","e98a5afc2ec7b600ca7d7905836185a3b38a05bba5e10a0904a2d7f84910ec8e","1cb8bd04e9e9018031ac4b9d59f4966178804b5afc92f6d268675ad2ce44f5a4","0a567cb603340e9785c844cb1f5b43cb280c0978afed76614181b9458c1840a4","5c038e3464b226b2591fc67a883bb8a119e3abcc19ca111f1b9ef745936e6c32","acbcee92f315eaf1e19d3e1f81a31e8ecca95dd6a8ada71d63a058285365720b","f5e62abb0000886435080c41cf65224114258f5227151c72a2163fde308a6181","9e84b26e24cb6da197b14e7bca84e6b54d6fd6031301cdeb3b5b5d20be8fd21f","29b6c6784f44724e868fb7c75eb3f936a106a5ea5af1032c77dafd53a7a6fbab"],"base":"3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","hash":"582906cd8406d3e44c0e052e86e9abfebbb253478167c8fa74fd76f54005b3b9","revision":15}}}</script>
+<script id="df-build-meta" type="application/json">{"engine":"M012-spatial-lazy-navigation-runtime-hooks","foundation":"3D047","master_revision":"IN99","basedOn":"IN96","castle_revision":"RC11","integrated":["HC60","RT59","RH58b","WM58","PF57","RC56","CW55","WM54","RT53","HT52","RH51","MS50","WC49","SP48","MC47","TR46","MP45","CP44","ST44","W21","ST43","GT42","WL41","CL40","KV12","G19","SA12","SC08","WL01","CA01","EV01","SP05","M13","HK02","RH15","RH14","PT09","DR15","AN05","BG02","FW01","SND01","SP04","CK01","CV01","CD01","CE01","LG01","BN01","BR01","EP11","EP12","MW01","BU01","WR02","WS01","BW01","SK32","NM33","AR01","WP01","BT03","NB01","SP03","PT08","PC01v10","PA01","PB04","CH02","NK07","SP01-Pass","WT01","LV31","HF02","RT02","PS01","TR01","NM31","SZ01","RH12","EP10","PC01","PT05","PET1","OBP17","VL02","DK01","SP02","PT02","SP01","HF01","GM02","GR05","GR04","GR03","GR02","GR01","NP01","SM01","SW01","MC02","CK23","OBP12","CV04","BR41","GM01","ME01","BR03","SL01","HS01","CS01","W09","L10","PL03","PL02","PL01","CL02","CL01","NPC58","NPC57","NPC56","NPC55","NPC54","NPC53","MB02","MB01","PW03","GF01","WM02","HT02","OA01","GP05","FV01","Long-Down-SH06","SB15","BA15","RP04","TF13","NPC42","KA01","MA01","RA01","Monk-SH01","MF01","NA01","OB22","BR19","Geomancer-g12","GA01","DA01","SA01","SC02","DB01","BC05","BS01","BG05","LT04","DP05","HP01","PA07","FG01","KS01","CG03","FT01","FT02","NPC46","NPC45","SB21","OV06","BR24","DP06","NV01","NV02","NV03","SHK01","SHK02","SHK03","SHK04","ICE01","ICE02","WR01","WC01","FV04","FV03","FV02","AQ06","NPC51","NPC50","RG01","RG02","RG03","TH04","DH04","BR38","BR31","BR30","BR29","BR28","BR27","BR26","SB22","SB23","SB24","SB25","SB26","SB27","SB28","OV13","GQ01","AQ07","FG02","RC02","RC01","BR32","WC02","FV06","FV05","GQ02","AQ08","AQ09","DH05","DH06","DH07","NPC52","RC11","RC10","RC09","RC08","RC07","RC06","RC05","RC04","RC03","GQ03","WC04","BA16","BA17","FG07","PA08","PA09","CR01","CR02","CR03","CR04","CR05","CR06","CR07","CR08","CR09","CR10","CR11","CR12","CR13","CR14","CR15","CR16","CR17","CR18","CR19","CR20","CR21","CR22","CR23","CR24","CR25","CR26","CR27","CR28","CR29","CR30","CR31","CR32","CR33","CR34","CR35","CR36","CR37","CR38","CR39","CR40","CR41","CR42","CR43","CR44","CR45","CR46","CR47","CR48","CR49","CR50","CR51","CR52","CR53","CR54","BKH01","CR55","CR56","CR57","CR58","CR59","CR60","CR61","CR62","CR63","CR64","CR65","CR66","CR67","CR68","CR69","CR70","CR71","CR72","CR73","CR74","CR75","CR76","CR77","CR78","CR79","CR80","CR81","CR82","CR83","CR84","CR85","CR86","CR87","CR88","CR89","CR90","CR91","CR92","CR93","CR94","CR95","CR96","CR97","CR98","CR99","CR100","CR101","CR102","CR103","CR104","CR105","CR106","CR107","CR108","CR109","CR110","CR111","CR112","MB03","MB04","DLH01","W01","W02","W03","W04","W05","W06","W07","W08","DH08","RT03","PG01","AQ10","AQ11","AQ12","AQ13","AQ14","NM01","Bess-BS01","DFB07","OBP8","BR33","BR34","BR35","BR36","BR37","FG03","FG04","FG05","FG06","WC03","HR01"],"workstream":"pa06","shared_world":{"base_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","core_sha256":"d7ec30bc9247b1f274921a92b544da6897e62fcbe866a036e041b76c16cae90c","foundation_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","revision":1,"title":"Living Earth"},"source_edition":{"based_on":{"revision":"M015","sha256":"7e0cf8034f007ce6b911f49b46e8944c778e323c18f609152553952c7204c874"},"contracts":{"castle":"3d14d908cf122bdac45fe42b4da3f3a294ff188ccd175ecda3c44b9dffc59869","core":"425a9f5e5e4d3e19926ccc7af66262afefb6226ea961bf0d21e02e4c5d24f5c3","forest":"fa0d8728677d3ebb4c239b517fdfb2f287b8b6b6956e125700a5ee74294f62de","haven":"7006579b8d7d186dbab906175e7a601634553652e319461744dbb888efb4f1e4","next":"8476405ffed402bf7f8c39d71638068694a371b61098b906b56155550a6bcf08","plains":"8f2abae010476acfb12b354313d80033a7b176ac7fa2300098b9024649706d0a"},"edition":"The Royal Charge — party equipment, the Highland road and castle guardians","next_renderer":true,"revision":"M100"},"target":"master","zones":{"castle":{"ancestors":["b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","1befb35d995c066509ff1db221e70e77522ef2d15f9d42278094e7c9cc42fce4","86bbe27fdff25cf58b1eaffb6a585fe34aecb4bb3786b40a2e627ca8f400ae6e","735485dd0b634efe1ecae6f965e99047bf4b2d0267f6da7f393dd1d05762791b","7694d74b0df66075593f3e6315e4dc727dcff8474bc2866408bb701478170208","d93795cdeadd638398c138679f35c1303c2390b7598ddb52b4624253176a4ce9","01d85b17166b75e60736373e986684d0596b42ad89ec6a1013c71de4a534bd09","dd96fb228747f51a38e190b92db2cb2ecdd2ad6190029c8a20a4ba7ae4cfbeb4","7ddb66974814f496c32b10aad70f29efa8328c8cb39cd7c709d4900cce3b1ad2","cf6505ecabf282064eaf2ba8cae992b9aaba0a76c46ede6032013c42f425991c","0bd571cb4697ddbb31c72bff6968d3ddc3bc9b8719407d2c37a895521dc3a385","071845b3cc431fa9a1454ff1f08b4f892d0bcc84232f0f72e444198dc1e972a9","5addcf8b9246f15c1db67627faa90806c4982f2c0a21560741aa39998a5c1bd0","5adedb73328ee107b6f8216065b3cbf50b9515a0be778ea7b8d115ef86e0b036"],"base":"b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","hash":"61fe7cb66692dd1aa588d457d2cc268dc2d664914984ef26ff6970d8bca5d046","revision":14},"forest":{"ancestors":["76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","837d496736843152590728d1e6abee04e8c935c7c805276592e374454c1864a1","3996f62c6ed31416c612e0eb40f319a1c6f875ccf3bd00896bfaa35d591bcd4e","f170b1bbc160e7350ada21d22528fc2a675a096b8c6b7399b00d6c55132f33eb","f85b79089ade2d250bddb14925feaee098ac27ae836c1794ef2c8d691f4f9f5d","cca816525bedb80957436a07d6065828891f4a7e19dab2005105d2cdee1e621a","6232945bafbbfeca2eb7c67f4b835f594b970fe3196d182c8bc04f3e0c423ac9","617226d0a519927422aacd273315a3f736cb55327cd8b12783ab2f069b25c2cf","46335477fc18516d9a498ab5429bb12406a04fc9760a6dad708071f2bba8e961","9a6904fcf36c6dfab347682e8ef4078c069ec85282af62171e23fbfda90b7f3d","29879f4c680393115eb68492cef9cff9e2a538e923e110f654a40752dad002f4","ea4cfcb0656c5463cf1cc71e114177e2166c5de7c52719062740ef0cbe0cbbec","6700758339ae55d27e83095ddb8d52dde094ff6996800c1dae028f13a6358f4c","033057a66628191bcbef1a574cddadc079d57fb5a8ccdaaa61247571fb2cb275","109746014b6d81485c42dbaf9d8f55211e3de104563f6cede9fe4bd48412e882"],"base":"76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","hash":"17ecb57bdede99c63f9e2035dedcc5d1c747bbac8f068e16766fc364ca665182","revision":15},"haven":{"ancestors":["1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","dfff85a20cb2af2d563ed51f0232d19430865903d5caec29d945b27354174a19","f3fb7742cc04f805edee231528c7573b09cb0da7255adf6474f8011ab123d28d","661bec56b9f957ed97aed1db8dad0bd745d93bde5bb0f915b6e8b9fb8c874cc1","5f5493591d606b55766dae803687d3e64a3cb2f2de7e12c2783b58d0b3f77f63","33a8438e1fab2217bcdea5f298610885da27d83683e4736721c87937b7dc69f5","5e3f9806e2fbd12cba3aa786e80aaf4c5143937a628e85532def79f20708e7d0","79c9e70aa96ab27088bfc27a64e766673c5b99ba946b4ed0f9418c3e89d542fd","c73f4c2c6f786d5716967c68908a4a645c5fc4698b9a4bef41e4bfa4efc89a22","565483fbc74c73cbf941ee137112530ff5f37a9e07a0349e8f5ba64839bb93c8","1847be6e5b3ad17c7582e3d47627d364743ad6614357d2b7e91940e7a29b6587","ed1dead90cbd4d6c9a93bea1930e2479e16a61ee9e0f886bd6b0171f54f27e9f","9be9961a13579e5d2554acc8ce9a8b5b2846679369f464944093a87fc540a20a","cd8939f562abc8907b235d9f5d2664b631079174e2344ded870708c201b7ef94","12b70f5e8fcd2b775819a32b0efa9f71e0c56230b4176a146de5adb90459da92","bb1b1e29be46f6d6d913cb2c9ac392317354be274effbe094f8e3422940c3673","deb7c194f2147417d50e228fcfccf1bc7a564703178d80754fe6e2ab13c64714","098a5a4e3949c6f4e52cac78cf756e5eac1efaed870646400ecb7192dff61ffe","7e2a4c38632e409acde5c04f33ea6ddfd93f194f275b77dd8727614d36dfea28"],"base":"1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","hash":"1e3929e0c6769ec197fb237f71cecce7fe75f8fb05cb1ab186114e052b21adc1","revision":19},"plains":{"ancestors":["3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","c77b06f8bfeade087753fc0fe109fb7d514dba52d4ede13d6fbd0609e9efcdc5","d8dbbf63440bc66afbb619bb18b1a0ff9b40586a27c2bf3603bed3376d281c67","9dbcefc421c5ef3344118334d492ab7bc3bba2aa5f71510dfd5b2297865cec12","3fde072ed2b3d07df56ed8dc721e32ffab8867b7b2eedeb075c4f81010d52fbf","c549bfebaeac7c5577a3477ebb08d6cc45ae72d68930a3563c0ca1109a67221b","a61289f5996073c8340979db8b4773a1f025d0a2443df8c967028935fbcdf9df","e98a5afc2ec7b600ca7d7905836185a3b38a05bba5e10a0904a2d7f84910ec8e","1cb8bd04e9e9018031ac4b9d59f4966178804b5afc92f6d268675ad2ce44f5a4","0a567cb603340e9785c844cb1f5b43cb280c0978afed76614181b9458c1840a4","5c038e3464b226b2591fc67a883bb8a119e3abcc19ca111f1b9ef745936e6c32","acbcee92f315eaf1e19d3e1f81a31e8ecca95dd6a8ada71d63a058285365720b","f5e62abb0000886435080c41cf65224114258f5227151c72a2163fde308a6181","9e84b26e24cb6da197b14e7bca84e6b54d6fd6031301cdeb3b5b5d20be8fd21f","29b6c6784f44724e868fb7c75eb3f936a106a5ea5af1032c77dafd53a7a6fbab"],"base":"3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","hash":"582906cd8406d3e44c0e052e86e9abfebbb253478167c8fa74fd76f54005b3b9","revision":15}}}</script>
 <script src="js/art-host.25c2993121.js"></script>
 <script src="js/app-early.d4a2e810d0.js"></script>
 <script src="js/darkfall-three.r170.min.a3b1b4da5d.js" data-version="three.js r170 + GLTFLoader + MeshoptDecoder + BufferGeometryUtils"></script>
@@ -1596,7 +1596,7 @@ const FB09Bank = (() => {
 })();
 
 </script>
-<script src="js/finished.c23c8d599d.js"></script>
+<script src="js/finished.f8e0d22824.js"></script>
 <script src="js/loader.7d49f3d13c.js"></script>
 <script src="js/models.bd0ee54e0d.js"></script>
 <script>FB09Bank.url("assets/bank/258df46dc5cef95c98b7.webp")</script>
@@ -5012,11 +5012,16 @@ vec2 walls31(vec3 p, vec3 n) {                 // not where the light hardly rea
     return active;
   }
 
+  // OD99. Roofs and walls before what stands in and under them (floors, tables, goods). How high a material stands: the tops of its pieces above the ground, by their number of points
+  function high99(w, m) {
+    let sum = 0, n = 0; for (const g of m.groups || []) for (const r of g.ranges) { if (r.offset < 0) continue; const b = w.boxes, o = r.offset, y = b[o + 4] - groundY((b[o] + b[o + 3]) / 2, (b[o + 2] + b[o + 5]) / 2); sum += Math.min(30, Math.max(-5, y)) * r.count; n += r.count }
+    const h = n ? sum / n : 0; return h > 2.6 ? -33 + 3 * (1 - Math.min(1, h / 14)) : h > 1.2 ? -8 : 0;
+  }
   // FA01: a material's draw mesh; made the first time its group is drawn, or ahead when the group enters MD02's circle
   function make01(w, m) {
     m.material = N.material.world(m);
     m.mesh = rangeMesh(w.geometry, m.material, m.ranges);
-    m.mesh.renderOrder = m.material.transparent ? 100 + m.index : m.material.defines?.DF_LAND ? 45 : 0;   // SP01: 45, under the painted pages
+    m.mesh.renderOrder = m.material.transparent ? 100 + m.index : m.material.defines?.DF_LAND ? 45 : N.flag('order99') !== '0' && typeof groundY === 'function' ? high99(w, m) : 0;   // SP01: 45, under the painted pages
           // blended materials after all opaque ones, in M015's name order
     w.view.add(m.mesh); w.live.push(m.mesh);
     if (!m.info && N.firstAssets01) (N.world.classify01 ||= []).push(m);
@@ -15586,7 +15591,8 @@ const DF_SOLES03=(()=>{
   // Keep active atlas loads bounded on the phone. The caller gets its Image
   // immediately and can continue to draw the baked pose until this one is ready.
   // PC97. A computer with many cores unpacks four sheets at a time instead of two: in a first fight the attack of a new enemy is there sooner (58 sheets came late in eight fights)
-  const PAIR97 = !/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) && (navigator.hardwareConcurrency || 2) >= 12 && (navigator.deviceMemory || 4) >= 8 && N.flag('sheets97') !== '0' ? 4 : 2;
+  const PAIR97 = !/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) && (navigator.hardwareConcurrency || 2) >= 12 && (navigator.deviceMemory || 4) >= 8 && N.flag('sheets97') !== '0' ? 4 :
+    /Android|iPhone|iPad|Mobile/.test(navigator.userAgent) && (navigator.hardwareConcurrency || 2) >= 8 && (navigator.deviceMemory || 4) >= 6 && N.flag('rows99') !== '0' ? 3 : 2;      // DR99: a phone with eight cores three (a figure waited for unpacking, not for the chip)
   const waitingImages = [];
   let loadingImages = 0;
   function pumpImages() {
@@ -15596,7 +15602,7 @@ const DF_SOLES03=(()=>{
       for (let i = 1; i < waitingImages.length; i++) if (rankOf01(waitingImages[i].slot) < rankOf01(waitingImages[pick].slot)) pick = i;
       if(small34&&jobs01.length+loadingImages>=8){
         const rank=rankOf01(waitingImages[pick].slot);
-        if(rank>=0||jobs01.some(j=>rankOf01(j.slot)<=rank))break
+        if(rank>=0||(DR99.on?jobs01.reduce((n,j)=>n+(j.state<2&&rankOf01(j.slot)<=rank),0)>=3:jobs01.some(j=>rankOf01(j.slot)<=rank)))break      // DR99: what is looked at does not wait for the ones that only have their other sides to send
       }
       const { im, src, done, slot } = waitingImages.splice(pick, 1)[0];
       loadingImages++; stats09.peak = Math.max(stats09.peak, loadingImages);
@@ -15667,7 +15673,7 @@ const DF_SOLES03=(()=>{
     warmDone09(); warmDone09 = warmPromise09 = null;
   }
   function queue01(slot, im, mips) {
-    jobs01.push({ slot, im, mips, n: serial01++, state: 0, bitmap: null, tex: null, y: 0 });
+    jobs01.push({ slot, im, mips, n: serial01++, state: 0, bitmap: null, tex: null, y: 0, born99: performance.now() });
     decode01();
   }
   const wide31 = (j, n) => j.slot.part31 < 1 ? Math.max(1, Math.round(n * j.slot.part31)) : n;
@@ -15675,12 +15681,14 @@ const DF_SOLES03=(()=>{
   const best01 = state => { let b = null; for (const j of jobs01) if (j.state === state && (!b || rankOf01(j.slot) < rankOf01(b.slot) || rankOf01(j.slot) === rankOf01(b.slot) && j.n < b.n)) b = j; return b };
   function decode01() {
     if(DF_RECOVERY.waiting())return;
-    while (decoding01 < PAIR97 && decoding01 + jobs01.reduce((n, j) => n + (j.state === 2), 0) < HELD01) {
+    while (decoding01 < PAIR97) {
       const j = best01(0); if (!j) return;
+      const seen99 = DR99.on && j.slot.want99 && !j.slot.ok;      // DR99: somebody stands there waiting for this one: four more than usual may be held
+      if (decoding01 + jobs01.reduce((n, j) => n + (j.state === 2 && !(seen99 && j.slot.rows99)), 0) >= HELD01 + (seen99 ? 3 : 0)) return;
       if(small34&&N.flag('memory50')!=='0'){
         const cost=q=>4*wide31(q,q.im.naturalWidth)*wide31(q,q.im.naturalHeight);
         const held=jobs01.reduce((n,q)=>n+(q.state===1||q.bitmap?cost(q):0),0);
-        if(held&&held+cost(j)>32*1048576){stats09.wait50=(stats09.wait50||0)+1;return}
+        if(held&&held+cost(j)>(seen99?64:32)*1048576){stats09.wait50=(stats09.wait50||0)+1;return}
         stats09.inFlight50=Math.max(stats09.inFlight50||0,held+cost(j))
       }
       j.state = 1;
@@ -15697,7 +15705,7 @@ const DF_SOLES03=(()=>{
             stats09.again97 = (stats09.again97 || 0) + 1; stats09.why97 = j.why97; j.state = 3;
             setTimeout(() => { if (j.state === 3) { j.state = 0; decode01() } }, 350 * j.tries97);
           } else j.state = 2;
-          decoding01--; decode01();
+          j.dec99 = performance.now(); decoding01--; decode01();
         });
     }
   }
@@ -15734,21 +15742,50 @@ const DF_SOLES03=(()=>{
   function finish01(j, tex) {
     j.bitmap?.close(); j.bitmap = null;
     jobs01.splice(jobs01.indexOf(j), 1);
-    j.slot.tex = tex; j.slot.ok = true; clear36(j.slot); stats09.finished++;
+    j.slot.tex = tex; j.slot.ok = true; waited99(j); clear36(j.slot); stats09.finished++;
     decode01();pumpImages();settle01();
   }
-  function step01(j) {
+  // DR99. FIRST THE SIDE THAT IS SEEN. A sheet holds one movement from eight sides. It went to the chip from its top edge down, and the figure held its old pose until the last strip was in: 5 to 10
+  // strips, up to three in one picture (2.2 MB), twice (paint and normals). On Mark's phone the chip needed 106 ms for a picture in which sheets were sent, and 62 to 73 without. Now the drawings of
+  // the side the camera sees go first, all of them in one picture (8 to 20 small pieces, 0.3 to 0.6 MB); from then on the figure is drawn. When it turns, the new side goes first. The rest of the
+  // sheet follows one strip a picture, and on a phone in a fight in every second one. `ok` still means: all of it is there; `rows99` says which sides are. ?rows99=0: as before
+  const DR99 = { on: N.flag('rows99') !== '0', sides: 0, MB: 0, early: 0, frame: 0, waits: [] };
+  const waited99 = j => { const t = j.slot.t99; if (t && DR99.waits.length < 4000) DR99.waits.push([Math.round(performance.now() - t), Math.round((j.born99 || t) - t), Math.round((j.dec99 || t) - t), j.slot.role36 || '', rankOf01(j.slot)]); j.slot.t99 = 0 };
+  const sides99 = e => { const q = e.clip99; return DR99.on && q?.rects && q.frames && q.rects.length % q.frames === 0 && q.rects.length / q.frames <= 32 && q.rects.length > q.frames ? q : null };
+  const has99 = (e, row) => !!e && (e.ok || !!(e.rows99 >>> row & 1));
+  const ask99 = (e, row, first) => { if (e && !e.ok && !e.bad01 && !(e.rows99 >>> row & 1) && sides99(e)) { e.want99 = (e.want99 || 0) | 1 << row; if (first) e.first99 = row } };
+  const open99 = j => j.bitmap && !j.mips && !j.slot.cancelledPS && sides99(j.slot) ? (j.slot.want99 || 0) & ~(j.slot.rows99 || 0) : 0;
+  const best99 = () => { let b = null; for (const j of jobs01) if (j.state === 2 && open99(j) && (!b || rankOf01(j.slot) < rankOf01(b.slot))) b = j; return b };
+  function side99(j, gl, w, h) {
+    const q = sides99(j.slot), open = open99(j), row = open >>> j.slot.first99 & 1 ? j.slot.first99 : 31 - Math.clz32(open), p = j.slot.part31 < 1 ? j.slot.part31 : 1; let n = 0;
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, w);
+    for (let i = row * q.frames; i < (row + 1) * q.frames; i++) {
+      const r = q.rects[i]; if (!r || !(r[2] > 0)) continue;
+      const x = Math.max(0, Math.floor(r[0] * p) - 2), y = Math.max(0, Math.floor(r[1] * p) - 2), x1 = Math.min(w, Math.ceil((r[0] + r[2]) * p) + 2), y1 = Math.min(h, Math.ceil((r[1] + r[3]) * p) + 2);
+      if (x1 <= x || y1 <= y) continue;
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, x1 - x, y1 - y, gl.RGBA, gl.UNSIGNED_BYTE, j.bitmap); n += (x1 - x) * (y1 - y) * 4;
+    }
+    if (!j.slot.rows99) DR99.early++;
+    if (row === j.slot.first99) waited99(j);
+    j.slot.rows99 = (j.slot.rows99 || 0) | 1 << row; j.slot.tex = j.tex; DR99.sides++; DR99.MB += n / 1048576; return n;
+  }
+  function step01(j, side) {
     const r = N.renderer, gl = r.getContext();
     if (!j.bitmap) {                                     // no background decode: whole, as before FF01
       const tex = texture(j.im, j.mips); if(j.slot.premul06)tex.premultiplyAlpha=true; try{r.initTexture(tex)}catch(err){tex.dispose();throw err} stats09.whole01++; stats09.whole97 = j.why97 || 'no helper'; finish01(j, tex); return;
     }
     const w = j.bitmap.width, h = j.bitmap.height;
     if (!j.tex) { j.tex = texture(j.im, j.mips); if (j.slot.premul06) j.tex.premultiplyAlpha = true; j.tex.source.dataReady = false; const whole = j.tex.source.data; if (j.slot.part31 < 1) j.tex.source.data = { width: w, height: h }; try { r.initTexture(j.tex) } finally { j.tex.source.data = whole } }   // room only, no pixels
-    const p = r.properties.get(j.tex), rows = Math.min(h - j.y, Math.max(16, Math.floor(STRIP01 / w)));
+    const p = r.properties.get(j.tex), rows = Math.min(h - j.y, Math.max(16, Math.floor((DR99.on && small34 && !warmDone09 && !unhurried99 && jobs01.length < 4 ? 131072 : STRIP01) / w)));
     if (!checked01) for (let i = 0; i < 16 && gl.getError(); i++);                      // ME01: errors from before (a graphics reset) are not the strip's
     r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    if (side) {
+      try { return side99(j, gl, w, h) }
+      finally { gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0) }
+    }
     try{
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, w); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, j.y);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, j.y, w, rows, gl.RGBA, gl.UNSIGNED_BYTE, j.bitmap);
@@ -15762,9 +15799,21 @@ const DF_SOLES03=(()=>{
     j.tex.source.dataReady = true;                       // a restored graphics context sends it whole from the image
     finish01(j, j.tex);
   }
+  let unhurried99 = false;
   function pump01(ms, most) {
     if (DF_RECOVERY.waiting()||!jobs01.length || !N.renderer) return;
-    const t = performance.now();
+    const t = performance.now(); let sent99 = 0;
+    // DR99: the sides that are looked at, up to 1.5 MB; then the rest, one strip, unless a side went in this picture or the last (phones)
+    if (DR99.on && !broken01) for (let i = 0; i < 6 && sent99 < 1.2e6; i++) {
+      const j = best99(); if (!j) break;
+      try { sent99 += step01(j, true) || 1 } catch (e) { DR99.on = false; j.slot.rows99 = 0; j.slot.tex = null; j.tex?.dispose(); j.tex = null; j.y = 0; console.warn('Sides first stopped: ' + e.message); break }
+    }
+    unhurried99 = most > 3;                                  // behind the loading screen or a menu: large strips, many of them
+    if (DR99.on && small34 && !unhurried99) {
+      if (sent99 > 4e5) return;
+      if (now < until39 && jobs01.length < 4) { if (frames01 - DR99.frame < 2 && frames01 >= DR99.frame) return; DR99.frame = frames01 }      // a fight is near and few are waiting: every second picture
+      most = 1;
+    }
     for (let i = 0; i < most; i++) {
       const j = best01(2); if (!j) break;
       try { step01(j) }
@@ -15780,11 +15829,18 @@ const DF_SOLES03=(()=>{
   const poses01 = new WeakMap();
   const hidden01 = who => { const P = poses01.get(who); return !!P && P.unseen !== undefined && now - P.unseen < .07 && P.asked !== undefined };
   function standIn01(s, key, kind, R, F, hs) {
-    const has = c => hs.some(h => h.clips[c]) && hs.every((h, i) => !h.clips[c] || F?.[i]?.[c]?.ok && R.ne[i]?.[c]?.ok);
+    const row = s.rhRect ? 32 : s.row, all = e => row === 32 ? !!e?.ok : has99(e, row);
+    const has = c => hs.some(h => h.clips[c]) && hs.every((h, i) => !h.clips[c] || all(F?.[i]?.[c]) && all(R.ne[i]?.[c]));
     const who = s.entity; let P = who && poses01.get(who);
     if (has(s.clip)) {
-      if (who) { if (!P) poses01.set(who, P = {}); P.key = key; P.clip = s.clip; P.index = s.index; P.at = now; P.asked = undefined }
+      if (who) { if (!P) poses01.set(who, P = {}); P.key = key; P.clip = s.clip; P.index = s.index; P.at = now; P.asked = undefined; P.row = s.row }
       return 'ready';
+    }
+    // DR99: turned to a side that is still on its way: the side it had, for the picture or two that takes
+    if (DR99.on && row !== 32 && P?.key === key && P.row !== undefined && P.row !== s.row) {
+      const old = s.row, there = c => hs.some(h => h.clips[c]) && hs.every((h, i) => !h.clips[c] || has99(F?.[i]?.[c], P.row) && has99(R.ne[i]?.[c], P.row));
+      if (there(s.clip)) { s.row = P.row; DR99.turned = (DR99.turned || 0) + 1; return 'ready' }
+      if (P.clip && !has(P.clip) && !has('idle') && there(P.clip)) { s.row = P.row; s.clip = P.clip; s.index = P.index; if (R.data.motion) delete s.soles03; stats09.held01++; return 'ready' }
     }
     if (F?.some(g => g[s.clip]?.bad01) || R.ne.some(g => g[s.clip]?.bad01)) return 'baked';
     if (who && !P) poses01.set(who, P = {});
@@ -16014,6 +16070,9 @@ const DF_SOLES03=(()=>{
   // SZ01. The newest kits are drawn at 98 px a metre. A phone shows 40 to 50, a 1080p screen 50 to 80. Their sheets are sent to the graphics chip at the
   // size the screen can use (a quarter to a half of the memory); the pictures on disk stay whole. QA: ?sheetpart=1
   let part = 0;
+  // NE99. The light sheet (which way the painted surface faces, what glows, what shines) of a figure went to a phone as fine as its colours. The colours carry the drawing; the light on it changes
+  // softly. On phones it is sent at 0.6 of their size: a third less for the chip to take and to keep, for every figure. ?light99=0: as before
+  const light99 = p => typeof DF_MOBILE !== 'undefined' && DF_MOBILE.phone && p >= .45 && N.flag('light99') !== '0' ? Math.max(.36, Math.round(p * 600) / 1000) : p;
   function part31(d,c) {
     // PB97, PB98. The heroes' sheets are painted at 98 points a metre; a phone shows 25 to 60. They are sent as fine as a phone can show (as every enemy's, SZ01): what the Sorceress uses in a fight
     // takes 80 MB in place of 200. First only for her; the others then stood at the limit of 110 MB and were let go and sent again a hundred times in four minutes. The parts of a hero's shader
@@ -16089,14 +16148,14 @@ const DF_SOLES03=(()=>{
             }
           }
         }
-        if(!normals[c]){sheet09(normals,c,clip.ne,rank);normals[c].role36=role;normals[c].part31=part31(d,c)}
+        if(!normals[c]){sheet09(normals,c,clip.ne,rank);normals[c].role36=role;normals[c].part31=light99(part31(d,c));normals[c].clip99=clip}
         if(!colors[c]){
           // ME01: the scarf colours differ in some 2% of the sheet. Only that part is stored; it is laid over the first sheet.
           const over=d.over21&&f!==d.finishes[0]?clip.albedo[f]:null;
           sheet09(colors,c,over?clip.albedo[d.finishes[0]]:clip.albedo[f],rank,mips);
           colors[c].role36=role;if(over)colors[c].over21=over;
           N.heads23?.[role]?.want?.(c);
-          colors[c].part31=part31(d,c);
+          colors[c].part31=part31(d,c);colors[c].clip99=clip;
           if(clip.over23){colors[c].over21=clip.over23;colors[c].tint23=true}      // CK23: only the colour changes, the see-through edge stays
         }
       }
@@ -17837,7 +17896,10 @@ void bend01(vec4 rect) {
     const d = R.data, hs = d.heights;
     // the chosen finish; while its sheets are still loading (it was just picked in the Menu), the one drawn until now
     let fin = R.current, F = R.fin[fin];
-    const loaded = G => !!G && G.every((h, hi) => { const e = h[s.clip]; return !e || e.ok && R.ne[hi][s.clip].ok; });
+    const row99 = s.row, whole99 = !!s.rhRect, there99 = whole99 ? e => !!e?.ok : e => has99(e, s.row);      // s.row: a turned figure may keep its old side for a moment (standIn01)
+    for (let hi = 0; hi < hs.length; hi++) for (const e of [F?.[hi]?.[s.clip], R.ne[hi]?.[s.clip]]) if (e && !e.t99 && !e.ok && !e.bad01 && !(e.rows99 >>> row99 & 1)) e.t99 = performance.now();
+    if (!whole99) for (let hi = 0; hi < hs.length; hi++) { ask99(F?.[hi]?.[s.clip], row99, true); ask99(R.ne[hi]?.[s.clip], row99, true) }      // DR99: this side first
+    const loaded = G => !!G && G.every((h, hi) => { const e = h[s.clip]; return !e || there99(e) && there99(R.ne[hi][s.clip]); });
     if (!s.litFinish && !loaded(F) && R.shown && loaded(R.fin[R.shown])) { fin = R.shown; F = R.fin[fin]; } else if (loaded(F)) R.shown = fin;
     if (kind === 'hero') {
       if (!R.light) R.light = { dfCardLight: { value: new N.THREE.Vector4() }, dfCardTint: { value: new N.THREE.Vector3() },
@@ -17880,7 +17942,7 @@ void bend01(vec4 rect) {
     for (const [hi, opacity] of want) {
       if (opacity <= 0.004 || !hs[hi]) continue;
       const clip = hs[hi].clips[s.clip], e = F && F[hi][s.clip], ne = R.ne[hi][s.clip];
-      if (!clip || !e || !e.ok || !ne.ok) continue;
+      if (!clip || !e || !there99(e) || !there99(ne)) continue;
       if(kind==='hero' && (key==='fighter'||key==='caster'||key==='warden') &&
          s.clip!=='idle' && s.clip!=='run' && !pairReady95(e,ne,mips))continue;
       const el = hs[hi].elev * Math.PI / 180;
@@ -17993,8 +18055,9 @@ void bend01(vec4 rect) {
       }else{
         const hs=R.data.heights,hi=hs.length-1,clip=hs[hi].clips[s.clip];
         e=F[hi][s.clip];
-        if(!clip||!e||!e.ok||!e.tex)continue;
-        const row=sunRow(s.ecFace||s.ewFace||s.efFace||a.face,r,u,L,s.litKey==="wolf"?(clip.views||8):8);
+        if(!clip||!e||!e.ok&&!e.rows99||!e.tex)continue;
+        let row=sunRow(s.ecFace||s.ewFace||s.efFace||a.face,r,u,L,s.litKey==="wolf"?(clip.views||8):8);
+        if(!has99(e,row)){ask99(e,row);if(!has99(e,s.row))continue;row=s.row}      // DR99: the side the light sees is on its way; until then the shadow of the side the camera sees
         rect=clip.rects[row*clip.frames+s.index];
         inv=1/Math.cos(hs[hi].elev*Math.PI/180);k=s.litScale||s.scale;
       }
@@ -18322,9 +18385,9 @@ void bend01(vec4 rect) {
       drop23(key,c=>c===it.c);cost-=it.bytes;delete seen[it.c]
     }
   }
-  N.heroLit = { party97: PB97, list97, warmEN23,foreground40,guardImage39,inspect39,guard39,rush36,prime36,pending36,resumeCR(){checked01=false;broken01=false;
+  N.heroLit = { party97: PB97, list97, sides99: DR99, warmEN23,foreground40,guardImage39,inspect39,guard39,rush36,prime36,pending36,resumeCR(){checked01=false;broken01=false;
     for(const k in roles)for(const f in roles[k].fin)for(const t of roles[k].fin[f])for(const c in t){const e=t[c];if(!e.over21||!e.ok)continue;shadow?.materials.get(e)?.dispose();shadow?.materials.delete(e);e.mat?.dispose();e.tex?.dispose();delete t[c]}   // ME01: laid together again
-    for(const j of jobs01){if(j.tex){j.tex=null;j.y=0}}
+    for(const j of jobs01){if(j.tex){j.tex=null;j.y=0}if(j.slot.rows99){const e=j.slot;shadow?.materials.get(e)?.dispose();shadow?.materials.delete(e);e.mat?.dispose();e.mat=e.tex=null;e.rows99=0}}
     // BK83: a sheet that was on the chip went up again whole, unpacked in the moment it was drawn. Now they go the way they came: unpacked by a helper, sent in strips,
     // the party's standing and walking first. Kinds of enemies nobody sees at the moment are let go and asked for again when they come
     for(const k in roles){
@@ -26478,6 +26541,29 @@ const DF_ASSETS = (() => {
   // The exported copies also change the texture tile, roll and wind phase at
   // each switch. Reuse the full-detail vertices and change only their span.
   // The middle index includes any sprays unique to the far silhouette.
+  // OD99. WHAT HIDES GOES FIRST. The chip threw most of its work away: in the Wildwood it painted 1,696 parts of light of which 733 were seen (measured, software chip), because the trunk came before the
+  // crown that covers it, ferns before trees, and in a crown the lower sprays before the upper. The picture does not depend on the order (depth decides), only the work does. Now: crowns, roofs, walls
+  // and towers, trunks, rocks, then what is low; the ground was last already (SP01). And the sprays of a crown from the outside and top inwards. ?order99=0: as before
+  const order99 = N.flag('order99') !== '0';
+  const rank99 = (name, def, p) => !order99 ? 0 : p.sprite && def.type === 'tree' ? -40 : /^kit_(roof|top)_/.test(name) || /top|roof/i.test(p.key) && /^building/.test(def.type) ? -36 : /^building|landmark/.test(def.type) ? -34 :
+    def.type === 'tree' ? -30 : def.type === 'cliff' || def.type === 'rock' ? -20 : def.type === 'ground-cover' ? 10 : -5;
+  const sorted99 = new WeakSet();
+  function outside99(g, shell) {
+    const ix = g?.index, p = g?.attributes.position; if (!order99 || !ix || !p || sorted99.has(ix) || ix.count % 3) return; sorted99.add(ix);
+    const n = ix.count / 3, a = ix.array; let cx = 0, cz = 0, lo = 1e9, hi = -1e9;
+    for (let i = 0; i < n; i++) { const v = a[i * 3]; cx += p.getX(v); cz += p.getZ(v); const y = p.getY(v); lo = Math.min(lo, y); hi = Math.max(hi, y) } cx /= n; cz /= n;
+    const key = new Float32Array(n), id = new Uint32Array(n);
+    if (shell) {                                             // a house, a tower, a rock: the outermost face first (how far a face lies from the middle, along the way it looks)
+      const V = N.THREE.Vector3, A0 = new V(), B0 = new V(), C0 = new V(), n0 = new V(), m0 = new V(cx, lo, cz);
+      for (let i = 0; i < n; i++) {
+        A0.fromBufferAttribute(p, a[i * 3]); B0.fromBufferAttribute(p, a[i * 3 + 1]); C0.fromBufferAttribute(p, a[i * 3 + 2]);
+        n0.subVectors(B0, A0).cross(C0.clone().sub(A0)).normalize(); A0.add(B0).add(C0).divideScalar(3).sub(m0); id[i] = i; key[i] = A0.dot(n0);
+      }
+    } else for (let i = 0; i < n; i++) { const v = a[i * 3]; id[i] = i; key[i] = .75 * (p.getY(v) - lo) + .55 * Math.hypot(p.getX(v) - cx, p.getZ(v) - cz) }
+    id.sort((x, y) => key[y] - key[x] || x - y); const b = a.slice();
+    for (let i = 0; i < n; i++) { const s = id[i] * 3, d = i * 3; a[d] = b[s]; a[d + 1] = b[s + 1]; a[d + 2] = b[s + 2] }
+    ix.needsUpdate = true;
+  }
   function continuousCrown(levels) {
     const T = N.THREE, src = levels[0];
     function radii(g) {
@@ -27168,6 +27254,7 @@ const DF_ASSETS = (() => {
         material.uniforms.dfCourses20={value:havenCourses20()};
         material.name='Royal Haven \u2022 hand-laid roof'
       }
+      material.userData.rank99 = rank99(name, def, p);
       if (sward && N.flag('blades') !== '0') loadBlades(material,bladeRow);
       // TF03. A second opening around the trunk used to shrink a supporting
       // spray before its tips when seen from above. The existing party and
@@ -27202,7 +27289,8 @@ const DF_ASSETS = (() => {
           shade10(part);
         }
       }
-      if (bark || canopy || breeze || sward) part.plain = () => part.stock || (part.stock = { ...part, texture, canopy:null, spans, material: N.material.custom(texture, options) });
+      if (bark || canopy || breeze || sward) part.plain = () => part.stock || (part.stock = { ...part, texture, canopy:null, spans, material: Object.assign(N.material.custom(texture, options), { userData: { rank99: rank99(name, def, p) } }) });
+      if (p.sprite && def.type === 'tree' || /^(building|landmark|cliff)/.test(def.type)) for (const L of [part.geo, part.spans, part.canopy]) for (const g of L || []) outside99(g, !p.sprite);
       parts.push(part);
       yield;
     }
@@ -27505,7 +27593,7 @@ const DF_ASSETS = (() => {
     const vary=pass.shadow&&!s.material.defines.DF_CROWN?null:attr('dfVary');
     const tree=s.material.defines.DF_TREE?attr('dfTreeStep',2):null;
     const slope=s.material.defines.DF_SWARD?attr('dfSlope',4,true):null;
-    const mesh=new T.InstancedMesh(g,s.material,cap);
+    const mesh=new T.InstancedMesh(g,s.material,cap);if(!pass.shadow)mesh.renderOrder=s.material.userData.rank99||0;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;
     // The source origin is world space, independent of the current subset.
@@ -27575,7 +27663,26 @@ const DF_ASSETS = (() => {
   function mark(a,first,end) {
     a.clearUpdateRanges();a.addUpdateRange(first*a.itemSize,(end-first)*a.itemSize);a.needsUpdate=true;
   }
+  // OD99. Cells from the camera's side to the far side, kept for each of 16 directions (the order depends on the direction alone, not on where the camera stands: nothing is sent anew while walking)
+  let cells99 = null, side99 = -1, had99 = 0;
+  function nearest99() {
+    const B = camera.back; if (!order99 || !B) return A.cells.values();
+    const h = Math.hypot(B[0], B[2]) || 1, side = Math.round(Math.atan2(B[0] / h, B[2] / h) / Math.PI * 8) & 15;
+    if (side !== side99 || had99 !== A.cells.size || !cells99) {
+      side99 = side; had99 = A.cells.size; const a = side * Math.PI / 8, x = Math.sin(a), z = Math.cos(a), k = c => c.center ? c.center[0] * x + c.center[2] * z : 0;
+      cells99 = [...A.cells.values()].map(c => [k(c), c]).sort((p, q) => q[0] - p[0]).map(q => q[1]);
+    }
+    return cells99;
+  }
+  // roofs, walls and towers hide each other: the nearest first
+  function depth99(b) {
+    const r = b.mesh.material.userData.rank99; if (!(r <= -34 && r >= -36) || !camera.back) return;
+    const B = camera.back, m = b.mat.array, n = b.mesh.count; let most = -1e9;
+    for (let i = 0; i < n; i++) { const q = i * 16; most = Math.max(most, (m[q + 12] - camera.x) * B[0] + (m[q + 14] - camera.z) * B[2]) }
+    b.mesh.renderOrder = -36 + 3 * (1 - Math.min(1, Math.max(0, (most + 90) / 180)));
+  }
   function finishPass(pass){
+    if(order99&&!pass.shadow)for(const b of pass.live)depth99(b);
     for(const b of pass.live){
       if(b.high){
         mark(b.mat,b.low,b.high);
@@ -27853,7 +27960,7 @@ const DF_ASSETS = (() => {
     for (const o of openers) { if (!persp) { o.L = B; continue; } const E = DF_VIEW.eye, x = E[0] - o.x, y = E[1] - o.y, z = E[2] - o.z, l = Math.hypot(x, y, z) || 1; o.L = [x / l, y / l, z / l]; }
     const eye36=persp?DF_VIEW.eye:null;
     if (held08) return;      // HF08
-    for (const cell of A.cells.values()) {
+    for (const cell of nearest99()) {
       const show = cell.scene === scene && !below && inViewBox(cell, 1.5);
       if(!show) {cell.visible=false;cell.zoomLod=null;continue;}
       cell.visible=true;
