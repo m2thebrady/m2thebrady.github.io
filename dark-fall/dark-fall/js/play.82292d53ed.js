@@ -675,11 +675,13 @@ simulateCombat=function(dt){DF_TACTICS.clear();now+=dt;DF_BRA01.tick();SB04.king
       if(order)walk=directionTo(a,order.goal);
       else if(a.role==='caster'||a.role==='warden'){
         order=PARTY_AI01.plan(a,p,allyTarget,dt);
-        walk=order?(order.goal?directionTo(a,order.goal):[0,0,0]):followIntent(a,p,dt);
+        const way98=order&&order.goal===allyTarget&&allyTarget?approach98(a,allyTarget):undefined;      // AL98
+        if(way98===null)order=null;
+        walk=way98||(order?(order.goal?directionTo(a,order.goal):[0,0,0]):followIntent(a,p,dt));
       }else if(allyTarget&&(DF_KA01.usingBow(a)?DF_KA01.shotReady(allyTarget):dist(a,allyTarget)<META[a.i].range/UNIT)){
         attack(a,allyTarget);faceTo(a,allyTarget)
-      }else if(allyTarget&&dist(a,p)<(allyTarget===focus?AS01_LEASH:7.2)){
-        walk=norm([allyTarget.x-a.x,0,allyTarget.z-a.z])
+      }else if(allyTarget&&dist(a,p)<(chosen98(allyTarget)?AS01_LEASH:HOLD98)){
+        walk=approach98(a,allyTarget)||followIntent(a,p,dt)
       }else walk=followIntent(a,p,dt)
     }
     if(DF_PA08.block(a,p,walk,order?.pace??Infinity,dt))walk=[0,0,0];
@@ -770,7 +772,7 @@ helpPanel=function(){
  <h3>Necromancer abilities</h3><p>Choose spells in Menu \u2192 Necromancer abilities. Press 5 to lead with her. Lifetap (Attack) restores 20% of damage dealt. Summon the Oathbound (2) to attack the enemy marked with K or guard against nearby threats. The 15-second cooldown begins on death. Switch to Greater Lifetap or Bone Shield for a burst of healing or party defense. Bone Spear (1) costs 10% of maximum HP. Fear drives one enemy away. Pact Heal restores 5% of the selected ally\u2019s maximum HP after 3, 6 and 9 seconds. Press C to cycle allies. You can also heal yourself. Recasting refreshes the three ticks. Health costs cannot kill you.</p>
  <h3>Geomancer abilities</h3><p>Choose Geomancer abilities in the menu and press 6 to lead. Great Wind Heal (2) heals and protects the party for ten seconds. Light Wind Heal (1) gives an instant smaller heal. Swap in Stone Armor for shields, Piercing Earth for a spire attack, or Stone Spear for a projectile. Vine Snare cuts movement by 75% for ten seconds. Use Q to mark a foe or let him choose the nearest one.</p>
  <h3>Druid</h3><p>Choose Druid abilities in the menu. Use 2 to give the party Regeneration or Thorns, or to summon and recall Bracken with Wolf Pet. Use C to pick an ally for Heal. Use K or tap an enemy to direct Bracken within 18 m. A new mark overrides Recall. Use 1 for Root or Fireball.</p>
- <h3>Shaman</h3><p>Choose Shaman abilities in the menu. Use 2 for Bear Pet, Sicken or Torpor. Use 1 for Inner Spirit, Spirit Mending or Frost Strike. Press C to choose a friendly target, Q to mark a foe. Press 2 again with a bear to recall it.</p>
+ <h3>Shaman</h3><p>Choose Shaman abilities in the menu. Use 2 for Bear Pet, Sicken or Cosmic Heal. Use 1 for Inner Spirit, Spirit Mending or Frost Strike. Press C to choose a friendly target, Q to mark a foe. Press 2 again with a bear to recall it.</p>
  <h3>Sorceress</h3><p>Open Sorceress abilities to select two spells. 2 casts Kindled Fury, Nova or Elemental Pet. 1 casts Giant Fireball, Shock or Ice Spear. Q marks an enemy. Drag the Nova icon to aim at open ground within 20 m. Release to cast, or drag back to cancel. Tap or press 2 for a quick cast. Choose Fire, Ice or Storm for Nova and your elemental. Your guardian stays until you press 2 again to dismiss it.</p>
  <h3>Enchantress</h3><p>Nightbloom Bolt alternates two throws. Choose Clarity, Time Rift or Double Image for slot 1 and Mezz, Animation or Alacrity for slot 2. Use Ally Target to select a companion. Unseen lasts up to 12 seconds.</p>
  <h3>Pick up</h3><p>Enemies leave no piles. Gold, XP and available potion refills go straight to the party. Tap Pick up or press Tab for other finds. Carry up to 5 potions. With Potion equipped, 1 or H heals the Knight for up to 45 HP.</p>
@@ -4010,7 +4012,7 @@ const PARTY_AI01 = (() => {
    const den=mage&&SB04.king23.active;
    // The normal focus leash lets a ranged hero kite all the way back
    // through the entrance. In this hollow retreat around the leader.
-   const far=den?Math.max(8.6,dist(a,p)-.13):t===focus?AS01_LEASH:Math.max(mage?castSpace.fromLeader:7.1,dist(a,p)-.05);   // AS01
+   const far=den?Math.max(8.6,dist(a,p)-.13):chosen98(t)?AS01_LEASH:Math.max(mage?castSpace.fromLeader:7.1,dist(a,p)-.05);   // AS01
    for(const r of [amount,amount*.55]){
      if(r<.18)break;
      for(const offset of (across?side:back)){
@@ -4058,9 +4060,9 @@ const PARTY_AI01 = (() => {
    if(d<=cap&&s.clear&&now>=a.cd&&!DF_TACTICS.held(a)&&(DF_NA01.is(a)&&DF_NA01.companion(t)||attack(a,t)))return go(s,a,null,0);
    if(d>cap){
      s.dest=null;
-     return go(s,a,t,4.6)
+     return go(s,a,t,d>cap+2?7.25:4.6)
    }
-   if(s.dest&&(dist(a,s.dest)<.08||s.until<now||dist(s.dest,p)>(SB04.king23.active?8.9:t===focus?AS01_LEASH:castSpace.fromLeader+.2)||dist(s.dest,t)>cap||
+   if(s.dest&&(dist(a,s.dest)<.08||s.until<now||dist(s.dest,p)>(SB04.king23.active?8.9:chosen98(t)?AS01_LEASH:Math.max(castSpace.fromLeader+.2,dist(a,p)+.1))||dist(s.dest,t)>cap||
        gap<close&&(s.from!==threat||dist(s.dest,threat)<gap-.05)))s.dest=null;
    if(gap<close)s.retreat=true;
    if(gap>=comfort-.23)s.retreat=false;
@@ -4074,7 +4076,7 @@ const PARTY_AI01 = (() => {
      }
      s.from=threat;s.until=now+.8;
    }
-   if(!s.dest&&!s.clear)return null;
+   if(!s.dest&&!s.clear)return chosen98(t)?go(s,a,t,7.25):null;      // AL98: a wall between her and the marked foe: round it
    return go(s,a,s.dest,s.retreat?4.9:2.8)
  }
  // Reach includes the enemy's impact tolerance. Cap the retreat against
@@ -4113,7 +4115,7 @@ const PARTY_AI01 = (() => {
    return go(s,a,t,Math.min(a.cd<=now?speed:pace,gap/Math.max(.001,dt)))
  }
  function plan(a,p,t,dt){
-   if(!t||a.stair||p.stair||!sameFloor(a,p)||!sameFloor(a,t)||dist(a,p)>(a.role==="caster"&&SB04.king23.active?10.4:t===focus?AS01_LEASH:t.def.boss?12:7.25)||a.action?.broodPush){
+   if(!t||a.stair||p.stair||!sameFloor(a,p)||!sameFloor(a,t)||dist(a,p)>(a.role==="caster"&&SB04.king23.active?10.4:chosen98(t)?AS01_LEASH:HOLD98)||a.action?.broodPush){
      forget(a);return null
    }
    let s=memory.get(a);
@@ -4132,7 +4134,7 @@ const PARTY_AI01 = (() => {
      if(s.swing&&!s.swing.done&&s.swing!==a.action)s.swing=null;
      const last=s.swing?.target||s.recover;
      if(last&&last!==t&&now<a.cd&&alive(last)&&last.aggro&&sameFloor(a,last)&&
-         dist(a,last)<4.3&&dist(p,last)<8.5&&!bypassedRoamer(a,p,last)&&KEEP_RAID.canHit(a,last))t=last;
+         dist(a,last)<4.3&&dist(p,last)<NOTICE98[1]&&!bypassedRoamer(a,p,last)&&KEEP_RAID.canHit(a,last))t=last;
    }
    if(s.target!==t){s.target=t;s.dest=s.recover=s.out=null;s.plan=now;s.retreat=a.role==='caster'&&dist(a,t)<castSpace.preferred-.65}
    const d=dist(a,t),cap=META[a.i].range/UNIT;
@@ -4155,19 +4157,67 @@ const PARTY_AI01 = (() => {
 // finish, but don't turn back or stop to start another when already falling behind.
 // Focus still orders a pull. Let the ranged ally open and keep melee near
 // the leader until the selected foe comes into the party's formation.
-const AS01_REACH=20,AS01_LEASH=24;
+// AL98 (Mark, 30 December). A foe the leader has targeted or struck is everybody's, as far as it can be seen (it was 20 m, and 6.5 m for the two who fight by hand); a foe that is
+// after the party is noticed from four times as far as before (26 and 34 m from the leader, it was 6.5 and 8.5). They come back when the leader is this far away: AS01_LEASH / HOLD98.
+const AS01_REACH=70,AS01_LEASH=76,NOTICE98=[26,34],HOLD98=32;
+// the foe the leader has chosen: his mark, or whom he struck last (nine seconds)
+function chosen98(t){return !!t&&(t===focus||DF_PG01.attacking(t))}
+function as01Assist(a,p){
+ if(!focus||P85.shelter(focus)||!targetableMob(focus)||!sameFloor(a,focus)||!KEEP_RAID.canHit(a,focus)||focus.returningHome)return false;
+ return dist(focus,p)<AS01_REACH&&!(fieldMob01(focus)&&safeHaven(p))
+}
+function companionThreat98(a,p){
+ if(AQ08.is(p)||AQ08.is(a))return null;
+ if((AQ01.on(a)||AQ01.on(p))&&(!AQ06_WATCH.deck(a)||!AQ06_WATCH.deck(p)))return null;
+ if(DF_KA01.isRanger(a)){const marked=DF_KA01.tracked();if(marked)return marked}
+ if(as01Assist(a,p))return focus;
+ let target=null,best=Infinity;
+ const shared=DF_PG01.assist(),bow=DF_KA01.usingBow(a);
+ if(shared&&sameFloor(a,shared)&&KEEP_RAID.canHit(a,shared)&&!(fieldMob01(shared)&&safeHaven(p)))return shared;
+ for(const e of enemy){
+  if(!e.aggro||e.returningHome||!alive(e))continue;
+  const reach=fieldMob01(e)&&a.role!=='caster'&&!bow?NOTICE98[0]:NOTICE98[1];
+  if((e.x-p.x)**2+(e.z-p.z)**2>=reach*reach||!sameFloor(a,e)||bypassedRoamer(a,p,e)||!KEEP_RAID.canHit(a,e))continue;
+  // the nearest first; for a bow the ones with a clear shot before the others
+  const d=(a.x-e.x)**2+(a.z-e.z)**2+(bow&&!DF_KA01.shotReady(e)?900:0);
+  if(d<best){target=e;best=d}
+ }
+ return target
+}
+// The way to a foe that is not in a straight line: round the wall or the house. null: there is none, stay with the leader
+const approach98=(()=>{
+ const ways=new WeakMap();
+ return (a,e)=>{
+  let w=ways.get(a);if(!w||w.e!==e||now<w.at){w={e,at:now,look:-9,clear:false,path:null,asked:-9,none:-9};ways.set(a,w)}
+  w.at=now;
+  if(now>=w.look){w.look=now+.2;w.clear=sameFloor(a,e)&&lineClear(a,e,.3)}
+  if(w.clear){w.path=null;a.followGoal=e;return directionTo(a,e)}
+  if(now-w.none<2.5)return null;
+  if(!w.path||now-w.asked>1.2){
+   const answer=PF57.actor(a,{x:e.x,z:e.z,level:e.level||null,stair:e.stair||null},'companion');
+   if(answer===undefined){a.followGoal=null;return [0,0,0]}
+   w.asked=now;w.path=answer;if(!w.path?.length){w.path=null;w.none=now;return null}
+  }
+  while(w.path.length>1&&waypointClose(a,w.path[0],.3))w.path.shift();
+  a.followGoal=w.path[0];return directionTo(a,w.path[0])
+ }
+})();
 // PG01. One instruction from the current leader, shared by every summoned pet.
 // Keep this transient. Pooled actors must match both the reference and spawn id.
 const DF_PG01=(()=>{
  // PET1: near and hold were 7 and 8.5 m, the marked foe 18 m. rush: how much faster a pet runs once he has a foe. Following keeps its own pace
- const near=12.25,hold=14.9,markRange=24,attackRange=30.5,expiry=9,rush=1.5;
+ // AL98: 12.25, 14.9, 24, 30.5 and, from the owner, 38 before
+ const near=30,hold=36,markRange=70,attackRange=70,expiry=9,rush=1.5;
  let leader=null,action=null,marked=null,mid,order=null,revision=0,last=-1;
  function reset(next){
    // Taking control of a companion does not turn their previous AI action into a player order.
    leader=next||player();action=next?.action||null;marked=null;mid=undefined;order=null;revision++;last=now
  }
  function select(){
-   marked=focus;mid=focus?.id;order=null;revision++
+   // AL98. A mark is an order to everybody. It outlasts the moment in which the foe leaves the picture; taking the mark away ends it
+   const lost=!focus&&order&&order.mark&&order.e===marked&&alive(marked)&&!targetableMob(marked);
+   marked=focus;mid=focus?.id;revision++;if(lost)return;
+   order=null;if(marked){command(marked);if(order)order.mark=true}
  }
  function command(e){
    if(!e?.def||e.benchWave||!alive(e)||e.returningHome||e.roamLeaving||!enemy.includes(e))return;
@@ -4178,7 +4228,7 @@ const DF_PG01=(()=>{
    const h=player();
    if(now<last||leader!==h)reset();
    last=now;
-   if(marked!==focus)select();
+   if(marked!==focus)select();else if(marked&&order?.e===marked)order.until=now+expiry;
    const ac=h?.action;
    if(action!==ac){
      action=ac;
@@ -4216,7 +4266,7 @@ const DF_PG01=(()=>{
    if(fieldMob01(e)&&!leader.level&&(safeHaven(leader)||safeHaven(p.owner)||
       e.roamZone&&mode==='haven'&&(!ROAM.on||ROAM.held||zoneForPosition(leader)!==e.roamZone)))return false;
    if(e.campaign&&(campaignRegion(p.owner)!==campaignRegion(e.home)||campaignRegion(leader)!==campaignRegion(e.home)))return false;
-   return targetableMob(e)&&dist(e,p.owner)<=38&&KEEP_RAID.canHit(p,e)&&KEEP_RAID.canHit(p.owner,e)
+   return targetableMob(e)&&dist(e,p.owner)<=80&&KEEP_RAID.canHit(p,e)&&KEEP_RAID.canHit(p.owner,e)
  }
  function sent(e,a){
    return (order?.e===e&&order.id===e.id&&dist(e,leader)<=attackRange)||
@@ -4257,7 +4307,7 @@ const DF_PG01=(()=>{
  }
  function assist(){
    observe();const e=order?.e;
-   return e&&e.id===order.id&&alive(e)&&e.aggro&&!e.returningHome&&!e.roamLeaving&&
+   return e&&e.id===order.id&&alive(e)&&(e.aggro||order.mark)&&!e.returningHome&&!e.roamLeaving&&
      enemy.includes(e)&&dist(e,leader)<=attackRange?e:null
  }
  return {rush,assist,reset,select,observe,contact,pick,live,away,changed:p=>p.pgRevision!==observe(),
@@ -17343,8 +17393,100 @@ const DF_BENCH=(()=>{
     for(const ev of ['pointerdown','pointermove','pointerup','touchstart','touchmove','wheel','contextmenu'])ov.addEventListener(ev,e=>{if(e.target&&e.target.id==='benchStop')return;e.preventDefault();e.stopPropagation()},{passive:false});
     document.body.appendChild(ov);ov.querySelector('#benchStop').onclick=()=>{S.stop=true;S.stopWhy='stopped by the player'}}
    ov.style.display='block';
-   clearInterval(ovTimer);ovTimer=setInterval(()=>{const s=document.getElementById('benchStatus');if(s)s.textContent='Benchmark \u00b7 '+S.step+' of '+S.steps+' \u00b7 '+S.phase+' \u00b7 the game is driving itself'},250);
+   clearInterval(ovTimer);ovTimer=setInterval(()=>{const s=document.getElementById('benchStatus');if(s)s.textContent=(S.name98||'Benchmark')+' \u00b7 '+S.step+' of '+S.steps+' \u00b7 '+S.phase+' \u00b7 the game is driving itself'},250);
   }else{clearInterval(ovTimer);if(ov)ov.style.display='none'}
+ }
+ // PT98. THE PHONE TEST. On Mark's Pixel the graphics chip was behind even while the party stood still, and nothing measured on a test computer said why (IN97 made the ground much
+ // lighter; the phone stayed as slow). So the phone itself is asked: at two places the game leaves out one part after the other for three seconds each and notes how long a picture
+ // takes without it. What makes the pictures faster when it is gone is what the phone suffers from. Two minutes; the party stands where it was afterwards, nothing is saved.
+ const PT98=[['all','Everything'],['nodraw','Chip draws nothing'],['nodraw names','.. and no names and bars'],['nodraw names hud','.. and no buttons'],['rest','Only the game itself'],['tiny','Everything, tiny picture'],
+  ['names','No names and bars'],['hud','No buttons'],['ground','No ground'],['plants','No plants and models'],['walls','No houses and walls'],['people','No people and animals'],['air','No mist, water, air'],['shadows','No shadows'],['look','No final colours'],['small','Half as fine'],['still','No small changes'],['all','Everything again']];
+ let junk98=0;
+ // the same small sum every time: how fast the phone runs at this moment (heat and power saving make it slower)
+ function speed98(rounds=6,size=1e6){let best=1e9;for(let k=0;k<rounds;k++){const t=performance.now();let s=k|0;for(let i=0;i<size;i++)s=(Math.imul(s,31)+i)|0;junk98^=s;best=Math.min(best,performance.now()-t)}return Math.round(best*100)/100}
+ async function power98(){try{const b=await navigator.getBattery?.();return b?{level:Math.round(b.level*100),charging:b.charging}:null}catch(_){return null}}
+ async function phone98(o={}){
+  if(S.running)return null;
+  const why=refuse();if(why){toast(why+' \u00b7 the test did not start');return null}
+  const n=N(),R=n?.renderer,g=R?.getContext();if(!R){toast('The phone test needs the painted 3D picture');return null}
+  if(camera.plan)togglePlan();if(modalOpen)closeModal();setMenu(false);
+  const c=capture(),zoom=camera.zoom,pitch=Math.max(camera.pitch,typeof DF_VIEW!=='undefined'?DF_VIEW.MIN:.12),secs=o.secs||2.6,report={kind:'dark-fall-phone-test',build:(typeof DF_BUILD!=='undefined'&&DF_BUILD.master_revision)||'',at:new Date().toISOString(),device:device(),places:[],stopped:null};
+  S.running=true;S.stop=false;S.stopWhy=null;S.step=0;S.steps=2*PT98.length;timer.ext=null;S.phase='getting ready';
+  report.power=await power98();report.speed=[speed98()];
+  if(CAMPAIGN.play==='story')CAMPAIGN.play='idle';
+  const X=g.getExtension('WEBGL_multi_draw'),DRAW=['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements'],MULTI=['multiDrawElementsWEBGL','multiDrawArraysWEBGL','multiDrawElementsInstancedWEBGL','multiDrawArraysInstancedWEBGL'];
+  let undo=[],skip='',kinds=new WeakMap();
+  const swap=(q,k,f)=>{if(typeof q[k]!=='function')return;const had=Object.prototype.hasOwnProperty.call(q,k),was=q[k];q[k]=f(was);undo.push(()=>{if(had)q[k]=was;else delete q[k]})},none=()=>()=>{};
+  const sort=()=>{kinds=new WeakMap();const L=n.assets?.loaded||{};for(const k in L)for(const p of L[k]?.parts||[])for(const m of [p.material,p.stock?.material])if(m)kinds.set(m,'plants')};
+  const kindOf=m=>{let k=kinds.get(m);if(k===undefined){const s=(m.name||'')+' '+(m.userData?.name||'');k=/^DF(Terrain|Lid|Highland|Mark|Ground)/.test(s)?'ground':/^DFWorld/.test(s)?'walls':/Sprite|DFContact|Runehide|DFPlate/.test(s)?'people':/Mist|Atmosphere|Smoke|Water|Fog|Beam|Cloud|Sky|Air|Rain|Firefl/i.test(s)?'air':'other';kinds.set(m,k)}return k};
+  const rd=R.renderBufferDirect;R.renderBufferDirect=function(cam,sc,geo,mat,obj,grp){if(skip&&kindOf(mat)===skip)return;return rd.call(R,cam,sc,geo,mat,obj,grp)};
+  const parts={
+   nodraw(){for(const k of DRAW)swap(g,k,none);swap(g,'clear',none);if(X)for(const k of MULTI)swap(X,k,none)},
+   names(){const el=document.getElementById('overlay'),was=over70,css=el?.style.display;over70=()=>{};if(el)el.style.display='none';undo.push(()=>{over70=was;if(el)el.style.display=css||''})},
+   hud(){const st=document.createElement('style');st.textContent='body *:not(#stage):not(#stage *):not(:has(#stage)){visibility:hidden!important}';document.head.append(st);undo.push(()=>st.remove())},
+   rest(){const was=origRender,w2=over70;origRender=()=>{};over70=()=>{};undo.push(()=>{origRender=was;over70=w2})},
+   tiny(){const own=Object.getPrototypeOf(g);g.enable(g.SCISSOR_TEST);g.scissor(0,0,16,16);swap(g,'scissor',none);swap(g,'disable',f=>function(k){if(k!==3089)f.call(g,k)});swap(g,'clear',f=>function(b){Object.getPrototypeOf(g).disable.call(g,3089);f.call(g,b);Object.getPrototypeOf(g).enable.call(g,3089)});undo.unshift(()=>{own.disable.call(g,3089);own.scissor.call(g,0,0,g.drawingBufferWidth,g.drawingBufferHeight);R.resetState()})},
+   shadows(){feature('shadows',true,c);undo.push(()=>feature('shadows',false,c))},
+   look(){feature('look',true,c);undo.push(()=>feature('look',false,c))},
+   small(){const w=n.view01.w,h=n.view01.h,cw=n.view01.canvasW,ch=n.view01.canvasH;n.resizeView(Math.round(w/2),Math.round(h/2),cw,ch);undo.push(()=>n.resizeView(w,h,cw,ch))},
+   // what is changed in every picture (bones, sprites, wind) stays as it was; kept and handed over afterwards
+   still(){const own=Object.getPrototypeOf(g),late=new Map(),BIND={34962:34964,34963:34965,35345:35368};
+    swap(g,'bufferSubData',f=>function(t,at,d,o0,len){const b=BIND[t]&&g.getParameter(BIND[t]);if(!b||!ArrayBuffer.isView(d)){return arguments.length>3?f.call(g,t,at,d,o0,len):f.call(g,t,at,d)}
+     let m=late.get(b);if(!m)late.set(b,m=new Map());m.set(at,arguments.length>3?d.slice(o0,len?o0+len:undefined):d.slice())});
+    undo.push(()=>{for(const [b,m] of late)if(g.isBuffer(b)){own.bindBuffer.call(g,36663,b);for(const [at,d] of m)own.bufferSubData.call(g,36663,at,d)}own.bindBuffer.call(g,36663,null)})}
+  };
+  const afresh=what=>{if(/nodraw|tiny/.test(what)){n.shadow?.invalidate?.();n.keep32?.reset?.()}};      // what was painted for later while nothing was drawn
+  const marks=[];
+  async function hold(sec,b){
+   const t0=performance.now();rec=b;prevT0=0;
+   while(!S.stop&&performance.now()-t0<sec*1000){
+    if(paused&&modalOpen){S.stop=true;S.stopWhy='a panel opened';break}
+    if(typeof sceneDirty97!=='undefined')sceneDirty97=true;await nextFrame();const t=performance.now();
+    while(marks.length&&(g.isContextLost()||g.getSyncParameter(marks[0].f,g.SYNC_STATUS)===g.SIGNALED||t-marks[0].at>2500)){const m=marks.shift();try{g.deleteSync(m.f)}catch(_){}if(m.b&&t-m.at<2500)m.b.lag.push(t-m.at)}
+    if(marks.length<6)try{const f=g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE,0);if(f){marks.push({f,at:t,b});g.flush()}}catch(_){}
+   }
+   rec=null
+  }
+  S.name98='Phone test';overlay(true);hookOn();
+  try{
+   for(const v of [{name:'On the east road',x:214,z:20.6,sky:'highland'},{name:'In the wood, eight enemies',x:1504,z:159,sky:'highland',wave:true}]){
+    if(S.stop)break;S.phase='walking to the next place';place(v,pitch);ctl.zoom=zoom;await DF_REGIONS.ready(player());await phase('hold',2.5);await painted(15);sort();holdResolution(true);
+    const P={name:v.name,rows:[]};report.places.push(P);
+    for(const [what,label] of PT98){
+     if(S.stop)break;S.step++;S.phase=label;undo=[];skip='';
+     for(const k of what.split(' '))if(parts[k])parts[k]();else if(k!=='all')skip=k;
+     const b=newBucket();b.lag=[];
+     try{await hold(.8,null);await hold(secs,b)}finally{for(const f of undo.reverse())try{f()}catch(e){report.error=String(e)}undo=[];skip='';afresh(what)}
+     const q=sum(b),L=b.lag.sort((x,y)=>x-y);P.rows.push({label,fps:q.fps??null,median:q.median??null,mean:q.mean??null,cpu:q.cpu??null,lag:L.length?r1(L[L.length>>1]):null,orders:q.calls??null})
+    }
+    holdResolution(false);
+   }
+  }catch(e){report.error=String(e&&e.stack||e).slice(0,600);console.error(e)}
+  finally{
+   rec=null;for(const f of undo.reverse())try{f()}catch(_){}R.renderBufferDirect=rd;for(const m of marks)try{g.deleteSync(m.f)}catch(_){}
+   if(S.stop)report.stopped=S.stopWhy||'stopped';hookOff();try{restore(c)}catch(e){report.restoreError=String(e&&e.message||e);console.error(e)}
+   S.running=false;S.name98='';overlay(false)
+  }
+  report.speed.push(speed98());report.powerEnd=await power98();report.res=resolution();
+  const d=report.device,pw=p=>p?p.level+' %'+(p.charging?' charging':''):'?',pad=(s,k)=>String(s??'\u2014').padStart(k),T=['Dark Fall phone test \u00b7 '+report.build+' \u00b7 '+report.at.replace('T',' ').slice(0,16)+' UTC'+(report.stopped?' \u00b7 STOPPED ('+report.stopped+')':''),
+   String(d.gpu||'?').slice(0,90)+' \u00b7 screen '+d.screen.w+'\u00d7'+d.screen.h+' @ '+d.screen.dpr+' \u00b7 drawn at '+report.res.w+'\u00d7'+report.res.h+' \u00b7 '+d.quality,
+   'Speed of the phone: the same sum took '+report.speed[0]+' ms before and '+report.speed[1]+' ms after \u00b7 battery '+pw(report.power)+' \u2192 '+pw(report.powerEnd)+' \u00b7 camera '+Math.round(pitch*57.3)+'\u00b0, zoom '+r1(zoom)];
+  for(const P of report.places){
+   const base=P.rows.filter(q=>/^Everything( again)?$/.test(q.label)&&q.mean).map(q=>q.mean),all=base.length?base.reduce((a,b)=>a+b,0)/base.length:0;
+   T.push('',P.name+'   (a second | picture ms | page ms | chip done after ms | saves ms)');
+   for(const q of P.rows)T.push(' '+q.label.padEnd(26)+pad(q.fps,6)+' |'+pad(q.mean,6)+' |'+pad(q.cpu,6)+' |'+pad(q.lag,6)+' |'+pad(/^Everything( again)?$/.test(q.label)||!q.mean?'':r1(all-q.mean),6));
+  }
+  if(report.error)T.push('Error: '+report.error);if(report.restoreError)T.push('Restore error: '+report.restoreError);
+  report.text=T.join('\n');S.phone=report;if(!o.quiet)tested98(report);return report
+ }
+ function tested98(R){
+  openModal('<h2>Phone test</h2><p>'+(R.stopped?'Stopped ('+esc(R.stopped)+'). What was measured so far:':'Done. Copy this and paste it into the chat.')+'</p><textarea id="pt98Text" readonly style="width:100%;height:230px;font:9px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre;background:#151a14;color:#e8dfc6;border:1px solid #5b5440;border-radius:4px">'+esc(R.text)+'</textarea><div class="places" style="margin-top:8px"><button id="pt98Copy"><span>Copy result</span><small>text to paste into the chat</small></button></div><button id="close">Return to game</button>');
+  $('pt98Copy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(R.text);ok=true}catch(_){try{const t=$('pt98Text');t.focus();t.select();ok=document.execCommand('copy')}catch(__){}}toast(ok?'Result copied \u00b7 paste it into the chat':'Press and hold the text to select it')};
+  $('close').onclick=closeModal;
+ }
+ function ask98(){
+  openModal('<h2>Phone test</h2><p>Two minutes. The game goes to two places and leaves out one part after the other: the ground, plants, houses, people, names, buttons. The picture will look broken in between, that is meant to be. It finds out what slows this phone down.</p><p>Lay the phone down and don\u2019t touch it. Afterwards your party stands where it was and nothing is changed.</p><div class="places"><button id="pt98Go"><span>Start the test</span><small>about two minutes</small></button>'+(S.phone?'<button id="pt98Last"><span>Last result</span><small>'+esc(S.phone.at.replace('T',' ').slice(0,16))+' UTC</small></button>':'')+'</div><button id="close">Return to game</button>');
+  $('pt98Go').onclick=()=>{closeModal();phone98()};if($('pt98Last'))$('pt98Last').onclick=()=>{closeModal();tested98(S.phone)};$('close').onclick=closeModal;
  }
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  function panel(){
@@ -17372,9 +17514,10 @@ const DF_BENCH=(()=>{
   const grid=document.querySelector('#quickMenu .menu-heading + .menu-grid #zoneMenu')?.parentElement;
   if(!grid||btn)return;btn=document.createElement('button');btn.id='benchMenu';btn.textContent='Benchmark';
   btn.onclick=()=>{setMenu(false);panel()};grid.appendChild(btn);
+  const b98=document.createElement('button');b98.id='phoneTest98';b98.textContent='Phone test';b98.onclick=()=>{setMenu(false);ask98()};grid.appendChild(b98);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
- return {VIEWS,FEATURES,run,walk34,panel,results,text,get running(){return S.running},state:()=>({running:S.running,phase:S.phase,step:S.step,steps:S.steps}),get report(){return S.report},stop(){S.stop=true;S.stopWhy='stopped'}};
+ return {VIEWS,FEATURES,run,walk34,phone98,speed98,power98,panel,results,text,get running(){return S.running},state:()=>({running:S.running,phase:S.phase,step:S.step,steps:S.steps}),get report(){return S.report},stop(){S.stop=true;S.stopWhy='stopped'}};
 })();
 // Ability 1 from LEGACY-RULES-V1705 \u00a7\u00a72,4. The same instant spell serves a player
 // and a companion. As with the Caster, leave the M015 reproduction source intact.
@@ -24943,7 +25086,7 @@ function blinkAt(ms){
       // the world camera, screen resolution or the character's movement clock.
       let frag='uniform sampler2D fhPaint, fhNormal; uniform vec4 fhTile;\n'+base.fragmentShader;
       frag=frag.replace('if (c.a < 0.09) discard;',`
-  vec2 fhPx = vUv * vec2(textureSize(map,0)) - fhTile.xy;
+  vec2 fhPx = vUv * DFPX98 - fhTile.xy;
   vec2 fhUV = (fhPx * 2.0 + fhTile.zw) / vec2(textureSize(fhPaint,0));
   vec2 fhDx = dFdx(fhUV), fhDy = dFdy(fhUV);
   vec3 fhN = vec3(0.5,0.5,0.0);
@@ -25145,7 +25288,7 @@ function blinkAt(ms){
       // the world camera, screen resolution or the character's movement clock.
       let frag='uniform sampler2D chPaint, chNormal; uniform vec4 chTile;\n'+base.fragmentShader;
       frag=frag.replace('if (c.a < 0.09) discard;',`
-  vec2 chPx = vUv * vec2(textureSize(map,0)) - chTile.xy;
+  vec2 chPx = vUv * DFPX98 - chTile.xy;
   vec2 chUV = (chPx * 2.0 + chTile.zw) / vec2(textureSize(chPaint,0));
   vec2 chDx = dFdx(chUV), chDy = dFdy(chUV);
   vec3 chN = vec3(0.5,0.5,0.0);
@@ -25631,7 +25774,7 @@ function blinkAt(ms){
       // the world camera, screen resolution or the character's movement clock.
       let frag='uniform sampler2D whPaint, whNormal; uniform vec4 whTile;\n'+base.fragmentShader;
       frag=frag.replace('if (c.a < 0.09) discard;',`
-  vec2 whPx = vUv * vec2(textureSize(map,0)) - whTile.xy;
+  vec2 whPx = vUv * DFPX98 - whTile.xy;
   vec2 whUV = (whPx * 2.0 + whTile.zw) / vec2(textureSize(whPaint,0));
   vec2 whDx = dFdx(whUV), whDy = dFdy(whUV);
   vec3 whN = vec3(0.5,0.5,0.0);
@@ -30365,7 +30508,14 @@ const DF_WORLDART02 = (() => {
       const add50=ms50&&!j.room&&!live(j.t);
       try { step(j);if(add50&&live(j.t))protected50+=j.q.bytes }
       catch (e) {
-        stats.refused++; broken = true;
+        stats.refused++;
+        // MD98. Rarely (once in 2,000 steps of the restless player) three.js no longer knows a picture it is asked to replace ("usedTimes" of undefined). That stopped the strips for good, and every
+        // picture of the world went up whole from then on, until the game was started again. Only this picture is dropped now, with all three.js knew about it; the next look at it asks for it again
+        if (/usedTimes/.test(e.message) && stats.refused < 9) {
+          try { R.properties.remove(j.t) } catch (_) {}
+          j.room = j.strips = false; j.y = 0; drop50(j, jobs.indexOf(j)); console.info('MD98: one picture is asked for again'); return
+        }
+        broken = true;
         try { if (j.room) j.t.dispose() } catch (_) {}
         j.bm?.close(); j.bm = null; j.raw80=null; j.room = j.strips = false; j.y = 0;
         console.warn('MD02: strip uploads stopped, world art goes back whole: ' + e.message);
@@ -35595,6 +35745,7 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
   const safe=p=>!loading&&!paused&&!modalOpen&&!HUD_UI.menu&&!camera.plan&&!p.level&&!p.stair&&
     alive(p)&&!p.action&&!attackHeld&&!guardHeld&&!hudFighting()&&!DF_LORE.current();
   function talkable(s,p){
+    if(s?.town94)return DF_TOWN94.reach(s,p)&&safe(p);
     return !!s?.sprite&&s.d.visible(p)&&s.d.reach(p,s.d)&&safe(p);
   }
   function prompt(s){
@@ -35735,6 +35886,11 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
     return true;
   }
   function draw(s,p){
+    // NPC94. The new drawings: he keeps his place, words, shop and hours
+    if(DF_TOWN94.wears(s.d)){
+      if(!s.worn94){s.worn94=true;release(s.home);release(s.move);releaseExtra38(s);if(s.rest53)release(s.rest53);s.route=null}
+      if(DF_TOWN94.dress(s,p))return
+    }else if(s.worn94){retire(s);return}
     const {a,d,profile}=s;
     let dt=paused||modalOpen?0:Math.max(0,Math.min(.12,now-s.last));s.last=now;s.sprite=null;
     if(d.room&&!d.room(p)){s.inside21=false;s.away22=4;s.seen=false;s.side23=0;s.cross23=0;s.farewell23=0}
@@ -35858,7 +36014,7 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
 
   function frame(){
     const p=player(),ok=p&&!loading&&!keepActive()&&!cryptView()&&!camera.plan;
-    street57.advance(p,ok);
+    street57.advance(p,ok);DF_TOWN94.frame(p,ok);
     if(ok&&(cx!==cell(p.x)||cz!==cell(p.z))){
       cx=cell(p.x);cz=cell(p.z);near=[];lastScan=-1;
       for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++){
@@ -35869,7 +36025,7 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
       lastScan=now;
       for(const d of near)if(!active.has(d.id)&&dist(p,d)<(DF_MEMORY.tight?32:40)){
         const fresh=acquire(d);
-        if(!DF_MEMORY.tight&&!DF_WORK.busy&&dist(p,d)>=32)
+        if(!DF_MEMORY.tight&&!DF_WORK.busy&&dist(p,d)>=32&&!DF_TOWN94.wears(d))
           DF_WORK.enqueue('approach:'+d.id,()=>{if(active.get(d.id)===fresh&&!fresh.home.far)
             fresh.home.far=load(fresh,fresh.home.data.far.uri)},1)
       }
@@ -35890,6 +36046,7 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
       s.lastNear=now;draw(s,p);
       if(talkable(s,p)&&(!pick||range<dist(p,pick.d)))pick=s;
     }
+    const new94=ok&&safe(p)&&DF_TOWN94.pick(p);if(new94&&(!pick||dist(p,new94.a)<dist(p,pick.d)))pick=new94;
     prompt(pick);
   }
   function royalLine55(d){
@@ -35909,6 +36066,7 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
     const canvas=$('portrait02'),d=stations.find(s=>s.royal55);
     if(!canvas||!d)return;
     canvas.getContext('2d').scale(1.5,1.5);
+    if(DF_TOWN94.wears(d)&&DF_TOWN94.portrait(d.id))return;
     const s=active.get(d.id)||{d,profile:profiles[d.profileId]};
     conversation14.play(s,false);
   }
@@ -35924,13 +36082,15 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
     return d.hello;
   }
   function show(s,detail){
-    const d=s.d;
+    if(s.town94)return DF_TOWN94.show(s,detail);
+    const d=s.d,worn94=DF_TOWN94.wears(d);
     if(d.town57&&!detail)street57.greet(d);
     openModal('<div class="npc03"><small>'+d.place+' \u00b7 '+d.job+'</small><h2>'+d.name+'</h2>'+
       '<div class="npcLine02"><canvas id="portrait02" width="220" height="234" aria-hidden="true"></canvas>'+
       '<blockquote>\u201c'+(detail?d.reply:d.royal55?royalLine55(d):d.captain56?watchLine56(d):d.market46?market46.greeting(d):d.hello)+'\u201d</blockquote></div>'+
       (d.market46&&!d.road51&&!d.royal55&&!d.captain56?market46.markup:'')+
       '<button id="ask02">'+(detail?d.walk:d.ask)+'</button><button id="close">Say goodbye</button></div>');
+    if(worn94)DF_TOWN94.portrait(d.id);else{
     const slot=ready(s.home.pair?.color.img)?s.home.pair.color.img:s.home.plain;
     const direct=ready(slot);
     const [x,y,w,h,ox,oy]=direct?s.home.clip.rects[0]:s.sprite.rect;
@@ -35947,6 +36107,7 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
       ctx.drawImage(ink,128*(tile%16),168*Math.floor(tile/16),128,168,dx+zoom*(u-ox),6+zoom*(v-oy),64*zoom,84*zoom);
     }
     conversation14.play(s,detail);
+    }
     if(d.market46&&!d.road51&&!d.royal55&&!d.captain56)market46.bind(s);
     $('ask02').onclick=()=>{
       if(!detail){show(s,true);return}
@@ -35979,7 +36140,9 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
     if(e.key==='Enter'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.defaultPrevented&&focus02&&talk(focus02))e.preventDefault();
   });
   function tap(e){
-    if(!active.size||!safe(player()))return false;
+    if(!safe(player()))return false;
+    const new94=DF_TOWN94.hit(e);if(new94){if(!talk(new94))setDestination({...new94.d.approach},new94.d.name);return true}
+    if(!active.size)return false;
     for(const s of active.values()){
       const v=s.sprite;if(!v||!s.d.visible(player())||dist(s.a,player())>15)continue;
       const p=project(V(v.x,v.y,v.z)),k=v.scale*H/(2*camera.halfHeight)*(p[3]||1);
@@ -36100,6 +36263,233 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
     profile.residents=released;profile.npcBytes=Math.max(0,old-cache36())
   }
   return Object.freeze({cache36,leaveHF06,stations,active,inspect,views,frame,tap,shadows,forgeLight54,chargePortrait55,whisper57:street57.whisper});
+})();
+/*NPC94*/
+// THE TOWNSPEOPLE OF ROYAL HAVEN (collection NPC94, 63 people). Six of them were here before (Bess, Torren, the King, Captain Vale, Edric and Mira): they keep their place, words, shop,
+// hours and everything else of 052 and only wear the new drawings. The other 57 stand where their work is, turn to whoever comes close, talk, and now and then walk a few steps and back.
+//
+// Loading. Nobody is loaded at the start and nothing of them is in the list the app fetches when it installs. A person's list of frames (15 KB) comes when the party is within 60 m, a
+// picture when it is about to be seen: one kind of move in one of eight directions, cut to what is painted (made by tools/townspeople/pack.py from the handed-over sheets, a tenth of their
+// memory). Phones get their own, smaller pictures. Two at a time, the nearest person first; what was not seen for a while goes. The pose stays until the next picture is ready.
+//
+// Menu: "New townspeople" and "New looks". ?town94=0: as before.  State: DF_TOWN94.state()
+const DF_TOWN94=(()=>{
+ 'use strict';
+ const CAST=/*@@CAST@@*/[{"id":"rh-westfold-alina-larch","key":"alina","name":"Alina Larch","job":"New mother","place":"Hawthorn House","x":-133.5,"z":-66.5,"a":0.349,"to":[1.107,6.71],"p":[-132.9,-64.86],"t":["Shh. He\u2019s only just gone off.","How old is he?","Eleven days. Iona came in the middle of the night with her lantern and stayed until the birds started.","rh-iona-dacre","Find Iona at the temple"]},{"id":"alys-hart","key":"alys","name":"Alys Hart","job":"Royal archer","place":"Royal Bailey \u00b7 Archery lane","x":51.5,"z":-109.5,"a":1.571,"to":null,"p":[53.25,-109.5],"t":["Stand behind the rope, please. The left target is sulking today.","Can a target sulk?","When the damp gets into the straw, yes. Runa\u2019s falcon likes to sit on it, and that doesn\u2019t help.","rh-runa-vale","Find Runa in the wagon yard"]},{"id":"rh-aveline-stroud","key":"aveline","name":"Aveline Stroud","job":"Quiltmaker","place":"The Madder Loom","x":-178,"z":14.5,"a":0.175,"to":[-1.292,7.28],"p":[-177.7,16.22],"t":["Every square in here was somebody\u2019s shirt.","Whose is the blue one?","Bors\u2019s. He wore it through at the elbows digging the bank. He thinks I threw it out.","rh-bors-stroud","Find Bors on the west road"]},{"id":"rh-bors-stroud","key":"bors","name":"Bors Stroud","job":"Embankment worker","place":"West Road","x":-61,"z":99,"a":-0.698,"to":[1.849,7.28],"p":[-62.12,100.34],"t":["Mind the edge. It\u2019s fresh, it\u2019ll take your boot.","What is the bank for?","Spring water. It comes down off the fold all at once. Farren opens the gates, I stop what he forgets.","rh-farren-dacre","Find Farren at Foxglove Pool"]},{"id":"bram-rusk","key":"bram","name":"Bram Rusk","job":"Ferryman","place":"Wendford \u00b7 The boathouse","x":442,"z":632,"a":0,"to":[1.249,6.32],"p":[442,633.75],"t":["Two at a time, and no dancing. I say it to everyone since the wedding.","What happened at the wedding?","The boat came back. Most of the guests did too. Jessa fished the cake out, and it was still good in the middle.","jessa-marr","Find Jessa by the river"]},{"id":"bren-voss","key":"bren","name":"Bren Voss","job":"Mercenary","place":"The Copper Stag \u00b7 Yard","x":-24.5,"z":84,"a":2.618,"to":[-1.406,6.08],"p":[-23.63,82.48],"t":["Not for hire today. My boots are drying.","What do you cost?","Depends who\u2019s asking and what\u2019s chasing them. Ask Dain by the wall there. He owes me for two wolves.","dain-harker","Find Dain Harker outside the Stag"]},{"id":"cerys-dale","key":"cerys","name":"Cerys Dale","job":"Pilgrim","place":"Temple of Light \u00b7 Forecourt","x":-62,"z":-47.5,"a":3.142,"to":[-1.446,8.06],"p":[-62,-49.25],"t":["I\u2019ve walked from the southern pass. My feet asked me to stop here.","What are you looking for?","A quiet hour. The temple has one every evening, just before the bell.","rafe-brindle","Find Brindle by the storehouse"]},{"id":"dain-harker","key":"dain","name":"Dain Harker","job":"Charcoal burner","place":"The Copper Stag \u00b7 Yard","x":-41,"z":83.5,"a":0.175,"to":[1.19,5.39],"p":[-40.7,85.22],"t":["You can smell the smoke on me, I know. It doesn\u2019t wash out, it only moves.","Is the Wildwood safe for burning?","The edge is. I keep three fires, so that one is always awake. Bess buys the small coal for her ovens.","bess","Find Bess at the Copper Stag"]},{"id":"dain-voss","key":"outrider","name":"Dain Voss","job":"Outrider","place":"Service Row \u00b7 Apothecary","x":57.5,"z":20.5,"a":-0.524,"to":[1.429,7.07],"p":[56.63,22.02],"t":["It\u2019s only the arm. The horse came out of it better.","What happened?","A rope across the east road, at dusk. Mara set the bone and told me a story the whole time. I never got the end of it.","mara-senn","Find Mara at the apothecary"]},{"id":"mara-senn","key":"mara","name":"Mara Senn","job":"Surgeon","place":"Service Row \u00b7 Apothecary","x":47,"z":20,"a":0,"to":null,"p":[47,21.75],"t":["Sit down if you\u2019re bleeding. Stand if you\u2019re only complaining.","Which is more common?","Complaining, thank goodness. Dain over there has a broken arm and hasn\u2019t said a word about it. That\u2019s the one I watch.","dain-voss","Find Dain Voss on Service Row"]},{"id":"rh-westfold-della-strake","key":"della","name":"Della Strake","job":"Mother of two","place":"Applecross Cottage","x":-175,"z":-80.5,"a":0.349,"to":[0.983,7.21],"p":[-174.4,-78.86],"t":["Two asleep, and the bread\u2019s still warm. Don\u2019t make a sound and this is a good morning.","Is your husband at home?","Tomas is down in the orchard with a log on each shoulder. He says one would make him walk crooked.","rh-westfold-tomas-strake","Find Tomas on Orchard Rise"]},{"id":"rh-westfold-tomas-strake","key":"tomas","name":"Tomas Strake","job":"Log hauler","place":"Orchard Rise","x":-174.5,"z":-70.3,"a":1.047,"to":[-1.166,7.62],"p":[-172.98,-69.42],"t":["Step left. I can\u2019t see my own feet.","Where do the logs go?","Two for Giles, for spokes. The rest is winter. Della counts them.","rh-giles-harrow","Find Giles at the Wheelwright Yard"]},{"id":"rh-giles-harrow","key":"giles","name":"Giles Harrow","job":"Wheelwright","place":"Wheelwright Yard","x":343,"z":223,"a":0.349,"to":[1.406,6.08],"p":[343.6,224.64],"t":["Round is easy. Round and strong, that takes a week.","What breaks a wheel?","Hurry, mostly. A cart from Millford lost two on the same bend. Tomas brings me the ash for new spokes.","rh-westfold-tomas-strake","Find Tomas on Orchard Rise"]},{"id":"rh-hettie-cray","key":"hettie","name":"Hettie Cray","job":"Miller","place":"Barleycross Windmill","x":-12,"z":250,"a":0.524,"to":[-1.107,6.71],"p":[-11.13,251.52],"t":["The wind\u2019s lazy today. I\u2019ve told it twice.","What do you do when it stops?","Sweep. There\u2019s always flour somewhere it shouldn\u2019t be. Then I carry the sacks to Torren and he pretends they\u2019re light.","torren","Find Torren at the Wheatsheaf"]},{"id":"rh-nessa-blythe","key":"nessa","name":"Nessa Blythe","job":"Water carrier","place":"East Courtyard \u00b7 Stone Well","x":28,"z":43,"a":0,"to":[0.052,9.22],"p":[28,44.75],"t":["Walk beside me, not in front. I can\u2019t stop quickly with these.","How many times a day?","Twelve from this well, more in summer. The left bucket leaks, so Nell says the left side of the square has the nicer flowers.","nell","Find Nell in Royal Square"]},{"id":"eamon-gale","key":"eamon","name":"Eamon Gale","job":"Traveling peddler","place":"Three Roads","x":5,"z":84,"a":-0.349,"to":[1.212,8.54],"p":[4.4,85.64],"t":["Needles, ribbon, a very good spoon. Everything you forgot at home.","Where have you come from?","Wendford, by way of everywhere. If you meet Sabine in the market, the blue glass she\u2019s selling was mine first.","sabine-marr","Find Sabine in the market"]},{"id":"sabine-marr","key":"sabine","name":"Sabine Marr","job":"Traveling merchant","place":"Eastern Market","x":54,"z":40,"a":0,"to":[1.571,6],"p":[54,41.75],"t":["Blue glass from the coast. Hold it to the sun, go on.","Where is the coast?","Past the pass, eight days. Eamon claims he walked it in five. He also claims the spoon is silver.","eamon-gale","Find Eamon at Three Roads"]},{"id":"edran-vey","key":"edran","name":"Edran Vey","job":"Caster teacher","place":"Caster Guild","x":60.5,"z":-48,"a":0.175,"to":[-0.54,5.83],"p":[60.8,-46.28],"t":["Slowly. A spell is a sentence, not a sneeze.","What do beginners get wrong?","They look at their hands. Look at the thing you mean. Lysa keeps a book of everything that was lit by accident.","lysa-fen","Find Lysa Fen at the Caster Guild"]},{"id":"lysa-fen","key":"fen","name":"Lysa Fen","job":"Caster archivist","place":"Caster Guild","x":49.5,"z":-48.5,"a":0,"to":[0.165,6.08],"p":[49.5,-46.75],"t":["This one was returned wet. I\u2019m letting it think about what it did.","What\u2019s your oldest book?","A list of names with no title. Edran says it\u2019s a class register. I say it\u2019s a warning.","edran-vey","Find Edran at the Caster Guild"]},{"id":"rh-westfold-ewan-larch","key":"ewan","name":"Ewan Larch","job":"Stone breaker","place":"Juniper Bend","x":-224,"z":-76,"a":0.698,"to":null,"p":[-222.88,-74.66],"t":["Big ones become small ones. That\u2019s the whole trade.","Where does the stone go?","Under the road. You\u2019ve been walking on my work since the south gate. My wife\u2019s at Hawthorn House with the baby. He\u2019s louder than this.","rh-westfold-alina-larch","Find Alina at Hawthorn House"]},{"id":"rh-farren-dacre","key":"farren","name":"Farren Dacre","job":"Sluicewright","place":"Foxglove Pool","x":-216,"z":-46,"a":-1.047,"to":[2.246,6.4],"p":[-217.52,-45.13],"t":["Hear that? That\u2019s the right sound. Write it down if you can.","What does the wrong sound like?","Nothing. When it goes quiet, I run. Bors has the spade, and he runs faster.","rh-bors-stroud","Find Bors on the west road"]},{"id":"finn-kett","key":"finn","name":"Finn Kett","job":"Smith\u2019s apprentice","place":"Market Street \u00b7 Weapon Smith","x":-97.5,"z":-10.5,"a":0,"to":[-1.292,7.28],"p":[-97.5,-8.75],"t":["I\u2019m allowed to hold the tongs now. Since Tuesday.","What were you allowed before?","The broom. Hale says a smith starts on the floor. I\u2019ve burned one glove, and it wasn\u2019t even mine.","hale","Find Hale at the forge"]},{"id":"garrick-venn","key":"garrick","name":"Garrick Venn","job":"Crypt keeper","place":"Crown Memorial Court","x":-84.5,"z":-107.5,"a":0.349,"to":[0.194,5],"p":[-83.9,-105.86],"t":["Speak up or whisper. The ones below don\u2019t mind either.","Do you go down alone?","With the lantern. It\u2019s good company, it never asks how long. Verena rings twice when I\u2019m due back.","rh-bell-verena-towe","Find Verena at the memorial court"]},{"id":"rh-gethin-bellamy","key":"gethin","name":"Gethin Bellamy","job":"Carpenter","place":"Cottage Walk","x":100,"z":43.5,"a":0,"to":[-1.571,6],"p":[100,45.25],"t":["Measure twice. I measured once this morning, and now we have a very short bench.","Who gets the short bench?","The children, if Maris has her way. She\u2019s already put a cushion on it.","rh-maris-bellamy","Find Maris in Cottage Walk"]},{"id":"rh-maris-bellamy","key":"maris","name":"Maris Bellamy","job":"Keeper of the house","place":"Cottage Walk","x":91,"z":41.8,"a":0,"to":null,"p":[91,43.55],"t":["If the door sticks, push low and think kindly of my husband.","Is he a carpenter?","The best in the lane, everywhere but here. Walt\u2019s just as bad. The thatcher\u2019s own roof drips on his hat.","rh-walt-pryce","Find Walt in Cottage Walk"]},{"id":"rh-walt-pryce","key":"walt","name":"Walt Pryce","job":"Thatcher","place":"Cottage Walk","x":100,"z":36.5,"a":-0.349,"to":[3.142,5],"p":[99.4,38.14],"t":["Straw remembers which way it grew. Lay it wrong and it tells you in October.","How long does a roof last?","Thirty years, if nobody\u2019s goat gets up there. My Roslyn can tell you about the goat.","rh-roslyn-pryce","Find Roslyn at the tailor\u2019s"]},{"id":"rh-roslyn-pryce","key":"roslyn","name":"Roslyn Pryce","job":"Embroiderer","place":"Service Row \u00b7 Tailor","x":26,"z":19.5,"a":0,"to":null,"p":[26,21.25],"t":["Don\u2019t breathe for a moment. Thank you. That was the eye.","What is it?","A goat, on a roof. Walt asked for anything but that.","rh-walt-pryce","Find Walt in Cottage Walk"]},{"id":"rh-bell-godric-hume","key":"godric","name":"Godric Hume","job":"Bellfounder","place":"Bell Green","x":-153,"z":12,"a":0.349,"to":null,"p":[-152.4,13.64],"t":["Put your ear to it. No, the bell, not me.","What should I hear?","One note, all the way down. Two notes and I melt it again. Joss hangs them, so he only gets the good ones.","rh-bell-joss-towe","Find Joss on Bell Green"]},{"id":"rh-bell-joss-towe","key":"joss","name":"Joss Towe","job":"Bell hanger","place":"Bell Green","x":-145.5,"z":3,"a":-0.698,"to":[0.605,7.62],"p":[-146.62,4.34],"t":["From up there you can see the whole town not working.","Are you afraid of heights?","Of bells. They start without asking. Verena promised to shout first.","rh-bell-verena-towe","Find Verena at the memorial court"]},{"id":"rh-bell-roslyn-hume","key":"hume","name":"Roslyn Hume","job":"Basket weaver","place":"Bell Green","x":-160,"z":7,"a":0.524,"to":null,"p":[-159.13,8.52],"t":["Wet willow, dry hands. It never works out that way.","What\u2019s the big one for?","Godric\u2019s lunch. He asked for a small one. I\u2019ve seen him eat.","rh-bell-godric-hume","Find Godric on Bell Green"]},{"id":"rh-bell-verena-towe","key":"verena","name":"Verena Towe","job":"Passing bell ringer","place":"Crown Memorial Court","x":-80,"z":-97,"a":0.349,"to":[2.729,7.07],"p":[-79.4,-95.36],"t":["One for a child, two for a woman, three for a man. I\u2019ve never minded ringing for a wedding instead.","When did you last ring for a wedding?","At midsummer, for a pair from Westfold. Cerys cried more than the mother.","cerys-dale","Find Cerys at the temple"]},{"id":"hester-gorse","key":"hester","name":"Hester Gorse","job":"Glazier","place":"Copper Lane \u00b7 Enchanter","x":-74,"z":20,"a":0.175,"to":[1.406,6.08],"p":[-73.7,21.72],"t":["Red goes in last. Red thinks it\u2019s the most important.","Which window is this for?","The temple\u2019s west chapel. Hail took the old one. Neris asked me for stars in the corner, and I\u2019ve put in three.","neris-vale","Find Neris on the north ridge"]},{"id":"neris-vale","key":"neris","name":"Neris Vale","job":"Astronomer","place":"North Ridge \u00b7 Compass Monument","x":3,"z":-158.5,"a":0.349,"to":[-1.429,7.07],"p":[3.6,-156.86],"t":["You\u2019re early. Come back when it\u2019s dark and I\u2019ll show you something that isn\u2019t there any more.","How can I see it, then?","The light\u2019s still on its way. I find that comforting. Hester thinks it\u2019s a waste of a good lamp.","hester-gorse","Find Hester in Copper Lane"]},{"id":"rh-westfold-hob-rudge","key":"hob","name":"Hob Rudge","job":"Hayward","place":"Honey Lane","x":-156,"z":45,"a":-0.524,"to":[1.446,8.06],"p":[-156.88,46.52],"t":["Shut the gate. Everything I do all day is because of somebody and a gate.","What got out?","Four sheep and a goat. The sheep came home by themselves. The goat is on a roof.","rh-walt-pryce","Find Walt in Cottage Walk"]},{"id":"rh-iona-dacre","key":"iona","name":"Iona Dacre","job":"Night nurse","place":"Temple of Light \u00b7 Forecourt","x":-71.5,"z":-46,"a":0.524,"to":[0.464,6.71],"p":[-70.63,-44.48],"t":["I should be asleep. But the lantern\u2019s lit, so somebody needs something.","Do you never sleep?","In the mornings, when the bakers are up and someone else can listen. Mara takes over at the apothecary.","mara-senn","Find Mara at the apothecary"]},{"id":"jessa-marr","key":"jessa","name":"Jessa Marr","job":"Ferry hand & dice sharp","place":"Wendford \u00b7 The riverbank","x":452.5,"z":640,"a":-0.349,"to":[1.03,5.83],"p":[451.9,641.64],"t":["Best of three. The river\u2019s high, I\u2019ve got time.","Are those dice honest?","They\u2019re as honest as Rafe\u2019s cards. He taught me to count, I taught him to swim.","rafe-quill","Find Rafe at the Iron Hearth"]},{"id":"rafe-quill","key":"rafe","name":"Rafe Quill","job":"Cardsharp","place":"The Iron Hearth","x":-43,"z":-39.37,"a":0.873,"to":null,"p":[-41.66,-38.24],"room":"tavern","t":["Pick a card. Don\u2019t tell me, don\u2019t show me, and don\u2019t play me for money.","Do you cheat?","Not since Odette started watching. She sees the sleeve before I\u2019ve thought of it.","rh-odette-mere","Find Odette in the tavern"]},{"id":"rh-odette-mere","key":"odette","name":"Odette Mere","job":"Card-room hostess","place":"The Iron Hearth","x":-38,"z":-37.5,"a":0,"to":[-1.571,3],"p":[-38,-35.75],"room":"tavern","t":["Boots by the door, knives by the bar. After that you\u2019re welcome to lose as much as you like.","Who wins here?","The house. And then Tilda, who doesn\u2019t play.","tilda-shaw","Find Tilda in the tavern"]},{"id":"tilda-shaw","key":"tilda","name":"Tilda Shaw","job":"Wine server","place":"The Iron Hearth","x":-40.5,"z":-43,"a":0.349,"to":[0.983,3.61],"p":[-39.9,-41.36],"room":"tavern","t":["The red\u2019s from the castle cellar. Don\u2019t ask how. It was a very nice steward.","Anwen?","I never said a name. She keeps the end of the high table free, if you\u2019re carrying a message.","rcButler11","Find Anwen in the Great Refectory"]},{"id":"lysa-corren","key":"corren","name":"Lysa Corren","job":"Barmaid","place":"The Iron Hearth","x":-33.75,"z":-39.43,"a":-1.396,"to":[-1.388,3.61],"p":[-35.47,-39.13],"room":"tavern","t":["What\u2019ll it be? There\u2019s stew, and there\u2019s the other stew.","What\u2019s the difference?","The other one\u2019s for people Rafe has beaten at cards. It\u2019s bigger.","rafe-quill","Find Rafe in the tavern"]},{"id":"rh-brine-katryn-grell","key":"katryn","name":"Katryn Grell","job":"Smokehouse keeper","place":"Eastern Market \u00b7 East side","x":69.25,"z":41.07,"a":-1.222,"to":null,"p":[67.61,41.67],"t":["Trout, eel, and a ham I\u2019m rather proud of.","How long do you smoke it?","Until it stops looking surprised. Leonie\u2019s salt, Ulric\u2019s eels, my patience.","rh-brine-ulric-penn","Find Ulric at Wendford"]},{"id":"rh-brine-leonie-wythe","key":"leonie","name":"Leonie Wythe","job":"Salt merchant","place":"Eastern Market \u00b7 Freight Lane","x":46.5,"z":47,"a":1.047,"to":[2.944,5.1],"p":[48.02,47.88],"t":["A pinch for the pot, a sack for the winter. People always forget the sack.","Where does it come from?","The brine pans under the hill. Every grain has been carried by a mule with opinions.","rh-brine-katryn-grell","Find Katryn in the market"]},{"id":"rh-brine-ulric-penn","key":"ulric","name":"Ulric Penn","job":"Eel fisher","place":"Wendford \u00b7 The riverbank","x":458,"z":646,"a":-0.349,"to":[0.927,5],"p":[457.4,647.64],"t":["Don\u2019t splash. They know what it means.","What do eels know?","When you\u2019re bored. That\u2019s when they go. Take one to Katryn, she\u2019ll know what to do with it.","rh-brine-katryn-grell","Find Katryn in the market"]},{"id":"rh-lowri-cairn","key":"lowri","name":"Lowri Cairn","job":"Rag doll maker","place":"East Haven \u00b7 Garden Terrace","x":108,"z":-6,"a":0,"to":[1.19,5.39],"p":[108,-4.25],"t":["This one\u2019s waiting for a name. They won\u2019t take just any.","Who are they for?","Whoever comes past and can\u2019t stop looking. Kester says I should charge for them. Kester has a doll in his coat.","rh-kester-cairn","Find Kester at the orchard"]},{"id":"rh-kester-cairn","key":"kester","name":"Kester Cairn","job":"Frost fire tender","place":"East Haven \u00b7 Orchard Verge","x":75.5,"z":45.5,"a":0,"to":[-0.197,5.1],"p":[75.5,47.25],"t":["It\u2019s for the blossom. One cold night and there\u2019s no cider.","You sit up all night?","When the stars are too sharp, yes. Seren brings me last year\u2019s perry and we talk to the trees.","rh-seren-fenner","Find Seren at Pear Tree Cottage"]},{"id":"rh-seren-fenner","key":"seren","name":"Seren Fenner","job":"Perry maker","place":"Pear Tree Cottage","x":-12,"z":171,"a":0.349,"to":[1.107,6.71],"p":[-11.4,172.64],"t":["Too early to drink it, too late to stop it. Smell that.","Is it like cider?","Don\u2019t let a pear hear you. Wystan dug the new cellar. He was paid in bottles, and he walks very carefully.","rh-wystan-fenner","Find Wystan at Barleycross"]},{"id":"rh-wystan-fenner","key":"wystan","name":"Wystan Fenner","job":"Trench digger","place":"Barleycross Farm","x":-41,"z":219,"a":-0.524,"to":[1.183,7.21],"p":[-41.88,220.52],"t":["Somebody has to know where the water goes. It\u2019s me, and it goes in my boots.","What are you digging?","A drain for Oren\u2019s low field. He moves one stone on that board of his, and I move half a ton.","oren","Find Oren at Barleycross"]},{"id":"odile-saye","key":"odile","name":"Odile Saye","job":"Puppeteer","place":"Eastern Market \u00b7 North side","x":64,"z":23.5,"a":0,"to":[1.768,5.1],"p":[64,25.25],"t":["He says good day. He\u2019s shy with people who have real legs.","What\u2019s his name?","Fox. He used to be a wolf, but he made the little ones cry. Lowri sewed him kinder eyes.","rh-lowri-cairn","Find Lowri on the Garden Terrace"]},{"id":"oswin-marr","key":"marr","name":"Oswin Marr","job":"Royal guardsman","place":"Royal gateway","x":5.8,"z":-36.5,"a":0,"to":null,"p":[5.8,-34.75],"t":["The gate\u2019s open. I\u2019m only here so that it looks decided.","Is the king at home?","In the throne room. Straight on, and wipe your feet. Captain Vale notices feet.","rowan","Find Captain Vale in the audience hall"]},{"id":"oswin-nock","key":"oswin","name":"Oswin Nock","job":"Locksmith","place":"Storehouse Yard","x":42,"z":-31.5,"a":0.349,"to":null,"p":[42.6,-29.86],"t":["Lost the key, have you? No? Then I\u2019ll remember your face.","Can you open any door?","Any door that wants to be opened. Wulfric\u2019s chain at the gate is the only thing that ever beat me, and he won\u2019t say how.","wulfric-keld","Find Wulfric at the East Gate"]},{"id":"oswin-pike","key":"pike","name":"Oswin Pike","job":"Town crier","place":"Royal Square","x":-6.8,"z":9.5,"a":0.524,"to":[1.03,5.83],"p":[-5.92,11.02],"t":["Hear me, hear me! It\u2019s a quiet day. That\u2019s the news.","Nothing happened at all?","A goat on a roof in Cottage Walk. I\u2019m saving it for the evening.","rh-walt-pryce","Find Walt in Cottage Walk"]},{"id":"rafe-brindle","key":"brindle","name":"Rafe Brindle","job":"Rat catcher","place":"Storehouse Yard","x":40,"z":-38,"a":0.349,"to":[3.142,6],"p":[40.6,-36.36],"t":["Don\u2019t open that one. She\u2019s only resting.","What do you do with them?","Carry them over the river and ask them nicely to stay. It\u2019s the same six every week, I\u2019m fairly sure.","bram-rusk","Find Bram at Wendford"]},{"id":"rh-runa-vale","key":"runa","name":"Runa Vale","job":"Falconer","place":"Royal Bailey \u00b7 Wagon yard","x":57.5,"z":-94,"a":-0.524,"to":[-1.893,6.32],"p":[56.63,-92.48],"t":["Keep your sleeves still. He thinks ribbons are mice.","What\u2019s he called?","Captain. Don\u2019t tell the Captain.","alys-hart","Find Alys on the archery lane"]},{"id":"ruth-alder","key":"ruth","name":"Ruth Alder","job":"Potter","place":"Rowan Pottery","x":-172.5,"z":-18.5,"a":0.175,"to":[1.292,7.28],"p":[-172.2,-16.78],"t":["That lean is on purpose. That one, no.","Can I touch it?","If it survives you, it\u2019ll survive a kitchen. Bess has broken nine of mine. She\u2019s very thorough.","bess","Find Bess at the Copper Stag"]},{"id":"rh-sabine-lark","key":"lark","name":"Sabine Lark","job":"Perfumer","place":"Market Street \u00b7 Alchemist","x":76.5,"z":-10.5,"a":0,"to":[-1.429,7.07],"p":[76.5,-8.75],"t":["Rose, pepper, and a little rain. Guess which one costs the most.","The rain?","You\u2019re the first to get it. I need the first drops off the lavender in the castle beds. Hale Thorn lets me in before breakfast.","rcHale11","Find Hale Thorn in the west beds"]},{"id":"wulfric-keld","key":"wulfric","name":"Wulfric Keld","job":"Chain keeper","place":"East Gate","x":125,"z":20,"a":1.047,"to":null,"p":[126.52,20.88],"t":["Up at dawn, down at dusk. The chain, I mean. And me.","What if someone\u2019s late?","They knock, and I finish my soup. Ysabet writes down how long the soup took.","ysabet-quill","Find Ysabet at the East Gate"]},{"id":"ysabet-quill","key":"ysabet","name":"Ysabet Quill","job":"Toll clerk","place":"East Gate","x":110.5,"z":17.4,"a":-0.349,"to":null,"p":[109.9,19.04],"t":["Two feet, no cart, no goods. That\u2019s nothing to pay and one line in the book.","What do you write?","What you carried in. It\u2019s nicer reading than you\u2019d think. Somebody once declared \u201chope\u201d and a pig.","wulfric-keld","Find Wulfric at the East Gate"]}];
+ const FILES=/*@@FILES@@*/{"aldren":"98e449ae0e4b2d1fb39b.json","alina":"a1b6d3fda18b0c454280.json","alys":"cdbf4cb3b37d9e25ee01.json","aveline":"71ccb19eb49825f4c590.json","bess":"667a412297f4b4a2d5f0.json","bors":"d358d29ab79942a3cb8c.json","bram":"a4d8563725db48210976.json","bren":"8079ad736a2a15a16a0b.json","brindle":"44457890cc40995c30bb.json","cerys":"b7bb7a15e76df580642d.json","corren":"a2212dd76ec42dd1b699.json","dain":"8893af86bca8dab4f21f.json","della":"ad4fae6a0093ad270653.json","eamon":"f04186da103755093815.json","edran":"40dd1d8fd64c79311948.json","edric":"c0ddfa10d619163585b0.json","ewan":"b83666deab2a475566b3.json","farren":"43e5903f6f1253fa56b2.json","fen":"f080dba49659cf9ed2f8.json","finn":"d1c74e335dfc0aed3e69.json","garrick":"18b69c3b777f7283fad2.json","gethin":"da714f7b22c1bc294940.json","giles":"8f9b1c3c2a3ca6fff0b5.json","godric":"91aa7d94c135e1633a95.json","hester":"9c7a03dd50385f1762f3.json","hettie":"543ee8d0eb06d2a51e6c.json","hob":"69dd4fa9452006779c10.json","hume":"797477f4167832967e92.json","iona":"7a7d151e80887ca709ea.json","jessa":"e24a7b1dc117bc871f4d.json","joss":"d1ed5191b6eb996b24cb.json","katryn":"82d2d1bfb8e808012294.json","kester":"cda0fb186ce773f3e597.json","lark":"d65b6812ed34b37b69d9.json","leonie":"52115496ec41b09c2bc5.json","lowri":"7d6d58f42a0e3862e3e0.json","mara":"e04ef75bb4ee0d3407d9.json","maris":"cb54d9aa49df7c0f5290.json","marr":"cf60934912e6e4669fd8.json","mira":"5091cae7ffe89568d920.json","neris":"1d931db3623af172db52.json","nessa":"b3b40f2f3bf781902be6.json","odette":"6e4e8517a45c7f5b2384.json","odile":"ef1e01a2135c4dc07c60.json","oswin":"83f2a857ef9e0780223d.json","outrider":"8fcc60dcfde615cc8c12.json","pike":"3b2c205d800337c91dfe.json","rafe":"5c766b2358e7851a5ddf.json","roslyn":"6f9eb62b8af5cae36a10.json","rowan":"23c9139606c9f68feb83.json","runa":"ac2bd364bb06800d3652.json","ruth":"48aeba7af72a499e3fd1.json","sabine":"4c5e3f032a2564f3735e.json","seren":"1aa2144a9972933d4d10.json","tilda":"658ca07bdaf7d9c9abc9.json","tomas":"8fa88d4f9cc39914142f.json","torren":"a16f188c9384415c09fc.json","ulric":"2d444fe66b7aa482c79d.json","verena":"39834f5798f89c17d9da.json","walt":"e0ff1e8520a3e49b1bb6.json","wulfric":"239ab2c9403a57bc099f.json","wystan":"ce2b374cc35b21b631cb.json","ysabet":"082e218e431c244dffb8.json"};
+ const N=DF_NEXT,TAU=Math.PI*2,K=1/98.46153846153847,phone=/Android|iPhone|iPad|Mobile/.test(navigator.userAgent);
+ const KEY='df-town94-v1',pref=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(_){return {}}})(),allowed=N.flag('town94')!=='0';
+ const P={people:pref.people!==false,looks:pref.looks!==false};
+ const S={shown:0,lists:0,pictures:0,late:0,failed:0,freed:0};
+ // --- the pictures
+ const pics=new Map(),queue=[];let loading94=0;
+ const budget=()=>(phone?(DF_MEMORY.tight?28:56):180)*1048576,url=n=>'assets/bank/'+n;
+ function ask(name,w,h,near){
+  let q=pics.get(name);
+  if(!q){q={name,im:null,ok:false,bytes:w*h*4,used:now,near,at:0,tries:0,again:0};pics.set(name,q);queue.push(q)}
+  else if(q.failed&&now>q.again){q.failed=false;queue.push(q)}
+  q.used=now;q.near=near;return q
+ }
+ function pump(){
+  while(loading94<2&&queue.length){
+   let k=0;for(let i=1;i<queue.length;i++)if(queue[i].near<queue[k].near)k=i;
+   const q=queue.splice(k,1)[0];if(!pics.has(q.name)||now-q.used>2.5&&now>=q.used){pics.delete(q.name);continue}      // nobody waits for it any more
+   loading94++;const im=new Image();im.decoding='async';
+   const end=ok=>{im.onload=im.onerror=null;loading94--;if(ok&&pics.get(q.name)===q){q.im=im;im.band94=true;S.pictures++}else if(!ok){S.failed++;q.failed=true;q.tries++;q.again=now+Math.min(60,4*2**q.tries)}pump()};
+   im.onload=()=>end(true);im.onerror=()=>end(false);im.src=url(q.name)
+  }
+ }
+ // ready: its colours are on the chip (sent in bands beside the game, see ready97 in the page's 013)
+ const ready=q=>!!q?.im&&(q.ok||(q.ok=N.sprites.ahead94?.(q.im)??true));
+ function drop(q){pics.delete(q.name);if(q.im){N.sprites?.releaseRestImage(q.im);if(textureCache.has(q.im)){gl?.deleteTexture(textureCache.get(q.im));textureCache.delete(q.im)}q.im.removeAttribute('src');q.im=null;S.freed++}}
+ let swept=0;
+ function sweep(){
+  if(now-swept<1&&now>=swept)return;swept=now;let sum=0;const L=[];
+  for(const q of pics.values()){if(q.used>now)q.used=now;if(!q.im)continue;sum+=q.bytes;if(now-q.used>1.5)L.push(q)}
+  L.sort((a,b)=>a.used-b.used);const most=budget();
+  for(const q of L){if(sum<=most&&now-q.used<(phone?14:40))break;sum-=q.bytes;drop(q)}
+ }
+ // --- the lists of frames
+ const lists=new Map();
+ function list(d){
+  const f=FILES[d.key94];if(!f)return null;let q=lists.get(d.key94);
+  if(!q){q={data:null,at:now,failed:false};lists.set(d.key94,q);fetch(url(f)).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(j=>{q.data=j;S.lists++},e=>{q.failed=true;q.at=now;S.failed++})}
+  else if(q.failed&&(now-q.at>20||now<q.at))lists.delete(d.key94);
+  return q.data
+ }
+ // --- one person's day: work, rest, a short walk. Clocks run on; nothing is chosen at random twice in the same way
+ const rnd=s=>{s.seed=(s.seed*16807)%2147483647;return s.seed/2147483647};
+ const heading=s=>s.go?s.go.h+(s.away?Math.PI:0):s.angle,probe=[0,0,0],rowOf=h=>{probe[0]=Math.sin(h);probe[2]=Math.cos(h);return dirIndex(probe)};
+ function leg(s,J,to){                                             // a whole number of steps, so that no foot slides
+  const C=J.clips,L=to[1],one=C.walk.m,ends=C.start.m+C.stop.m,n=Math.max(1,Math.floor((L-ends)/one+.12)),l=ends+n*one;
+  return {h:to[0],n,l:l>L+.25?L:l,f:l>L+.25?L/l:1}
+ }
+ function step(s,J,dt,near,p){
+  const d=s.d,C=J.clips,a=s.a;let left=dt;
+  const close=near<(d.reach94||2.9)&&alive(p)&&!p.level===!a.level;
+  if(close)s.seen=now;
+  // where to look: at the visitor when resting, otherwise at the work
+  const at=close?Math.atan2(p.x-a.x,p.z-a.z):s.away?s.h:d.angle;
+  s.want=s.mode==='work'?d.angle:s.wantGo&&s.turning&&s.go?heading(s):at;      // about to go: that way, not back to the work
+  const turn=Math.atan2(Math.sin(s.want-s.angle),Math.cos(s.want-s.angle)),still=s.mode==='idle'||s.mode==='work';
+  if(still||s.turning){const most=dt*(s.turning?5.2:3.4);s.angle+=Math.abs(turn)<=most?turn:Math.sign(turn)*most}
+  while(left>0){
+   const c=C[s.mode],rest=c.s-s.t;
+   if(left<rest){s.t+=left;break}
+   left-=rest;s.t=0;
+   if(s.mode==='start'||s.mode==='walk'){s.gone+=c.m;if(s.mode==='walk')s.n--;s.mode=s.n>0?'walk':'stop'}
+   else if(s.mode==='stop'){
+    a.x=s.from[0]+Math.sin(s.h)*s.go.l;a.z=s.from[1]+Math.cos(s.h)*s.go.l;s.away=!s.away;
+    if(!s.away){a.x=d.x;a.z=d.z}s.mode='idle';s.left=1+Math.round(rnd(s))
+   }else{
+    s.left--;
+    if(s.mode==='work'&&(close||s.left<=0)){s.mode='idle';s.left=close?1:1+Math.floor(rnd(s)*2)}
+    else if(s.mode==='idle'&&!close&&s.left<=0){
+     if(s.wantGo||s.away||s.to&&rnd(s)<.55&&now-(s.seen||-99)>3){s.wantGo=true;s.left=1}
+     else if(d.only94!=='idle'){s.mode='work';s.left=2+Math.floor(rnd(s)*3)}else s.left=2
+    }
+   }
+  }
+  // off he goes: turned that way first, and only when the pictures of walking are there
+  if(s.wantGo&&s.mode==='idle'){
+   if(close)s.wantGo=false;
+   else{
+    s.go??=leg(s,J,s.to);const h=heading(s);
+    if(!s.legAt||now-s.legAt>4||now<s.legAt){s.legAt=now;s.free=lineClear(a,{x:a.x+Math.sin(h)*s.go.l,z:a.z+Math.cos(h)*s.go.l},.3)}
+    if(!s.free){s.wantGo=false;s.left=3}
+    else{s.turning=true;const q=Math.atan2(Math.sin(h-s.angle),Math.cos(h-s.angle)),most=dt*5.2;s.angle+=Math.abs(q)<=most?q:Math.sign(q)*most;
+     if(Math.abs(q)<=most&&s.has('go')){s.h=h;s.from=[a.x,a.z];s.gone=0;s.n=s.go.n;s.wantGo=s.turning=false;s.mode='start';s.t=0}}
+   }
+  }else s.turning=false;
+  if(s.mode==='start'||s.mode==='walk'||s.mode==='stop'){
+   const c=C[s.mode],u=Math.min(c.n,s.t/c.s*c.n),i=Math.min(c.n-1,Math.floor(u)),m0=c.t[i],m1=i+1<c.n?c.t[i+1]:c.m,l=(s.gone+m0+(m1-m0)*(u-i))*s.go.f;
+   a.x=s.from[0]+Math.sin(s.h)*l;a.z=s.from[1]+Math.cos(s.h)*l;s.angle=s.h;a.move=true
+  }else a.move=false;
+ }
+ // --- what is drawn
+ function frameOf(J,s){
+  const c=J.clips[s.mode];let i=Math.min(c.n-1,Math.floor(s.t/c.s*c.n)),g=s.mode==='work'||s.mode==='idle'?s.mode:'go';
+  if(g==='go')i+=s.mode==='walk'?J.clips.start.n:s.mode==='stop'?J.clips.start.n+J.clips.walk.n:0;
+  return [g,i]
+ }
+ function picture(J,g,row,near){const q=J.pics[row][g];return ask(q.p[phone?1:0],Math.round(q.size[0]*(phone?.6:1)),Math.round(q.size[1]*(phone?.6:1)),near)}
+ function rectOf(J,g,row,i){
+  const q=J.pics[row][g],k=(q.f?q.f[i]:i)*6,r=q.r;return [r[k],r[k+1],r[k+2],r[k+3],r[k+4],r[k+5]]
+ }
+ function play(s,p){                                                // -> s.sprite
+  const d=s.d,a=s.a;let dt=paused||modalOpen?0:Math.max(0,Math.min(.2,now-s.last));s.last=now;s.sprite=null;
+  const near=dist(p,a),J=near<60?list(d):s.J;s.J=J;if(!J)return;
+  if(!d.visible(p)||near>44||!onScreen(a.x,a.z,190)){s.skip=(s.skip||0)+dt;if(s.mode!=='idle'&&s.mode!=='work')step(s,J,dt,near,p);return}
+  s.has=g=>ready(picture(J,g,rowOf(g==='go'?heading(s):s.angle),near));
+  step(s,J,dt,near,p);
+  a.y=groundY(a.x,a.z)+.045+(d.rise55||0);a.face[0]=Math.sin(s.angle);a.face[2]=Math.cos(s.angle);
+  const row=dirIndex(a.face),[g,i]=frameOf(J,s),q=picture(J,g,row,near);
+  let sp;
+  if(ready(q)){const r=rectOf(J,g,row,i),z=J.pics[row][g].size;sp={q,r,z,row,i};s.last94=sp}
+  else{                                                             // the last pose, or another picture of him in this direction
+   S.late++;sp=s.last94&&s.last94.q.im&&now-(s.lateAt??=now)<4?s.last94:null;
+   if(!sp)for(const o of ['idle','work','go']){const e=pics.get(J.pics[row][o].p[phone?1:0]);if(ready(e)){sp={q:e,r:rectOf(J,o,row,0),z:J.pics[row][o].size,row,i:0};break}}
+   if(!sp)return;sp.q.used=now
+  }
+  if(sp.q===q)s.lateAt=undefined;
+  // the next picture before it is needed: the walk while he turns to go
+  if(s.mode==='idle'&&s.go&&s.left<=1)picture(J,'go',rowOf(heading(s)),near+40);
+  if(s.mode==='work'&&s.left<=1)picture(J,'idle',row,near+30);
+  const im=sp.q.im,f=im.naturalWidth/sp.z[0],[x,y,w,h,ox,oy]=sp.r;
+  s.sprite={entity:a,x:a.x,z:a.z,y:a.y,litY:a.y,height:d.heightWorld||2.05,groundFeet:true,scale:(d.scale94||.0129)/f,img:im,rect:[x*f,y*f,w*f,h*f,ox*f,oy*f],clip:'idle',row:sp.row,index:sp.i,litKey:null,litKind:'npc07',tier:near<14?2:1,lighting:true};
+  S.shown++
+ }
+ // --- the 57
+ const all=[],cells=new Map(),live=new Map();let near=[],cx=NaN,cz=NaN,scan=-9,built=false;
+ const cell=x=>Math.floor(x/48),out=p=>!p.level&&!p.stair;
+ function build(){
+  built=true;let seed=7;
+  for(const c of CAST){
+   const inside=c.room?p=>out(p)&&insideBuilding(p.x,p.z)?.id===c.room:p=>out(p)&&!insideBuilding(p.x,p.z);
+   const d={id:c.id,key94:c.key,name:c.name,job:c.job,place:c.place,x:c.x,z:c.z,angle:c.a,to94:c.to,approach:{x:c.p[0],z:c.p[1]},town94:true,view:[.7,.5,5.8],scale94:c.k,seed:seed+=7919,
+    visible:inside,reach:(p,q)=>inside(p)&&dist(p,q)<2.9&&lineClear(p,q,.16),hello:c.t[0],ask:c.t[1],reply:c.t[2],link:c.t[3],walk:c.t[4]};
+   all.push(d);const k=cell(d.x)+','+cell(d.z);(cells.get(k)||cells.set(k,[]).get(k)).push(d)
+  }
+ }
+ function slot(d,a){
+  const s={d,a,town94:true,key:a.id,angle:d.angle,seed:d.seed||[...d.id].reduce((q,c)=>(q*31+c.charCodeAt(0))%2147483647,11)||1,mode:'work',t:0,left:2,last:now,home:[d.x,d.z],away:false,to:d.to94||null,profile:{portrait:{size:3.4}},sprite:null};
+  if(d.only94==='idle')s.mode='idle';s.t=0;s.left=1+Math.floor(rnd(s)*3);return s
+ }
+ function acquire(d){
+  const a={id:'town_'+d.key94,x:d.x,z:d.z,y:groundY(d.x,d.z)+.045,face:[Math.sin(d.angle),0,Math.cos(d.angle)]},s=slot(d,a);
+  s.detach=DF_WORLD07.registerNPC(()=>s.sprite);live.set(d.id,s);return s
+ }
+ function retire(s){s.detach?.();s.sprite=null;live.delete(s.d.id)}
+ const on=()=>allowed&&N.active&&DF_WORLD07.on;
+ function frame(p,ok){                                              // once a picture, before 052 chooses whom to talk to
+  S.shown=0;if(!built){if(!ok)return;build()}
+  if(!on()||!P.people){for(const s of [...live.values()])retire(s)}
+  else{
+   if(ok&&(cx!==cell(p.x)||cz!==cell(p.z))){cx=cell(p.x);cz=cell(p.z);near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++){const L=cells.get(x+','+z);if(L)near.push(...L)}scan=-9}
+   if(ok&&(now-scan>.3||now<scan)){scan=now;for(const d of near)if(!live.has(d.id)&&dist(p,d)<58)acquire(d)}
+   for(const s of [...live.values()]){if(!ok){s.sprite=null;s.last=now;continue}if(dist(p,s.a)>72){retire(s);continue}play(s,p)}
+  }
+  sweep();pump()
+ }
+ function pick(p){let b=null,bd=9;for(const s of live.values())if(s.sprite&&s.d.visible(p)&&s.mode!=='walk'&&s.mode!=='start'&&s.mode!=='stop'){const r=dist(p,s.a);if(r<2.9&&r<bd&&reach(s,p)){b=s;bd=r}}return b}
+ const reach=(s,p)=>dist(p,s.a)<2.9&&s.d.visible(p)&&lineClear(p,s.a,.16);
+ // --- the six who were here before
+ const SIX={bess:{key:'bess'},torren:{key:'torren'},aldren:{key:'aldren',only:'idle'},rowan:{key:'rowan'},rcScribe11:{key:'edric'},rcBread11:{key:'mira'}};
+ const wears=d=>on()&&P.looks&&!!SIX[d.id]&&!!FILES[SIX[d.id].key]&&!lists.get(SIX[d.id].key)?.failed;
+ const suits=new WeakMap();
+ function dress(s,p){                                               // s: 052's own slot; true: drawn here
+  const d=s.d,q=SIX[d.id];let v=suits.get(s);
+  if(!v){const e=Object.create(d);e.key94=q.key;e.scale94=d.scale;e.only94=q.only;e.reach94=d.royal55||d.captain56?3.4:2.9;e.angle=d.angle;v=slot(e,s.a);suits.set(s,v);s.a.inn58=null;s.a.service26=null}
+  v.last??=now;play(v,p);s.angle=v.angle;s.sprite=v.sprite;s.index=v.sprite?.index??0;s.mix13={index:0,other:0,blend:0,q:0};s.route=null;s.saved=null;s.tier=v.sprite?.tier||0;s.pair=null;return true
+ }
+ // --- talking
+ let face=null;
+ function portrait(id){                                             // the upper body of the person, moving, in the panel's own frame
+  const canvas=$('portrait02'),d=all.find(q=>q.id===id)||(SIX[id]&&{key94:SIX[id].key});if(!canvas||!d)return false;
+  const J=list(d);canvas.width=330;canvas.height=351;const c=canvas.getContext('2d');face={canvas,J,d,t:performance.now()};const me=face;
+  const im=new Image();let got=null;const load94=()=>{const q=(me.J||=list(d))?.pics[0].idle;if(q&&!got){got=q;im.src=url(q.p[0])}};load94();
+  const tick94=t=>{
+   if(face!==me||!canvas.isConnected||!modalOpen){im.removeAttribute('src');return}
+   load94();if(got&&im.complete&&im.naturalWidth){
+    const J=me.J,n=J.clips.idle.n,i=Math.floor((t-me.t)/1000/J.clips.idle.s*n)%n,[x,y,w,h,ox,oy]=rectOf(J,'idle',0,i),z=3.3,top=me.top??=oy;
+    c.clearRect(0,0,330,351);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';const v=Math.min(h,Math.ceil(345/z)+(top-oy)+2);c.drawImage(im,x,y,w,v,165+ox*z,8+(oy-top)*z,w*z,v*z)
+   }
+   requestAnimationFrame(tick94)};
+  requestAnimationFrame(tick94);return true
+ }
+ function show(s,detail){
+  const d=s.d;
+  openModal('<div class="npc03"><small>'+d.place+' \u00b7 '+d.job+'</small><h2>'+d.name+'</h2><div class="npcLine02"><canvas id="portrait02" width="330" height="351" aria-hidden="true"></canvas><blockquote>\u201c'+(detail?d.reply:d.hello)+'\u201d</blockquote></div><button id="ask02">'+(detail?d.walk:d.ask)+'</button><button id="close">Say goodbye</button></div>');
+  portrait(d.id);
+  $('ask02').onclick=()=>{
+   if(!detail){show(s,true);return}
+   closeModal();const o=all.find(q=>q.id===d.link)||DF_RESIDENTS03.stations.find(q=>q.id===d.link);if(o)setDestination({...o.approach},o.name)
+  };
+  $('close').onclick=closeModal
+ }
+ function hit(e){                                                   // a tap on one of them: talk, or walk there
+  const p=player();
+  for(const s of live.values()){
+   const v=s.sprite;if(!v||!s.d.visible(p)||dist(s.a,p)>16)continue;
+   const q=project(V(v.x,v.y,v.z)),k=v.scale*H/(2*camera.halfHeight)*(q[3]||1),[,,w,h,ox,oy]=v.rect,x=e.clientX-q[0]-ox*k,y=e.clientY-q[1]-oy*k;
+   if(x<0||y<0||x>w*k||y>h*k)continue;
+   return s
+  }
+  return null
+ }
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(_){/* private mode */}}
+ function set(k,v){P[k]=!!v;save();if(!P.people)for(const s of [...live.values()])retire(s);if(typeof sceneDirty97!=='undefined')sceneDirty97=true;return P[k]}
+ function mount(){
+  const row=document.getElementById('resetCam')?.parentElement;if(!allowed||!row||document.getElementById('town94a'))return;
+  for(const [id,k,name] of [['town94a','people','New townspeople'],['town94b','looks','New looks (Bess, the King \u2026)']]){
+   const b=document.createElement('button');b.id=id;b.type='button';const label=()=>{b.textContent=name+': '+(P[k]?'on':'off');b.classList.toggle('active',P[k])};
+   b.onclick=()=>{set(k,!P[k]);label();toast(b.textContent)};row.appendChild(b);label()
+  }
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else setTimeout(mount,0);
+ const bytes=()=>{let n=0;for(const q of pics.values())if(q.im)n+=q.bytes;return n};
+ return {frame,pick,reach,show,hit,wears,dress,portrait,set,all,live,pics,P,bytes,CAST,FILES,
+  state:()=>({...S,people:live.size,pics:pics.size,MB:+(bytes()/1048576).toFixed(1),waiting:queue.length+loading94,modes:[...live.values()].map(s=>s.d.key94+' '+s.mode+(s.sprite?' *':''))})}
 })();
 window.DarkFall3D047.residents=Object.freeze({inspect:DF_RESIDENTS03.inspect});
 
@@ -36297,7 +36687,7 @@ function blinkAt(ms){
       // the world camera, screen resolution or the character's movement clock.
       let frag='uniform sampler2D chPaint, chNormal; uniform vec4 chTile;\n'+base.fragmentShader;
       frag=frag.replace('if (c.a < 0.09) discard;',`
-  vec2 chPx = vUv * vec2(textureSize(map,0)) * ${KEY==='geomancer'&&lit&&N.heroLitData[KEY]?.hdActive25?'0.5':'1.0'} - chTile.xy;
+  vec2 chPx = vUv * DFPX98 * ${KEY==='geomancer'&&lit&&N.heroLitData[KEY]?.hdActive25?'0.5':'1.0'} - chTile.xy;
   vec2 chUV = (chPx * 2.0 + chTile.zw) / vec2(textureSize(chPaint,0));
   vec2 chDx = dFdx(chUV), chDy = dFdy(chUV);
   vec3 chN = vec3(0.5,0.5,0.0);
@@ -36366,7 +36756,7 @@ function blinkAt(ms){
       if(KEY==='druid'&&lit){
         frag=DR28.windShader32(frag);
         frag='uniform vec4 drLight22, drFace28, drArm28, drFold28; uniform vec3 drHue22;\n'+frag;
-        frag=frag.replace('vec3 col = albedo * rel;', 'vec3 col = albedo * rel; if(drLight22.w>0.0){float r22=length(vUv*vec2(textureSize(map,0))-drLight22.xy)/max(1.0,drLight22.z); float a22=1.0-smoothstep(0.04,1.33,r22); col+=drHue22*(0.04+albedo*0.88)*a22*a22*drLight22.w;} if(drArm28.w+drFace28.w+drFold28.w>0.001){vec2 p28=vUv*vec2(textureSize(map,0));float f28=1.0-smoothstep(0.08,1.12,length(p28-drFace28.xy)/max(drFace28.z,1.0));float s28=1.0-smoothstep(0.08,1.21,length(p28-drArm28.xy)/max(drArm28.z,1.0));float k28=1.0-smoothstep(0.12,1.05,length(p28-drFold28.xy)/max(drFold28.z,1.0));float l28=f28*drFace28.w*(0.43+0.57*chWeight)+(1.0-chWeight)*(s28*drArm28.w+k28*drFold28.w);col+=vec3(1.0,0.38,0.104)*(vec3(0.061)+albedo*0.69)*l28;}');
+        frag=frag.replace('vec3 col = albedo * rel;', 'vec3 col = albedo * rel; if(drLight22.w>0.0){float r22=length(vUv*DFPX98-drLight22.xy)/max(1.0,drLight22.z); float a22=1.0-smoothstep(0.04,1.33,r22); col+=drHue22*(0.04+albedo*0.88)*a22*a22*drLight22.w;} if(drArm28.w+drFace28.w+drFold28.w>0.001){vec2 p28=vUv*DFPX98;float f28=1.0-smoothstep(0.08,1.12,length(p28-drFace28.xy)/max(drFace28.z,1.0));float s28=1.0-smoothstep(0.08,1.21,length(p28-drArm28.xy)/max(drArm28.z,1.0));float k28=1.0-smoothstep(0.12,1.05,length(p28-drFold28.xy)/max(drFold28.z,1.0));float l28=f28*drFace28.w*(0.43+0.57*chWeight)+(1.0-chWeight)*(s28*drArm28.w+k28*drFold28.w);col+=vec3(1.0,0.38,0.104)*(vec3(0.061)+albedo*0.69)*l28;}');
       }
       m=new N.THREE.ShaderMaterial({name:lit?'NC02_Lit':'NC02_Baked',vertexShader:base.vertexShader,fragmentShader:frag,
         uniforms:{...base.uniforms,chTile:{value:new N.THREE.Vector4()},chPaint:{value:atlas?.[0]||null},chNormal:{value:atlas?.[1]||null}},
@@ -36833,7 +37223,7 @@ const DF_NM01=(()=>{
  // Inputs are atlas pixels relative to the actual pivot on the chosen animation.
  const shade=`
   if(nmGaze.z>.5){
-  vec2 nmp=vUv*vec2(textureSize(map,0))-nmA.xy;
+  vec2 nmp=vUv*DFPX98-nmA.xy;
   vec2 nmD=nmp-nmA.zw;
   float nmTime=nmB.x,nmFire=nmB.y,nmDraw=nmB.z;
 
@@ -36881,7 +37271,7 @@ const DF_NM01=(()=>{
      // Offset only the small painted lid region when she looks at her lantern.
      const sample='vec4 ch = textureGrad(chPaint,chUV,chDx,chDy);';
      if(mat.fragmentShader.includes(sample))mat.fragmentShader=mat.fragmentShader.replace(sample,`
-       vec2 eyeLocalNM=vUv*vec2(textureSize(map,0))-nmA.xy;
+       vec2 eyeLocalNM=vUv*DFPX98-nmA.xy;
        vec2 eyesNM=vec2(min(abs(eyeLocalNM.x-nmEyes.x),abs(eyeLocalNM.x-nmEyes.y)),eyeLocalNM.y-nmEyes.z);
        float lookNM=(1.-smoothstep(1.,3.1,length(eyesNM)))*step(.01,nmEyes.w)*nmGaze.z;
        vec4 ch=textureGrad(chPaint,chUV-2.*nmGaze.xy*lookNM/vec2(textureSize(chPaint,0)),chDx,chDy);`);
@@ -43427,7 +43817,7 @@ const DF_NA01=(()=>{
      const draw15=DF_W21.actor;
      const edgeShader15=`
        if(dfIvory15.z>.002){
-         vec2 px15=1./vec2(textureSize(map,0));
+         vec2 px15=1./DFPX98;
          vec2 at15=(vUv/px15-dfIvory15.xy)*dfIvory15.w;
          vec2 da15=px15*clamp(.0165/dfIvory15.w,1.25,3.8);
          float ae15=min(min(alphaAt(vUv-vec2(da15.x,0.)),alphaAt(vUv+vec2(da15.x,0.))),
@@ -50147,7 +50537,7 @@ const DF_GA01=(()=>{
    if(one==='greatWind'&&!left(one)&&(low<=.48||group.filter(a=>DF_TACTICS.forecast(a)<.68).length>=2)&&cast(1,true))return;
    if(two==='lightWind'&&!left(two)&&low<=.82&&cast(2,true))return;
    if(!DF_TACTICS.offensive(owner))return;
-   if(left(one)&&left(two)||!enemy.some(e=>alive(e)&&e.aggro&&dist(e,player())<9))return;
+   if(left(one)&&left(two)||!enemy.some(e=>alive(e)&&e.aggro&&Math.min(dist(e,player()),dist(e,owner))<9))return;
    if(one==='stoneArmor'&&!left(one)&&cast(1,true))return;
    if(one==='piercingEarth'&&!left(one)&&cast(1,true))return;
    if(two==='stoneSpear'&&!left(two))cast(2,true);
@@ -50569,7 +50959,7 @@ const DR28=(()=>{
   vec2 strand32=vec2(edge32*drAir32.x*.86,0.);
   float hem32=smoothstep(71.,150.,chPx.y)*smoothstep(.008,.07,c.g-c.r)*smoothstep(.004,.05,c.b-c.r);
   if(hem32>.01 && abs(drAir32.y)>.015){
-    vec2 delta32=vec2(drAir32.y*hem32*1.28,0.)/vec2(textureSize(map,0));
+    vec2 delta32=vec2(drAir32.y*hem32*1.28,0.)/DFPX98;
     vec4 wool32=textureLod(map,vUv-delta32,0.);
     c.rgb=mix(c.rgb,wool32.rgb,hem32*wool32.a*.78);
   }
@@ -56779,7 +57169,7 @@ const DF_DA01=(()=>{
      if(patient&&cast(2,patient,true))return
    }
    if(one==='wolfPet'&&!called&&cast(1,null,true))return;
-   const engaged=enemy.some(e=>alive(e)&&e.aggro&&dist(e,player())<9);
+   const engaged=enemy.some(e=>alive(e)&&e.aggro&&Math.min(dist(e,player()),dist(e,owner))<9);
    if(one==='regeneration'&&!left(one)){
      const targets=DF_PA09.group(owner);
      if(targets.some(h=>!live(growth,h))&&(engaged||targets.some(h=>h.hp<h.max*.94))&&cast(1,null,true))return
@@ -60664,6 +61054,22 @@ const RUNEHIDE_VOICE = (() => {
      claws:card(T,'claws',FX.CLAW_FS,{rmField:{value:field},rcP:many(6,v4),rcA:{value:v4()},rcT:{value:new T.Vector2()}},6005,false),
      dustB:card(T,'dust behind',FX.DUST_FS,{rmField:{value:field},rdP:many(8,v4),rdC:{value:v4()}},6000,false),dustF:card(T,'dust before',FX.DUST_FS,{rmField:{value:field},rdP:many(8,v4),rdC:{value:v4()}},6004.5,false)}
  }
+ // PT98. His mist, marks, claws and dust each have a shader of their own; they were built when he first showed them, in the middle of a fight. Now one after the other in quiet moments,
+ // as soon as he is on his way (asked for by follow()) or his Shaman stands still
+ const early98={done:0,busy:false,off:N?.flag('early98')==='0'};
+ async function ready98(){
+   const R=N?.renderer;if(early98.busy||early98.off||early98.done>=7||!R||!N.scene||!N.active||!on||broken||document.hidden||R.getContext().isContextLost())return;
+   early98.busy=true;
+   try{
+     const u=used;used=0;const s=setup();used=u;const L=Object.values(s),c=L[early98.done];
+     if(c&&!R.properties?.get?.(c.mesh.material)?.currentProgram){
+       const had=R.debug?.linkOnly79;if(R.debug)R.debug.linkOnly79=true;try{R.compile(c.mesh,N.camera,N.scene)}finally{if(R.debug){if(had===undefined)delete R.debug.linkOnly79;else R.debug.linkOnly79=had}}
+       await N.shaders01?.drain42?.(R,1500)
+     }
+     early98.done++
+   }catch(e){early98.off=true;console.warn('RH12: early shaders off',e.message)}finally{early98.busy=false}
+ }
+ setInterval(()=>{if(early98.done<7&&!loading&&!DF_WORK.combat&&!DF_WORK.busy&&!DF_BENCH.running&&N?.frames&&(!N.travel01?.state||N.travel01.state==='idle')&&typeof DF_SA01!=='undefined'&&DF_SA01.enabled)ready98()},900);
  function hide(){used=0;for(const s of sets)for(const k in s)s[k].mesh.visible=false}
  function blend(mat,s,e){                                                 // what to mix, for this frame
    const u=mat?.uniforms;if(!u?.rmNext)return;mixable.add(s.clip);const m=s.rhMix,W=e.img.naturalWidth,H=e.img.naturalHeight,r=q=>[q[0]/W,q[1]/H,(q[0]+q[2])/W,(q[1]+q[3])/H],g=e.rect;
@@ -60674,14 +61080,14 @@ const RUNEHIDE_VOICE = (() => {
  // in the rain: his coat darkens and takes a shine from the sky. The game's own wetness (dfWet) is asked; dry, nothing changes
  function soaked(f){
    const a='vec3 albedo = c.rgb * (1.0 - wet * dfHeroC.x);',b='vec3 col = albedo * rel;';if(f.split(a).length!==2||f.split(b).length!==2)return f;
-   return f.replace(a,'vec3 albedo = rmSoak(c.rgb,wet,ne.b,n.y);').replace(b,b+'\n  if(wet>.01)col+=rmShine(c.rgb,wet,ne.b,dot(n,normalize(vec3(0.,.8,0.)+(dfEye.w>.5?normalize(dfEye.xyz-vBody):dfViewBack))),(floor(vUv*vec2(textureSize(map,0))-rmPx.xy)+.5)/98.46)*dot(rel,vec3(.3333));')
+   return f.replace(a,'vec3 albedo = rmSoak(c.rgb,wet,ne.b,n.y);').replace(b,b+'\n  if(wet>.01)col+=rmShine(c.rgb,wet,ne.b,dot(n,normalize(vec3(0.,.8,0.)+(dfEye.w>.5?normalize(dfEye.xyz-vBody):dfViewBack))),(floor(vUv*DFPX98-rmPx.xy)+.5)/98.46)*dot(rel,vec3(.3333));')
  }
  function dress(mat,px,away){                                            // a few lines in his own sheets' shader, so he can turn to mist
    if(!mat?.fragmentShader||!mat.uniforms)return;
    if(!mat.uniforms.rmAway){
      const a='if (c.a < 0.09) discard;',b='gl_FragColor = vec4(col';
      if(!mat.fragmentShader.includes(a)||!mat.fragmentShader.includes(b))return;
-     mat.fragmentShader=FX.DISSOLVE+FX.SOAK+'\nuniform vec4 rmPx;\n'+soaked(mat.fragmentShader.replace(a,a+'\n  if(rmAway.x>0.){c=rmFade(c,(floor(vUv*vec2(textureSize(map,0))-rmPx.xy)+.5)/98.46*vec2(1.,-1.));if(c.a<.09)discard;}').replace(b,'col=mix(col,c.rgb,rmLit);\n  '+b));
+     mat.fragmentShader=FX.DISSOLVE+FX.SOAK+'\nuniform vec4 rmPx;\n'+soaked(mat.fragmentShader.replace(a,a+'\n  if(rmAway.x>0.){c=rmFade(c,(floor(vUv*DFPX98-rmPx.xy)+.5)/98.46*vec2(1.,-1.));if(c.a<.09)discard;}').replace(b,'col=mix(col,c.rgb,rmLit);\n  '+b));
      mat.uniforms.rmAway={value:new N.THREE.Vector2()};mat.uniforms.rmPx={value:new N.THREE.Vector4()};mat.uniforms.rmField={value:field};mat.needsUpdate=true
    }
    if(mat.uniforms.rmNext===undefined){                                    // mixing two pictures of one sheet: every place that reads his colour, his outline or his light reads both
@@ -60779,7 +61185,7 @@ const DF_SA01=(()=>{
  const info={
   bearPet:['Bear Pet','Bear','Call a forest bear to assist your attacks and guard the party within 12 m. Press again to recall it to your side.','15s reload after death'],
   sicken:['Sicken','Sicken','Reduce one foe\u2019s attack and defense by 20%. Deal 35% magic damage every 3s, ten times.','30s active \u00b7 30s cooldown'],
-  torpor:['Torpor','Torpor','Restore 25% of one hero\u2019s maximum HP at 5, 10 and 15 seconds.','75% total \u00b7 20s cooldown'],
+  torpor:['Cosmic Heal','Cosmic Heal','Restore 25% of one hero\u2019s maximum HP at 5, 10 and 15 seconds.','75% total \u00b7 20s cooldown'],
   innerSpirit:['Inner Spirit','Spirit','Increase one hero\u2019s maximum HP and damage by 15%. Recast to refresh or choose another ally.','6 min active \u00b7 5s cooldown'],
   spiritMending:['Spirit Mending','Mend','Instantly restore 15% of one hero\u2019s maximum HP.','6s cooldown'],
   frostStrike:['Frost Strike','Frost','Blast one enemy with a gale of ice shards for 200% frost damage.','18 m range \u00b7 6s cooldown']
@@ -61001,7 +61407,7 @@ const DF_SA01=(()=>{
        if(k==='torpor'){
          dreams.set(h,{at:now,next:now+5,until:now+15,count:0});
          show('torpor',h,1.69,owner);
-         if(!auto)toast('Torpor \u00b7 Three healing pulses over 15s')
+         if(!auto)toast('Cosmic Heal \u00b7 Three healing pulses over 15s')
        }else{mend(h,.15);show('mending',h,1.18,owner)}
        PARTY_AI01.healed(owner)
      }
@@ -61066,7 +61472,7 @@ const DF_SA01=(()=>{
      if(h&&cast(2,h,true))return
    }
    if(!DF_TACTICS.offensive(owner))return;
-   if(!enemy.some(e=>alive(e)&&e.aggro&&dist(e,player())<10))return;
+   if(!enemy.some(e=>alive(e)&&e.aggro&&Math.min(dist(e,player()),dist(e,owner))<10))return;
    if(one==='sicken'&&!left(one)&&cast(1,null,true))return;
    if(two==='frostStrike'&&!left(two))cast(2,null,true)
  }
@@ -72796,13 +73202,24 @@ const DF_SC01=(()=>{
    }
    orbs.push({...start,start,t,id:t.id,el,k,travel:0,u:0,at:now,speed:k==='nova'?12:15})
  }
+ // NV98. A NOVA THAT HAS LEFT HER HAND ALWAYS LANDS (Mark: "i'm moving away from the mob and then the nova disappears"). Half a second after the cast, and again in every step of its flight,
+ // the enemy was asked for: more than 20 m away by then, turned back to its home because she left, struck down by a companion, a tree or a wall between them, and the spell was gone, its 20 seconds
+ // spent. Now it goes for the place where the enemy was last seen, and bursts there or at the first thing in its way. Who can be hurt is asked as before, by the burst.
+ const spot98=(x,z,level)=>{const q={x,z,level:level||null,novaGround:true};q.y=floor(q);return q};
+ function land98(q){
+   const d=dist(owner,q)||1,x=(q.x-owner.x)/d,z=(q.z-owner.z)/d;
+   for(let r=Math.min(d,20);r>.6;r-=.4){const p=spot98(owner.x+x*r,owner.z+z*r,owner.level);if(clear(owner,p))return p}
+   return spot98(owner.x,owner.z,owner.level)
+ }
+ function watch98(){const a=owner.action;if(a?.scSkill==='nova'&&!a.done&&a.target&&current(a.target,a.scId)&&sameFloor(a.target,owner))a.last98={x:a.target.x,z:a.target.z}}
  function release(ac){
    ac.done=true;
    if(!enabled||owner.stun>now||!alive(owner)||owner.stair)return;
-   const t=ac.novaPoint||ac.target;
-   if(ac.novaPoint){
-     if(ac.scSkill!=='nova'||!clear(owner,t))return
-   }else if(!current(t,ac.scId)||!allowed(t)||dist(t,owner)>20||!clear(owner,t))return;
+   let t=ac.novaPoint||ac.target;
+   if(ac.scSkill==='nova'){
+     if(ac.novaPoint?!clear(owner,t):!current(t,ac.scId)||!allowed(t)||dist(t,owner)>20||!clear(owner,t))t=land98(ac.novaPoint||ac.last98||t)
+   }else if(ac.novaPoint)return;
+   else if(!current(t,ac.scId)||!allowed(t)||dist(t,owner)>20||!clear(owner,t))return;
    if(dist(owner,t)>.001)faceTo(owner,t);
    const start=pos(owner);start.y+=1.14;start.palm=DF_ICE_NOVA_FN01.is(ac)?DF_ICE_NOVA_FN01.hand(dirIndex(owner.face),1,DF_SF27.branch(owner,owner.action)):DF_SC_ART.hand(dirIndex(owner.face),4,DF_SF27.branch(owner,owner.action));
    if(DF_FIRE_NOVA_FR09.is(ac))start.palm=DF_FIRE_NOVA_FR09.hand(dirIndex(owner.face),1,DF_SF27.branch(owner,owner.action));
@@ -72861,9 +73278,14 @@ const DF_SC01=(()=>{
  function fly(s,dt){
    if(s.k==='shock')return shockFly(s);
    if(s.k==='leap')return leap(s);
-   const t=s.t;
-   const fixed=s.k==='nova'&&t.novaGround;
-   if(!sameFloor(t,s)||!sameFloor(s,owner)||now-s.at>2.1)return false;
+   let t=s.t;const nova=s.k==='nova';
+   if(nova&&!t.novaGround){                                 // NV98
+     if(sameFloor(t,s)&&current(t,s.id)&&KEEP_RAID.canHit(owner,t))s.last98={x:t.x,z:t.z};
+     else t=s.t=spot98((s.last98||s).x,(s.last98||s).z,s.level)
+   }
+   const fixed=nova&&t.novaGround,here=()=>{s.t=spot98(s.x,s.z,s.level);burst(s);return false};
+   if(nova){if(now-s.at>2.6)return here()}
+   else if(!sameFloor(t,s)||!sameFloor(s,owner)||now-s.at>2.1)return false;
    if(!fixed&&(!current(t,s.id)||!KEEP_RAID.canHit(owner,t)))return false;
    const d=dist(s,t),step=Math.min(d,s.speed*dt,23-s.travel),g=s.level&&getGallery(s.level);
    const dx=(t.x-s.x)/(d||1),dz=(t.z-s.z)/(d||1);
@@ -72871,6 +73293,7 @@ const DF_SC01=(()=>{
    for(let i=0;i<step;i+=.05){
      const q=Math.min(.05,step-i),x=s.x+dx*q,z=s.z+dz*q;
      if(!(g?galleryWalk(g,x,z,.04):free(x,z,.04))){
+       if(nova)return here();
        if(s.k==='iceSpear'){
          breakIce(s,{x:s.x,y:s.y,z:s.z,level:s.level,m:s.travel+i},null,g?g.height:groundY(s.x,s.z))
        }else if(s.cinder)DF_EP10.land(s,g?g.height:groundY(s.x,s.z),false,s.el);
@@ -72887,9 +73310,10 @@ const DF_SC01=(()=>{
    if(s.k==='nova'&&s.el==='storm')DF_STORM_NOVA_EN04.track(s,now);
    if(dist(s,t)<.14){
      if(clear(s,t)){s.x=t.x;s.z=t.z;s.y=destY;burst(s)}
+     else if(nova)return here();
      return false
    }
-   return s.travel<23
+   return s.travel<23||nova&&here()
  }
  // A ranged familiar protects its summoner and moves back between volleys.
  const active=()=>!!pet&&alive(pet)&&alive(owner)&&!pet.hide&&!owner.stair&&sameFloor(pet,owner);
@@ -72992,7 +73416,7 @@ const DF_SC01=(()=>{
    thinkAt=now+.22;
    if(one==='elementalPet'&&!pet&&!away&&cast(1,true))return;
    if(!DF_TACTICS.offensive(owner))return;
-   if(!enemy.some(e=>e.aggro&&alive(e)&&dist(e,player())<=12))return;
+   if(!enemy.some(e=>e.aggro&&alive(e)&&Math.min(dist(e,player()),dist(e,owner))<=12))return;
    // The first engaged basic attack triggers Fury and receives its speed bonus.
    if(one==='kindledFury'&&!left(one))return;
    if(owner.action&&!owner.action.done)return;
@@ -73003,7 +73427,7 @@ const DF_SC01=(()=>{
    if(!enabled)return;
    if(!alive(owner)){down(owner);return}
    for(let i=events.length-1;i>=0;i--)if(events[i].until<=now)events.splice(i,1);
-   for(let i=orbs.length-1;i>=0;i--)if(!fly(orbs[i],dt))orbs.splice(i,1);
+   watch98();for(let i=orbs.length-1;i>=0;i--)if(!fly(orbs[i],dt))orbs.splice(i,1);
    iceAudio.tick();
    while(wake.length&&now-wake[0].at>.76)wake.shift();
    follow(dt);companion()
@@ -87601,6 +88025,9 @@ const DF_REC95=(()=>{
  }
  // --- the report
  const pct=p=>{let k=0,n=0;for(const v of hist)n+=v;for(let i=0;i<1500;i++){k+=hist[i];if(k>=n*p)return at97(i)}return 0};
+ // PT98: every half minute, in a quiet moment, the same small sum. A phone that gets hot or saves power takes longer for it; then everything else takes longer too
+ const pace98=[];setInterval(()=>{if(!on||paused||loading||document.hidden||modalOpen||DF_WORK.combat||DF_TOUCH.turning||DF_BENCH.running||pace98.length&&R.time-(pace98.at||0)<30000)return;pace98.at=R.time;pace98.push(DF_BENCH.speed98(3,4e5))},3000);
+ let cell98=null;const look98=()=>DF_BENCH.power98().then(b=>{cell98=b});look98();setInterval(look98,60000);
  function chips97(){let n=0;for(const v of lag97)n+=v;if(n<100)return null;const at=p=>{let k=0;for(let i=0;i<400;i++){k+=lag97[i];if(k>=n*p)return i*2}return 800};return {half:at(.5),p95:at(.95),kinds:K97.map((k,i)=>{const q=R.chip97[i];return [k,q[0],Math.round(q[1]/Math.max(1,q[0])),q[2]]}).filter(q=>q[1])}}
  function data(){
   const L=R.stops.slice().sort((a,b)=>b.ms-a.ms);for(const s of L.slice(0,40))if(!s.loaf){const q=loaf.filter(e=>e.b>s.p0&&e.a<s.p1).sort((a,b)=>b.ms-a.ms)[0];if(q)s.loaf={ms:q.ms,draw:q.draw,s:q.s}}
@@ -87630,6 +88057,7 @@ const DF_REC95=(()=>{
    ...prepared97(),
    (()=>{try{const L=DF_NEXT.heroLit.list97(),g=k=>L.filter(r=>r.kind===k),m=q=>q.reduce((a,r)=>a+r.MB,0),R=DF_RECOVERY.info();return 'Figures on the chip: party '+m(g('look'))+' MB ('+g('look').map(r=>r.role+' '+r.MB).join(', ')+'), enemies '+m(g('enemy'))+' MB ('+g('enemy').length+' kinds) \u00b7 let go '+DF_NEXT.heroLit.party97.dropped+'\u00d7 \u00b7 graphics lost '+R.losses+'\u00d7'+(R.fault?' ('+R.fault+')':'')}catch(e){return 'Figures: '+e.message}})(),
    ...((window.DF_STARTLOG?.lines()||[]).slice(0,5)),
+   ...(pace98.length?['Speed of the device: the same sum took '+pace98[0]+' ms at the start, '+pace98[pace98.length-1]+' ms at the end ('+Math.min(...pace98)+' to '+Math.max(...pace98)+')'+(cell98?' \u00b7 battery '+cell98.level+' %'+(cell98.charging?' charging':''):'')]:[]),
    ...(d.chip?['Chip: done '+d.chip.half+' ms after a picture was handed over (half of them), '+d.chip.p95+' ms (95 %) \u00b7 '+d.chip.kinds.map(q=>q[0]+' '+q[2]+' ms ('+q[1]+'\u00d7, '+q[3]+' over 60 ms)').join(' \u00b7 ')+' \u00b7 kept ground '+(DF_NEXT.keep32?.rings?.[0]?.side||'none')]:[]),
    'Why: '+(d.why.map(w=>w[0]+' '+w[1]+'\u00d7 '+w[2]+' ms (worst '+w[3]+')').join(' \u00b7 ')||'no stops'),
    'A picture: '+d.parts.slice(0,16).map(q=>q[0]+' '+q[1]).join(', ')+' ms',
