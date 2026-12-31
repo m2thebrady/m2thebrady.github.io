@@ -31685,7 +31685,7 @@ const DF_TP01 = (() => {
       const css = document.createElement('style');
       css.textContent = '#dfTravel01{position:absolute;inset:0;pointer-events:none;opacity:0;display:flex;align-items:center;justify-content:center;' +
         'background:radial-gradient(ellipse at 50% 40%,#293438,#0a1013 70%,#050709)}#dfTravel01.on{opacity:1}#dfTravel01.off{transition:opacity .38s ease-out}' +
-        '#dfTravel01 span{font:14px Georgia,serif;letter-spacing:.24em;text-transform:uppercase;color:#f4ddaf;animation:dfTravel01 1.4s ease-in-out infinite alternate}' +
+        '#dfTravel01 span{font:14px Georgia,serif;letter-spacing:.24em;text-transform:uppercase;color:#f4ddaf}#dfTravel01.on span{animation:dfTravel01 1.4s ease-in-out infinite alternate}' +
         '@keyframes dfTravel01{from{opacity:.3}to{opacity:.85}}';
       document.head.appendChild(css);
       el = document.createElement('div'); el.id = 'dfTravel01'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<span>Travelling</span>';
@@ -87628,6 +87628,8 @@ const DF_REC95=(()=>{
    'Travels '+d.travels+' ('+d.travelSec+' s behind the screen, '+d.afterTravel+' stops right after) \u00b7 sent to the chip '+d.sentMB+' MB \u00b7 shaders built in play '+d.shaders+' of '+(DF_NEXT.renderer?.info.programs.length||'?')+(R.built.length?' ('+[...R.built.reduce((m,k)=>m.set(k,(m.get(k)||0)+1),new Map())].slice(0,12).map(q=>q[0]+(q[1]>1?' '+q[1]+'\u00d7':'')).join(', ')+')':''),
    ...(R.whole.length?['Sent whole: '+[...R.whole.reduce((m,[n,k])=>m.set(k,[(m.get(k)?.[0]||0)+1,n]),new Map())].slice(0,10).map(([k,q])=>k+' '+q[1]+' MB'+(q[0]>1?' '+q[0]+'\u00d7':'')).join(' \u00b7 ')]:[]),
    ...prepared97(),
+   (()=>{try{const L=DF_NEXT.heroLit.list97(),g=k=>L.filter(r=>r.kind===k),m=q=>q.reduce((a,r)=>a+r.MB,0),R=DF_RECOVERY.info();return 'Figures on the chip: party '+m(g('look'))+' MB ('+g('look').map(r=>r.role+' '+r.MB).join(', ')+'), enemies '+m(g('enemy'))+' MB ('+g('enemy').length+' kinds) \u00b7 let go '+DF_NEXT.heroLit.party97.dropped+'\u00d7 \u00b7 graphics lost '+R.losses+'\u00d7'+(R.fault?' ('+R.fault+')':'')}catch(e){return 'Figures: '+e.message}})(),
+   ...((window.DF_STARTLOG?.lines()||[]).slice(0,5)),
    ...(d.chip?['Chip: done '+d.chip.half+' ms after a picture was handed over (half of them), '+d.chip.p95+' ms (95 %) \u00b7 '+d.chip.kinds.map(q=>q[0]+' '+q[2]+' ms ('+q[1]+'\u00d7, '+q[3]+' over 60 ms)').join(' \u00b7 ')+' \u00b7 kept ground '+(DF_NEXT.keep32?.rings?.[0]?.side||'none')]:[]),
    'Why: '+(d.why.map(w=>w[0]+' '+w[1]+'\u00d7 '+w[2]+' ms (worst '+w[3]+')').join(' \u00b7 ')||'no stops'),
    'A picture: '+d.parts.slice(0,16).map(q=>q[0]+' '+q[1]).join(', ')+' ms',
