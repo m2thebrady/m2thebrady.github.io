@@ -7,6 +7,7 @@
 //     reload came on top of a full page.)
 (function () {
   'use strict';
+  try { performance.setResourceTimingBufferSize(6000); } catch (e) {}      // IN109: which files this start has loaded (they can be kept without asking the net again)
   const log = window.DF_LOADLOG = { t0: Date.now(), errors: [], lost: 0, early: 'none' };
   const add = text => { if (log.errors.length < 20) log.errors.push(Math.round((Date.now() - log.t0) / 1000) + 's ' + String(text).slice(0, 160)); };
   window.addEventListener('error', e => {
@@ -37,7 +38,7 @@
     if (note !== null && !trying) {
       held = true; window.stop();
       const t = document.getElementById('loadtext'); if (t) t.textContent = 'Switching to the new version';
-      setTimeout(again, 2500);
+      setTimeout(again, 7000);      // RS109: 2.5 s before; started again too early, the old page came once more
     }
   }).catch(e => add('service worker: ' + (e && e.message)));
 })();

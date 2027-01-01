@@ -7391,9 +7391,11 @@ const DF_TOUCH=(()=>{
   const moving=leaderSpeed>.17||Math.hypot(joy.x,joy.y)>.09||(typeof route!=='undefined'&&route.length>0);
   if((moving||P.back)&&!two){const k=Math.exp(-dt*2.4);P.x*=k;P.z*=k;if(Math.hypot(P.x,P.z)<.02){P.x=P.z=0;P.back=false}}
   // the tilt: the player's, raised over ground that would hide the party
-  const need=V.tilt<V.TOP-1e-6?Math.max(liftFor(p),window.DF_CL01?.roof?.(p,dt)||0):0;
+  const up109=liftFor(p),need=Math.max(up109>V.TOP?up109+.11:up109,V.tilt<V.TOP-1e-6?window.DF_CL01?.roof?.(p,dt)||0:0);
   lift+=(need-lift)*(1-Math.exp(-dt*(need>lift?7:1.6)));if(dt===0)lift=need;
-  camera.targetPitch=V.tilt<V.TOP-1e-6?Math.min(V.TOP,Math.max(V.tilt,lift)):V.TOP;
+  // CV109 (Mark, 1 January 2027, Greystone: nothing but hillside and the outlines of the party). The highest view was also the limit here, and at that view the ground was not looked at
+  // at all: a slope steeper than 44 degrees between the eye and the party covered everything. Now the view rises over it, up to 68 degrees, and comes down again by itself.
+  camera.targetPitch=Math.min(lift>V.TOP?70*Math.PI/180:V.TOP,Math.max(Math.min(V.tilt,V.TOP),lift));
   // The default street view eases up on approach. Never rewrite user tilt.
   if(V.tilt===V.TOP&&!P.x&&!P.z&&!one&&!two&&now-lastTurn>1.4){
     const toward=rcArrival7(p);
@@ -7414,7 +7416,7 @@ const DF_TOUCH=(()=>{
  // The lowest tilt at which the ground between the party and the eye hides neither the party's heads nor the ground
  // 4 m in front of the party (toward the camera): every sight line from them toward the eye clears the ground by 0.9 m.
  function liftFor(p){
-  if(!p||p.level||p.stair)return 0;
+  if(!p||V.cave>.5||(p.level||p.stair)&&!(p.y>groundY(p.x,p.z)-.6))return 0;      // CV109: decks and stairs under the open sky count too, not what lies under the ground
   const B=camera.back,bl=Math.hypot(B[0],B[2])||1,fx=B[0]/bl,fz=B[2]/bl,g0=p.y||groundY(p.x,p.z);
   const reach=Math.min(90,V.g>0?V.dist*Math.cos(camera.pitch):90),near=[[0,g0+1.2],[4,groundY(p.x+fx*4,p.z+fz*4)]];
   let best=0;const raised=DF_CAMERA93.focus(V.tilt);
@@ -99218,7 +99220,7 @@ const DF_REC95=(()=>{
   const L=R.stops.slice().sort((a,b)=>b.ms-a.ms);for(const s of L.slice(0,40))if(!s.loaf){const q=loaf.filter(e=>e.b>s.p0&&e.a<s.p1).sort((a,b)=>b.ms-a.ms)[0];if(q)s.loaf={ms:q.ms,draw:q.draw,s:q.s}}
   return {build:DF_BUILD.master_revision,minutes:+(R.time/60000).toFixed(1),pictures:R.n,fps:+(1000*R.n/Math.max(1,R.time)).toFixed(1),median:pct(.5),p95:pct(.95),p99:pct(.99),over33:R.o33,over50:R.o50,over100:R.o100,over250:R.o250,lost:+(R.lost/1000).toFixed(1),work:+(R.work/Math.max(1,R.n)).toFixed(1),gpu:R.gpuN?+(R.gpu/R.gpuN).toFixed(1):null,sentMB:Math.round(R.sent/1048576),shaders:R.shaders,chip:chips97(),travels:R.travel,travelSec:Math.round(R.travelMs/1000),afterTravel:R.after,turning:[R.turnN,R.turn50],why:Object.entries(R.why).sort((a,b)=>b[1][1]-a[1][1]).map(([k,v])=>[k,v[0],Math.round(v[1]),Math.round(v[2])]),parts:names.map((n,i)=>[n,+(seg[i]/Math.max(1,R.n)).toFixed(2)]).filter(q=>q[1]>=.05).sort((a,b)=>b[1]-a[1]),worst:L.slice(0,40)}
  }
- const prepared97=()=>{const q=DF_NEXT.shaders01?.stats.pc97,m=performance.memory;return ['Before play: '+(q?.list?q.list+' world shaders handed over, waited '+(q.waitMs/1000).toFixed(1)+' s'+(q.left?', '+q.left+' not ready':''):'shaders built one by one')+(m?' \u00b7 page memory '+Math.round(m.usedJSHeapSize/1048576)+' MB':'')+(window.DF_STARTLOG?.now?.ready?' \u00b7 ready after '+DF_STARTLOG.now.ready+' s':'')]};
+ const prepared97=()=>{const q=DF_NEXT.shaders01?.stats.pc97,m=performance.memory;return ['Before play: '+(q?.list?q.list+' world shaders handed over, waited '+(q.waitMs/1000).toFixed(1)+' s'+(q.left?', '+q.left+' not ready':''):'shaders built one by one')+(m?' \u00b7 page memory '+Math.round(m.usedJSHeapSize/1048576)+' MB':'')+(window.DF_STARTLOG?.now?.ready?' \u00b7 ready after '+DF_STARTLOG.now.ready+' s':''),...(window.DF_STARTLOG?.now?.parts?['The start: '+Object.entries(DF_STARTLOG.now.parts).filter(q=>q[1]>=.5).map(q=>q[0]+' '+(+q[1]).toFixed(1)).join(' \u00b7 ')+' s']:[])]};
  // PC97. Two graphics chips in one computer: the browser may use the weak one (Mark's laptop: 15 pictures a second on it, 66 on the other). A page cannot choose. It can say so, once.
  // WA102. The name of the chip was asked for anew every fifteen seconds, for a hint that only a PC can get. The answer comes from the chip's own process, which first finishes all it was handed: on Mark's phone the
  // game stood still for it, up to 181 ms (his report of 31 December). Asked once now, and on a phone not at all.
@@ -99241,7 +99243,7 @@ const DF_REC95=(()=>{
  function files107(){
   const A=window.DF_ART_HOST,g=v=>(v/1073741824).toFixed(2),t=(typeof DF_FIN!=='undefined'&&DF_FIN.stats?.again107)||[];let m='';
   try{const q=DF_SOUND.state();m=' \u00b7 music: late '+(q.lateStrips||0)+', asked again '+(q.retries||0)+', given up '+(q.gaveUp||0)+(q.ready!=null?', '+q.ready+' s ready':'')}catch(e){/* no sound yet */}
-  return 'Files: '+(A?A.mode==='worker'?'kept on the device':'fetched from the net':'from this folder')+(keep107.used?' \u00b7 '+g(keep107.used)+' of '+g(keep107.room)+' GB':'')+(keep107.asked===null?'':keep107.asked?' \u00b7 stay for good':' \u00b7 the browser may clear them')+(t.length?' \u00b7 asked again: '+t.slice(0,4).join('; '):'')+m
+  return 'Files: '+(A?A.mode==='worker'?'kept on the device':'fetched from the net':'from this folder')+((k=>k&&k.all?' ('+Math.floor(100*(k.all-k.lack)/k.all)+' % of the game'+(k.bytes?', '+Math.round(k.bytes/1048576)+' MB added':'')+(k.text?', '+k.text:'')+')':'')(window.DF_KEEP109))+(keep107.used?' \u00b7 '+g(keep107.used)+' of '+g(keep107.room)+' GB':'')+(keep107.asked===null?'':keep107.asked?' \u00b7 stay for good':' \u00b7 the browser may clear them')+(t.length?' \u00b7 asked again: '+t.slice(0,4).join('; '):'')+m
  }
  function text(){
   const d=data(),n=navigator,per=v=>(v/Math.max(.1,d.minutes)).toFixed(1);let gpu='?';try{const g=DF_NEXT.renderer.getContext(),x=g.getExtension('WEBGL_debug_renderer_info');gpu=x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)}catch(e){/* no chip name */}

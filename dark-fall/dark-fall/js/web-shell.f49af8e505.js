@@ -112,6 +112,7 @@
       reg.addEventListener('updatefound', () => {
         const next = reg.installing; status.update = 'downloading';
         if (next) next.addEventListener('statechange', () => {
+          if (next.state === 'installed' && navigator.serviceWorker.controller) { try { if (!stillLoading()) toast('A new version of the game is ready. It opens the next time you start.'); } catch (e) { /* no game yet */ } }
           if (next.state === 'installed') { status.update = navigator.serviceWorker.controller ? 'ready (used at the next start)' : 'cached'; takeNew(reg); }
           if (next.state === 'redundant') { status.update = 'failed (will retry)'; if ((status.retries = (status.retries || 0) + 1) <= 12) setTimeout(() => reg.update().catch(() => {}), 20000); }
         });
@@ -130,6 +131,32 @@
     // (the files are in the browser's HTTP cache by then, so the worker mostly just revalidates them).
     navigator.serviceWorker.getRegistration().then(r => r && r.scope === new URL('./', location.href).href ? r : whenLoaded().then(() => navigator.serviceWorker.register('sw.js'))).then(setup)
       .catch(e => { status.sw = 'not registered: ' + (e && e.message); });
+    // ---------------------------------------------------------------- 1b. (IN109) the rest of the game, in small portions
+    // The helper keeps every picture the game asks for. What was not needed yet it fetches only when the game says it has time: a little while the party stands still, more while the Menu is open,
+    // all at once when the player asks for it (Menu > Interface). Never over a phone's paid data unless asked. Before, 1.9 GB came behind the running game, and everything was slow for it.
+    const KEEP = window.DF_KEEP109 = { all: 0, lack: -1, bytes: 0, wide: false, busy: false, text: '', full: false };
+    const own = () => { const c = navigator.serviceWorker.controller; return c && c.scriptURL.split('?')[0] === new URL('sw.js', location.href).href.split('?')[0] ? c : null; };
+    let first = true, asked = 0, stood = 0, at = '';
+    const names = () => { const here = new URL('./', location.href).href, host = (window.DF_ART_HOST || {}).host || here, out = new Set();
+      for (const e of performance.getEntriesByType('resource')) { const u = e.name; const p = u.startsWith(here) ? u.slice(here.length) : u.startsWith(host) ? u.slice(host.length) : ''; if (p.startsWith('assets/bank/')) out.add(p); }
+      return [...out]; };
+    const paid = () => { const n = navigator.connection; return !!n && (n.saveData === true || n.type === 'cellular'); };
+    const show = () => { const b = document.getElementById('keep109'); if (!b) return; const done = KEEP.all ? Math.floor(100 * (KEEP.all - KEEP.lack) / KEEP.all) : 0;
+      b.disabled = !own() || KEEP.lack === 0; b.textContent = KEEP.full ? 'No more room' : KEEP.lack === 0 ? 'Complete' : !own() ? 'Not yet' : KEEP.wide ? done + '% · Stop' : KEEP.all ? done + '% · Get the rest' : 'Get it now'; };
+    KEEP.row = () => '<div class="pref-row"><label for="keep109">Whole game on this device<small>What you have seen is kept by itself. Get the rest to play everywhere without internet: about 2 GB, best on Wi-Fi with the charger.</small></label><button id="keep109" style="margin:0">…</button></div>';
+    KEEP.bind = () => { const b = document.getElementById('keep109'); if (!b) return; b.onclick = () => { KEEP.wide = !KEEP.wide; KEEP.full = false; show(); more(); }; show(); const c = own(); if (c) c.postMessage({ type: 'df-kept?' }); };
+    navigator.serviceWorker.addEventListener('message', e => { const m = e.data; if (!m || m.type !== 'df-kept') return;
+      if (m.got !== 0 || m.bytes !== undefined) { KEEP.busy = false; } if (m.text) KEEP.text = m.text; if (m.full) { KEEP.full = true; KEEP.wide = false; } if (m.all) { KEEP.all = m.all; KEEP.lack = m.lack; } KEEP.bytes += m.bytes || 0;
+      if (KEEP.lack === 0) KEEP.wide = false; show(); if (KEEP.wide) setTimeout(more, m.failed ? 5000 : 50); });
+    const quiet = () => { try {
+      if (typeof paused !== 'undefined' && paused || typeof modalOpen !== 'undefined' && modalOpen) return 2;
+      if (DF_WORK.combat || DF_TOUCH.turning) { stood = 0; return 0; }
+      const p = player(), now = Math.round(p.x * 4) + ',' + Math.round(p.z * 4); if (now !== at) { at = now; stood = Date.now(); return 0; } return stood && Date.now() - stood > 8000 ? 1 : 0;
+    } catch (e) { return 0; } };
+    const more = () => { const c = own(); if (!c || KEEP.lack === 0 || KEEP.full || stillLoading() || document.hidden || KEEP.busy && Date.now() - asked < 150000) return;
+      const q = KEEP.wide ? 3 : paid() ? 0 : quiet(); if (!q) return;
+      KEEP.busy = true; asked = Date.now(); const m = { type: 'df-more', ms: [0, 1500, 4000, 20000][q], wide: q > 1 }; if (first) { first = false; m.names = names(); } c.postMessage(m); };
+    KEEP.more = more; setInterval(more, 5000);
   } else status.sw = off ? 'off (sw=0)' : 'not available here';
 
   // ------------------------------------------------------------------ 5. (APP02) why is it still loading?
