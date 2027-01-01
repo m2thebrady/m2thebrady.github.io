@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="df-install" content="HF06-shared-bank"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dark Fall · IN105 | The Broken Saints</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172119"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="df-install" content="HF06-shared-bank"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dark Fall · IN106 | The Broken Saints</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172119"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#172119;color:#ead9af;font-family:Georgia,serif;touch-action:auto}button,select{font:600 13px system-ui;color:#e8d9b7;background:linear-gradient(#29362a,#1e2921);border:1px solid #8f8258;border-radius:6px;padding:8px 11px;cursor:pointer;touch-action:none}button:active,button.active{background:#776542;color:#fdf1d6;border-color:#e6c980}button:disabled{opacity:.45}#stage{position:absolute;inset:0;overflow:hidden;touch-action:none}canvas{position:absolute;inset:0;width:100%;height:100%}#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}#hud button,#hud select,#hud details,#hud aside{pointer-events:auto}.top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;flex-wrap:wrap}.brand{background:#151d17e8;border:1px solid #8e805b;padding:9px 14px;border-radius:6px;text-shadow:0 2px #000;box-shadow:0 4px 18px #0006}.brand b{font-size:24px;letter-spacing:1px}.brand small{display:block;font:10px system-ui;text-transform:uppercase;letter-spacing:2px;color:#bca775}.toolbar{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;max-width:100%}#info{background:#19241edc;border:1px solid #8f8258;max-width:300px;padding:10px 12px;border-radius:6px;font:12px system-ui;line-height:1.4}#info b{font:18px Georgia;color:#e7cca1}#status{color:#ddc99a;font-size:11px;line-height:1.4;margin-top:4px}#roster{display:flex;gap:5px;flex-wrap:wrap}.hero{width:86px;text-align:left;padding:6px}.hero small{display:block;font:10px system-ui;color:#d0c8b1}.health{height:5px;background:#332720;border:1px solid #9b785c;margin-top:4px}.health i{display:block;height:100%;background:#a04737}.lower{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}#joystick{height:120px;width:120px;border:1px solid #c3aa747a;border-radius:50%;background:#17241977;display:grid;place-items:center;pointer-events:auto;touch-action:none;box-shadow:inset 0 0 25px #0007}#stick{width:46px;height:46px;border:2px solid #b4a27a;border-radius:50%;background:#8c7c506c;pointer-events:none}#actions{display:grid;grid-template-columns:repeat(3,66px);gap:5px;justify-items:center;pointer-events:auto}#actions button{width:66px;height:50px;font-size:11px;padding:3px}#actions .primary{background:#6d532e;border-color:#d5b36e;color:#fff0c5;font-size:12px}#toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);font:600 15px Georgia;letter-spacing:.5px;text-align:center;color:#f4d5a1;text-shadow:0 2px 4px #000,0 0 8px #000;pointer-events:none;max-width:90%;opacity:0;transition:opacity .25s}#toast.show{opacity:1}#caption{font:10px system-ui;color:#d6c7a8;text-align:center;background:#19211bbc;border-radius:5px;padding:5px;align-self:center}.modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#0f180ecc;z-index:9;pointer-events:auto;touch-action:auto}.modal.show{display:flex}.panel{width:min(590px,92vw);max-height:84vh;overflow:auto;background:#202d23;border:1px solid #a18b59;padding:20px;border-radius:8px;box-shadow:0 10px 70px #0009;touch-action:pan-y}.panel h2{margin:0 0 10px;color:#f2d5a0;font-size:24px}.panel p,.panel li{font:13px/1.5 system-ui;color:#d5cbb4}.panel button{margin:4px}.panel label{font:12px system-ui;display:block;margin:8px 0}.panel select{max-width:100%}.hide{display:none!important}#log{max-height:72px;overflow:hidden;color:#b8c5a9;font:10px system-ui}#mini{font:11px system-ui;color:#b9bfa9}.desktophelp{display:block}@media(max-width:680px){#hud{padding:7px}.brand{padding:6px 8px}.brand b{font-size:18px}.brand small{font-size:8px}.toolbar{gap:3px}.toolbar button{padding:6px;font-size:11px}#info{padding:6px 8px;max-width:220px}#info b{font-size:16px}#roster .hero{width:67px;font-size:11px}.hero small{font-size:9px}#joystick{width:100px;height:100px}#actions{grid-template-columns:repeat(3,57px);gap:3px}#actions button{width:57px;height:48px;font-size:10px}.desktophelp{display:none}#caption{font-size:9px}#status{font-size:10px}#log{max-height:44px}}@media(max-height:430px){#info{padding:4px 8px}#log,#caption,.desktophelp{display:none}.brand b{font-size:15px}#joystick{width:90px;height:90px}#actions button{height:39px}}
 .places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.places button{text-align:left;min-height:48px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;margin:0;padding:9px}.places button small{font-weight:400;color:#b7af9a;font-size:10px}.panel h3{font:600 14px Georgia;margin:16px 0 8px;color:#e4cc9c}.panel{overscroll-behavior:contain}.plan-view #actions,.plan-view #joystick{visibility:hidden}.plan-view #roster{display:none}.plan-view #caption{display:block;max-width:95vw}.plan-view #hud .lower{justify-content:center}.plan-view #caption{margin:0 12px}.plan-view #info{max-width:240px}.top .toolbar button#plan{border-color:#d1b374;color:#f4dda8}.top .toolbar button#places{border-color:#b9aa7f}.brand b{font-size:23px}.brand small{letter-spacing:1.3px}.route-stop{font-size:11px!important;padding:6px 9px!important}.plan-view .desktophelp{display:block}.map-guide{display:none;color:#cdbd94;font-size:10px;line-height:1.5}.plan-view .map-guide{display:block}@media(max-width:680px){.places{grid-template-columns:1fr}.brand b{font-size:18px}.brand small{letter-spacing:.8px}.plan-view .brand{margin-bottom:2px}.plan-view #caption{min-width:160px}.plan-view #info{max-width:210px}} .sky-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:14px 0}.sky-grid button{display:flex;align-items:flex-start;flex-direction:column;text-align:left;gap:5px;min-height:76px;white-space:normal}.sky-grid button small{font-weight:400;line-height:1.3;font-size:11px;color:#c2c1b0}.sky-grid button.current{border-color:#dfbf81;background:linear-gradient(#4c4934,#31392a)}.sky-chip{font:11px system-ui;letter-spacing:.02em;color:#bcb4a1;margin:7px 0}.sky-swatch{width:100%;height:7px;border-radius:2px;opacity:.9}@media(max-width:420px){.sky-grid button{min-height:82px;padding:7px;font-size:12px}}/* 3D041: responsive, minimal field interface. A small menu owns non-combat tools. */
@@ -1201,7 +1201,7 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
       </svg>
     </div>
     <p id="loadtext" role="status">Game Loading, Please Wait</p>
-    <small id="loadVersion">Version IN105 · The Broken Saints</small>
+    <small id="loadVersion">Version IN106 · The Broken Saints</small>
   </div>
 </div>
 <script>
@@ -1217,7 +1217,7 @@ body:has(#modal.show) :is(#toast,#saveToast,#talk02),body:has(#saveToast.show) #
   document.addEventListener('DOMContentLoaded', () => window.removeEventListener('error', showBootFailure), {once:true});
 })();
 </script>
-<script id="df-build-meta" type="application/json">{"engine":"M012-spatial-lazy-navigation-runtime-hooks","foundation":"3D047","master_revision":"IN105","basedOn":"IN96","castle_revision":"RC11","integrated":["HC60","RT59","RH58b","WM58","PF57","RC56","CW55","WM54","RT53","HT52","RH51","MS50","WC49","SP48","MC47","TR46","MP45","CP44","ST44","W21","ST43","GT42","WL41","CL40","KV12","G19","SA12","SC08","WL01","CA01","EV01","SP05","M13","HK02","RH15","RH14","PT09","DR15","AN05","BG02","FW01","SND01","SP04","CK01","CV01","CD01","CE01","LG01","BN01","BR01","EP11","EP12","MW01","BU01","WR02","WS01","BW01","SK32","NM33","AR01","WP01","BT03","NB01","SP03","PT08","PC01v10","PA01","PB04","CH02","NK07","SP01-Pass","WT01","LV31","HF02","RT02","PS01","TR01","NM31","SZ01","RH12","EP10","PC01","PT05","PET1","OBP17","VL02","DK01","SP02","PT02","SP01","HF01","GM02","GR05","GR04","GR03","GR02","GR01","NP01","SM01","SW01","MC02","CK23","OBP12","CV04","BR41","GM01","ME01","BR03","SL01","HS01","CS01","W09","L10","PL03","PL02","PL01","CL02","CL01","NPC58","NPC57","NPC56","NPC55","NPC54","NPC53","MB02","MB01","PW03","GF01","WM02","HT02","OA01","GP05","FV01","Long-Down-SH06","SB15","BA15","RP04","TF13","NPC42","KA01","MA01","RA01","Monk-SH01","MF01","NA01","OB22","BR19","Geomancer-g12","GA01","DA01","SA01","SC02","DB01","BC05","BS01","BG05","LT04","DP05","HP01","PA07","FG01","KS01","CG03","FT01","FT02","NPC46","NPC45","SB21","OV06","BR24","DP06","NV01","NV02","NV03","SHK01","SHK02","SHK03","SHK04","ICE01","ICE02","WR01","WC01","FV04","FV03","FV02","AQ06","NPC51","NPC50","RG01","RG02","RG03","TH04","DH04","BR38","BR31","BR30","BR29","BR28","BR27","BR26","SB22","SB23","SB24","SB25","SB26","SB27","SB28","OV13","GQ01","AQ07","FG02","RC02","RC01","BR32","WC02","FV06","FV05","GQ02","AQ08","AQ09","DH05","DH06","DH07","NPC52","RC11","RC10","RC09","RC08","RC07","RC06","RC05","RC04","RC03","GQ03","WC04","BA16","BA17","FG07","PA08","PA09","CR01","CR02","CR03","CR04","CR05","CR06","CR07","CR08","CR09","CR10","CR11","CR12","CR13","CR14","CR15","CR16","CR17","CR18","CR19","CR20","CR21","CR22","CR23","CR24","CR25","CR26","CR27","CR28","CR29","CR30","CR31","CR32","CR33","CR34","CR35","CR36","CR37","CR38","CR39","CR40","CR41","CR42","CR43","CR44","CR45","CR46","CR47","CR48","CR49","CR50","CR51","CR52","CR53","CR54","BKH01","CR55","CR56","CR57","CR58","CR59","CR60","CR61","CR62","CR63","CR64","CR65","CR66","CR67","CR68","CR69","CR70","CR71","CR72","CR73","CR74","CR75","CR76","CR77","CR78","CR79","CR80","CR81","CR82","CR83","CR84","CR85","CR86","CR87","CR88","CR89","CR90","CR91","CR92","CR93","CR94","CR95","CR96","CR97","CR98","CR99","CR100","CR101","CR102","CR103","CR104","CR105","CR106","CR107","CR108","CR109","CR110","CR111","CR112","MB03","MB04","DLH01","W01","W02","W03","W04","W05","W06","W07","W08","DH08","RT03","PG01","AQ10","AQ11","AQ12","AQ13","AQ14","NM01","Bess-BS01","DFB07","OBP8","BR33","BR34","BR35","BR36","BR37","FG03","FG04","FG05","FG06","WC03","HR01"],"workstream":"pa06","shared_world":{"base_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","core_sha256":"d7ec30bc9247b1f274921a92b544da6897e62fcbe866a036e041b76c16cae90c","foundation_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","revision":1,"title":"Living Earth"},"source_edition":{"based_on":{"revision":"M015","sha256":"7e0cf8034f007ce6b911f49b46e8944c778e323c18f609152553952c7204c874"},"contracts":{"castle":"3d14d908cf122bdac45fe42b4da3f3a294ff188ccd175ecda3c44b9dffc59869","core":"425a9f5e5e4d3e19926ccc7af66262afefb6226ea961bf0d21e02e4c5d24f5c3","forest":"fa0d8728677d3ebb4c239b517fdfb2f287b8b6b6956e125700a5ee74294f62de","haven":"7006579b8d7d186dbab906175e7a601634553652e319461744dbb888efb4f1e4","next":"8476405ffed402bf7f8c39d71638068694a371b61098b906b56155550a6bcf08","plains":"8f2abae010476acfb12b354313d80033a7b176ac7fa2300098b9024649706d0a"},"edition":"The Royal Charge — party equipment, the Highland road and castle guardians","next_renderer":true,"revision":"M100"},"target":"master","zones":{"castle":{"ancestors":["b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","1befb35d995c066509ff1db221e70e77522ef2d15f9d42278094e7c9cc42fce4","86bbe27fdff25cf58b1eaffb6a585fe34aecb4bb3786b40a2e627ca8f400ae6e","735485dd0b634efe1ecae6f965e99047bf4b2d0267f6da7f393dd1d05762791b","7694d74b0df66075593f3e6315e4dc727dcff8474bc2866408bb701478170208","d93795cdeadd638398c138679f35c1303c2390b7598ddb52b4624253176a4ce9","01d85b17166b75e60736373e986684d0596b42ad89ec6a1013c71de4a534bd09","dd96fb228747f51a38e190b92db2cb2ecdd2ad6190029c8a20a4ba7ae4cfbeb4","7ddb66974814f496c32b10aad70f29efa8328c8cb39cd7c709d4900cce3b1ad2","cf6505ecabf282064eaf2ba8cae992b9aaba0a76c46ede6032013c42f425991c","0bd571cb4697ddbb31c72bff6968d3ddc3bc9b8719407d2c37a895521dc3a385","071845b3cc431fa9a1454ff1f08b4f892d0bcc84232f0f72e444198dc1e972a9","5addcf8b9246f15c1db67627faa90806c4982f2c0a21560741aa39998a5c1bd0","5adedb73328ee107b6f8216065b3cbf50b9515a0be778ea7b8d115ef86e0b036"],"base":"b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","hash":"61fe7cb66692dd1aa588d457d2cc268dc2d664914984ef26ff6970d8bca5d046","revision":14},"forest":{"ancestors":["76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","837d496736843152590728d1e6abee04e8c935c7c805276592e374454c1864a1","3996f62c6ed31416c612e0eb40f319a1c6f875ccf3bd00896bfaa35d591bcd4e","f170b1bbc160e7350ada21d22528fc2a675a096b8c6b7399b00d6c55132f33eb","f85b79089ade2d250bddb14925feaee098ac27ae836c1794ef2c8d691f4f9f5d","cca816525bedb80957436a07d6065828891f4a7e19dab2005105d2cdee1e621a","6232945bafbbfeca2eb7c67f4b835f594b970fe3196d182c8bc04f3e0c423ac9","617226d0a519927422aacd273315a3f736cb55327cd8b12783ab2f069b25c2cf","46335477fc18516d9a498ab5429bb12406a04fc9760a6dad708071f2bba8e961","9a6904fcf36c6dfab347682e8ef4078c069ec85282af62171e23fbfda90b7f3d","29879f4c680393115eb68492cef9cff9e2a538e923e110f654a40752dad002f4","ea4cfcb0656c5463cf1cc71e114177e2166c5de7c52719062740ef0cbe0cbbec","6700758339ae55d27e83095ddb8d52dde094ff6996800c1dae028f13a6358f4c","033057a66628191bcbef1a574cddadc079d57fb5a8ccdaaa61247571fb2cb275","109746014b6d81485c42dbaf9d8f55211e3de104563f6cede9fe4bd48412e882"],"base":"76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","hash":"17ecb57bdede99c63f9e2035dedcc5d1c747bbac8f068e16766fc364ca665182","revision":15},"haven":{"ancestors":["1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","dfff85a20cb2af2d563ed51f0232d19430865903d5caec29d945b27354174a19","f3fb7742cc04f805edee231528c7573b09cb0da7255adf6474f8011ab123d28d","661bec56b9f957ed97aed1db8dad0bd745d93bde5bb0f915b6e8b9fb8c874cc1","5f5493591d606b55766dae803687d3e64a3cb2f2de7e12c2783b58d0b3f77f63","33a8438e1fab2217bcdea5f298610885da27d83683e4736721c87937b7dc69f5","5e3f9806e2fbd12cba3aa786e80aaf4c5143937a628e85532def79f20708e7d0","79c9e70aa96ab27088bfc27a64e766673c5b99ba946b4ed0f9418c3e89d542fd","c73f4c2c6f786d5716967c68908a4a645c5fc4698b9a4bef41e4bfa4efc89a22","565483fbc74c73cbf941ee137112530ff5f37a9e07a0349e8f5ba64839bb93c8","1847be6e5b3ad17c7582e3d47627d364743ad6614357d2b7e91940e7a29b6587","ed1dead90cbd4d6c9a93bea1930e2479e16a61ee9e0f886bd6b0171f54f27e9f","9be9961a13579e5d2554acc8ce9a8b5b2846679369f464944093a87fc540a20a","cd8939f562abc8907b235d9f5d2664b631079174e2344ded870708c201b7ef94","12b70f5e8fcd2b775819a32b0efa9f71e0c56230b4176a146de5adb90459da92","bb1b1e29be46f6d6d913cb2c9ac392317354be274effbe094f8e3422940c3673","deb7c194f2147417d50e228fcfccf1bc7a564703178d80754fe6e2ab13c64714","098a5a4e3949c6f4e52cac78cf756e5eac1efaed870646400ecb7192dff61ffe","7e2a4c38632e409acde5c04f33ea6ddfd93f194f275b77dd8727614d36dfea28"],"base":"1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","hash":"1e3929e0c6769ec197fb237f71cecce7fe75f8fb05cb1ab186114e052b21adc1","revision":19},"plains":{"ancestors":["3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","c77b06f8bfeade087753fc0fe109fb7d514dba52d4ede13d6fbd0609e9efcdc5","d8dbbf63440bc66afbb619bb18b1a0ff9b40586a27c2bf3603bed3376d281c67","9dbcefc421c5ef3344118334d492ab7bc3bba2aa5f71510dfd5b2297865cec12","3fde072ed2b3d07df56ed8dc721e32ffab8867b7b2eedeb075c4f81010d52fbf","c549bfebaeac7c5577a3477ebb08d6cc45ae72d68930a3563c0ca1109a67221b","a61289f5996073c8340979db8b4773a1f025d0a2443df8c967028935fbcdf9df","e98a5afc2ec7b600ca7d7905836185a3b38a05bba5e10a0904a2d7f84910ec8e","1cb8bd04e9e9018031ac4b9d59f4966178804b5afc92f6d268675ad2ce44f5a4","0a567cb603340e9785c844cb1f5b43cb280c0978afed76614181b9458c1840a4","5c038e3464b226b2591fc67a883bb8a119e3abcc19ca111f1b9ef745936e6c32","acbcee92f315eaf1e19d3e1f81a31e8ecca95dd6a8ada71d63a058285365720b","f5e62abb0000886435080c41cf65224114258f5227151c72a2163fde308a6181","9e84b26e24cb6da197b14e7bca84e6b54d6fd6031301cdeb3b5b5d20be8fd21f","29b6c6784f44724e868fb7c75eb3f936a106a5ea5af1032c77dafd53a7a6fbab"],"base":"3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","hash":"582906cd8406d3e44c0e052e86e9abfebbb253478167c8fa74fd76f54005b3b9","revision":15}}}</script>
+<script id="df-build-meta" type="application/json">{"engine":"M012-spatial-lazy-navigation-runtime-hooks","foundation":"3D047","master_revision":"IN106","basedOn":"IN96","castle_revision":"RC11","integrated":["HC60","RT59","RH58b","WM58","PF57","RC56","CW55","WM54","RT53","HT52","RH51","MS50","WC49","SP48","MC47","TR46","MP45","CP44","ST44","W21","ST43","GT42","WL41","CL40","KV12","G19","SA12","SC08","WL01","CA01","EV01","SP05","M13","HK02","RH15","RH14","PT09","DR15","AN05","BG02","FW01","SND01","SP04","CK01","CV01","CD01","CE01","LG01","BN01","BR01","EP11","EP12","MW01","BU01","WR02","WS01","BW01","SK32","NM33","AR01","WP01","BT03","NB01","SP03","PT08","PC01v10","PA01","PB04","CH02","NK07","SP01-Pass","WT01","LV31","HF02","RT02","PS01","TR01","NM31","SZ01","RH12","EP10","PC01","PT05","PET1","OBP17","VL02","DK01","SP02","PT02","SP01","HF01","GM02","GR05","GR04","GR03","GR02","GR01","NP01","SM01","SW01","MC02","CK23","OBP12","CV04","BR41","GM01","ME01","BR03","SL01","HS01","CS01","W09","L10","PL03","PL02","PL01","CL02","CL01","NPC58","NPC57","NPC56","NPC55","NPC54","NPC53","MB02","MB01","PW03","GF01","WM02","HT02","OA01","GP05","FV01","Long-Down-SH06","SB15","BA15","RP04","TF13","NPC42","KA01","MA01","RA01","Monk-SH01","MF01","NA01","OB22","BR19","Geomancer-g12","GA01","DA01","SA01","SC02","DB01","BC05","BS01","BG05","LT04","DP05","HP01","PA07","FG01","KS01","CG03","FT01","FT02","NPC46","NPC45","SB21","OV06","BR24","DP06","NV01","NV02","NV03","SHK01","SHK02","SHK03","SHK04","ICE01","ICE02","WR01","WC01","FV04","FV03","FV02","AQ06","NPC51","NPC50","RG01","RG02","RG03","TH04","DH04","BR38","BR31","BR30","BR29","BR28","BR27","BR26","SB22","SB23","SB24","SB25","SB26","SB27","SB28","OV13","GQ01","AQ07","FG02","RC02","RC01","BR32","WC02","FV06","FV05","GQ02","AQ08","AQ09","DH05","DH06","DH07","NPC52","RC11","RC10","RC09","RC08","RC07","RC06","RC05","RC04","RC03","GQ03","WC04","BA16","BA17","FG07","PA08","PA09","CR01","CR02","CR03","CR04","CR05","CR06","CR07","CR08","CR09","CR10","CR11","CR12","CR13","CR14","CR15","CR16","CR17","CR18","CR19","CR20","CR21","CR22","CR23","CR24","CR25","CR26","CR27","CR28","CR29","CR30","CR31","CR32","CR33","CR34","CR35","CR36","CR37","CR38","CR39","CR40","CR41","CR42","CR43","CR44","CR45","CR46","CR47","CR48","CR49","CR50","CR51","CR52","CR53","CR54","BKH01","CR55","CR56","CR57","CR58","CR59","CR60","CR61","CR62","CR63","CR64","CR65","CR66","CR67","CR68","CR69","CR70","CR71","CR72","CR73","CR74","CR75","CR76","CR77","CR78","CR79","CR80","CR81","CR82","CR83","CR84","CR85","CR86","CR87","CR88","CR89","CR90","CR91","CR92","CR93","CR94","CR95","CR96","CR97","CR98","CR99","CR100","CR101","CR102","CR103","CR104","CR105","CR106","CR107","CR108","CR109","CR110","CR111","CR112","MB03","MB04","DLH01","W01","W02","W03","W04","W05","W06","W07","W08","DH08","RT03","PG01","AQ10","AQ11","AQ12","AQ13","AQ14","NM01","Bess-BS01","DFB07","OBP8","BR33","BR34","BR35","BR36","BR37","FG03","FG04","FG05","FG06","WC03","HR01"],"workstream":"pa06","shared_world":{"base_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","core_sha256":"d7ec30bc9247b1f274921a92b544da6897e62fcbe866a036e041b76c16cae90c","foundation_core_sha256":"a8d45823039f2bf2fbd54562c807646a7d6d1ff6a25b5bc84b5e56d1db764271","revision":1,"title":"Living Earth"},"source_edition":{"based_on":{"revision":"M015","sha256":"7e0cf8034f007ce6b911f49b46e8944c778e323c18f609152553952c7204c874"},"contracts":{"castle":"3d14d908cf122bdac45fe42b4da3f3a294ff188ccd175ecda3c44b9dffc59869","core":"425a9f5e5e4d3e19926ccc7af66262afefb6226ea961bf0d21e02e4c5d24f5c3","forest":"fa0d8728677d3ebb4c239b517fdfb2f287b8b6b6956e125700a5ee74294f62de","haven":"7006579b8d7d186dbab906175e7a601634553652e319461744dbb888efb4f1e4","next":"8476405ffed402bf7f8c39d71638068694a371b61098b906b56155550a6bcf08","plains":"8f2abae010476acfb12b354313d80033a7b176ac7fa2300098b9024649706d0a"},"edition":"The Royal Charge — party equipment, the Highland road and castle guardians","next_renderer":true,"revision":"M100"},"target":"master","zones":{"castle":{"ancestors":["b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","1befb35d995c066509ff1db221e70e77522ef2d15f9d42278094e7c9cc42fce4","86bbe27fdff25cf58b1eaffb6a585fe34aecb4bb3786b40a2e627ca8f400ae6e","735485dd0b634efe1ecae6f965e99047bf4b2d0267f6da7f393dd1d05762791b","7694d74b0df66075593f3e6315e4dc727dcff8474bc2866408bb701478170208","d93795cdeadd638398c138679f35c1303c2390b7598ddb52b4624253176a4ce9","01d85b17166b75e60736373e986684d0596b42ad89ec6a1013c71de4a534bd09","dd96fb228747f51a38e190b92db2cb2ecdd2ad6190029c8a20a4ba7ae4cfbeb4","7ddb66974814f496c32b10aad70f29efa8328c8cb39cd7c709d4900cce3b1ad2","cf6505ecabf282064eaf2ba8cae992b9aaba0a76c46ede6032013c42f425991c","0bd571cb4697ddbb31c72bff6968d3ddc3bc9b8719407d2c37a895521dc3a385","071845b3cc431fa9a1454ff1f08b4f892d0bcc84232f0f72e444198dc1e972a9","5addcf8b9246f15c1db67627faa90806c4982f2c0a21560741aa39998a5c1bd0","5adedb73328ee107b6f8216065b3cbf50b9515a0be778ea7b8d115ef86e0b036"],"base":"b534260fe36517f86699b4e65654c6ff3ed0ab1cb4fa07e95b6e98017274ad8b","hash":"61fe7cb66692dd1aa588d457d2cc268dc2d664914984ef26ff6970d8bca5d046","revision":14},"forest":{"ancestors":["76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","837d496736843152590728d1e6abee04e8c935c7c805276592e374454c1864a1","3996f62c6ed31416c612e0eb40f319a1c6f875ccf3bd00896bfaa35d591bcd4e","f170b1bbc160e7350ada21d22528fc2a675a096b8c6b7399b00d6c55132f33eb","f85b79089ade2d250bddb14925feaee098ac27ae836c1794ef2c8d691f4f9f5d","cca816525bedb80957436a07d6065828891f4a7e19dab2005105d2cdee1e621a","6232945bafbbfeca2eb7c67f4b835f594b970fe3196d182c8bc04f3e0c423ac9","617226d0a519927422aacd273315a3f736cb55327cd8b12783ab2f069b25c2cf","46335477fc18516d9a498ab5429bb12406a04fc9760a6dad708071f2bba8e961","9a6904fcf36c6dfab347682e8ef4078c069ec85282af62171e23fbfda90b7f3d","29879f4c680393115eb68492cef9cff9e2a538e923e110f654a40752dad002f4","ea4cfcb0656c5463cf1cc71e114177e2166c5de7c52719062740ef0cbe0cbbec","6700758339ae55d27e83095ddb8d52dde094ff6996800c1dae028f13a6358f4c","033057a66628191bcbef1a574cddadc079d57fb5a8ccdaaa61247571fb2cb275","109746014b6d81485c42dbaf9d8f55211e3de104563f6cede9fe4bd48412e882"],"base":"76e0b2523b20bf6d7287fae81375ab68c0b06d321d986476a8f0b254b669ceac","hash":"17ecb57bdede99c63f9e2035dedcc5d1c747bbac8f068e16766fc364ca665182","revision":15},"haven":{"ancestors":["1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","dfff85a20cb2af2d563ed51f0232d19430865903d5caec29d945b27354174a19","f3fb7742cc04f805edee231528c7573b09cb0da7255adf6474f8011ab123d28d","661bec56b9f957ed97aed1db8dad0bd745d93bde5bb0f915b6e8b9fb8c874cc1","5f5493591d606b55766dae803687d3e64a3cb2f2de7e12c2783b58d0b3f77f63","33a8438e1fab2217bcdea5f298610885da27d83683e4736721c87937b7dc69f5","5e3f9806e2fbd12cba3aa786e80aaf4c5143937a628e85532def79f20708e7d0","79c9e70aa96ab27088bfc27a64e766673c5b99ba946b4ed0f9418c3e89d542fd","c73f4c2c6f786d5716967c68908a4a645c5fc4698b9a4bef41e4bfa4efc89a22","565483fbc74c73cbf941ee137112530ff5f37a9e07a0349e8f5ba64839bb93c8","1847be6e5b3ad17c7582e3d47627d364743ad6614357d2b7e91940e7a29b6587","ed1dead90cbd4d6c9a93bea1930e2479e16a61ee9e0f886bd6b0171f54f27e9f","9be9961a13579e5d2554acc8ce9a8b5b2846679369f464944093a87fc540a20a","cd8939f562abc8907b235d9f5d2664b631079174e2344ded870708c201b7ef94","12b70f5e8fcd2b775819a32b0efa9f71e0c56230b4176a146de5adb90459da92","bb1b1e29be46f6d6d913cb2c9ac392317354be274effbe094f8e3422940c3673","deb7c194f2147417d50e228fcfccf1bc7a564703178d80754fe6e2ab13c64714","098a5a4e3949c6f4e52cac78cf756e5eac1efaed870646400ecb7192dff61ffe","7e2a4c38632e409acde5c04f33ea6ddfd93f194f275b77dd8727614d36dfea28"],"base":"1599abf415df867fba58bd1a7ee3602fa0beabe85f32957da83c34b1efff4b08","hash":"1e3929e0c6769ec197fb237f71cecce7fe75f8fb05cb1ab186114e052b21adc1","revision":19},"plains":{"ancestors":["3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","c77b06f8bfeade087753fc0fe109fb7d514dba52d4ede13d6fbd0609e9efcdc5","d8dbbf63440bc66afbb619bb18b1a0ff9b40586a27c2bf3603bed3376d281c67","9dbcefc421c5ef3344118334d492ab7bc3bba2aa5f71510dfd5b2297865cec12","3fde072ed2b3d07df56ed8dc721e32ffab8867b7b2eedeb075c4f81010d52fbf","c549bfebaeac7c5577a3477ebb08d6cc45ae72d68930a3563c0ca1109a67221b","a61289f5996073c8340979db8b4773a1f025d0a2443df8c967028935fbcdf9df","e98a5afc2ec7b600ca7d7905836185a3b38a05bba5e10a0904a2d7f84910ec8e","1cb8bd04e9e9018031ac4b9d59f4966178804b5afc92f6d268675ad2ce44f5a4","0a567cb603340e9785c844cb1f5b43cb280c0978afed76614181b9458c1840a4","5c038e3464b226b2591fc67a883bb8a119e3abcc19ca111f1b9ef745936e6c32","acbcee92f315eaf1e19d3e1f81a31e8ecca95dd6a8ada71d63a058285365720b","f5e62abb0000886435080c41cf65224114258f5227151c72a2163fde308a6181","9e84b26e24cb6da197b14e7bca84e6b54d6fd6031301cdeb3b5b5d20be8fd21f","29b6c6784f44724e868fb7c75eb3f936a106a5ea5af1032c77dafd53a7a6fbab"],"base":"3a3a518b5c69830a2efe214ef62052ace8d314e910db4a9492831251f67cd8a9","hash":"582906cd8406d3e44c0e052e86e9abfebbb253478167c8fa74fd76f54005b3b9","revision":15}}}</script>
 <script src="js/art-host.25c2993121.js"></script>
 <script src="js/app-early.d4a2e810d0.js"></script>
 <script src="js/darkfall-three.r170.min.0d9c084ad5.js" data-version="three.js r170 + GLTFLoader + MeshoptDecoder + BufferGeometryUtils"></script>
@@ -1602,8 +1602,8 @@ const FB09Bank = (() => {
 })();
 
 </script>
-<script src="js/finished.572cc49cf1.js"></script>
-<script src="js/loader.f8aebdbbde.js"></script>
+<script src="js/finished.0bf12d1b8b.js"></script>
+<script src="js/loader.e4780c4f45.js"></script>
 <script src="js/models.bd0ee54e0d.js"></script>
 <script>FB09Bank.url("assets/bank/258df46dc5cef95c98b7.webp")</script>
 <script>FB09Bank.url("assets/bank/bb5d97e19dc1fbde1559.webp")</script>
@@ -4154,6 +4154,20 @@ const DF_NEXT = (() => {
 //             Nothing to pay per frame
 // Townspeople (npc07) keep their own light until Mark has seen them side by side.
 // Menu -> Camera, "Light: new / old" (kept on this device); address: ?light=new | old. State: DF_NEXT.light31
+// EL106. THE LIGHT ALL AROUND. What the sun does not reach had one flat colour on every side. Now the sky, the lit side, the far side and the ground each give their own (six directions, blended by
+// the face's own direction). Numbers only: no picture, no pass, no shader of its own. play/096c works them out from the region, the sky of the moment and the weather. dfEl0.w = 0: as before
+const DF_AROUND106 = `
+uniform vec4 dfEl0, dfEl1, dfEl2, dfEl3, dfEl4, dfEl5; // EL106: sky above, strength | the lit side, its direction x | the far side, direction z | ground below, strength of mirroring | sky as it is seen overhead, light through leaves | at the horizon, depth of corners
+vec3 around106(vec3 n) {
+  vec3 side = mix(dfEl2.rgb, dfEl1.rgb, clamp(0.5 + 0.5 * dot(n.xz, vec2(dfEl1.w, dfEl2.w)), 0.0, 1.0));
+  return mix(vec3(1.0), mix(side, n.y > 0.0 ? dfEl0.rgb : dfEl3.rgb, n.y * n.y), dfEl0.w);
+}
+vec3 mirror106(vec3 r) {                               // what a polished or wet face sees in the direction r
+  vec3 sky = mix(dfEl5.rgb, dfEl4.rgb, smoothstep(0.04, 0.62, r.y));
+  return mix(dfEl3.rgb * dfEl5.rgb * 0.42, sky, smoothstep(-0.16, 0.06, r.y));
+}
+`;
+
 (() => {
   'use strict';DF_FIN.doors["page836/anon#13"]={c:{api:()=>api},v:{}};/*door*/
   const N = DF_NEXT, KEY = 'df-light-v1', S = { on: true };
@@ -4602,6 +4616,7 @@ vec2 walls31(vec3 p, vec3 n) {                 // not where the light hardly rea
     N.light10.grade(Object.assign(out,{region}),lowSun,rose);   // L10
     if(N.air05)N.air05.grade(out);   // GR05
     N.look28?.light(out);   // VL02
+    N.env106?.light(out,v);   // EL106
     out.region=region||out.name;
     out.cover=cloud;
     return out
@@ -5703,7 +5718,7 @@ vec3 bgHill(vec3 place,vec3 n,float stony,float wide,float beam,float past,float
   own=mix(own,mix(vec3(.262,.292,.300),vec3(.725,.660,.515),lit)*(.20+2.02*grain)*airy,.80*bare);
   own=mix(own,mix(vec3(.105,.140,.108),vec3(.300,.312,.150),lit)*(.80+.7*(tuft.g-.3)),.62*scrub);
   // under the trees of the Wildwood and on the shaded northern slopes: moss, bracken, dark undergrowth
-  float deep=smoothstep(1150.,1240.,place.x)*(1.-wide)*(1.-dark),wild=max(deep,smoothstep(150.,96.,place.z)*smoothstep(236.,268.,place.x)*(1.-wide)*(1.-dark));
+  float deep=smoothstep(1150.,1240.,place.x)*(1.-wide)*(1.-dark),wild=max(deep,(1.0 - smoothstep(96., 150.,place.z))*smoothstep(236.,268.,place.x)*(1.-wide)*(1.-dark));
   vec3 moss=mix(vec3(.118,.150,.098),vec3(.300,.300,.150),smoothstep(.36,.64,.5*fine.g+.3*tuft.r+.2*broad.g));
   own=mix(own,moss*(.70+.75*lit+.5*(tuft.g-.5)),max(.50*wild*smoothstep(.40,.56,.6*fine.g+.4*tuft.b),.66*deep)*(1.-.75*bare));
   // the castle's country: ash, slate and dead grass
@@ -5950,6 +5965,14 @@ vec3 northCrag(vec3 p, vec3 normal, vec3 eye) {
 `;
   // --- uniforms shared by every world material (set once per frame in 90-renderer.js) ------
   let U = null, landU = null;
+  // WX106: 1 stone, 2 wood, 3 plaster, 4 roof; 0: no weathering (only darker at the foot)
+  function weather106(key){
+    if(/glass|window|light|flame|glow|ember|water|sky|cloth|canvas|banner|linen|wool|hide|sack|hemp|brocade|rug|carpet|floor|flag(?:stone|s|$)|sett|paver|cobble|road|dirt|earth|terrain|bed$|king|sb[A-Z]|bc[A-Z]|chC|Canopy|Scree|ridgeR|passR|northG|Blade|Herb|Posies|Botany|Earthenware|Slip|Pottery|Bread|Crust|furn|necro|Bone|Cliff|Coal/i.test(key)&&!/Flagstone|hamletHallSlate|wmSlate/.test(key))return 0;
+    if(/slate|thatch|shingle|shake|roof|clay$|tile(?!d)/i.test(key))return 4;
+    if(/plaster|stucco|lime|daub|whitewash/i.test(key))return 3;
+    if(/timber|wood|plank|oak|cedar|beam|board|elm|hewn|joinery|pine|mill$/i.test(key)&&!/armorStone|leatherStone/.test(key))return 2;
+    return /stone|granite|ashlar|masonry|wall|brick|trim|rubble|footing|vault|carved|honed|lith|fort|flint|freestone|stoneward|shale|strata|fieldstone|rcPale|rcRain|rcFold|rcFoundation|rcAshlar|rcGneiss|rcGranite|rcWest|rcBlock|aqGrey|aqRag|cs01|watch|endgrain|moss(?:y)?rock/i.test(key)?1:0
+  }
   function family41(key){
     if(/cloth|canvas|banner|bunting|curtain|linen|wool|tapestry|flag(?!stone)|streamer|rcRoyal|gqRed|velvet|drape/i.test(key))return 6;
     if(/iron|bronze|steel|copper|gold|brass|metal|chainmail/i.test(key))return 5;
@@ -5972,6 +5995,8 @@ vec3 northCrag(vec3 p, vec3 normal, vec3 eye) {
       dfFogColor: v4(), dfFogRange: v4(), dfViewOrigin: v3(), dfViewBack: v3(),dfDenView:v4(),dfDenFollow:v4(),dfIndoorView:v4(),dfKeepView:{value:new T.Vector4(0,0,0,0)},dfKeepOld:{value:new T.Vector4(0,0,0,0)},dfKeepBox:{value:new T.Vector4(0,0,0,0)},dfKeepCut:{value:new T.Vector4(0,0,0,0)},dfKeepAxis:{value:new T.Vector4(0,0,0,0)},dfKeepGlow:{value:new T.Vector4(0,0,0,0)},dfKeepMate:{value:new T.Vector4(0,0,0,0)},dfKeepLit:{value:new T.Vector4(0,0,0,0)},dfKeepShade:{value:new T.Vector4(0,0,0,0)},dfKeepShine:{value:new T.Vector4(0,0,0,0)},dfDenMask:{value:null},dfDenBake:{value:null},dfBurrow:v4(),dfBrood14:v4(),dfKing23:v4(),dfRig25:{value:new Float32Array(144)},dfYoung22:{value:new Float32Array(480)},dfWake09:v4(),dfEcho11:v4(),dfSilk:{value:Array.from({length:4},()=>new T.Vector4(0,0,0,0))},
       dfGradeA: v4(), dfGradeLow: v3(), dfGradeHigh: v3(), dfFloor: v3(), dfSeedPos05:v4(), dfSeedDir05:v4(), dfFireMask: { value: 0 }, dfBank13: v4(), dfWatch03:v4(),
       dfWet: v4(),                                  // x: wetness 0..1 (0 = dry), y: darkening when soaked, z: sky sheen on flat ground
+      dfGround106: { value: null }, dfGr106: v4(), dfWxA: v4(),                                 // WX106: the ground's height round the party, its middle; shade at the foot, weathering, damp
+      dfEl0: v4(), dfEl1: v4(), dfEl2: v4(), dfEl3: v4(), dfEl4: v4(), dfEl5: v4(),   // EL106: the light all around (006, play/096c)
       dfBounce: v3(),                               // M025: warm light thrown back from sunlit ground onto faces in shade (0 = none)
       dfHaven:v4(),dfRoost9:v4(),dfWave9:v4(),dfAqSwing:{value:0},dfAqPane:v4(),dfBuWho:{value:Array.from({length:6},()=>v4().value)}, dfWindA: v4(), dfCryGrass03:v4(), dfHeal07:v4(), dfMw01:v4(), dfMw02:v4(), dfMw03:v4(), dfMwNear:v4(), dfMwField:{value:null}, dfMwTone:{value:null}, dfMossDir: v3(),               // wind: direction x, z; strength (m); time (s). Moss side: up and away from the sun
       dfHero0: v4(), dfHero1: v4(), dfHero2: v4(),  // party members a crown or roof may not hide: chest position, w = 1 when it counts
@@ -6196,6 +6221,10 @@ uniform vec4 dfWindA;
 ${N.wwCloth}
 #endif
 attribute vec4 dfNormal;
+#if !defined(DF_WATER) && !defined(DF_SPRITE) && !defined(DF_TERRAIN) && !defined(DF_LAND) && !defined(DF_DECAL) && !defined(DF_ROCK) && !defined(DF_BAKE32) && !defined(DF_CUTOUT)
+#define DF_WX106 1
+uniform sampler2D dfGround106; uniform vec4 dfGr106; varying float vFoot106;      // WX106: the ground's height (a window of 256 m round the party)
+#endif
 #ifdef DF_VERGE06
 uniform vec2 dfFocus06;
 #endif
@@ -7157,6 +7186,10 @@ void main() {
   wp.z+=qv*.126*sin(1.68*dfWindA.w+wp.y*.9+3.02*uv.x);
 #endif
   vPos = wp.xyz; vNormal = n;
+#ifdef DF_WX106
+  // WX106: how high this corner stands over the ground below it. A wall's corners stand one above the other, so the height is right all over the wall
+  vFoot106 = dfGr106.w > 0.5 && max(abs(wp.x - dfGr106.x), abs(wp.z - dfGr106.y)) < 125.0 ? wp.y - textureLod(dfGround106, wp.xz * dfGr106.z + 0.5 * dfGr106.z * 2.0, 0.0).r : 99.0;
+#endif
 #ifdef DF_TERRAIN
   vMwGust = 0.0;
   if (dfMw03.z > 0.0) {                          // MW01: the same fronts as in the grass (see the wind above)
@@ -7511,6 +7544,16 @@ uniform vec4 dfRC03;
 uniform vec3 dfHawLight7;
 uniform vec4 dfRoost9;
 #endif
+#if !defined(DF_WATER) && !defined(DF_SPRITE) && !defined(DF_TERRAIN) && !defined(DF_LAND) && !defined(DF_DECAL) && !defined(DF_ROCK) && !defined(DF_BAKE32) && !defined(DF_CUTOUT)
+#define DF_WX106 1
+varying float vFoot106;
+uniform vec4 dfWxA; uniform float dfWx;      // WX106: shade at the foot, weathering, damp of the place; what the surface is (weather106)
+float n106(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec4 q = fract(sin(vec4(dot(i, vec2(12.9898, 78.233)), dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233)), dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233)), dot(i + vec2(1.0, 1.0), vec2(12.9898, 78.233)))) * 4375.5453);
+  return mix(mix(q.x, q.y, f.x), mix(q.z, q.w, f.x), f.y);
+}
+#endif
 uniform vec4 dfKind;                         // x: 1 = light source / baked light overlay, shown as painted
 #ifdef DF_PLANT32
 varying vec3 vA32, vB32, vD32;
@@ -7567,6 +7610,7 @@ vec3 bounce36(vec4 f,float up,float sun){
   return soft*day*mix(1.,.51,room)+vec3(.035,.024,.014)*room*(1.-f.r);
 }
 uniform vec3 dfSunDir, dfKey, dfMid, dfShade, dfBounce;
+${DF_AROUND106}
 uniform vec4 dfRamp;                         // N.L where mid starts, where key starts, softness, key share of facing-less faces
 uniform vec4 dfShadowInfo;                   // shadow texel (u, v), strength, active fraction of target (0 = off)
 #if !DF_CONTACT02
@@ -9444,6 +9488,36 @@ void main() {
   gl_FragColor = vec4(clamp(vA32 + vD32 * tone32(albedo * vB32, c.rgb), 0.0, 1.0) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, alpha);   // SP03: the light came with the card's corners
 #else
 #ifndef DF_BAKE32                                 // SP03: a cell of the kept ground takes no light
+  float foot106 = 1.0;
+#ifdef DF_WX106
+  albedo *= 1.0 + dfWxA.w * (1.0 - smoothstep(0.035, 0.20, dot(albedo, vec3(0.299, 0.587, 0.114))));      // WX106: posts, carts and boards painted nearly black lost their drawing
+  // WX106. WHAT TIME DOES TO WALLS, BOARDS AND ROOFS. Everything that stands on the ground is darker at its foot; earth splashes up on walls, moss follows where it is damp and shaded; rain draws
+  // streaks down stone and plaster; the shaded side of old roofs grows moss, other parts bleach. In the dark joints first, with a ragged edge, as a brush would do it. Near the party only.
+  if (dfWxA.x > 0.0) {
+    float far106 = 1.0 - smoothstep(46.0, 84.0, distance(vPos.xz, dfViewOrigin.xz));
+    if (far106 > 0.0 && vFoot106 > -2.0) {
+      float h = max(vFoot106, 0.0), wall = 1.0 - smoothstep(0.50, 0.86, abs(N.y)), k = far106 * dfWxA.y * step(0.5, dfWx), l = dot(albedo, vec3(0.299, 0.587, 0.114));
+      foot106 = 1.0 - dfWxA.x * far106 * exp2(-h * 3.6) * (0.50 + 0.50 * wall);
+      if (k > 0.0) {
+        float u = dot(vPos.xz, normalize(vec2(-N.z, N.x) + 1e-4)), big = texture2D(dfNoise, vec2(u * 0.047, vPos.y * 0.071) + vPos.xz * 0.019).r, mid = n106(vec2(u * 1.7, vPos.y * 1.9) + 11.0), fine = n106(vec2(u * 6.1, vPos.y * 7.3));
+        float damp = clamp(dfBiome78.y * 0.85 + dfWxA.z + 0.45 * dfBiome78.z, 0.0, 1.0);
+        albedo *= 1.0 + k * (0.20 * (big - 0.5) + 0.10 * (mid - 0.5));
+        albedo *= 1.0 + k * 0.07 * (big - 0.5) * vec3(1.0, 0.1, -1.1);                        // one part of a wall warmer, the next cooler
+        if (wall > 0.02) {
+          float reach = (0.22 + 1.05 * big + 0.55 * mid) * (dfWx > 1.5 && dfWx < 2.5 ? 0.62 : 1.0), low = wall * (1.0 - smoothstep(reach * 0.45, reach, h + 0.55 * (l - 0.34) + 0.22 * (fine - 0.5)));
+          vec3 soil = mix(vec3(0.44, 0.345, 0.225), vec3(0.235, 0.315, 0.125), clamp(damp + 0.5 * (mid - 0.6), 0.0, 1.0));
+          albedo = mix(albedo, soil * (0.30 + 1.35 * l), low * 0.66 * k);
+          float run = 0.62 * n106(vec2(u * 6.3, vPos.y * 0.11 + 5.0)) + 0.38 * n106(vec2(u * 15.0, vPos.y * 0.37 + 9.0)), streak = smoothstep(0.56, 0.80, run) * smoothstep(0.36, 0.64, big) * wall * smoothstep(0.5, 2.2, h);      // rain runs straight down
+          albedo *= 1.0 - streak * k * (dfWx > 1.5 && dfWx < 3.5 ? 0.13 : 0.26) * vec3(0.94, 1.0, 1.04);
+        } else if (dfWx > 3.5 && N.y > 0.2 && h > 1.6) {                                      // a roof
+          float shady = 0.5 - 0.5 * dot(N.xz, dfSunDir.xz), moss = smoothstep(0.53, 0.70, 0.62 * big + 0.24 * mid + 0.14 * fine + 0.20 * (shady - 0.5) + 0.16 * damp - 0.55 * (l - 0.30));
+          albedo = mix(albedo, vec3(0.250, 0.320, 0.120) * (0.40 + 1.45 * l), moss * 0.58 * k);
+          albedo *= 1.0 + k * 0.20 * smoothstep(0.58, 0.80, n106(vPos.xz * 0.43 + 3.0) * 0.7 + 0.3 * fine) * (1.0 - moss);      // bleached courses
+        }
+      }
+    }
+  }
+#endif
   // Weather hook (step 2.0 drives it; 0 = dry = no change at all): wet stone, wood and earth go darker.
   float wet = dfWet.x * (1.0 - dfKind.x);
 #ifdef DF_WATER
@@ -9531,7 +9605,8 @@ void main() {
   #endif
   float local36=(1.-dfKind.x)*(1.-.56*dfLeaf.y);
   direct*=1.-dfAir36.x*site36.g*local36;
-  vec3 light = dfShade + (dfMid - dfShade) * (wMid * direct) + (dfKey - dfMid) * (wKey * direct);
+  vec3 around = mix(around106(N), vec3(1.0), 0.55 * vUnlit);      // EL106 (leaf cards have no true side: a good half less)
+  vec3 light = dfShade * around + (dfMid - dfShade) * (wMid * direct) + (dfKey - dfMid) * (wKey * direct);
   // EV01. Keep projected shadows blue-grey and the sun-facing side warm.
   // One lighting path for plant vertices and opaque pixels. No extra maps.
   float sky37=dfTile36.w*dfBiome78.w*(1.-dfKind.x);
@@ -9588,12 +9663,13 @@ void main() {
       float glint41=max(0.,dot(reflect(-dfSunDir,N),view41));
       glint41*=glint41;glint41*=glint41;
       light+=dfKey*(.068*rim41+.145*glint41*glint41)*roll41;
+      if(dfEl3.w>0.)light=mix(light,light*.62+mirror106(reflect(-view41,N))*.62,dfEl3.w*(.30+.45*rim41)*(1.-.5*site36.r));      // EL106: metal shows the sky it stands under
     }
   }
   #endif
   // CR85\u201386. Diffuse response and a narrow, view-dependent wet highlight.
-  float seam85=site36.r*(.13+.066*max(0.,N.y))*(.88+.12*site36.r);
-  light*=1.-local36*seam85;
+  float seam85=site36.r*(.13+.066*max(0.,N.y))*(.88+.12*site36.r)*(1.+dfEl5.w);      // EL106: corners and the feet of walls
+  light*=(1.-local36*seam85)*foot106;
   light*=shadow102(site36);
   float damp86=max(wet,dfClimate78.z*.83)*dfBiome78.w;
   if(damp86>.008&&dfKind.w>.5&&dfKind.x<.5&&dfKind.y<.5){
@@ -9604,6 +9680,7 @@ void main() {
     float spec86=max(0.,dot(reflect(-dfSunDir,N),view86));
     spec86*=spec86;spec86*=spec86;
     float sky86=direct*(1.-.72*site36.g)*(1.-.86*dfAir36.w);
+    if(dfEl3.w>0.&&(k86<1.5||k86>4.5&&k86<5.5))light+=mirror106(reflect(-view86,N))*(damp86*dfEl3.w*(1.-.7*site36.g)*(.05+.30*edge86*edge86)*(.4+.6*max(0.,N.y)));      // EL106: wet stone and metal
     if(k86<1.5)light+=damp86*(dfKey*sky86*(.038+.08*edge86)*spec86-light*(.035+.055*site36.r));
     else if(k86<2.5)light*=1.-vec3(.049,.077,.083)*damp86*(1.1-.48*l86);
     else if(k86<3.5)light*=1.-.043*damp86;
@@ -9688,7 +9765,7 @@ void main() {
     vec3 p=cross(b,N),q=cross(N,a),T=p*s.x+q*t.x,B=p*s.y+q*t.y;
     float k=dfKeepLit.x*inversesqrt(max(1e-9,max(dot(T,T),dot(B,B))))*(1.-smoothstep(11.,24.,length(vPos.xz-dfKeepCut.xy)));
     lg01N=normalize(N-k*(T*hx+B*hy));lg01H=h;
-    lg01Wet=dfKeepLit.y*smoothstep(.40,.14,h)*max(0.,N.y);
+    lg01Wet=dfKeepLit.y*(1.0 - smoothstep(.14, .40,h))*max(0.,N.y);
     lampN01=lg01N;
   }
 #endif
@@ -9725,8 +9802,23 @@ void main() {
     light+=vec3(.829,.677,.414)*sun14;
   }
 #endif
+#if !defined(DF_SPRITE) && !defined(DF_WATER)
+  if (dfEl3.w > 0.0 && wet > 0.02 && N.y > 0.6) {          // EL106: wet paving and puddles show the sky, most where one looks along them
+    vec3 v106 = dfEye.w > 0.5 ? normalize(dfEye.xyz - vPos) : dfViewBack; float f106 = 1.0 - max(0.0, dot(N, v106)); f106 *= f106; float l106 = dot(albedo, vec3(0.299, 0.587, 0.114));
+    light += mirror106(reflect(-v106, N)) * (wet * (0.26 + 1.6 * pool + 0.75 * smoothstep(0.16, 0.46, l106)) * (0.20 + 0.80 * f106) * dfEl3.w * 2.0 * (1.0 - 0.6 * site36.g));
+  }
+#endif
   light += dfShade * (wet * dfWet.z * smoothstep(0.55, 0.98, N.y)) * (1.0 + 3.2 * pool);     // wet flat ground mirrors the sky a little, standing water more
 #ifdef DF_SPRITE
+  if (dfEl4.w > 0.0) {                                     // EL106: leaves are thin. Where the sun does not meet them it comes through, golden green, most when one looks toward it
+    vec2 q106 = dfEye.w > 0.5 ? vPos.xz - dfEye.xz : -dfViewBack.xz;
+    float t106 = 0.5 + 0.5 * dot(q106, dfSunDir.xz) * inversesqrt(max(1e-4, dot(q106, q106) * dot(dfSunDir.xz, dfSunDir.xz)));
+    float thin106 = (1.0 - wKey) * (0.38 + 0.62 * direct) * (0.22 + 0.78 * t106 * t106) * dfEl4.w;
+  #ifdef DF_SWARD
+    thin106 *= 0.45;
+  #endif
+    light += dfKey * mix(vec3(0.42, 0.84, 0.24), vec3(1.0, 0.94, 0.12), t106 * t106) * thin106;
+  }
   if (dfNatF.x > 0.0) {                                    // NW01, leaves and blades (0 in the classic look: this block is not run)
     float nk = dfNatF.x;
   #ifdef DF_SWARD
@@ -12421,7 +12513,7 @@ if(m.name==='rcSwift')extra.DF_RC_SWIFT=1;
       if (N.msaa) extra.DF_A2C = 1;                   // (and see `soft` below: it follows the setting)
     }
     const u = Object.assign({}, uniforms(), info.land ? landUniforms() : null, crownW ? { dfCover: { value: (grove || field || m.name==='fv03Willow') ? new T.Vector4(1.80, 0.82, 0, 0) : new T.Vector4(3.0, 1.3, 0, 0) } } : null, {
-      map: { value: worldTex(m.name) }, dfCut: { value: info.cut }, dfKind: { value: new T.Vector4(info.emissive ? 1 : 0, info.window ? 1 : 0, /Iron|Bronze|Steel|Copper|Gold|Brass|Metal/i.test(m.name) ? 1 : 0, family41(m.name)) } });
+      map: { value: worldTex(m.name) }, dfCut: { value: info.cut }, dfKind: { value: new T.Vector4(info.emissive ? 1 : 0, info.window ? 1 : 0, /Iron|Bronze|Steel|Copper|Gold|Brass|Metal/i.test(m.name) ? 1 : 0, family41(m.name)) }, dfWx: { value: weather106(m.name) } });
     // RC03. The castle has its own painted values. The town, figures and sky
     // keep their original light ramps. One shared shader for the stone family.
     const rcSurface03 = m.name.startsWith("rcHorse7_")?[0,8,.052,1.046]:({
@@ -12497,7 +12589,7 @@ rcFrost9:[107,3,.133,1.035],rcScale9:[78,4,.174,1.087],rcAshlar9:[136,1,.148,1.0
     const a2c = !!(opts.cutout && opts.asset && N.msaa);                // alpha-to-coverage: High only, when the context is anti-aliased
     if (opts.cutout && opts.asset) { extra.DF_ALPHA_MIP = 1; if (a2c) extra.DF_A2C = 1; }
     const f = opts.foliage || {}, size = texture && texture.image ? Math.max(texture.image.width || 0, texture.image.height || 0) || 512 : 512;
-    const u = Object.assign({}, uniforms(), { map: { value: texture }, dfCut: { value: opts.cut ?? 0.5 }, dfKind: { value: new T.Vector4(opts.emissive ? 1 : 0, 0, 0, family41(opts.surface41||'')) },
+    const u = Object.assign({}, uniforms(), { map: { value: texture }, dfCut: { value: opts.cut ?? 0.5 }, dfKind: { value: new T.Vector4(opts.emissive ? 1 : 0, 0, 0, family41(opts.surface41||'')) }, dfWx: { value: weather106(opts.surface41||'') },
       dfWear: { value: new T.Vector4().fromArray(opts.wear || [0.3, 0.33, 0.17, 0]) },
       dfFoliage: { value: new T.Vector4(f.shadow ?? 0.6, f.wrap ?? 0.5, f.mip ?? 0.22, size) },
       dfCover: { value: new T.Vector4(opts.cover ? opts.cover.radius ?? 2.8 : 0, opts.cover ? opts.cover.rim ?? 1.0 : 1, 0, 0) },
@@ -14569,7 +14661,7 @@ void main() {
     float soft = 0.7 * (1.0 - smoothstep(0.25, 0.85, inner1)) + 0.3 * (1.0 - smoothstep(0.25, 0.85, inner2));
     edge = mix(edge, soft, dfXraySoft08.z);
   }              // the outline: where a neighbour is empty
-  float fade = smoothstep(0.80, 0.68, up);                        // soft toward the knees
+  float fade = (1.0 - smoothstep(0.68, 0.80, up));                        // soft toward the knees
   // M079 (WR001 R1): an enemy in the fight shows through what hides it in a muted red \u2014 a thin fill, the edge carrying it
   bool foe = vSprite.w > 3.5;
   gl_FragColor = vec4(foe ? dfXrayFoe : dfXrayColor, (foe ? dfXraySoft08.x + dfXraySoft08.y * edge : 0.28 + 0.57 * edge) * fade * vSprite.y);
@@ -15963,7 +16055,7 @@ const DF_SOLES03=(()=>{
     const has = c => hs.some(h => h.clips[c]) && hs.every((h, i) => !h.clips[c] || all(F?.[i]?.[c]) && all(R.ne[i]?.[c]));
     const who = s.entity; let P = who && poses01.get(who);
     if (has(s.clip)) {
-      if (who) { if (!P) poses01.set(who, P = {}); P.key = key; P.clip = s.clip; P.index = s.index; P.at = now; P.asked = undefined; P.row = s.row }
+      if (who) { if (!P) poses01.set(who, P = {}); if (key === 'fbFighter' || key === 'fighter') { P.s106 = s; P.at106 = now } P.key = key; P.clip = s.clip; P.index = s.index; P.at = now; P.asked = undefined; P.row = s.row }
       return 'ready';
     }
     // DR99: turned to a side that is still on its way: the side it had, for the picture or two that takes
@@ -16457,6 +16549,7 @@ uniform sampler2D map, dfNE, dfNoise;
 uniform vec4 dfTone08, dfTone08b, dfTone31;    // EC01: detail, contrast, highlight shoulder, zone light | gain, pivot, shoulder start, light edge
 #endif
 uniform vec3 dfSunDir, dfKey, dfMid, dfShade, dfBounce;
+${DF_AROUND106}
 uniform vec4 dfRamp, dfCloud, dfLeaf, dfWet, dfFogColor, dfFogRange, dfEye, dfFar;
 uniform vec3 dfViewOrigin, dfViewBack, dfFarColor;
 uniform vec4 dfNatA, dfNatH; uniform vec3 dfNatAir;   // NW02 (30-world-material.js, uniforms())
@@ -16885,7 +16978,8 @@ void main() {
   vec4 site36=shade78(field36(vBody),vBody);
   direct*=1.-dfAir36.x*site36.g;
   vec3 shade = dfShade * mix(1.0, dfHeroB.x, direct);                     // the deeper hero shade is her own far side in the sun; in a cast shadow she has the world's shade
-  vec3 light = shade + (dfMid - shade) * (wMid * direct) + (dfKey - dfMid) * (wKey * direct);
+  vec3 around = mix(vec3(1.0), around106(n), 0.80);             // EL106: the same light all around as the walls and the ground have, a little gentler on faces
+  vec3 light = shade * around + (dfMid - shade) * (wMid * direct) + (dfKey - dfMid) * (wKey * direct);
   light += dfBounce * ((1.0 - wMid * direct) * (1.0 - smoothstep(0.35, 0.90, n.y)));
   float wet = dfWet.x;
   light += dfShade * (wet * dfHeroC.y * smoothstep(0.30, 0.95, n.y));
@@ -16920,7 +17014,7 @@ void main() {
 #ifndef DF_WORLD07
     faceSun = mix(faceSun,smoothstep(-.22,.70,dot(n,dfSunDir)),dfPL.x*dfPL2.z);   // HS01: no hard two-colour seam across cloth and skin
 #endif
-    vec3 paintLight = mix(dfHLSky,dfHLSun,faceSun*direct);
+    vec3 paintLight = mix(dfHLSky*around,dfHLSun*mix(vec3(1.0),around,.25),faceSun*direct);
     if(dfHC.x>0.0){
       float overlap=dfHC.z*smoothstep(.015,.21,dfHLSun.r-dfHLSun.b)*faceSun*direct;
       paintLight=mix(paintLight,vec3(dot(paintLight,hcLuma)),.40*overlap);
@@ -17108,8 +17202,8 @@ void main() {
   }
 #endif
   if (dfX31a.y > 0.0) {
-    float y31 = clamp((vUv.y - vRect.y) / max(.000001, vRect.w - vRect.y), 0., 1.), under31 = smoothstep(.30, -.65, n.y), low31 = smoothstep(.35, 1., y31), calm31 = 1. - smoothstep(.10, .40, ne.b), face31 = dot(n, dfHeroSun);
-    rel *= 1. - dfX31a.y * calm31 * (.30 * under31 + .20 * low31 + .16 * smoothstep(.35, -.75, face31) * direct);
+    float y31 = clamp((vUv.y - vRect.y) / max(.000001, vRect.w - vRect.y), 0., 1.), under31 = (1.0 - smoothstep(-.65, .30, n.y)), low31 = smoothstep(.35, 1., y31), calm31 = 1. - smoothstep(.10, .40, ne.b), face31 = dot(n, dfHeroSun);
+    rel *= 1. - dfX31a.y * calm31 * (.30 * under31 + .20 * low31 + .16 * (1.0 - smoothstep(-.75, .35, face31)) * direct);
     rel += dfX31a.y * calm31 * under31 * low31 * (dfBounce * .55 + vec3(.030, .024, .014)) * direct;
     rel *= 1. + dfX31a.y * calm31 * (.13 * smoothstep(.25, .95, face31) * direct) + dfX31b.x;
   }
@@ -18057,6 +18151,15 @@ void bend01(vec4 rect) {
     }
     const pose01 = standIn01(s, key, kind, R, F, hs);
     if (pose01 === 'wait') { out.length = 0; return out }
+    // FH106. The plain Fighter has two sets of sheets: 'fbFighter' stands and runs, 'fighter' is hit, raises the shield and falls. Going from one to the other for the first time he was drawn from
+    // the old sheets without light, because the pose he had belonged to the other name. He keeps that lit pose until the sheet is there (a fraction of a second).
+    if (pose01 === 'baked' && kind === 'hero' && s.entity && !s.again106 && (key === 'fighter' || key === 'fbFighter') && !(F?.some(g => g[s.clip]?.bad01) || R.ne.some(g => g[s.clip]?.bad01))) {
+      const P = poses01.get(s.entity), o = P?.s106;
+      if (o && o !== s && (o.litKey || 'fighter') !== key && now - P.at106 < 1.5 && now >= P.at106 && roles[o.litKey || 'fighter']) {
+        for (const k of ['clip', 'row', 'index', 'rect', 'img', 'litKey', 'fbHead', 'fbFace', 'fbFeet', 'fbGround', 'fbStock', 'fbSource', 'fbFaceRow', 'fbFinish', 'fbCue', 'rhRect']) if (o[k] === undefined) delete s[k]; else s[k] = o[k];
+        s.again106 = true; stats09.held01++; stats09.other106 = (stats09.other106 || 0) + 1; return entries(s);
+      }
+    }
     if (pose01 === 'baked') { stats09.baked++; return null }
     const mips = fin === 'soft' || fin === 'paint';
     // the elevation this hero is seen from: the camera's tilt, or with the perspective camera the line to the eye
@@ -18568,7 +18671,8 @@ void bend01(vec4 rect) {
         const e=t[c];if(e.rank01===undefined||!e.ok||!e.img)continue;
         shadow?.materials.get(e)?.dispose();shadow?.materials.delete(e);e.mat?.dispose();const mips=!!e.tex?.generateMipmaps;e.tex?.dispose();e.mat=e.tex=null;
         if(away&&!whole){N.sprites?.releaseFighterImage?.(e.img);if(!e.img.onload&&!e.img.onerror)e.img.removeAttribute?.('src');continue}
-        e.ok=false;if(R.data.kind!=='enemy')e.rank01=/idle$/.test(c)?-4:/run$/.test(c)?-3:Math.min(e.rank01,1);stats09.requested++;queue01(e,e.img,mips)
+        e.ok=false;e.rows99=e.want99=0;      // RS106: the sides of a complete sheet still counted as being on the chip after it was restarted; asked for again by the next picture
+        if(R.data.kind!=='enemy')e.rank01=/idle$/.test(c)?-4:/run$/.test(c)?-3:Math.min(e.rank01,1);stats09.requested++;queue01(e,e.img,mips)
       }
       if(away&&!whole){delete roles[k];stats09.kinds02++}
     }}, plain07, warm09, resident02, forget02, programs01, hidden01, tone08: { set: set08, U: U08, TONE: TONE08 }, tones31: () => set08(on08), stats09, casterPack, wardenPack, fighterPack, release01, ready23, setup, begin, entries, reflect, blobShare, set, looks, state, disable, defer, prepare, TUNE, KINDS, stats, SWITCH, FADE, get failed() { return opt.failed || null; }, get on() { return opt.mode === 'lit'; }, get has() { return Object.keys(DATA).length > 0; } };
@@ -22659,7 +22763,7 @@ void main() {
     float h = place.y, wide = clamp(beyond, 0., 1.), beam = bgBeam(p), sun = dfBgHill.z, meadow = dfValley.x, dark = bgC.z;
     float past = smoothstep(bgA.x - 2., bgA.x + 110., reach);   // 0 at the world's limit: there the two lands look alike
     vec3 grass, broad, fine, own = bgHill(place, n, stony, wide, beam, 1., dark, grass, broad, fine);
-    float wild = max(smoothstep(1150., 1240., p.x), smoothstep(150., 96., p.y) * smoothstep(236., 268., p.x)) * (1. - wide) * (1. - dark);
+    float wild = max(smoothstep(1150., 1240., p.x), (1.0 - smoothstep(96., 150., p.y)) * smoothstep(236., 268., p.x)) * (1. - wide) * (1. - dark);
     own = mix(own, dfFogColor.rgb, .22 * dfFogColor.a);
     // the near world's own air up to its limit, then a little more of it with every metre; it lies deeper in the hollows
     float na = dfNatA.z * (1. - exp(-max(0., min(d, dfBgFar.x) - dfNatA.y) * dfNatA.x));
@@ -23081,7 +23185,8 @@ void main() {
   }`;
   const FRAG = () => `
   uniform vec4 bgT, dfEye, dfCloud, dfNatA, dfFar, dfFogColor, dfNight;
-  uniform vec3 dfKey, dfMid, dfShade, dfSunDir, dfNatAir;
+  uniform vec3 dfKey, dfMid, dfShade, dfSunDir, dfNatAir, dfBounce;
+  ${DF_AROUND106}
   uniform sampler2D dfNoise, bgStone85;
   varying vec3 vCol, vN, vPlace, vWay;
   ${N.bgGLSL}
@@ -23093,7 +23198,7 @@ void main() {
     vec2 sky = vPlace.xz * dfCloud.y + dfCloud.zw;
     float beam = 1. - dfCloud.x * smoothstep(.44, .66, .62 * texture2D(dfNoise, sky).r + .38 * texture2D(dfNoise, 2.7 * sky + .37).r);
     float s = dot(n, dfSunDir) * mix(.45, 1., beam);
-    vec3 tone = mix(mix(dfShade, dfMid, smoothstep(-.08, .14, s)), dfKey, smoothstep(.36, .66, s)) * (.90 + .16 * n.y);
+    vec3 tone = mix(mix(dfShade * around106(n) + dfBounce * min(1., dfEl0.w) * (.72 - .5 * n.y), dfMid, smoothstep(-.08, .14, s)), dfKey, smoothstep(.36, .66, s)) * (.90 + .16 * n.y);
     float worn = texture2D(dfNoise, vec2(vPlace.x + vPlace.z, vPlace.y * 1.7) * .11).g;
     vec3 c = vCol * tone * (.86 + .28 * worn);
     // IN85. Blackbarrow's shell is in the distant buildings mesh, not the terrain.
@@ -23121,7 +23226,7 @@ void main() {
     T = N.THREE; const W = N.material.uniforms();
     ahead96 = DF_FIN.on && N.flag('far96') !== '0' && N.terrain?.read96 && DF_FIN.ground96?.()?.towns || null;
     U = { bgT: { value: new T.Vector4() }, bgStone85: { value: null } };
-    for (const k of ['dfEye', 'dfCloud', 'dfSunDir', 'dfNoise', 'dfKey', 'dfMid', 'dfShade', 'dfNatA', 'dfNatAir', 'dfFar', 'dfFogColor', 'dfNight', 'dfBgAir', 'dfBgFar']) U[k] = W[k];
+    for (const k of ['dfEye', 'dfCloud', 'dfSunDir', 'dfNoise', 'dfKey', 'dfMid', 'dfShade', 'dfBounce', 'dfEl0', 'dfEl1', 'dfEl2', 'dfEl3', 'dfEl4', 'dfEl5', 'dfNatA', 'dfNatAir', 'dfFar', 'dfFogColor', 'dfNight', 'dfBgAir', 'dfBgFar']) U[k] = W[k];
     mat = new T.ShaderMaterial({ name: 'DFFarTowns', vertexShader: VERT, fragmentShader: FRAG(), uniforms: U, side: T.DoubleSide });
     kits = new Map(); if (ahead96) return;
     for (const q of N.assets.instances) {
@@ -25320,6 +25425,7 @@ void main(){
     active: () => enabled && N.active,
     report: () => Object.assign({ enabled }, stats) , reflect03, mirrorState03 };
   N.water.impact05=impact05;
+  N.water.wet106=(x,z)=>!!touch05.sample&&!!wet05(x,z,touch05.sample);      // FM106: is there water here?
   N.water.contactStats05=touch05.stats;
   Object.assign(N.water,{drops08,open08,drift08,surfaceStats08:pool08.report});
   // W09. Refined rivers and shorelines. The Menu switch changes one shader
@@ -29983,7 +30089,7 @@ const DF_ASSETS = (() => {
     const T = N.THREE, g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a = new T.InstancedBufferAttribute(new Float32Array(4 * n), 4), b = new T.InstancedBufferAttribute(new Float32Array(4 * n), 4); a.setUsage(T.DynamicDrawUsage); b.setUsage(T.DynamicDrawUsage); g.setAttribute('a', a); g.setAttribute('b', b); g.instanceCount = n;
     const m = new T.ShaderMaterial({ name: 'NB01 ' + name, transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide, forceSinglePass: true, toneMapped: false, blending: add ? T.AdditiveBlending : T.NormalBlending, uniforms: { r: { value: new T.Vector3(1, 0, 0) }, u: { value: new T.Vector3(0, 1, 0) } },
       vertexShader: add ? 'attribute vec4 a,b;uniform vec3 r,u;varying vec2 q;varying vec4 c;void main(){q=position.xy;c=b;gl_Position=projectionMatrix*viewMatrix*vec4(a.xyz+(b.a<0.?vec3(q.x,0.,q.y):r*q.x+u*q.y)*a.w,1.);}' : 'attribute vec4 a,b;varying vec2 q;varying vec4 c;void main(){q=position.xy;c=b;vec2 d=vec2(q.x*b.x*1.5+q.y*b.y,-q.x*b.y*1.5+q.y*b.x)*a.w;gl_Position=projectionMatrix*viewMatrix*vec4(a.x+d.x,a.y+.05-dot(d,b.zw),a.z+d.y,1.);}',
-      fragmentShader: add ? 'varying vec2 q;varying vec4 c;void main(){float d=length(q);if(d>1.)discard;float k=1.-d;gl_FragColor=vec4(c.rgb*(k*k*k*.55+smoothstep(.13,.02,d)*1.6*step(0.,c.a))*abs(c.a),1.);}' : 'varying vec2 q;void main(){float d=length(q);if(d>1.)discard;gl_FragColor=vec4(.03,.04,.03,.42*(1.-d)*(1.-d*d));}' });
+      fragmentShader: add ? 'varying vec2 q;varying vec4 c;void main(){float d=length(q);if(d>1.)discard;float k=1.-d;gl_FragColor=vec4(c.rgb*(k*k*k*.55+(1.0 - smoothstep(.02, .13,d))*1.6*step(0.,c.a))*abs(c.a),1.);}' : 'varying vec2 q;void main(){float d=length(q);if(d>1.)discard;gl_FragColor=vec4(.03,.04,.03,.42*(1.-d)*(1.-d*d));}' });
     const o = new T.Mesh(g, m); o.name = 'NB01 | ' + name; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = add ? 5900 : 5470; o.visible = false; N.scene.add(o); return { o, a, b, m };
   }
   // ---- where things are
@@ -30087,7 +30193,7 @@ const DF_ASSETS = (() => {
     const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = new TH.ShaderMaterial({ name: 'BT01 shaft', transparent: true, depthWrite: false, depthTest: true, side: TH.DoubleSide, forceSinglePass: true, toneMapped: false, blending: TH.CustomBlending, blendEquation: TH.AddEquation, blendSrc: TH.OneFactor, blendDst: TH.OneFactor, uniforms: { tint: { value: new TH.Vector3() }, time: { value: 0 } },
       vertexShader: 'varying vec2 q;varying vec3 w;void main(){q=uv;w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform vec3 tint;uniform float time;varying vec2 q;varying vec3 w;float h(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55);}void main(){float e=1.-q.x*q.x;vec3 fn=normalize((viewMatrix*vec4(normalize(cross(dFdx(w),dFdy(w))),0.)).xyz);float k=smoothstep(.12,.62,abs(fn.z))*e*e*smoothstep(0.,.35,q.y)*(1.-smoothstep(.86,1.,q.y));vec3 s=w*3.1+vec3(.11*time,-.17*time,.07*time),c=floor(s),f=fract(s)-.5;float r=h(c);float d=step(.90,r)*smoothstep(.11,.02,length(f+.3*vec3(sin(r*40.+time*.4),cos(r*70.+time*.3),0.)))*(.5+.5*sin(time*.8+r*90.));gl_FragColor=vec4(tint*(k*(.85+.15*sin(q.x*9.+w.z*.6))+d*k*2.6),0.);}' });
+      fragmentShader: 'uniform vec3 tint;uniform float time;varying vec2 q;varying vec3 w;float h(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55);}void main(){float e=1.-q.x*q.x;vec3 fn=normalize((viewMatrix*vec4(normalize(cross(dFdx(w),dFdy(w))),0.)).xyz);float k=smoothstep(.12,.62,abs(fn.z))*e*e*smoothstep(0.,.35,q.y)*(1.-smoothstep(.86,1.,q.y));vec3 s=w*3.1+vec3(.11*time,-.17*time,.07*time),c=floor(s),f=fract(s)-.5;float r=h(c);float d=step(.90,r)*(1.0 - smoothstep(.02, .11,length(f+.3*vec3(sin(r*40.+time*.4),cos(r*70.+time*.3),0.))))*(.5+.5*sin(time*.8+r*90.));gl_FragColor=vec4(tint*(k*(.85+.15*sin(q.x*9.+w.z*.6))+d*k*2.6),0.);}' });
     const o = new TH.Mesh(g, m); o.name = 'BT01 | light shaft'; o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = 5890; o.visible = false; N.scene.add(o); return o;
   }
   N.onFrame(() => {
@@ -30116,8 +30222,8 @@ const DF_ASSETS = (() => {
     const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     const m = new TH.ShaderMaterial({ name: 'BT01 mist', transparent: true, depthWrite: false, depthTest: true, side: TH.DoubleSide, forceSinglePass: true, toneMapped: false, uniforms: { mid: { value: new TH.Vector3(B.X, y, B.Z) }, tint: { value: new TH.Vector3() }, k: { value: new TH.Vector3() } },
       vertexShader: 'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-      fragmentShader: NOISE + 'uniform vec3 mid,tint,k;varying vec3 w;void main(){vec2 p=w.xz-mid.xz;float hh=w.y-mid.y;float r=length((p-vec2(0.,33.))/vec2(17.5,16.));float n=vn(p*.21+vec2(k.z*.06,hh*2.))*.62+vn(p*.55-vec2(k.z*.09,k.z*.05)+hh)*.38;float court=k.x*smoothstep(1.,.45,r)*smoothstep(.34,.74,n);'
-        + 'float d=(p.y-20.6)/8.;float plume=k.y*smoothstep(0.,.10,d)*smoothstep(1.,.15,d)*smoothstep(2.2+3.2*d,.4,abs(p.x))*smoothstep(1.6,.2,hh)*(.55+.45*vn(vec2(p.x*.8,p.y*.55-k.z*.55)));float a=min(.42,court*.30+plume*.34);if(p.y<20.4)a=0.;gl_FragColor=vec4(tint,a);}' });
+      fragmentShader: NOISE + 'uniform vec3 mid,tint,k;varying vec3 w;void main(){vec2 p=w.xz-mid.xz;float hh=w.y-mid.y;float r=length((p-vec2(0.,33.))/vec2(17.5,16.));float n=vn(p*.21+vec2(k.z*.06,hh*2.))*.62+vn(p*.55-vec2(k.z*.09,k.z*.05)+hh)*.38;float court=k.x*(1.0 - smoothstep(.45, 1.,r))*smoothstep(.34,.74,n);'
+        + 'float d=(p.y-20.6)/8.;float plume=k.y*smoothstep(0.,.10,d)*(1.0 - smoothstep(.15, 1.,d))*smoothstep(2.2+3.2*d,.4,abs(p.x))*(1.0 - smoothstep(.2, 1.6,hh))*(.55+.45*vn(vec2(p.x*.8,p.y*.55-k.z*.55)));float a=min(.42,court*.30+plume*.34);if(p.y<20.4)a=0.;gl_FragColor=vec4(tint,a);}' });
     const o = new TH.Mesh(g, m); o.name = 'BT01 | mist'; o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = 5480; o.visible = false; N.scene.add(o); return o;
   }
   // The door's dust: grit from the lintel and a cloud along the sill while the slab turns.
@@ -30127,7 +30233,7 @@ const DF_ASSETS = (() => {
     const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('a', new TH.Float32BufferAttribute(a, 4));
     const m = new TH.ShaderMaterial({ name: 'BT01 dust', transparent: true, depthWrite: false, depthTest: true, toneMapped: false, uniforms: { t: { value: 0 }, px: { value: 300 }, tint: { value: new TH.Vector3() } },
       vertexShader: 'attribute vec4 a;uniform float t,px;varying float f;void main(){float s=t-a.x;float up=a.y;vec3 p=position;float q=clamp(s,0.,2.4);if(up<0.){p.y-=4.2*q*q;p.y=max(p.y,position.y-7.3);}else{p.y+=(.25+2.3*a.w*a.w)*(1.-exp(-1.1*q));p.xz+=vec2((a.z-.5)*1.5,.1+1.3*fract(a.z*7.3))*2.6*(1.-exp(-.9*q));}f=step(0.,s)*(up<0.?.55*(1.-smoothstep(.9,1.6,s)):(.10+.16*fract(a.w*5.7))*smoothstep(0.,.3,s)*(1.-smoothstep(.9,2.4,s)));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);gl_PointSize=max(1.,(up<0.?.10+.10*a.z:.5+1.1*fract(a.z*3.1)+1.1*q*(.4+a.w))*px*projectionMatrix[1][1]/gl_Position.w);}',
-      fragmentShader: 'uniform vec3 tint;varying float f;void main(){float r=length(gl_PointCoord-.5);if(f<.004||r>.5)discard;gl_FragColor=vec4(tint,f*smoothstep(.5,.08,r));}' });
+      fragmentShader: 'uniform vec3 tint;varying float f;void main(){float r=length(gl_PointCoord-.5);if(f<.004||r>.5)discard;gl_FragColor=vec4(tint,f*(1.0 - smoothstep(.08, .5,r)));}' });
     const o = new TH.Points(g, m); o.name = 'BT01 | dust'; o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = 5900; o.visible = false; N.scene.add(o); return o;
   }
   N.onFrame(() => {
@@ -31761,6 +31867,8 @@ const DF_ASSETS = (() => {
     const w03=wild03?.active?wild03.strength:0,deep03=wild03?.approach||0;
     U.dfWildDepth.value.set(w03*(.10+.247*deep03)*(1.+.36*(wild03?.weatherShift||0)),1/zoom,wild03?.window||0,w03);
     U.dfBounce.value.fromArray(look.bounce || [0, 0, 0]);
+    N.env106?.set(U, look);                                         // EL106
+    N.wx106?.set(U, look);                                          // WX106
     U.dfViewOrigin.value.set(camera.x, camera.y, camera.z);{
     const leader=player(),den=leader&&!camera.plan&&!leader.stair&&!leader.level?sbRoom(leader.x,leader.z):null;
     // BC04. One shared light field, decoded on the approach to the
@@ -31985,6 +32093,7 @@ function makeFlock04(T,parent){
             // M038: the sky behind the world and the far haze (low camera only)
     const skip08 = skipFineDetail(), list08 = held08(world, scene, below, hidden, skip08);
     N.world.selectView(world, list08 ? none08 : visibleChunks(), hidden, below, skip08);
+    N.walls106?.update(scene, below || debug.spritesOnly, hidden); N.fight106?.spells(); N.fight106?.update(scene, below);      // WD106: the painted marks on walls
     N.assets.update(scene, below, hidden);            // new art: which cells, which level of detail, which crowns fade (M025: and which roofs follow the game's cut-away)
     const covered=N.travel01?.timingHF05;
     const artWait=N.worldArt02?.selected52?.(world,below,debug.spritesOnly);
@@ -32698,7 +32807,7 @@ precision mediump float;
       gl_PointSize = clamp(sz, 1.6, 64.);
       if (vA < .003) gl_Position = vec4(2., 2., 2., 1.); }`;
   const FRAG = `uniform vec3 uColor; varying float vA;
-    void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., 0., d); a = a * a * .55 + 1.6 * smoothstep(.3, 0., d);
+    void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = (1.0 - smoothstep(0., 1., d)); a = a * a * .55 + 1.6 * (1.0 - smoothstep(0., .3, d));
       if (a * vA < .004) discard; gl_FragColor = vec4(uColor * a * vA, 1.); }`;
 
   function make(n, color, size, mode) {
@@ -32866,7 +32975,7 @@ precision mediump float;
       gl_PointSize = clamp(.07 * projectionMatrix[1][1] * uH * .5 / gl_Position.w, 1.2, 4.);
       if (vA < .003) gl_Position = vec4(2., 2., 2., 1.); }`;
   const MOTE_F = `uniform vec3 uColor; varying float vA;
-    void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., .2, d) * vA; if (a < .003) discard; gl_FragColor = vec4(uColor * a, 1.); }`;
+    void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = (1.0 - smoothstep(.2, 1., d)) * vA; if (a < .003) discard; gl_FragColor = vec4(uColor * a, 1.); }`;
 
   function uniforms() { return { uSun: { value: new T.Vector3(0, 1, 0) }, uBack: { value: new T.Vector3(0, 0, 1) }, uTime: { value: 0 }, uAlpha: { value: 0 }, uH: { value: 1 }, uColor: { value: new T.Color(1, .93, .75) } } }
   function material(v, f, u) { return new T.ShaderMaterial({ vertexShader: v, fragmentShader: f, uniforms: u, transparent: true, depthWrite: false, depthTest: true, blending: T.AdditiveBlending, toneMapped: false }) }

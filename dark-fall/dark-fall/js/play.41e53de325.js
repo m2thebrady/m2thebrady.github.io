@@ -7275,6 +7275,7 @@ const DF_TOUCH=(()=>{
  const TAP_PX=7, TURN_RAMP_PX=56, LEVEL_SLOP_PX=5;
  const TILT_SPAN=.36;        // mouse and horizontal-first drags
  const TOUCH_SPAN52=.235;
+ const MOUSE_TILT106=.0055;      // radians a pixel (turning: .012)
  let tiltUntil52=-Infinity;
  const ZOOM_SPAN=.70;        // share of the screen height a hold-and-slide travels for the whole zoom range
  const LEVEL=Math.tan(25*Math.PI/180);   // M039: a hold-and-slide within 25\u00b0 of level does not zoom
@@ -7472,9 +7473,14 @@ const DF_TOUCH=(()=>{
    }else camera.targetYaw-=dx*.012;
    if(tiltPx){
      const direct=one.touch&&one.upright52;
+     // MT106. The mouse turned .012 a pixel sideways but only some .001 up and down: twelve times as stiff. Now .0055: the whole way from above to the lowest view is some 115 pixels, and the
+     // camera follows the hand at once, as it does sideways. Fingers keep their own measure.
+     // Held up by a hill or a house the camera stood higher than the hand had asked for; on the way back up the hand first had to make good that difference, and nothing moved. Start from what is seen.
+     const own106=DF_CAVE_CAMERA.userTilt(),from106=tiltPx>0&&!(V.cave>.01)&&lift>own106?Math.min(V.TOP,lift):own106;
+     if(!one.touch){tiltUntil52=performance.now()+180;setTilt(from106+tiltPx*MOUSE_TILT106,true);return}
      const span=direct?Math.max(64,TOUCH_SPAN52*Math.min(H,W*1.24)):TILT_SPAN*H;
      if(direct)tiltUntil52=performance.now()+180;
-     setTilt(DF_CAVE_CAMERA.userTilt()+tiltPx/span*(V.TOP-V.LOW),true)
+     setTilt(from106+tiltPx/span*(V.TOP-V.LOW),true)
    }
    return
   }
@@ -10212,7 +10218,7 @@ function ci06Living(T,scene,local=false){
   color(lilies31,clear29*(1.15-.21*n),n*.71);
   const back31=ramp(-87,-60,dz30)*(1-ramp(61,98,Math.abs(dx30)))*(1-ramp(50,91,dz30));
   south31.visible=!!far30&&back31>.013;
-  south31.material.opacity=back31*(.96-.154*rain);
+  south31.material.opacity=back31*(.96-.154*rain)*(1-ramp(5.5,10,(player()?.y||0)-groundY(1676,372)));      // IN106: from the top of the tower one sees the real land behind; the painted ridge stands for the view from the ground
   color(south31,1.14-.219*n,n*.56);
   const copses31=ramp(-61,-50,dz30)*(1-ramp(11,19,Math.abs(dx30)))*(1-ramp(39,71,dz30));
   grove31.visible=!!atlas31&&copses31>.186;
@@ -30720,7 +30726,7 @@ vec2 nkPatch(vec2 p,float a,float b){for(int i=0;i<10;i++){float k=float(i)+.5;i
             float ink=step(abs(p.x),.35+.35*h(k+vL.z*7.))*step(.36,f)*step(f,.62)+step(abs(p.x-(h(k*3.+vL.z)-.5)*1.1),.13)*step(.40,f);ink*=step(abs(p.y),.86);
             a=body*(1.-.66*clamp(ink,0.,1.))+.42*exp(-max(0.,b)*3.2)*(1.-smoothstep(.55,1.,max(abs(vC.x),abs(vC.y))));c=mix(vec3(1.,.50,.14),vec3(1.,.82,.46),body);}
           else if(vL.x<2.5){float w=1.-abs(vC.x),t=.5+.5*vC.y;a=w*w*t*t*t;c=mix(vec3(1.,.34,.08),vec3(1.,.72,.34),t);}
-          else{float d=length(vC);a=pow(max(0.,1.-d),2.)*.6+smoothstep(.42,.05,d);}
+          else{float d=length(vC);a=pow(max(0.,1.-d),2.)*.6+(1.0 - smoothstep(.05, .42,d));}
           gl_FragColor=vec4(c*a*vL.y,1.);}`}));
       const f=new T.BufferGeometry(),q=GRID*GRID,fi=[];f.setAttribute('position',new T.BufferAttribute(new Float32Array(POOLS*q*3),3));f.setAttribute('heat',new T.BufferAttribute(new Float32Array(POOLS*q*3),3));
       for(let p=0;p<POOLS;p++)for(let j=0;j<GRID-1;j++)for(let i=0;i<GRID-1;i++){const a=p*q+j*GRID+i;fi.push(a,a+GRID,a+1,a+1,a+GRID,a+GRID+1)}f.setIndex(fi);
@@ -76239,10 +76245,10 @@ if(v.x>12.5){
     if(d>=1.)discard;
     if(v.x<.5){float f=exp(-d*d*10.)*1.3+exp(-d*d*3.)*.22*(1.-d);gl_FragColor=vec4(vec3(.78,.93,1.)*f*v.w*(.45+.55*lit),f*v.w*.35);}
     else if(v.x<1.5){float s=n(q*1.6+v.z)*.62+n(q*3.7-v.z+u)*.38,a=(1.-d*d)*(1.-d*d)*smoothstep(.24,.78,s)*v.w;gl_FragColor=vec4(vec3(.86,.94,1.)*lit*a,a);}
-    else if(v.x<2.5){vec2 w=g+.22*vec2(n(g*3.7),n(g*3.7+9.));float s=n(g*9.)*.55+n(g*23.)*.45,f=pow(1.-abs(2.*n(w*7.)-1.),5.)*.6+pow(1.-abs(2.*n(w*15.+4.)-1.),4.)*.5,e=smoothstep(1.,.10,d+.60*(n(g*2.7+v.z)-.5)),a=e*smoothstep(.30,.95,s*.62+f*.42+e*.30)*min(1.,v.w)*(1.-smoothstep(.62,1.,u));gl_FragColor=vec4(mix(vec3(.58,.76,.90),vec3(.92,.97,1.),clamp(f*.8+s*.3,0.,1.))*lit*a,a)*.56;}
-    else if(v.x<3.5){float r=abs(d-.80),f=smoothstep(.20,.0,r)*(1.-u)*(1.-u);gl_FragColor=vec4(vec3(.62,.86,1.)*f*v.w*(.4+.6*lit),f*v.w*.25);}
-    else if(v.x<4.5){float a=v.z*3.+u*(9.+v.z*3.),c=cos(a),s=sin(a);vec2 z=mat2(c,s,-s,c)*q;z.x*=1.7+.8*sin(v.z*9.);float f=max(max(-z.y-.42,z.y*.55+z.x*.95-.42),z.y*.6-z.x*.9-.40),e=smoothstep(.06,-.02,f)*v.w;float l=.55+.45*step(0.,z.x+z.y*.3*sin(a));gl_FragColor=vec4(mix(vec3(.30,.60,.86),vec3(.92,.98,1.),l)*lit*e,e*.88);}
-    else if(v.x<5.5){float hot=pow(1.-u,1.6),w=.05+.10*hot,line=smoothstep(w,w*.2,seam(g*3.9)),e=smoothstep(1.,.3,d+.5*(n(g*3.3+v.z)-.5));gl_FragColor=vec4(vec3(.42,.80,1.)*(line*e*hot*v.w),line*e*v.w*.35*(1.-u));}
+    else if(v.x<2.5){vec2 w=g+.22*vec2(n(g*3.7),n(g*3.7+9.));float s=n(g*9.)*.55+n(g*23.)*.45,f=pow(1.-abs(2.*n(w*7.)-1.),5.)*.6+pow(1.-abs(2.*n(w*15.+4.)-1.),4.)*.5,e=(1.0 - smoothstep(.10, 1.,d+.60*(n(g*2.7+v.z)-.5))),a=e*smoothstep(.30,.95,s*.62+f*.42+e*.30)*min(1.,v.w)*(1.-smoothstep(.62,1.,u));gl_FragColor=vec4(mix(vec3(.58,.76,.90),vec3(.92,.97,1.),clamp(f*.8+s*.3,0.,1.))*lit*a,a)*.56;}
+    else if(v.x<3.5){float r=abs(d-.80),f=(1.0 - smoothstep(.0, .20,r))*(1.-u)*(1.-u);gl_FragColor=vec4(vec3(.62,.86,1.)*f*v.w*(.4+.6*lit),f*v.w*.25);}
+    else if(v.x<4.5){float a=v.z*3.+u*(9.+v.z*3.),c=cos(a),s=sin(a);vec2 z=mat2(c,s,-s,c)*q;z.x*=1.7+.8*sin(v.z*9.);float f=max(max(-z.y-.42,z.y*.55+z.x*.95-.42),z.y*.6-z.x*.9-.40),e=(1.0 - smoothstep(-.02, .06,f))*v.w;float l=.55+.45*step(0.,z.x+z.y*.3*sin(a));gl_FragColor=vec4(mix(vec3(.30,.60,.86),vec3(.92,.98,1.),l)*lit*e,e*.88);}
+    else if(v.x<5.5){float hot=pow(1.-u,1.6),w=.05+.10*hot,line=smoothstep(w,w*.2,seam(g*3.9)),e=(1.0 - smoothstep(.3, 1.,d+.5*(n(g*3.3+v.z)-.5)));gl_FragColor=vec4(vec3(.42,.80,1.)*(line*e*hot*v.w),line*e*v.w*.35*(1.-u));}
     else{float t=clock*.11+v.z,s=n(q*1.9+vec2(t,-t*.7))*.6+n(q*4.3-vec2(t*1.3,t))*.4,a=(1.-d*d)*(1.-d)*smoothstep(.30,.80,s)*v.w;gl_FragColor=vec4(vec3(.84,.93,1.)*lit*a,a);}}`;
   const mote=(x,y,z,o)=>{const most=lean()?40:180;while(motes.length>=most)motes.shift();motes.push({x,y,z,at:now,kind:0,vx:0,vy:-.2,vz:0,life:1,size:.03,k:1,seed:(x*13.7+z*7.1+now*31)%9,...o})};
   const patch=(x,y,z,o)=>{while(flakes.length>=(lean()?16:90))flakes.shift();flakes.push({x,y,z,at:now,kind:2,vx:0,vy:0,vz:0,life:3,size:.4,k:1,seed:(x*5.7+z*9.1)%7,...o})};
@@ -92082,6 +92088,275 @@ window.DF_CL01 = DF_CL01;
     row.appendChild(b); label();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+})();
+// EL106. THE LIGHT ALL AROUND (Mark, 31 December 2026: "should we add hdri lighting to the game"). What HDRI lighting does for a photographed world, done with six painted colours:
+// whatever the sun does not reach takes the sky from above, warm light from the lit side, cool light from the far side and the colour of the ground from below. Walls, props, trees, people,
+// enemies and far houses all use the same six (DF_AROUND106 in page/04-renderer/006), so they belong together. No picture, no pass, no shader of its own; some 20 sums a pixel.
+// Steel and wet stone also mirror the sky of the moment (dfEl4, dfEl5). Cloth and skin stay matte.
+// Menu -> Camera, "Light all around: on / off" (kept on this device). Address: ?around=0 | 1. State and numbers to tune: DF_NEXT.env106
+(() => {
+  'use strict';
+  const N = DF_NEXT, KEY = 'df-around-v1', S = { on: true };
+  try { if (localStorage.getItem(KEY) === 'off') S.on = false } catch (_) { /* default */ }
+  { const q = /[?&]around=([01])/.exec(location.search); if (q) S.on = q[1] === '1' }
+  // Each region, as shares of its own shade colour: the sky above, the side toward the sun, the side away from it, the ground below.
+  const PLACE = {
+    haven:     { sky: [.95, 1.00, 1.11], sun: [1.24, 1.07, .84], away: [.98, .98, 1.02], ground: [.94, .76, .55], back: .145 },      // warm stone all round, blue above
+    plains:    { sky: [.93, 1.00, 1.14], sun: [1.16, 1.08, .82], away: [.92, .95, 1.04], ground: [.84, .84, .46], back: .13 },       // open sky, gold-green from the meadow
+    wildEntry: { sky: [.88, 1.05, .98], sun: [1.10, 1.10, .88], away: [.84, .94, .96], ground: [.60, .74, .42], back: .15 },        // light comes down through leaves
+    wildDeep:  { sky: [.82, 1.06, .96], sun: [1.06, 1.16, .76], away: [.78, .92, .98], ground: [.48, .64, .40], back: .15 },
+    castle:    { sky: [1.00, 1.04, 1.14], sun: [1.10, 1.04, .96], away: [.95, 1.02, 1.08], ground: [.76, .74, .70], back: .20 },       // blue-grey, held back
+    isle:      { sky: [.97, 1.01, 1.08], sun: [1.10, 1.06, .98], away: [.90, .98, 1.06], ground: [.86, .98, 1.08], back: .24 },     // Chapel Isle: silver light off the water, from below
+    room:      { sky: [.84, .86, .95], sun: [1.06, 1.01, .94], away: [.90, .92, 1.00], ground: [1.10, .94, .76] },       // the keep, crypts and caves: dark above, warm floor
+    house:     { sky: [.88, .88, .92], sun: [1.14, 1.04, .90], away: [.84, .88, .98], ground: [1.14, .97, .76] }         // inside a house: daylight thrown back by boards and plaster
+  };
+  // And the sun itself: [key, glancing light, shade, exposure] as shares of the region's own numbers. Warmer and stronger sun against cooler shade: that is where the depth comes from.
+  const SUN = {
+    haven:     [[1.27, 1.16, .98], [1.08, 1.04, .97], [.98, .99, 1.03], 1.03],
+    plains:    [[1.19, 1.13, .96], [1.06, 1.03, .96], [.95, .97, 1.02], 1.01],
+    wildEntry: [[1.17, 1.15, 1.03], [1.04, 1.04, .98], [.92, .96, 1.00], 1.02],
+    wildDeep:  [[1.23, 1.20, 1.02], [1.04, 1.04, .95], [.92, .97, 1.01], 1.03],
+    castle:    [[1.24, 1.18, 1.06], [1.12, 1.10, 1.06], [1.46, 1.42, 1.22], 1.14],      // the castle was all one dark teal: a little more of everything
+    isle:      [[1.24, 1.18, 1.01], [1.08, 1.05, 1.00], [1.40, 1.32, 1.20], 1.03]
+  };
+  const K = { all: 1.3, mirror: .8, dusk: .55, sky: .24, sun: 1, leaf: 1.5, corner: 1.1, back: 1 }, ORDER = N.look.ORDER;
+  const o = { sky: [0, 0, 0], sun: [0, 0, 0], away: [0, 0, 0], ground: [0, 0, 0] }, hue = [1, 1, 1], one = [1, 1, 1];
+  const add = (p, k) => { for (const q in o) for (let i = 0; i < 3; i++) o[q][i] += p[q][i] * k };
+  const tint = (c, h) => { const m = (h[0] + h[1] + h[2]) / 3 || 1; for (let i = 0; i < 3; i++) hue[i] = h[i] / m; return hue };
+  const island = () => Math.min(1, Math.max(0, 1 - Math.hypot(camera.x - 1676, camera.z - 372) / 120) * 2.2);      // Chapel Isle in its lake
+  const zenith = [.43, .53, .61], horizon = [.66, .70, .68];
+  const api = N.env106 = { S, K, PLACE, SUN, o, stats: { calls: 0 },
+    light(out) {                                              // the region's sun (called once a picture, at the end of N.look.resolve)
+      const w = out.weights; if (!S.on || camera.plan || !w || out.region && !ORDER.includes(out.region)) return;
+      const isle = island(), f = K.sun * (1 - .45 * Math.min(1, out.night || 0)), a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0]; let e = 0;
+      const put = (p, k) => { for (let i = 0; i < 3; i++) { a[i] += p[0][i] * k; b[i] += p[1][i] * k; c[i] += p[2][i] * k } e += p[3] * k };
+      for (let j = 0; j < ORDER.length; j++) if (w[j] > 0) put(SUN[ORDER[j]] || SUN.plains, w[j] * (1 - isle)); if (isle > 0) put(SUN.isle, isle);
+      const inn = out.inn100 ? .45 : 1;
+      for (let i = 0; i < 3; i++) { out.key[i] *= 1 + (a[i] - 1) * f * inn; out.mid[i] *= 1 + (b[i] - 1) * f * inn; out.shade[i] *= 1 + (c[i] - 1) * f * inn }
+      out.grade.exposure *= 1 + (e - 1) * f * inn;
+      // Sunlit paving and grass throw light back: a wall in shade beside a bright square is never blue-black. It goes into the light thrown back from the ground (bounce), which faces and walls take
+      const v = SKY.visual, day = (1 - Math.min(1, out.night || 0)) * Math.max(0, Math.min(1, (v.diffuse || 0) / (SKY_PRESETS.highland.diffuse || 1))) * K.back * inn;
+      const give = (p, k) => { for (let i = 0; i < 3; i++) out.bounce[i] += out.key[i] * p.ground[i] * p.back * k * day };
+      for (let j = 0; j < ORDER.length; j++) if (w[j] > 0) give(PLACE[ORDER[j]] || PLACE.plains, w[j] * (1 - isle)); if (isle > 0) give(PLACE.isle, isle);
+    },
+    set(U, look) {
+      const w = look.weights, E0 = U.dfEl0.value; api.stats.calls++;
+      if (!S.on || camera.plan) { E0.w = U.dfEl3.value.w = U.dfEl4.value.w = U.dfEl5.value.w = 0; return }
+      for (const q in o) o[q].fill(0);
+      const sun = look.sunDir, l = Math.hypot(sun[0], sun[2]) || 1;
+      let day = 1, clear = 1;
+      if (!w) add(PLACE.room, 1);
+      else if (look.inn100) add(PLACE.house, 1);
+      else {
+        const isle = island();
+        for (let j = 0; j < ORDER.length; j++) if (w[j] > 0) add(PLACE[ORDER[j]] || PLACE.plains, w[j] * (1 - isle));
+        if (isle > 0) add(PLACE.isle, isle);
+        const v = SKY.visual, sky = N.sky?.now; day = 1 - Math.min(1, look.night || 0); clear = Math.max(0, Math.min(1, (v.diffuse || 0) / (SKY_PRESETS.highland.diffuse || 1)));
+        if (sky && sky.zenith) {
+          const z = sky.zenith, g = sky.glow || one, h = sky.horizon; for (let i = 0; i < 3; i++) { zenith[i] = z[i]; horizon[i] = h[i] }
+          tint(o.sun, g); for (let i = 0; i < 3; i++) o.sun[i] *= 1 + (hue[i] - 1) * K.dusk;                        // the lit side takes the colour of the low sun or the moon
+          tint(o.sky, z); for (let i = 0; i < 3; i++) { o.sky[i] *= 1 + (hue[i] - 1) * K.sky; o.away[i] *= 1 + (hue[i] - 1) * K.sky }
+        }
+        // under a closed cover light comes from above only: the two sides draw together, the ground gives little
+        const shut = 1 - clear; for (let i = 0; i < 3; i++) { const m = (o.sun[i] + o.away[i]) / 2; o.sun[i] += (m - o.sun[i]) * .75 * shut; o.away[i] += (m - o.away[i]) * .75 * shut; o.ground[i] *= 1 - .22 * shut; o.sky[i] *= 1 + .05 * shut }
+      }
+      if (!w) { for (let i = 0; i < 3; i++) { zenith[i] = .10; horizon[i] = [.34, .30, .26][i] } }                     // in a room steel sees dark vaults and a warm band of light
+      E0.set(o.sky[0], o.sky[1], o.sky[2], K.all);
+      U.dfEl1.value.set(o.sun[0], o.sun[1], o.sun[2], sun[0] / l); U.dfEl2.value.set(o.away[0], o.away[1], o.away[2], sun[2] / l);
+      U.dfEl3.value.set(o.ground[0], o.ground[1], o.ground[2], K.mirror);
+      U.dfEl4.value.set(zenith[0], zenith[1], zenith[2], w ? K.leaf * day * (.25 + .75 * clear) : 0); U.dfEl5.value.set(horizon[0], horizon[1], horizon[2], K.corner);
+    },
+    toggle(v) { S.on = v === undefined ? !S.on : !!v; try { localStorage.setItem(KEY, S.on ? 'on' : 'off') } catch (_) { /* private mode */ } if (typeof sceneDirty97 !== 'undefined') sceneDirty97 = true; api.label?.() }
+  };
+  const mount = () => {
+    const reset = document.getElementById('resetCam'), row = reset && reset.parentElement; if (!row || document.getElementById('dfAround106')) return;
+    const b = document.createElement('button'); b.id = 'dfAround106'; b.type = 'button'; b.title = 'Sky from above, warm light from the sun\u2019s side, the colour of the ground from below, and the sky in steel and wet stone';
+    api.label = () => { b.textContent = 'Light all around: ' + (S.on ? 'on' : 'off'); b.classList.toggle('active', S.on); b.setAttribute('aria-pressed', String(S.on)) };
+    b.onclick = () => { api.toggle(); if (typeof toast === 'function') toast(b.textContent) }; row.appendChild(b); api.label();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+})();
+// WX106. WHAT TIME DOES TO WALLS, BOARDS AND ROOFS (Mark, 31 December 2026: variation and decals "where it makes sense"). The world shader (page/04-renderer/009, "WX106") darkens whatever stands on
+// the ground at its foot and weathers stone, wood, plaster and roofs: splashed earth, moss in the damp, streaks of rain, bleached and mossy roofs. All of it is worked out on the spot, so the world
+// files stay as they are. What it needs to know is how high a point stands over the ground: this file keeps the ground's height round the party in a small picture (128 x 128, one point every 2 m).
+// It wraps round: when the party walks, only the new rows are filled in (128 heights every 2 m).
+// Menu -> Camera, "Light all around" switches it too. Address: ?around=0. Numbers to tune: DF_NEXT.wx106.K
+(() => {
+  'use strict';
+  const N = DF_NEXT, S = 128, D = 2, K = { foot: .46, wear: 1, damp: .10, black: 1.35 }; let tex = null, px = null, cx = null, cz = 0, x0 = 0, z0 = 0, half = null;
+  const mod = v => ((v % S) + S) % S;
+  const put = (i, j) => { let h = 0; try { h = groundY(i * D, j * D) } catch (_) { /* not ready */ } px[mod(j) * S + mod(i)] = half(Number.isFinite(h) ? h : 0) };
+  const api = N.wx106 = { K, stats: { rows: 0, full: 0, ms: 0 }, get tex() { return tex },
+    set(U, look) {
+      const on = N.env106?.S.on && !camera.plan && !!look.weights, W = U.dfWxA.value;
+      if (!on) { W.x = W.y = W.w = 0; U.dfGr106.value.w = 0; return }
+      const i = Math.round(camera.x / D), j = Math.round(camera.z / D);
+      if (!tex) {
+        const T = N.THREE; half = T.DataUtils.toHalfFloat; px = new Uint16Array(S * S); tex = new T.DataTexture(px, S, S, T.RedFormat, T.HalfFloatType);
+        tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.magFilter = tex.minFilter = T.LinearFilter; tex.generateMipmaps = false; tex.name = 'WX106 ground'; U.dfGround106.value = tex; cx = null;
+      }
+      if (cx === null || Math.abs(i - cx) > 40 || Math.abs(j - cz) > 40) {                // somewhere else: all of it (16,384 heights, some 5 ms)
+        const t = performance.now(); for (let b = j - S / 2; b < j + S / 2; b++) for (let a = i - S / 2; a < i + S / 2; a++) put(a, b); cx = i; cz = j; tex.needsUpdate = true; api.stats.full++; api.stats.ms = performance.now() - t;
+      } else if (Math.abs(i - cx) > 3 || Math.abs(j - cz) > 3) {
+        for (; cx < i; cx++) for (let b = cz - S / 2; b < cz + S / 2; b++) put(cx + S / 2, b), api.stats.rows++;
+        for (; cx > i; cx--) for (let b = cz - S / 2; b < cz + S / 2; b++) put(cx - 1 - S / 2, b), api.stats.rows++;
+        for (; cz < j; cz++) for (let a = cx - S / 2; a < cx + S / 2; a++) put(a, cz + S / 2), api.stats.rows++;
+        for (; cz > j; cz--) for (let a = cx - S / 2; a < cx + S / 2; a++) put(a, cz - 1 - S / 2), api.stats.rows++;
+        tex.needsUpdate = true;
+      }
+      U.dfGr106.value.set(cx * D, cz * D, 1 / (S * D), 1); W.set(K.foot, K.wear, K.damp, K.black);
+    },
+    again() { cx = null }                                          // the graphics chip was restarted, or the ground changed
+  };
+})();
+// WD106. MARKS ON WALLS (Mark, 31 December 2026: decals "where it makes sense"). Rain that ran down under a ledge, green where it is damp, rust under iron, soot over a flame, plaster that came off
+// and shows brick or laths, moss at the foot, cracks, lichen, scars at the forts. Painted stroke by stroke on one sheet (36 marks) and laid on true outer walls by tools/world_paint/walls106 (it reads
+// the finished world: where a wall ends, where a ledge stands out, where iron and fire are). One mesh, one draw, two triangles a mark; what belongs to a house hides with its walls.
+// Menu -> Camera, "Light all around" switches them too. Address: ?marks=0. State: DF_NEXT.walls106
+(() => {
+  'use strict';
+  const N = DF_NEXT, SHEET = 'assets/bank/1705bdc186dae2c4f92c.webp', LIST = 'assets/bank/1220e3f9f38dd834fad1.bin', CELLS = /*CELLS106*/[[0.0,0.0,0.125,0.25],[0.125,0.0,0.125,0.25],[0.25,0.0,0.125,0.25],[0.375,0.0,0.125,0.25],[0.5,0.0,0.125,0.25],[0.625,0.0,0.125,0.25],[0.75,0.0,0.125,0.25],[0.875,0.0,0.125,0.25],[0.0,0.25,0.125,0.25],[0.125,0.25,0.125,0.25],[0.25,0.25,0.125,0.25],[0.375,0.25,0.125,0.25],[0.5,0.25,0.125,0.25],[0.625,0.25,0.125,0.25],[0.75,0.25,0.125,0.25],[0.875,0.25,0.125,0.25],[0.0,0.5,0.25,0.25],[0.25,0.5,0.25,0.25],[0.5,0.5,0.25,0.25],[0.75,0.5,0.25,0.25],[0.0,0.75,0.125,0.125],[0.125,0.75,0.125,0.125],[0.25,0.75,0.125,0.125],[0.375,0.75,0.125,0.125],[0.5,0.75,0.125,0.125],[0.625,0.75,0.125,0.125],[0.75,0.75,0.125,0.125],[0.875,0.75,0.125,0.125],[0.0,0.875,0.125,0.125],[0.125,0.875,0.125,0.125],[0.25,0.875,0.125,0.125],[0.375,0.875,0.125,0.125],[0.5,0.875,0.125,0.125],[0.625,0.875,0.125,0.125],[0.75,0.875,0.125,0.125],[0.875,0.875,0.125,0.125]];
+  const W = N.walls106 = { on: !/[?&]marks=0/.test(location.search), ready: false, stats: { marks: 0, shown: 0, fields: 0, writes: 0 } };
+  let asked = false, mesh = null, src = null, field = null, boxes = null, mask = null, owner = null, owned = null, names = null, last = -1, whole = 0;
+  const small = () => N.qualityName === 'performance' || N.phone === true || matchMedia('(pointer:coarse)').matches;
+  async function load() {
+    asked = true;
+    try {
+      const T = N.THREE, half = small(), get = p => fetch(p).then(r => { if (!r.ok) throw Error('answer ' + r.status); return r });
+      const [bin, blob] = await Promise.all([get(LIST).then(r => r.arrayBuffer()), get(SHEET).then(r => r.blob())]);
+      const how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (half) Object.assign(how, { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' });
+      const pic = await createImageBitmap(blob, how), v = new DataView(bin), n0 = v.getUint32(4, true), head = v.getUint32(8, true), step = 22, at = 12 + head;
+      names = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 12, head)));
+      const P = [], U = [], R = [], D = [], own = [], F = []; let n = 0, key = null;
+      for (let i = 0; i < n0; i++) {
+        const o = at + i * step, rank = v.getUint8(o + 20) / 255; if (half && rank > .7) continue;                       // a phone takes the more important seven of ten
+        const x = v.getFloat32(o, true), y = v.getFloat32(o + 4, true), z = v.getFloat32(o + 8, true), a = v.getInt16(o + 12, true) / 32767 * Math.PI, w = v.getUint8(o + 14) / 100, h = v.getUint8(o + 15) / 100;
+        const al = v.getUint8(o + 16), c = v.getUint8(o + 17), cell = CELLS[c & 127], flip = c > 127, nx = Math.cos(a), nz = Math.sin(a), ux = nz * w, uz = -nx * w, k = (x >> 5) + ',' + (z >> 5);
+        if (k !== key) { key = k; F.push([n, x, y, z, x, y, z]) }                                                        // the list is sorted by fields of 32 m
+        const f = F[F.length - 1];
+        for (let q = 0; q < 4; q++) {
+          const s = q & 1 ? 1 : -1, t = q & 2 ? 1 : -1, px = x + ux * s, py = y + h * t, pz = z + uz * s; P.push(px, py, pz);
+          U.push(cell[0] + cell[2] * ((s > 0) !== flip ? .996 : .004), cell[1] + cell[3] * (t > 0 ? .004 : .996));
+          R.push(Math.round(nx * 127), 0, Math.round(nz * 127), 64); D.push(Math.round(al * .498), 0, 0, 0);
+          f[1] = Math.min(f[1], px); f[2] = Math.min(f[2], py); f[3] = Math.min(f[3], pz); f[4] = Math.max(f[4], px); f[5] = Math.max(f[5], py); f[6] = Math.max(f[6], pz);
+        }
+        own.push(v.getUint16(o + 18, true)); n++;
+      }
+      field = F.map(f => f[0]); field.push(n); boxes = new Float32Array(F.length * 6); F.forEach((f, i) => boxes.set(f.slice(1), i * 6)); mask = new Uint8Array(F.length); owner = own;
+      owned = F.map((f, i) => { for (let m = field[i]; m < field[i + 1]; m++) if (own[m]) return true; return false });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(U), 2));
+      g.setAttribute('dfNormal', new T.BufferAttribute(new Int8Array(R), 4, true)); g.setAttribute('dfDecal', new T.BufferAttribute(new Int8Array(D), 4, true));
+      g.setIndex(new T.BufferAttribute(n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6), 1).setUsage(T.DynamicDrawUsage)); g.boundingSphere = new T.Sphere(new T.Vector3(), Infinity); g.setDrawRange(0, 0);
+      const t = new T.Texture(pic); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = T.NoColorSpace; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, N.quality?.aniso || 1); t.needsUpdate = true; t.name = 'WD106 walls';
+      const m = N.material.decal(t); m.name = 'DFWall106'; mesh = W.mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 61; mesh.visible = false; mesh.name = 'WD106 walls'; N.scene.add(mesh);
+      W.stats.marks = n; W.stats.fields = F.length; W.ready = true; if (typeof sceneDirty97 !== 'undefined') sceneDirty97 = true;
+    } catch (e) { W.error = String(e && e.message || e); if (!W.again) { W.again = true; setTimeout(() => { asked = false }, 20000) } }
+  }
+  const sign = hidden => { let h = hidden.size; for (const s of hidden) { let a = 7; for (let i = 0; i < s.length; i++) a = a * 31 + s.charCodeAt(i) | 0; h = h + a | 0 } return h };
+  W.update = (scene, below, hidden) => {
+    const on = W.on && !scene && !below && !camera.plan && N.env106?.S.on !== false;
+    if (!on) { if (mesh) mesh.visible = false; return }
+    if (!asked && performance.now() > 4000) load();
+    if (!mesh) return;
+    const { clipped, sides } = N.world, k = hidden ? sign(hidden) : 0; let changed = k !== last; last = k;
+    for (let i = 0, o = 0; i < mask.length; i++, o += 6) {
+      const d = Math.abs((boxes[o] + boxes[o + 3]) / 2 - camera.x) < 150 && Math.abs((boxes[o + 2] + boxes[o + 5]) / 2 - camera.z) < 150 && !clipped(sides, boxes, o) ? 1 : 0;
+      if (mask[i] !== d) { mask[i] = d; changed = true }
+    }
+    if (changed) {
+      const g = mesh.geometry, x = g.index.array; let n = 0;
+      for (let i = 0; i < mask.length; i++) if (mask[i]) for (let m = field[i]; m < field[i + 1]; m++) {
+        if (owner[m] && hidden && hidden.has(names[owner[m]])) continue;
+        const v = m * 4; x[n++] = v; x[n++] = v + 1; x[n++] = v + 3; x[n++] = v; x[n++] = v + 3; x[n++] = v + 2;
+      }
+      g.setDrawRange(0, n); W.stats.shown = n / 6; if (n) { g.index.clearUpdateRanges(); g.index.addUpdateRange(0, n); g.index.needsUpdate = true; W.stats.writes++ }
+    }
+    mesh.visible = mesh.geometry.drawRange.count > 0;
+  };
+})();
+// FM106. WHAT A FIGHT LEAVES BEHIND (Mark, 31 December 2026: combat marks that fade, a limited number). Fire burns the ground, ice leaves frost, a storm a branching scar, a heavy blow cracks it,
+// black magic withers it, blades and boots scuff it. At most 28 marks (16 on a phone), each fades away after some twenty seconds; a new blow on the same spot renews the old mark. Only a picture:
+// nothing in the fight knows of it. One mesh, one draw, and none at all while nobody fights. Art: eight painted marks on one small sheet (tools/world_paint/walls106/fight.py).
+// Menu -> Camera, "Light all around" switches them too. Address: ?marks=0. State: DF_NEXT.fight106
+(() => {
+  'use strict';
+  const N = DF_NEXT, SHEET = 'assets/bank/5ebf4f147dcd3ebd6382.webp', G = 4, V = (G + 1) * (G + 1), LIFE = 22, FADE = 9;
+  const KIND = { fire: [0, 1], ice: [2], storm: [3], crush: [4, 5], scuff: [6], dark: [7] }, STRENGTH = { fire: .80, ice: .85, storm: .85, crush: .80, scuff: .70, dark: .75 };
+  const A = N.fight106 = { on: !/[?&]marks=0/.test(location.search), stats: { laid: 0, renewed: 0, live: 0 } }, L = [];
+  let T = null, mesh = null, asked = false, ready = false, max = 28, dirty = false, seed = 5, lastScuff = -9, shown = 0;
+  const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  async function load() {
+    asked = true;
+    try {
+      T = N.THREE; max = N.qualityName === 'performance' || matchMedia('(pointer:coarse)').matches ? 16 : 28;
+      const r = await fetch(SHEET); if (!r.ok) throw Error('answer ' + r.status);
+      const pic = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      const t = new T.Texture(pic); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = T.NoColorSpace; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, N.quality?.aniso || 1); t.needsUpdate = true; t.name = 'FM106 marks';
+      const g = new T.BufferGeometry(), dyn = (a, n, norm) => new T.BufferAttribute(a, n, norm).setUsage(T.DynamicDrawUsage), ix = new Uint16Array(max * G * G * 6); let n = 0;
+      for (let m = 0; m < max; m++) for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = m * V + j * (G + 1) + i, b = a + 1, c = a + G + 1, d = c + 1; ix[n++] = a; ix[n++] = c; ix[n++] = d; ix[n++] = a; ix[n++] = d; ix[n++] = b }
+      g.setAttribute('position', dyn(new Float32Array(max * V * 3), 3)); g.setAttribute('uv', dyn(new Float32Array(max * V * 2), 2)); g.setAttribute('dfNormal', dyn(new Int8Array(max * V * 4), 4, true)); g.setAttribute('dfDecal', dyn(new Int8Array(max * V * 4), 4, true));
+      g.setIndex(new T.BufferAttribute(ix, 1)); g.boundingSphere = new T.Sphere(new T.Vector3(), Infinity); g.setDrawRange(0, 0);
+      const m = N.material.decal(t); m.name = 'DFFight106'; mesh = A.mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 62; mesh.visible = false; mesh.name = 'FM106 marks'; N.scene.add(mesh); ready = true;
+    } catch (e) { A.error = String(e && e.message || e) }
+  }
+  const wet = [0, 0, 0, 0];
+  function lay(kind, x, z, size, who, strength = 1) {
+    if (!A.on || N.env106?.S.on === false || camera.plan || DF_BENCH?.running && !A.test || Math.abs(x - camera.x) > 34 || Math.abs(z - camera.z) > 34) return;
+    if (!asked) load();
+    const level = who?.level || null, ground = groundY(x, z), y = Number.isFinite(who?.y) && Math.abs(who.y - ground) > .09 && (level || who.aqGuard || who.stair) ? who.y : null;
+    for (const m of L) if (m.kind === kind && m.level === level && m.scene === sceneOf() && Math.hypot(m.x - x, m.z - z) < Math.max(.55, m.r * .62)) { m.at = Math.max(m.at, now - .35); if (size > m.r * 1.15) { m.r = size; m.at = now; m.moved = true } A.stats.renewed++; dirty = true; return }
+    if (y === null && N.water?.wet106?.(x, z)) return;                                     // nothing burns on water
+    const cells = KIND[kind]; L.push({ kind, x, z, y, level, r: size, a: rnd() * 6.283, c: cells[Math.floor(rnd() * cells.length)], at: now, k: STRENGTH[kind] * strength, scene: sceneOf(), moved: true });
+    if (L.length > max) L.splice(0, L.length - max); for (const m of L) m.moved = true; A.stats.laid++; dirty = true;
+  }
+  const sceneOf = () => shown;
+  A.lay = lay;
+  A.update = (scene, below) => {
+    shown = scene + (below ? 10 : 0);
+    if (!L.length) { if (mesh && mesh.visible) mesh.visible = false; return }
+    for (let i = L.length - 1; i >= 0; i--) { const t = now - L[i].at; if (t > LIFE + FADE || t < -1) { L.splice(i, 1); for (const m of L) m.moved = true; dirty = true } }
+    A.stats.live = L.length; if (!ready) return;
+    const on = A.on && N.env106?.S.on !== false && !camera.plan; let fading = false; for (const m of L) { const t = now - m.at; if (t < .5 || t > LIFE) fading = true }
+    if (dirty || fading || A.scene !== shown) {
+      const g = mesh.geometry, P = g.attributes.position.array, U = g.attributes.uv.array, R = g.attributes.dfNormal.array, D = g.attributes.dfDecal.array; let n = 0, shape = dirty || A.scene !== shown;
+      for (const m of L) {
+        if (m.scene !== shown) continue; const t = now - m.at, a = Math.round(127 * m.k * Math.min(1, .25 + Math.max(0, t) * 3) * (t > LIFE ? Math.max(0, 1 - (t - LIFE) / FADE) ** 1.4 : 1)), b = n * V;
+        if (shape) {
+          const cs = Math.cos(m.a) * m.r, sn = Math.sin(m.a) * m.r, u0 = (m.c & 3) / 4, v0 = (m.c >> 2) / 2;
+          for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
+            const o = b + j * (G + 1) + i, s = i / G * 2 - 1, q = j / G * 2 - 1, x = m.x + s * cs - q * sn, z = m.z + s * sn + q * cs, y = m.y ?? groundY(x, z);
+            P[o * 3] = x; P[o * 3 + 1] = y + .034; P[o * 3 + 2] = z; U[o * 2] = u0 + (i / G * .98 + .01) / 4; U[o * 2 + 1] = v0 + (j / G * .98 + .01) / 2;
+            let nx = 0, nz = 0; if (m.y === null) { nx = groundY(x - .5, z) - groundY(x + .5, z); nz = groundY(x, z - .5) - groundY(x, z + .5) } const l = 127 / Math.hypot(nx, 1, nz);
+            R[o * 4] = Math.round(nx * l); R[o * 4 + 1] = Math.round(l); R[o * 4 + 2] = Math.round(nz * l); R[o * 4 + 3] = 64;
+          }
+        }
+        for (let o = b; o < b + V; o++) D[o * 4] = a; n++;
+      }
+      g.setDrawRange(0, n * G * G * 6); const at = g.attributes; for (const k of shape ? ['position', 'uv', 'dfNormal', 'dfDecal'] : ['dfDecal']) at[k].needsUpdate = true; dirty = false; A.scene = shown;
+    }
+    mesh.visible = on && mesh.geometry.drawRange.count > 0;
+  };
+  // What kind of mark a blow leaves. The fourth word of hurt() says where the blow came from (src/game, spells of the nine classes).
+  const word = k => /NovaStorm|scShock|BoltStorm|lightning/i.test(k) ? 'storm' : /ice|frost/i.test(k) ? 'ice' : /fire|burn|splash|flame/i.test(k) ? 'fire' : /earth|stone|slam|saBear|kick|crush|shory|quake/i.test(k) ? 'crush' : /bone|tap|oath|sicken|necro|shadow|wither/i.test(k) ? 'dark' : null;
+  const MELEE = new Set(['fighter', 'knight', 'monk', 'brawler', 'rogue', 'assassin', 'druid', 'ranger']);
+  const hook = () => {
+    const base = hurt;
+    hurt = function (e, n, src, why) {
+      const was = e?.hp, out = base.apply(this, arguments);
+      try {
+        if (A.on && e && was > 0 && e.hp < was && !e.def?.flight) {
+          const d = was - e.hp, fell = e.hp <= 0, k = word(String(why || '')), wide = (e.def?.radius || e.def?.r || .5), big = /nova|big|giant|greater|splash|slam/i.test(String(why || ''));
+          if (k && why !== 'burn') lay(k, e.x + (rnd() - .5) * .5, e.z + (rnd() - .5) * .5, big ? 1.75 : 1.05 + Math.min(.45, d / 160), e, 1);
+          else if (src && MELEE.has(src.role) && (fell || now - lastScuff > 1.1)) { lastScuff = now; const heavy = d > 45 || src.action?.skill; lay(heavy ? 'crush' : 'scuff', (e.x * 2 + src.x) / 3, (e.z * 2 + src.z) / 3, heavy ? 1.05 : .95, e, heavy ? .85 : 1) }
+          if (fell && !k) lay('scuff', e.x, e.z, 1.1 + Math.min(.8, wide * .6), e, .9);                   // where somebody fell the ground is trampled
+        }
+      } catch (_) { /* only a picture */ }
+      return out;
+    };
+  };
+  hook();
+  // where a fireball met the ground or a wall
+  let seen = 0; A.spells = () => { if (typeof SPELL_FX === 'undefined') return; for (const b of SPELL_FX.burns) if (b.id > seen) { seen = b.id; lay('fire', b.x, b.z, Math.max(1.4, (b.r || 1.4) * 1.15), null, 1) } };
 })();
 
 
