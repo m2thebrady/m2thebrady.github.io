@@ -30419,8 +30419,10 @@ function dressExpandedPlains(){
  place('old-farmstead','ruin',farm.x,161.65,'Abandoned farmstead');
  // Small ancient watch-post; irregular ruined courses around the footprint. The approach stays open.
  let wx=207.7,wz=152.7;
+ const old105=geometry.length;
  wall(205.3,151.2,210.1,151.2,2.1,601);wall(210.1,151.2,210.1,155.8,2.45,602);
  wall(205.3,155.8,210.1,155.8,1.7,603);wall(205.3,153.2,205.3,155.8,1.22,604);
+ for(let k=old105;k<geometry.length;k++)geometry[k].roofId='old105-watch';       // OLD105: laid again in foundation/WT01
  ridgeBoulder(211.3,156.2,.82,.53,9813,true,true);S.rocks++;
  place('watch-hill','ruin',wx,wz,'Ruined watch-post');
  // Roadside weathered waymarker; no navigation changes or speculative story content.
@@ -30559,12 +30561,14 @@ function dressEastfieldVillage(){
  }
  // Watch hill has a recognizable tower silhouette with a fragmented stone parapet
  // and surviving arrow slit; the original open entrance is deliberately untouched.
+ const old105=geometry.length;
  brokenCourse(205.3,155.8,210.1,155.8,1.40,6);
  brokenCourse(210.1,151.2,210.1,155.8,2.02,7);
  let wx=209.87,wz=153.8,y=groundY(wx,wz);
  for(let v of [-1,1])box(wx,y+2.0,wz+v*.82,.56,1.84,1.02,'royalStone',.86);
  box(wx,y+3.84,wz,.63,.40,2.62,'royalTrim',.90);
  for(let j=0;j<3;j++)box(wx,y+4.24,wz-1.01+j*1.02,.74,.56,.61,'stone',.88+j*.04);
+ for(let k=old105;k<geometry.length;k++)geometry[k].roofId='old105-watch';
  S.details++;
  // Fuller boundary trees, irregular vegetation and rubble clusters break up the
  // open meadow without making a dense forest or hiding the main battle lane.
@@ -31460,7 +31464,7 @@ function epPlaces() {
   for (let k = 0; k < 6; k++) { const a = 2.4 + k * .35 + r() * .2, d = 4 + r() * 3.5, xx = x + Math.cos(a) * d, zz = z + Math.sin(a) * d; box(xx, groundY(xx, zz) - .1, zz, .9 + r() * .5, .45 + r() * .3, .6 + r() * .3, 'royalStone', .8 + r() * .1, r() * TAU) }
   const px = x + 4.4, pz = z + 2.0, py = groundY(px, pz);
   box(px, py - .1, pz, .26, 3.1, .26, 'darkwood', .9); cylinder(px, py + 3.0, pz, .55, .45, 'iron', 8, .7, .95);
-  for (let i = n; i < geometry.length; i++) geometry[i].roofId = 'm047-old-beacon';
+  for (let i = n; i < geometry.length; i++) geometry[i].roofId = 'old105-beacon';
   solids.push({ x, z, w: 2.9, d: 2.9, angle: 0 }, { x: px, z: pz, w: .3, d: .3, angle: 0 });
   shadows.push({ x: x + .4, z: z - .4, y: groundY(x, z), ground: true, rx: 3.6, rz: 3.0, alpha: .28 });
  }
@@ -31834,7 +31838,7 @@ function epGeoBridges() {
    box(fx, lvl - .55, fz, along * .82, deck - lvl + .5, .5, mat, c.wood ? .8 : .86, Math.atan2(-c.tz, c.tx));
    if (!c.wood) box(fx + ux * s * .05, lvl - .1, fz + uz * s * .05, 2.4, Math.max(.4, deck - lvl - .1), .5, 'iron', .35, Math.atan2(-c.tz, c.tx));   // the arch's dark
   }
-  for (let k = first; k < geometry.length; k++) geometry[k].roofId = 'm050-bridge-' + c.route + '-' + c.river;
+  for (let k = first; k < geometry.length; k++) geometry[k].roofId = c.wood ? 'm050-bridge-' + c.route + '-' + c.river : 'old105-bridge';
  }
  // the water gate in the frontier wall: two piers, a lintel, iron bars; nobody passes
  { const gx = EASTERN_LAYOUT.forestGate.x, gz = epGeoRiverZAt('wend', gx), n = epGeoNear(G.rivers.wend.line, gx, gz), lvl = epGeoLevel(G.rivers.wend, n), top = Math.max(groundY(gx, gz - 4.6), groundY(gx, gz + 4.6)) + 1.4, first = geometry.length;
@@ -49961,6 +49965,7 @@ function epXpHollowKing(S) {
  for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + .3, l = 6 + r() * 3, mx = x + Math.cos(a) * l * .5, mz = z + Math.sin(a) * l * .5, ex = x + Math.cos(a) * l, ez = z + Math.sin(a) * l; beam(V(x + Math.cos(a) * 1.2, y + 1.4, z + Math.sin(a) * 1.2), V(mx, groundY(mx, mz) + 1.5 + r() * .6, mz), .7, .6, 'northBark', .8); beam(V(mx, groundY(mx, mz) + 1.5, mz), V(ex, groundY(ex, ez) - .3, ez), .55, .5, 'northBark', .78) }
  box(x, y - .1, z + 1.25, 1.5, 2.4, .3, 'smithCoal', .25);              // the hollow (south)
  epXpTag('m051-hollow-king', first);
+ for(let k=geometry.length-10;k<geometry.length;k++)geometry[k].roofId='old105-king';      // OLD105: the black slab; the hollow is in the bark now (foundation/WT01)
 }
 function epXpCurtain(x, z, y0, h, w, face) {
  const first = geometry.length, nx = -face[1], nz = face[0];
@@ -52958,6 +52963,7 @@ function epWildBuild() {
   epWildTag('m063-mossy-saint', first); }
  // Old Wat's homestead and the timber yard.
  RW07.wat(); RW07.shed();
+ WT01.old105();
  // 4. the beaver pool: the drowned wood behind the dam (the dam itself is a crossing: epWildDam)
  { const B = X.bowls.find(b => b.id === 'beaver'), first = geometry.length, r = localRandom(620402);
   epXpPool(B.x, B.z, B.r + B.w * .55, B.level, 20);

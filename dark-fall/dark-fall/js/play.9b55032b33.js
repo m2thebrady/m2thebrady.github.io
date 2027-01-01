@@ -2436,7 +2436,7 @@ if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v=DF_BUILD.master_revision;
  const begin=stage.begin,entries=stage.entries;
  let source=null,local=null,dirty=false;
  const keys=['dfHLSun','dfHLSky','dfBounce','dfHeroA','dfHeroB','dfHeroD','dfPL2','dfX31b'];
- const api=N.partyLight68={on:true};
+ const api=N.partyLight68={on:true,wood105:[.34,.8,.7,1]};
  // IN69. One revision of the party shader, before the first draw or head
  // variant. Keep all texture samples, silhouette tests and mip choices.
  // Cache just the shared source text. No materials or sheets are retained.
@@ -2579,6 +2579,14 @@ if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v=DF_BUILD.master_revision;
    lamp.x*=.88-.09*room;
    lamp.y*=.94-.07*room;
    lamp.z*=1.20;
+   // PX105. Under the trees the land lies in shade, but the party kept the brightness of the open field (the light never fell below .82 of the full sun,
+   // and its rim and edge grew there): pale figures on dark ground. They take their share of the shade now. Part of the painted world.
+   const shade105=DF_FIN.brush103?wood*day*api.wood105[3]:0;
+   if(shade105>0){
+     const [k,r,e]=api.wood105;
+     sun.multiplyScalar(1-k*shade105);sky.multiplyScalar(1-.8*k*shade105);ambient.x*=1-k*shade105;roomLight.x*=1-.6*k*shade105;
+     rim.z*=1-r*shade105;lamp.w*=1-e*shade105;
+   }
    if(N.light31.S.on){
      dye.x*=.42+.26*wood;
      dye.y*=.36+.15*wood;
@@ -7609,7 +7617,7 @@ function ci06Passage(){
 }
 var CI06_SAIL=ci06Passage();
 
-// CI04–06. This layer is local to the island. It shares the world's depth buffer,
+// CI04\u201306. This layer is local to the island. It shares the world's depth buffer,
 // adds no point lights or mirror pass and needs no new files in the art bank.
  // CI22. Decode local artwork only while the corresponding area exists.
  // The raw samples in the room shader are mixed in linear light. The surface
@@ -9846,7 +9854,7 @@ function ci06Living(T,scene,local=false){
   shroud.position.set(b.x+3.8,.17+6.2*rising,b.z-14+22*rising);
   shroud.material.opacity=(.84-.33*gap)*b.mist;color(shroud,.95-.36*n,n)
  }
- // CI14–18. All small effects share the local clock. Nothing schedules a
+ // CI14\u201318. All small effects share the local clock. Nothing schedules a
  // timer, changes world lighting, or requires an additional reflection pass.
  const art19=localRandom(190141);
  const sheet19=(name,b,alpha=1,glow=false,map=null)=>mesh(name,b,{map,transparent:alpha!==1||glow,opacity:alpha,
@@ -11823,7 +11831,7 @@ void main(){
 }
 function ci19Room(p){
  const x=p.x-1676,z=p.z-372;
- return p.stair?'The root stair':x<-30?'The keeper’s chamber':z<-11?'The keeper’s way':z<2&&x>-9?'The family vault':z<9?'Sunken Sanctuary':x<-8?'Flooded ossuary':'Hall of Names'
+ return p.stair?'The root stair':x<-30?'The keeper\u2019s chamber':z<-11?'The keeper\u2019s way':z<2&&x>-9?'The family vault':z<9?'Sunken Sanctuary':x<-8?'Flooded ossuary':'Hall of Names'
 }
 function ci19Near(p,has){
  if(!p||p.stair||Math.abs(p.x-1676)>44||Math.abs(p.z-372)>32)return '';
@@ -11863,6 +11871,7 @@ function ci19Use(id){
 function ciShow103(root){
  root?.traverse?.(o=>{for(const m of [].concat(o.material||[])){
   if(!m||m.userData.show103)continue;m.userData.show103=1;
+  if(m.transparent&&m.side===2)m.forceSinglePass=true;      // IN105: see-through leaves and stains were drawn twice (back, then front) with two programs each: eight programs less to build on arrival, half the calls
   const from='#include <colorspace_fragment>',to='gl_FragColor = sRGBTransferOETF( gl_FragColor );';
   if(m.isShaderMaterial){if(m.fragmentShader.includes(from))m.fragmentShader=m.fragmentShader.replaceAll(from,to)}
   else{m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace(from,to)};m.customProgramCacheKey=()=>'ci-show103'}
@@ -95273,7 +95282,7 @@ const DF_REC95=(()=>{
 
 
 ;{
-// Rainbell Abbey • The Lower Ferry. Coordinates are in game metres.
+// Rainbell Abbey \u2022 The Lower Ferry. Coordinates are in game metres.
 // A separate map keeps surface terrain, cathedral furniture and the keep out of the dungeon.
 function makeLowerFerry09(){
  const X=6200,Z=5500,H=Math.hypot,T=Math.PI*2,sin=Math.sin,cos=Math.cos;
@@ -95283,7 +95292,7 @@ function makeLowerFerry09(){
  const norm=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
  const halls=[],edges=[],legs=[],seats=[],mid=[],arms=[],foes=[];
  const chapters=[
- ['The Winding Stair','steps',14,'Six empty hooks for lanterns. A hand has scratched a warning below them. “The dead hear the great bell. Ring three of the little ones and go east at the Last Watch.”'],
+ ['The Winding Stair','steps',14,'Six empty hooks for lanterns. A hand has scratched a warning below them. \u201cThe dead hear the great bell. Ring three of the little ones and go east at the Last Watch.\u201d'],
  ['Salt Cellar','store',17,'Water has found its way into the barrels. Salt flowers cover the hoops.'],
  ['The Bread Oven','hearth',14,'A heel of bread turned to coal. A peel still wedged under it.'],
  ['The Long Ward','ward',19,'The last beds were dragged against the doors.'],
@@ -95296,23 +95305,23 @@ function makeLowerFerry09(){
  ['The Lime Kiln','hearth',15,'No more lime. They sealed the last vault with pews.'],
  ['The Sunken Cloister','saints',21,'A thin line of gold runs above the water. It marks the old flood.'],
  ['The Blind Well','well',18,'The bell rope moves with the current.'],
- ['The Sisters’ Rest','tomb',17,'All the tombs are open on the side nearest the river.'],
+ ['The Sisters\u2019 Rest','tomb',17,'All the tombs are open on the side nearest the river.'],
  ['The Inverted Wood','tree',21,'Rain reaches the roots before it reaches the floor.'],
  ['The Last Watch','ward',16,'One stool, a cold brazier and a list of children. Every name is crossed off.'],
  ['The Lower Ferry','ferry',23,'Twelve places. The ferryman left the nearest one for the child.']
  ];
  const memories=[
- ['The Cooper’s Measure','cask','A boy drew six short strokes on this cask. His father carved a seventh underneath. “For whoever opens the door.”'],
+ ['The Cooper\u2019s Measure','cask','A boy drew six short strokes on this cask. His father carved a seventh underneath. \u201cFor whoever opens the door.\u201d'],
  ['The Willow Cradle','basket','There is a dry patch beneath the wicker. Someone held the cradle above their head all the way here.'],
- ['The Back Way','boards','“They nailed up the front. We took the baby out behind the stove.” The nails point into the passage.'],
- ['The Chandler’s Bench','candle','Six wicks twisted from one strip of linen. The very last scrap still carries the blue thread of a hospital gown.'],
+ ['The Back Way','boards','\u201cThey nailed up the front. We took the baby out behind the stove.\u201d The nails point into the passage.'],
+ ['The Chandler\u2019s Bench','candle','Six wicks twisted from one strip of linen. The very last scrap still carries the blue thread of a hospital gown.'],
  ['The Orchard Press','fruit','A wooden plate holds six apple cores. A seventh apple is wrapped up for the one who stayed.'],
- ['The Sailmaker’s Loft','sail','A swallow is stitched into blue sailcloth. Beneath it, the other red mitten.']
+ ['The Sailmaker\u2019s Loft','sail','A swallow is stitched into blue sailcloth. Beneath it, the other red mitten.']
  ];
  const still=[
  ['The Dry Font','well','Marks the height of the children, one notch every winter. They stop at the flood line.'],
  ['The Organ Loft','organ','A knotted string leads up through the roof, towards the cracked bell.'],
- ['The Keeper’s Grave','tomb','His hands lie folded over a wooden oar. The bones beneath the shroud belong to three different men.'],
+ ['The Keeper\u2019s Grave','tomb','His hands lie folded over a wooden oar. The bones beneath the shroud belong to three different men.'],
  ['Chapel of Rain','saints','The painted procession ends with a woman looking back. She is carrying the bell rope.'],
  ['The Root Nursery','tree','Someone has tied strips of a red sash around the youngest shoots.']
  ];
@@ -95385,7 +95394,7 @@ function makeLowerFerry09(){
  // first doorway. Each list starts and ends in a material that fits its room.
  // The third entry is the location of one architectural landmark.
  const galleryScore=[
-  ['The Salt Porters’ Walk','clcl',[.23,.64,.82],.47,'prop','Four timbers hold up the split vault. The salt barrels were rolled in on their sides.'],
+  ['The Salt Porters\u2019 Walk','clcl',[.23,.64,.82],.47,'prop','Four timbers hold up the split vault. The salt barrels were rolled in on their sides.'],
   ['The Flour Loft','llkh',[.31,.61,.86],.40,'hoist','A snapped hoist hangs over the last load for the bakehouse.'],
   ['The Linen Line','khfh',[.16,.51,.78],.32,'laundry','The sheets were still on the line when the roof fell.'],
   ['The Cistern Narrows','hswb',[.20,.56,.79],.40,'falls','The cistern has found a new channel through the rock.'],
@@ -95400,16 +95409,16 @@ function makeLowerFerry09(){
   ['The Bone Walk','sooc',[.22,.48,.85],.62,'crown','The high niches are empty. Someone set out candles beneath them.'],
   ['The Long Wake','coft',[.30,.45,.72],.17,'pall','The sisters carried their dead under a canopy of undyed linen.'],
   ['The Rain Rift','tffh',[.27,.57,.76],.44,'spring','Rain falls into the abbey through a tear in the forest floor.'],
-  ['The Ferryman’s Reach','hbsb',[.16,.53,.65],.80,'moor','Knotted mooring lines lead down to the landing.']
+  ['The Ferryman\u2019s Reach','hbsb',[.16,.53,.65],.80,'moor','Knotted mooring lines lead down to the landing.']
  ];
  const detours=[
   ['Salt Stores','lsl'],['The Empty Racks','lkh'],
   ['The Willow Cut','hft'],['The Towpath','tfb'],
-  ['The Sisters’ Door','cho'],['The Drying Room','hlc'],
+  ['The Sisters\u2019 Door','cho'],['The Drying Room','hlc'],
   ['The Tallow Run','wlk'],['The Wax Ledger','kao'],
   ['The Apple Boughs','bft'],['The Root Gutter','tsw'],
   ['The Sail Loft','flh'],['The Gangway','hlb'],
-  ['The Font Stair','hos'],['The Wind Pipes','cla'],['The Keeper’s Walk','aoc'],
+  ['The Font Stair','hos'],['The Wind Pipes','cla'],['The Keeper\u2019s Walk','aoc'],
   ['The Rain Drain','bfs'],['The Saplings','tft'],['The Last Crossing','oca']
  ];
  for(const e of edges){
@@ -95636,7 +95645,7 @@ function ferryRecord09(P){
  const voices=[
   'The bronze is cold. A little voice recites the names of five sisters and asks to be measured again.',
   'A wire trembles in the organ. Five women followed the river down and left the great bell silent.',
-  'The bones shift under the stone. Five women wore the keeper’s coat in turns, to make the dead follow them.',
+  'The bones shift under the stone. Five women wore the keeper\u2019s coat in turns, to make the dead follow them.',
   'The woman in the painting has a rope in each hand. One is tied to the ferry. The other runs back into the dark.',
   'Five knots in a single root. Under the last knot, a child has tucked a fresh white flower.'
  ];
@@ -95645,13 +95654,13 @@ function ferryRecord09(P){
   if(h.wing===2){
    const first=!rung(h);data.bells|=1<<h.number;P.unlock(open());
    const line=tolls()===5?'All five voices answer. Read the last page in the chapel east of the Last Watch.':open()?'The painted door east of the Last Watch has opened. '+(tolls()===4?'One voice remains.':'Two voices remain.'):'Ring three small bells to open the painted door east of the Last Watch.';
-   return (first?voices[h.number]:h.note)+'  ·  '+tolls()+' of 5 bells. '+line
+   return (first?voices[h.number]:h.note)+'  \u00b7  '+tolls()+' of 5 bells. '+line
   }
-  if(h===P.chapel)return tolls()===5?'The last page is in a child’s hand. “They walked into the trees ringing the little bells. The dead turned and went with them. We could see the sisters’ lights long after we reached the other shore.” Five small flames rise from the water.':'The book lists everyone who crossed, down to the baby in the willow cradle. Someone has unpicked the page with the sisters’ names. Ring all five bells to read the missing leaf.';
-  if(h===P.mid[15])return h.note+(open()?' The painted door in the east wall stands open.':' Five bronze cups sit above the painted door. The inscription reads “Three voices turn the stone.”');
+  if(h===P.chapel)return tolls()===5?'The last page is in a child\u2019s hand. \u201cThey walked into the trees ringing the little bells. The dead turned and went with them. We could see the sisters\u2019 lights long after we reached the other shore.\u201d Five small flames rise from the water.':'The book lists everyone who crossed, down to the baby in the willow cradle. Someone has unpicked the page with the sisters\u2019 names. Ring all five bells to read the missing leaf.';
+  if(h===P.mid[15])return h.note+(open()?' The painted door in the east wall stands open.':' Five bronze cups sit above the painted door. The inscription reads \u201cThree voices turn the stone.\u201d');
   if(h.wing===1){
    data.lamps|=1<<h.number;
-   return h.note+'   ·   '+count()+' of 6 ferry lights restored.'
+   return h.note+'   \u00b7   '+count()+' of 6 ferry lights restored.'
   }
   if(h.kind==='ferry'){
    data.home=true;
@@ -95681,7 +95690,7 @@ function ferryRecord09(P){
 // A cell is one indexed opaque mesh, using five painted atlases. Light and cutaway follow the viewer.
 function ferryView09(T,scene,P,imageURL,lean=false) {
  const {gap,cast,mix,norm,H,sin,cos,T:tau}=P,pi=Math.PI;
- const group=new T.Group();scene.add(group);group.name='Rainbell • Lower Ferry';
+ const group=new T.Group();scene.add(group);group.name='Rainbell \u2022 Lower Ferry';
  const tex=new T.Texture(),img=new Image();
  const pool=new Map(),cells=[],lights=[],U={
   wall:{value:tex},hero:{value:new T.Vector3()},back:{value:new T.Vector3(0,.55,1)},
@@ -99352,7 +99361,7 @@ function ferryView09(T,scene,P,imageURL,lean=false) {
  return {tick,close,group,ready:()=>!!U.loaded.value&&U.veilReady.value!==0&&U.painted14.value!==0&&U.patinaReady.value!==0&&U.folioReady.value!==0,parts:()=>pool.size}
 }
 
-// RB13 • the last watch, cut stone, wisteria and the broken bank.
+// RB13 \u2022 the last watch, cut stone, wisteria and the broken bank.
 function extra13(){return "assets/bank/be8614aea58ec20e6bf3.webp"}
 
 function rainbellArt14(){return "assets/bank/78f744d3849204122a2a.webp"}
@@ -99397,9 +99406,9 @@ function connectLowerFerry09(){
   if(surfaceHere(p))return {type:'enter',title:'Descend beneath the nave'};
   if(!here(p))return null;
   const h=state().station(p);if(!h)return null;
-  if(h.kind==='ferry')return {type:'lift',h,title:R.data.sailed?'The crossing · Return':R.found()===3?'Ring the ferry bell':'Catch the moths · '+R.found()+'/3 · Ferry'};
+  if(h.kind==='ferry')return {type:'lift',h,title:R.data.sailed?'The crossing \u00b7 Return':R.found()===3?'Ring the ferry bell':'Catch the moths \u00b7 '+R.found()+'/3 \u00b7 Ferry'};
   const lift=h.wing===0&&h.number%4===0;
-  return {type:lift?'lift':'read',h,title:lift?(h.number===16?'Board the ferry · Return':h.number?'Bell lift · Return':'Ascend to Rainbell'):h.wing===2&&!R.rung(h)?'Ring the small bell':h===P.chapel?'Read the crossing book':h.wing===1&&!R.lit(h)?'Recover a wick':'Inspect · '+h.name}
+  return {type:lift?'lift':'read',h,title:lift?(h.number===16?'Board the ferry \u00b7 Return':h.number?'Bell lift \u00b7 Return':'Ascend to Rainbell'):h.wing===2&&!R.rung(h)?'Ring the small bell':h===P.chapel?'Read the crossing book':h.wing===1&&!R.lit(h)?'Recover a wick':'Inspect \u00b7 '+h.name}
  }
  const block=()=>enemy.some(e=>alive(e)&&near(e,player(),10.5)&&(e.aggro||near(e,player(),4.5)));
  function jump(h){
@@ -99417,7 +99426,7 @@ function connectLowerFerry09(){
   Object.assign(camera,{yaw,targetYaw:yaw,pitch,targetPitch:pitch,zoom,targetZoom:zoom});basis();
   delay=now+.68;previous='';entered=!!h;ROAM.last=null;ROAM.nextSweep=0;
   if(h){ROAM.zone='forest';previous=h.id;toast(h.number?h.name:'Follow the bronze marks. Blue lamps lead to the lost wicks.')}
-  else{session=null;dispose();toast('Rainbell Abbey · The nave')}
+  else{session=null;dispose();toast('Rainbell Abbey \u00b7 The nave')}
   updateHUD();return true
  }
  function modal(title,note,buttons){
@@ -99443,7 +99452,7 @@ function connectLowerFerry09(){
   if(o.type==='read'){
    const links=[];
    if(R.open()&&(h.wing===2||h===P.chapel)){
-    for(const q of P.arms)if(q!==h&&R.rung(q))links.push(['Follow the rope · '+q.name,()=>jump(q)]);
+    for(const q of P.arms)if(q!==h&&R.rung(q))links.push(['Follow the rope \u00b7 '+q.name,()=>jump(q)]);
     if(h!==P.chapel&&R.known(P.chapel))links.push([P.chapel.name,()=>jump(P.chapel)]);
     if(R.known(P.mid[15]))links.push(['Back to the Last Watch',()=>jump(P.mid[15])]);
    }
@@ -99490,10 +99499,10 @@ function connectLowerFerry09(){
  function chart(){
   const p=player(),n=state().nearestStop(p);
   const stops=[...P.mid.filter(h=>Math.abs(h.number-n)<3||R.known(h)),...P.seats,...P.arms,P.chapel].filter(h=>R.known(h)||h.wing===0&&h.number===n+1||R.open()&&h===P.chapel&&R.known(P.mid[15]));
-  const list=stops.map(h=>[(h.wing===1?(R.lit(h)?'Lit · ':'Wick · '):h.wing===2?(R.rung(h)?'Rung · ':'Bell · '):h.wing?'Chapel · ':h.number%4===0?'Lift · ':'')+h.name,()=>{
+  const list=stops.map(h=>[(h.wing===1?(R.lit(h)?'Lit \u00b7 ':'Wick \u00b7 '):h.wing===2?(R.rung(h)?'Rung \u00b7 ':'Bell \u00b7 '):h.wing?'Chapel \u00b7 ':h.number%4===0?'Lift \u00b7 ':'')+h.name,()=>{
     closeModal();setDestination(P.flat(h.wing?h.inside:h),h.name)
   }]);
-  modal('The Lower Ferry',R.name(p)+' · '+R.count()+' of 6 wicks · '+R.tolls()+' of 5 bells<br>'+(R.open()?'The chapel east of the Last Watch is open. ':'Three small bells open the painted door at the Last Watch. ')+'Follow bronze arrows to the ferry. Look for blue lamps at the side arches. Bell lifts return to the nave. The white dot is your party. The ferry lies to the right. Select a stop to walk there.'+planView(p),[['Cancel walk',()=>{cancelRoute('');closeModal()}],...list])
+  modal('The Lower Ferry',R.name(p)+' \u00b7 '+R.count()+' of 6 wicks \u00b7 '+R.tolls()+' of 5 bells<br>'+(R.open()?'The chapel east of the Last Watch is open. ':'Three small bells open the painted door at the Last Watch. ')+'Follow bronze arrows to the ferry. Look for blue lamps at the side arches. Bell lifts return to the nave. The white dot is your party. The ferry lies to the right. Select a stop to walk there.'+planView(p),[['Cancel walk',()=>{cancelRoute('');closeModal()}],...list])
  }
  function bellSound14(strike){
   if(typeof DF_NMVOICE==='undefined'||typeof touched==='undefined'||!touched||document.hidden||typeof KEEP_BELLS!=='undefined'&&KEEP_BELLS.audible===false)return;
@@ -99507,11 +99516,11 @@ function connectLowerFerry09(){
   if(h?.doors){
    if(h.kind==='ferry'&&previous!==h.id)bellSound14(false);
    if(h.kind==='ferry'&&r.catch14(p,now)>=0){
-    toast(r.found()===3?'All three lights are safe. Ring the ferry bell.':'Lantern moth rescued · '+r.found()+' of 3')
+    toast(r.found()===3?'All three lights are safe. Ring the ferry bell.':'Lantern moth rescued \u00b7 '+r.found()+' of 3')
    }
    const first=r.visit(h);
    if(previous!==h.id&&(first||h.wing||h.number%4===0)){
-    toast(h.name+(h.kind==='ferry'&&!r.data.sailed?' · Walk through the three glowing moths':h.wing===2&&!r.rung(h)?' · Ring the small bell':h===P.mid[15]?(r.open()?' · East door open':' · Three bells open the east door'):h.wing===1&&!r.lit(h)?' · Inspect the table':h.wing===0&&h.number%4===0?' · Return available':''))
+    toast(h.name+(h.kind==='ferry'&&!r.data.sailed?' \u00b7 Walk through the three glowing moths':h.wing===2&&!r.rung(h)?' \u00b7 Ring the small bell':h===P.mid[15]?(r.open()?' \u00b7 East door open':' \u00b7 Three bells open the east door'):h.wing===1&&!r.lit(h)?' \u00b7 Inspect the table':h.wing===0&&h.number%4===0?' \u00b7 Return available':''))
    }
    previous=h.id
   }else previous='';
@@ -99558,7 +99567,7 @@ function connectLowerFerry09(){
   return old.setDestination(p,n,o)
  };
  zoneForPosition=function(p=player()){return here(p)?'forest':old.zoneForPosition(p)};
- locationLabel=function(){return here(player())?'Rainbell · '+state().name(player()):old.locationLabel()};
+ locationLabel=function(){return here(player())?'Rainbell \u00b7 '+state().name(player()):old.locationLabel()};
  skyContext=function(){
   if(!here(player()))return old.skyContext();
   return {indoor:true,tomb:true,tint:[.93,.97,1],fog:[.033,.066,.085],amount:0,north:0,ambient:.74,diffuse:.25,sun:norm([-.54,1,.47]),shadow:.56,mist:0,rain:0,glow:0,dungeon:false}

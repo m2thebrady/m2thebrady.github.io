@@ -15128,10 +15128,113 @@ const WT01=(()=>{DF_FIN.doors["foundation/WT01"]={c:{S:()=>S},v:{button:[()=>but
   if(typeof DF_NEXT!=='undefined'&&DF_NEXT.wanted&&DF_NEXT.onFrame)DF_NEXT.onFrame(frame);
   return {stats:st,frame,get crow(){return crow}}
  })();
+ // OLD105. Three old places were stacks of plain blocks: the Old Beacon, the watch-post on its hill and the stone bridges. They are laid again here in coursed field stone, with the same footprint,
+ // the same colliders and the same height for the path. What stood there keeps its place in the world and is hidden (Menu, "World paint: earlier" brings it back).
+ function block(x,y,z,w,h,d,rot,tilt,seed,t=1){
+  const r=localRandom(seed),c=cos(rot),s=sin(rot),ct=cos(tilt),st=sin(tilt),C=[];
+  for(const [i,j,k] of [[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1],[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]]){
+   const a=i*w*.5*(1+(r()-.5)*.26)*(j?.9:1),b=j*h*(1+(r()-.5)*.24),q=k*d*.5*(1+(r()-.5)*.26)*(j?.9:1),u=a*ct-b*st,v=a*st+b*ct;C.push(V(x+u*c+q*s,y+v,z-u*s+q*c))
+  }
+  const o=mul(C.reduce((a,b)=>add(a,b)),1/8);
+  for(const q of [[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]]){
+   const p=q.map(i=>C[i]),m=mul(p.reduce((a,b)=>add(a,b)),.25),e1=norm(sub(p[1],p[0])),e2=norm(sub(p[3],p[0])),ou=r()*3,ov=r()*3;
+   patch(p,p.map(g=>[dot(sub(g,p[0]),e1)*.52+ou,dot(sub(g,p[0]),e2)*.52+ov]),STONE,t*(.86+.26*r())*(q[0]===4?1.1:1),sub(m,o),p.map(g=>clamp(.40-(g[1]-y)*1.5,0,.40)))
+  }
+ }
+ // A free-standing wall: two faces, two ends, and a dark core between them so that no gap shows the land behind.
+ function wall105(ax,az,bx,bz,T,H,seed,o={}){
+  const L=hypot(bx-ax,bz-az),dx=(bx-ax)/L,dz=(bz-az)/L,nx=dz,nz=-dx,gy=(x,z)=>o.level??groundY(x,z)-.22,at=(s,h,k)=>{const x=ax+dx*s+nx*k,z=az+dz*s+nz*k;return V(x,gy(ax+dx*s,az+dz*s)+h,z)};
+  const opt={ch:o.ch||.30,len:o.len||.56,bulge:.05,t:o.t||1.04,cap:T*.54,ao:p=>clamp(.46-(p[1]-gy(p[0],p[2]))*1.1,0,.46)},h0=o.h0||0;
+  masonry((s,h)=>at(s,h,T/2),0,L,h0,H,[nx,0,nz],{...opt,seed});masonry((s,h)=>at(L-s,h,-T/2),0,L,h0,s=>H(L-s),[-nx,0,-nz],{...opt,seed:seed+1});
+  for(const e of [0,1]){const S0=e?L:0,d=e?1:-1;masonry((s,h)=>at(S0,h,(T/2-s)*d*-1),0,T,h0,()=>H(S0),[dx*d,0,dz*d],{...opt,seed:seed+3+e,cap:0,len:.44})}
+  const n=max(2,Math.ceil(L/.5));for(let i=0;i<n;i++){const a=i*L/n,b=(i+1)*L/n,p=[at(a,h0,0),at(b,h0,0),at(b,max(h0+.1,H(b)-.16),0),at(a,max(h0+.1,H(a)-.16),0)],uv=[[a,0],[b,0],[b,1],[a,1]];patch(p,uv,STONE,.62,[nx,0,nz]);patch(p,uv,STONE,.62,[-nx,0,-nz])}
+ }
+ // The watch-post was built before the plains were stretched to their length (functions/046, marked old105-watch there). Its place now, from its entry in the list of places.
+ function watchBox105(){const l=LOCATIONS.find(q=>q.id==='watch-hill'&&!q.level);return l?[l.x,l.z+2.9,l.x+5.4,l.z+8.1]:null}
+ function beacon105(){
+  const {x,z}=EP_LAYOUT.beacon,y=groundY(x,z)-.34,R=2.62,r=localRandom(105001),top=a=>max(1.75,3.75+1.62*cos(a-2.2)+.40*sin(3*a+.8)+.24*sin(7*a+2)),rim=(h,k)=>R-.055*h-k;
+  const ring=(h,k)=>a=>V(x+cos(a)*rim(h,k),y+h,z+sin(a)*rim(h,k)),dark=p=>clamp(.5-(p[1]-y-.3)*.8,0,.46);
+  masonry((s,h)=>ring(h,-.13)(s/R),0,TAU*R,0,()=>.62,s=>[cos(s/R),0,sin(s/R)],{ch:.40,len:.86,bulge:.06,seed:105011,cap:.2,t:.98,ao:dark});          // the footing stands out
+  masonry((s,h)=>ring(h,0)(s/R),0,TAU*R,.5,s=>top(s/R),s=>[cos(s/R),.05,sin(s/R)],{ch:.35,len:.70,bulge:.065,seed:105012,cap:.46,t:1.05,ao:dark});
+  masonry((s,h)=>ring(h,.82)(-s/1.8),0,TAU*1.8,1.3,s=>top(-s/1.8),s=>[-cos(s/1.8),0,sin(s/1.8)],{ch:.35,len:.66,bulge:.05,seed:105013,cap:.44,t:.88,ao:p=>clamp(.5-(p[1]-y-1.5)*.5,0,.5)});
+  const n=30;for(let i=0;i<n;i++){const a=i*TAU/n,b=(i+1)*TAU/n,p=[ring(1.2,.42)(a),ring(1.2,.42)(b),ring(top(b)-.2,.42)(b),ring(top(a)-.2,.42)(a)],o=[cos(a),0,sin(a)],uv=[[i*.5,0],[i*.5+.5,0],[i*.5+.5,1],[i*.5,1]];patch(p,uv,STONE,.6,o);patch(p,uv,STONE,.6,mul(o,-1));
+   const c=V(x+.2,y+1.62,z-.1),h=q=>1.44+.10*sin(q*3+1),P0=ring(h(a),.84)(a),P1=ring(h(b),.84)(b);face(c,P0,P1,[.5,.5],[.5+.4*cos(a),.5+.4*sin(a)],[.5+.4*cos(b),.5+.4*sin(b)],'ridgeMoss',.74,[0,1,0],.1,.42,.42)}
+  for(const [a,h,w,d,k] of [[1.35,1.5,1.5,1.7,0],[3.3,1.2,1.3,1.4,1],[5.2,.95,1.7,1.1,0],[.2,1.1,1.2,1.3,1]])moss((u,v)=>add(ring(max(.2,h+v*d),-.075)(a+u*w/R),[0,0,0]),w,d,a,[cos(a),.1,sin(a)],k,.96);
+  for(const [a,w,h,q] of [[2.0,1.9,2.9,1],[2.75,1.3,2.1,2],[.75,1.1,1.5,3]])ivy((u,v)=>ring(max(.1,top(a)-.12-v),-.06)(a+u/R),w,min(h,top(a)-.3),[cos(a),0,sin(a)],105030+q,1.02);
+  for(let k=0;k<13;k++){const a=5.34+(r()-.5)*2.3,d=3.35+r()*r()*4.3,X=x+cos(a)*d,Z=z+sin(a)*d,w=.42+r()*.5;block(X,groundY(X,Z)-.13,Z,w,.26+r()*.26,.34+r()*.3,r()*TAU,(r()-.5)*.5,105100+k,1.0)}
+  for(let k=0;k<5;k++){const a=r()*TAU,d=r()*1.15;block(x+cos(a)*d,y+1.46,z+sin(a)*d,.36+r()*.3,.22+r()*.16,.3+r()*.2,r()*TAU,(r()-.5)*.5,105130+k,.84)}
+  for(let k=0;k<12;k++){const a=k*TAU/12+r()*.4,d=2.98+r()*.35;tuft(x+cos(a)*d,z+sin(a)*d,.62+r()*.4,k%4===3?2:3,.88,105160+k)}
+  // the fire basket: an oak post with two struts, an iron cage and what is left of the last fire
+  const X=x+4.4,Z=z+2,Y=groundY(X,Z),top3=Y+3.02;
+  bar([X,Y-.25,Z],[X+.05,top3,Z-.02],.25,.24,{seed:105201,seg:3});for(const q of [-1,1])bar([X+q*.62,Y-.12,Z+.06*q],[X+q*.10,Y+1.16,Z],.12,.12,{seed:105203+q});
+  for(let i=0;i<9;i++){const a=i*TAU/9,b=(i+1)*TAU/9,p=(q,R0,h)=>V(X+.05+cos(q)*R0,top3+h,Z-.02+sin(q)*R0);beam(p(a,.20,0),p(a,.46,.52),.035,.035,'iron',.95);beam(p(a,.35,.27),p(b,.35,.27),.035,.045,'iron',.9);beam(p(a,.46,.52),p(b,.46,.52),.04,.05,'iron',1.0)}
+  for(let i=0;i<5;i++){const a=i*1.3;stick([X+.05-cos(a)*.22,top3+.10+i*.03,Z-sin(a)*.22],[X+.05+cos(a)*.26,top3+.26+i*.05,Z+sin(a)*.26],.05,.04,{n:6,seed:105210+i,mat:OAK,t:.42,et:.4})}
+ }
+ function watch105(){
+  const b=watchBox105();if(!b)return;const [x0,z0,x1,z1]=b,cx=(x0+x1)/2,cz=(z0+z1)/2,q=.30,A=[x0+q,z0+q],B=[x1-q,z0+q],C=[x1-q,z1-q],D=[x0+q,z1-q],w=x1-x0-2*q,d=z1-z0-2*q,r=localRandom(105301);
+  const wave=(s,k)=>.20*sin(s*2.1+k)+.13*sin(s*5.3+k*2);
+  wall105(...A,...B,.60,s=>max(.7,1.35+1.35*smooth01(s/w)+wave(s,1)),105310);                                  // rises to the corner that still stands
+  wall105(...B,...C,.66,s=>max(1.1,3.05+1.05*sin(PI*clamp(s/d+.12,0,1))+wave(s,2)*1.2),105320);
+  wall105(...C,...D,.60,s=>max(.42,2.55-1.95*smooth01(s/w)+wave(s,4)),105330);
+  wall105(...D,x0+q,z0+q+d*.44,.60,s=>max(.35,1.02-.35*s/d+wave(s,5)),105340);                                   // the way in stays open, where it was
+  // an arrow slit in the high wall, and what fell out of it
+  {const s=d*.52,Y=groundY(x1-q,z0+q+s)-.22+1.45;for(const k of [-1,1]){const X=x1-q+k*.345;box(X,Y,z0+q+s,.05,1.02,.17,'smithCoal',.5);for(const e of [-1,1])for(let j=0;j<3;j++)block(X-k*.02,Y+j*.34-.02,z0+q+s+e*.23,.17,.35,.26,0,0,105350+j+e*7+k*31,1.08);block(X-k*.02,Y+1.0,z0+q+s,.19,.26,.78,0,0,105390+k,1.12)}}
+  for(let k=0;k<17;k++){const e=r()<.6,a=e?PI*.5+(r()-.5)*1.9:PI+(r()-.5)*1.6,R0=(e?z1-cz:cx-x0)+.35+r()*r()*2.7,X=cx+cos(a)*R0*(e?1:1.06),Z=cz+sin(a)*R0;block(X,groundY(X,Z)-.12,Z,.36+r()*.46,.22+r()*.24,.30+r()*.26,r()*TAU,(r()-.5)*.5,105400+k)}
+  for(let k=0;k<4;k++){const X=cx+(r()-.5)*w*.6,Z=cz+(r()-.2)*d*.4;block(X,groundY(X,Z)-.08,Z,.34+r()*.2,.2+r()*.1,.3,r()*TAU,.1,105440+k,.9)}
+  for(const [X,Z,nx,nz,H,W,k] of [[x1-.02,cz-.5,1,0,3.3,1.7,1],[cx+.7,z0+.02,0,-1,2.0,1.5,2],[x1-.7,z1-.02,0,1,2.0,1.2,3]])ivy((u,v)=>V(X-nz*u+nx*.05,groundY(X,Z)+max(.05,H-v),Z+nx*u+nz*.05),W,H-.5,[nx,0,nz],105450+k,1.0);
+  for(const [X,Z,nx,nz,h,k] of [[x1-.02,cz+1.1,1,0,1.1,0],[cx-.9,z0+.02,0,-1,.8,1],[cx-.6,z1-.02,0,1,.7,0]])moss((u,v)=>V(X-nz*u*1.4+nx*.07,groundY(X,Z)+max(.05,h+v*1.2),Z+nx*u*1.4+nz*.07),1.4,1.2,0,[nx,.1,nz],k,.95);
+  for(let k=0;k<16;k++){const a=k*TAU/16,R1=max(abs(cos(a))*(x1-x0),abs(sin(a))*(z1-z0))*.5+.35+r()*.5;tuft(cx+cos(a)*R1*1.12,cz+sin(a)*R1*1.12,.6+r()*.45,k%5===4?2:3,.88,105470+k)}
+ }
+ function bridges105(){
+  const G=EP_GEO;let seed=105600;
+  for(const c of G.crossings){
+   if(c.ford||c.wood||c.style==='trunk'||c.style==='dam')continue;
+   const R=G.rivers[c.river],n=epGeoNear(R.line,c.x,c.z),lvl=epGeoLevel(R,n),deck=groundY(c.x,c.z),P=R.line.pts,i=n.i,rl=hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])||1,ux=(P[i][0]-P[i-1][0])/rl,uz=(P[i][1]-P[i-1][1])/rl;
+   const along=2*(R.w*.7+2.6),side=c.half-.35,rot=Math.atan2(-c.tz,c.tx),r=localRandom(seed+=50),first=geometry.length;
+   for(const s of [-1,1]){
+    const px=c.x-c.tz*side*s,pz=c.z+c.tx*side*s,L=along/2-.25,e=q=>[px+c.tx*q,pz+c.tz*q];
+    wall105(...e(-L),...e(L),.46,q=>.86+.14*sin(PI*q/(2*L)),seed+s*5,{level:deck-.16,ch:.27,len:.52,t:1.06});
+    for(let q=-L+.1,k=0;q<L-.2;k++){const l=min(.62+r()*.36,L-q),[X,Z]=e(q+l/2);block(X,deck-.16+.86+.14*sin(PI*(q+l/2+L)/(2*L))-.03,Z,l*1.04,.15,.62,rot,0,seed*7+k+s*40,1.16);q+=l}          // coping
+    for(const k of [-1,1]){const [X,Z]=e(k*(L+.12)),y0=deck-.42,w=.68;for(let f=0;f<4;f++){const a=rot+f*PI/2,nx=cos(a),nz=-sin(a);masonry((q,h)=>V(X+nx*w/2+nz*(q-w/2)*-1,y0+h,Z+nz*w/2+nx*(q-w/2)),0,w,0,()=>1.5,[nx,0,nz],{ch:.31,len:.42,bulge:.035,seed:seed+f+k*9+s*20,t:1.06,ao:p=>clamp(.4-(p[1]-deck)*1.2,0,.4)})}
+     block(X,y0+1.47,Z,.86,.17,.86,rot,0,seed+k+77,1.18);block(X,y0+1.62,Z,.50,.20,.50,rot,0,seed+k+88,1.12)}
+    for(let k=0;k<3;k++){const [X,Z]=e((r()-.5)*2*L),q=[X-c.tz*s*.42,Z+c.tx*s*.42];tuft(q[0],q[1],.42+r()*.2,3,.86,seed+k+s*9,deck-.05)}
+   }
+   for(const s of [-1,1]){                                                                                  // the faces over the water with their arch
+    const half=along*.41,fx=c.x+ux*c.half*s*.98,fz=c.z+uz*c.half*s*.98,nx=ux*s,nz=uz*s,rx=1.42,ry=max(.5,deck-lvl-.16),F=(q,h,o=.27)=>V(fx+nx*o+c.tx*q,lvl-.55+h,fz+nz*o+c.tz*q),Ht=deck-lvl+.52;
+    const inside=(q,h)=>(q/rx)**2+((h-.45)/ry)**2<1&&h>.0;
+    masonry((q,h)=>F(q-half,h),0,half*2,0,()=>Ht,[nx,0,nz],{ch:.33,len:.6,bulge:.045,seed:seed+300+s,t:.96,cap:.3,ao:p=>clamp(.45-(p[1]-lvl)*.8,0,.45)});
+    const N=12,arc=(k,m)=>[cos(PI*k/N)*rx*m,.45+sin(PI*k/N)*ry*(1+(m-1)*1.5)];
+    for(let k=0;k<N;k++){const [a,b]=arc(k,1),[c1,d1]=arc(k+1,1);face(F(0,.45,.335),F(a,b,.335),F(c1,d1,.335),[0,0],[1,0],[1,1],'iron',.16,[nx,0,nz]);
+     const [a2,b2]=arc(k,1.24),[c2,d2]=arc(k+1,1.24),g=.02,t=.92+.3*r(),p=[F(a,b,.40),F(c1,d1,.40),F(c2,d2,.40),F(a2,b2,.40)],m=mul(p.reduce((A,B)=>add(A,B)),.25),q=p.map(v=>add(v,mul(sub(m,v),.07))),u=r()*2;
+     patch(q,[[u,0],[u+.2,0],[u+.2,.2],[u,.2]],STONE,t*1.1,[nx,0,nz]);for(let j=0;j<4;j++){const h=(j+1)%4,o=norm(sub(mixv(q[j],q[h],.5),m)),z0=v=>add(v,[-nx*.14,0,-nz*.14]);patch([q[j],q[h],z0(q[h]),z0(q[j])],[[u,0],[u+.2,0],[u+.2,.1],[u,.1]],STONE,t*.8,o)}}
+    patch([F(-rx,-.4,.335),F(rx,-.4,.335),F(rx,.46,.335),F(-rx,.46,.335)],[[0,0],[1,0],[1,1],[0,1]],'iron',.14,[nx,0,nz]);
+    for(const [q,h,k] of [[-half*.6,Ht*.6,0],[half*.62,Ht*.5,1]])moss((u,v)=>F(q+u*1.1,max(.1,h+v*.9),.325),1.1,.9,0,[nx,.1,nz],k,.9)
+   }
+   for(let k=first;k<geometry.length;k++)geometry[k].roofId='new105-bridge'
+  }
+ }
+ // The Hollow King. The bear's hollow was a black slab in front of the old tree; the tree that grew there since is slimmer and stands two metres farther back. The hollow is in its bark now.
+ function king105(){
+  const X=1960,Z=428,y=groundY(X,Z+1.7)-.06,R=h=>1.70-.085*h,at=(t,m,o)=>{const h=.98-.98*m*cos(t)*(cos(t)<0?1.06:1),w=.60*m*sin(t)*(1-.30*h/1.95),q=R(h)+o,f=w/q;return V(X+sin(f)*q,y+h,Z+cos(f)*q)},N=22,lip=[],r=localRandom(105801);
+  for(let i=0;i<N;i++){const a=i*TAU/N,b=(i+1)*TAU/N;                                                          // black in the middle, brown towards the edge
+   face(at(0,0,.03),at(a,.62,.03),at(b,.62,.03),[.5,.5],[.4,.6],[.6,.6],'iron',.10,[0,0,1]);patch([at(a,.62,.03),at(b,.62,.03),at(b,1.03,.05),at(a,1.03,.05)],[[0,0],[.2,0],[.2,.2],[0,.2]],BARK,.34,[0,0,1],[.8,.8,.35,.35])}
+  for(let i=0;i<=N;i++){const a=i*TAU/N;lip.push(at(a,1.08+.05*sin(a*3+1),.02+.03*sin(a*5)))}
+  wood(lip,lip.map((_,i)=>.10+.035*sin(i*1.7)+.02*r()),{n:7,mat:BARK,seed:105811,t:.98,ends:[null,null],vs:.9,ao:p=>clamp(.42-(p[1]-y)*.6,0,.42)});
+  for(const [a,l,k] of [[.75,1.5,1],[-.72,1.3,2],[.35,1.1,3]])wood([V(X+sin(a)*1.45,y+.42,Z+cos(a)*1.45),V(X+sin(a)*(1.75+l*.4),y+.17,Z+cos(a)*(1.75+l*.4)),V(X+sin(a*1.2)*(1.7+l),y-.10,Z+cos(a*1.2)*(1.7+l))],[.17,.12,.05],{n:7,mat:BARK,seed:105820+k,t:.95,ends:[null,null]});
+  moss((u,v)=>at(PI-.0+u*.9,1.19,.10+v*.05),.9,.4,0,[0,.5,1],0,.95,3);for(let k=0;k<5;k++)tuft(X+(r()-.5)*2.2,Z+1.95+r()*.5,.5+r()*.3,k%2?3:2,.8,105830+k)
+ }
+ const smooth01=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+ function old105(){
+  if(!EP_LAYOUT?.on)return;art();
+  for(const [id,make] of [['new105-beacon',beacon105],['new105-watch',watch105],['new105-king',king105]]){const n=geometry.length;make();tag(id,n)}
+  bridges105()
+ }
+ const OLD105=['old105-beacon','old105-watch','old105-bridge','old105-king'],NEW105=['new105-beacon','new105-watch','new105-bridge','new105-king'];
  // ---- the switch ----------------------------------------------------------------------------------------------------------------------------
  const base0=hiddenCoverSet,ALL=['wt01-hut','wt01-hut-floor','wt01-hut-W','wt01-hut-N','wt01-hut-stack','wt01-hut-upper','wt01-shed','wt01-shed-floor','wt01-shed-upper','wt01-yard'],OLD=['wt01-hut-before','wt01-hut-before-upper','wt01-shed-before','wt01-shed-before-upper'];
  hiddenCoverSet=function(){
   const h=base0(),hut=h.has('rw06-wat-upper'),shed=h.has('rw06-turner-upper');
+  for(const k of DF_FIN.brush103===false?NEW105:OLD105)h.add(k);
   if(S.on){
    for(const k of OLD)h.add(k);
    // indoors the roof lifts away; the walls that stand behind the party stay, so the room keeps its background
@@ -15144,7 +15247,7 @@ const WT01=(()=>{DF_FIN.doors["foundation/WT01"]={c:{S:()=>S},v:{button:[()=>but
  let button=null;const label=()=>{if(button){button.textContent='Wat\u2019s Hut: '+(S.on?'new':'before');button.classList.toggle('active',S.on);button.setAttribute('aria-pressed',String(S.on))}};
  function mount(){const row=document.getElementById('resetCam')?.parentElement;if(!row||button)return;button=document.createElement('button');button.id='dfWatsHut01';button.type='button';button.title='Compare Wat\u2019s Hut and the timber yard with the version before the rebuild';button.onclick=()=>{set(!S.on);if(typeof toast==='function')toast(button.textContent)};row.appendChild(button);label()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(mount));else setTimeout(mount);
- return {hut,shed,yard,dress,set,state:S,fx:FX}
+ return {hut,shed,yard,dress,old105,set,state:S,fx:FX}
 })();
 const RW07=(()=>{
  const {cos,sin,PI,min,max,abs,hypot,floor}=Math,T=2*PI;
