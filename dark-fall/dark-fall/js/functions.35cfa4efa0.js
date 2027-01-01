@@ -769,6 +769,8 @@ function skyIndoor(){
  return !!(p.level||p.stair||p.x> -55&&p.x< -35&&p.z>95&&p.z<113&&inCroft(...shLocal(p.x,p.z))||insideBuilding(p.x,p.z)||insideHamlet(p.x,p.z)||insideStall(p.x,p.z)||p.x<-40.1&&p.x>-50.5&&Math.abs(p.z+297)<3.6)
 }
 function skyContext(){
+ if(gq33Here(player()))return {indoor:true,tomb:true,dungeon:false,tint:[.94,.99,1.03],
+  fog:[.065,.143,.164],amount:0,north:0,ambient:.75,diffuse:.29,sun:norm([-.48,1,.37]),shadow:.55,mist:0,rain:0,glow:0};
  if(SB04.here(player()))return {blackweb:true,indoor:true,dungeon:false,tint:[.96,.96,1],fog:[.025,.036,.053],amount:0,north:0,ambient:.65,diffuse:.22,sun:norm([-.67,1,.47]),shadow:.53,mist:0,rain:0,glow:0};
 
  let v=SKY.visual,indoor=skyIndoor(),north=skySmooth(105,238,-camera.z),dungeon=typeof cryptView==='function'&&cryptView();
@@ -13515,6 +13517,7 @@ function rhHeight26(x,z){
 }
 function ridgeVertexHeight(x,z){if(x<=-208&&z>=-128&&z<=64)return rhHeight26(x,z);let c=TERRAIN_CACHE,i=(x-c.x0)/4,j=(z-c.z0)/4;if(i<0||i>=c.nx||j<0||j>=c.nz)return ridgeHeightRaw(x,z);let k=j*c.nx+i;if(Number.isNaN(c.a[k]))c.a[k]=ridgeHeightRaw(x,z);return c.a[k]}
 function groundY(x,z){
+ if(gq33Open(x,z)&&gq33Plan().valid(x,z))return gq33Plan().heightAt(x,z);
  if(typeof SB04!=='undefined'&&SB04.inRock(x,z))return SB04.height(x,z);
  if(x>529&&x<559&&z>587&&z<623&&typeof BT01!=='undefined'&&BT01&&BT01.on){const f=BT01.height(x,z);if(f!==null)return f}   // BT01: down into the barrow
 
@@ -13545,6 +13548,7 @@ if(x< -208&&z>=-127&&z<=62)return Math.hypot(groundY(x+.35,z)-groundY(x-.35,z),g
 function plainsEastLimitDesign(z){return 158+64*smooth01((z-34)/55)}
 function plainsEastLimit(z){if(EP_LAYOUT&&EP_LAYOUT.on)return EASTERN_LAYOUT.forestGate.x;let x=plainsEastLimitDesign(z);return EAST_RELOCATED?expandedX(x):x}
 function terrainWalkable(x,z,r=.30){
+ if(gq33Open(x,z))return gq33Pass(x,z,r);
  if(SB04.inRock(x,z))return SB04.walk(x,z,r);
 
  // The new ground west of the former world edge belongs to the walled
@@ -13914,7 +13918,11 @@ function hamletMaterials(){
  make('hamletLime','#ab9f84',g=>{for(let i=0;i<160;i++){let x=rng()*N,y=rng()*N,r=8+rng()*45,p=g.createRadialGradient(x,y,1,x,y,r);p.addColorStop(0,i%2?'#d3c6a04c':'#514e3c35');p.addColorStop(1,'#7d765500');g.fillStyle=p;g.fillRect(x-r,y-r,r*2,r*2)}for(let i=0;i<5400;i++){g.fillStyle=i%2?'#ded0b138':'#67634c28';g.fillRect(rng()*N,rng()*N,1+rng()*3,.8+rng()*2)}});
 }
 function hamletLocal(b,x,z){let dx=x-b.x,dz=z-b.z,c=Math.cos(b.rot),s=Math.sin(b.rot);return [dx*c-dz*s,dx*s+dz*c]}
-function insideHamlet(x,z){return sbRoom(x,z)||rwHallAt(x,z,-.08)||HAMLET_BUILDINGS.find(b=>{let [u,v]=hamletLocal(b,x,z);return Math.abs(u)<b.w/2-.11&&Math.abs(v)<b.d/2-.11})||null}
+function insideHamlet(x,z){
+ // Like the burrows, report one interior to the normal room query. Do
+ // not make the quarry a Blackweb room or a separate building level.
+ if(gq33Open(x,z)&&gq33Plan().valid(x,z))return gq33Plan().room;
+ return sbRoom(x,z)||rwHallAt(x,z,-.08)||HAMLET_BUILDINGS.find(b=>{let [u,v]=hamletLocal(b,x,z);return Math.abs(u)<b.w/2-.11&&Math.abs(v)<b.d/2-.11})||null}
 function hamletRoom(b,x,z){
  if(b?.deep04)return SB04.label(SB04.locate(x,z));
 if(!b)return '';if(b.sb01)return b.names.find(q=>q[0]>b.z-z)[1];let [u,v]=hamletLocal(b,x,z);return b.rooms.find(r=>u>=r.x0&&u<=r.x1&&v>=r.z0&&v<=r.z1)?.name||b.name}
@@ -41406,21 +41414,28 @@ function ciHide(p,cam){
   if(plan||bx<-.06)out.push('ci-w');
   if(plan||bx>.06)out.push('ci-e');
  }
- if(plan||on&&p.y<17||!on&&!up&&dist<13&&bz>.03)out.push('ci-study');
  if(plan||Math.hypot(p.x-1705.66,p.z-377.46)<5.2)out.push('ci-east-ruin');
  if(plan||p.z>351&&p.z<366&&Math.abs(p.x-1684)<6&&bz<-.26)out.push('ci-sentinels');
- const front=-(dx*bx+dz*bz),side=Math.abs(dx*bz-dz*bx);
- const through=plan||on||up||dist<5.72||front>0&&side<7.4&&front*Math.tan(cam.pitch)<48;
- if(through){
-  for(let i=0;i<8;i++){
-   const a=i*TAU/8;
-   if(plan||(!on&&!up)||Math.sin(a)*bx-Math.cos(a)*bz>-.14)out.push('ci-bay-'+i);
-  }
-  if(!up)out.push('ci-light');
-  if(!up)out.push('ci-heart');
-  for(let i=0;i<12;i++)if(plan||(!on&&!up)||on&&i>Math.floor((ci19Station(p.stairS)-3.5)/(TAU+0.001))+1)out.push('ci-turn-'+i);
-  if(!up||bx>.05||bz<-.1)out.push('ci-crown');
+ // ST110 (Mark, 1 January 2027: "look here the tower disappeared"). Only what stands on the line from the hero to the eye opens, piece by piece; the rest of the tower stays up.
+ // Before, the whole tower went away as soon as the hero came within seven metres of its line, and on the stairs everything a quarter turn above his head.
+ const base=getGallery('ci-light')?.baseHeight||0,own=(p.y||0)-base+1.1,len=Math.hypot(bx,bz)||1,ux=bx/len,uz=bz/len,rise=Math.tan(cam.pitch),inside=!on&&!up&&dist<5.72;
+ const blocks=(x,z,half,lo,hi)=>{
+  const u=X+x-p.x,v=Z+z-p.z,near=u*ux+v*uz,ray=own+Math.max(0,near)*rise;
+  return near>-.4&&Math.abs(u*uz-v*ux)<half&&ray>lo-2.2&&ray<hi+2.2
+ };
+ if(plan||on&&p.y<17||!on&&!up&&blocks(0,8.2,5.6,15,24))out.push('ci-study');
+ for(let i=0;i<8;i++){
+  const a=i*TAU/8,toward=Math.sin(a)*ux-Math.cos(a)*uz;
+  if(plan||(on||up||inside)&&toward>-.14||!on&&!up&&!inside&&blocks(5.86*Math.sin(a),-5.86*Math.cos(a),3.5,0,38))out.push('ci-bay-'+i);
  }
+ if(plan||!up&&(on&&own>26||blocks(0,0,6.4,34,39)))out.push('ci-light');
+ if(plan||!up&&blocks(0,0,3.3,0,34))out.push('ci-heart');
+ const at=on?Math.floor((ci19Station(p.stairS)-3.5)/(TAU+0.001))+1:up?12:inside?0:-1;
+ for(let i=0;i<12;i++){
+  const a=(i+.5)*Math.PI/2;
+  if(plan||i>at&&blocks(4*Math.sin(a),-4*Math.cos(a),4.3,3*i,3*i+3))out.push('ci-turn-'+i)
+ }
+ if(plan||up&&(bx>.05||bz<-.1)||!up&&(on&&own>26||blocks(0,0,6.8,35,45)))out.push('ci-crown');
  return out;
 }
 // CI16. Only the navigation footprint lives in the persistent world. Walls,
@@ -41969,7 +41984,7 @@ function ciBuild(G,old){
  // edges, surviving rails and snapped sockets are visible from the lake.
  const N=180;
  grp('ci-heart',()=>{
-  drum(TX,TZ,-.17,2.84,H, S,12,2.63,.368);hit(TX,TZ,5.3,5.3);
+  drum(TX,TZ,-.17,2.84,H, S,12,2.63,.66);hit(TX,TZ,5.3,5.3);
   for(let i=0;i<6;i++){
    drum(TX,TZ,i*6,2.89,.38,T,12,2.94,.55);
    drum(TX,TZ,i*6+.38,2.87,.14,D,12,2.8);
@@ -43179,7 +43194,8 @@ function epXpGiant(S) {
    const old=NB01.on?NB01.sod(rows[i][1][0],rows[i][1][2]):1;if(old<.07)continue;                                       // NB01: the grass has closed over it here
    const a=rows[i-1],b=rows[i],uv=p=>[p[0]*.67,p[2]*.67];
    const q=[a[r],a[r+1],b[r+1],b[r]];
-   clothQuad(...q,r===1?bone:rock,...q.map(uv),(r===1?.877+j(.126):.617+j(.218))*(NB01.on?.50+.26*old:1))
+   clothQuad(...q,r===1?bone:rock,...q.map(uv),(r===1?1.30+j(.13):.66+j(.218))*(NB01.on?.72+.30*old:1))      // CK110: chalk is white; it lay there like a dirt path
+
   }
  }
  epXpTag('m051-chalk-giant',first);
@@ -50460,15 +50476,23 @@ function gq01Level(x,z,h){
  const mine=s((v-31)/7)*deep,basin=Math.hypot((u+9.1)*1.19,(v-58.15)*1.26);
  deck=deck*(1-mine)+mine*(1.028+.29*Math.sin(.32*u+.11*v)+.37*Math.cos(.25*v)+.692*g(-4,43,5,7)+1.12*g(16,60,5,6)-1.44*(1-s((basin-3.6)/3.2))-.776*g(23.3,44.8,4.3,4.74));
  deck+=.543*g(-9.7,-14,4,7)+.316*g(8.17,-10,3.6,6)-.224*g(-1.36,-13,2.8,8);
+ // GQ33. The bed rises under the actual waterfall. Eight metres across
+ // at its broadest, with a few centimetres of water over the approach.
+ const ford=s((7.7-Math.abs(u-16.96-.37*Math.sin(v*.42)))/3.17)*s((v+6)/5)*s((17-v)/5);
+ deck=Math.max(deck,.703*ford-1.55*(1-ford));
+ const throat=s((7.8-Math.abs(u-17))/2.8)*s((v-11)/4)*s((23-v)/3);
+ deck+=(1.015-deck)*throat;
  return deck+(h-deck)*s(edge/14)
 }
 function gq01View(set,p){
  const kit=epXpQuarry.site;if(!kit)return;
  const shut=!DF_HAPPEN.done('gq01-winch');
  const lift=gq02Lift(shut);
+ if(gq33Here(p)||p?.stair==='gq03-shaft')set.add('gq33-back');
+ if(!shut)set.add('gq33-gate');
  set.add(shut?'gq02-clear':'gq02-flood');
  if(!shut&&lift<1&&kit.live){set.add('gq01-up');set.add('gq02-wheel')}
- if(DF_HAPPEN.done('gq01-grasp'))set.add('gq02-gloves');
+ if(shut||DF_HAPPEN.done('gq01-grasp'))set.add('gq02-gloves');
  if(lift<.86){set.add('gq01-coals')}
  set.add(shut?'gq01-up':'gq01-down');if(!shut)set.add('gq02-line');
  set.add(shut?'gq01-coals':'gq01-ashes');
@@ -50476,11 +50500,10 @@ function gq01View(set,p){
  const u=176-p.x,v=p.z-852,y=(p.y??groundY(p.x,p.z))+.92;
  const [a,b,c]=camera.back;
  for(const [id,x,z,w,d,lo,hi] of kit.cuts){
-  if(id.startsWith('gq03-roof')&&v>34&&y<8&&Math.abs(u-x)<w+3&&Math.abs(v-z)<d+3){set.add(id);continue}
+  if(id==='gq33-cap'&&gq33Here(p)){set.add(id);continue}
   if(id.startsWith('gq03-plank')&&y>lo+.61)continue;
   if(id.startsWith('gq03-flight')&&p.stair===id.slice('gq03-flight'.length))continue;
   if((p.level==='gq02-stage'||p.stair)&&id==='gq02-walk')continue;
-  if(id==='gq02-under'&&u>8&&u<31.6&&v>15.9&&v<42){set.add(id);continue}
   if(id==='gq01-cap'&&u> -18.9&&u< -9.1&&v>3.83&&v<14.8){set.add(id);continue}
   let near=.02,far=Math.min(DF_VIEW.dist,48);
   function axis(t,r,l,h){
@@ -50537,7 +50560,7 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
  function point(k,x,z,r=2.12){EP_LORE.extra['gq01-'+k]={x:176-x,z:852+z,r}}
  const UV=[[.003,.003],[.997,.003],[.997,.997],[.003,.997]];
  function T(a,b,c,m,t,uv){const f=tri(a,b,c,m,uv,t);f.roofId=group;
- if(group==='gq01-down'||group==='gq02-wheel'||group==='gq02-line') (kit.moving[group]??=[]).push({v:[a,b,c],uv,m,t});
+ if(group==='gq33-gate'||group==='gq01-down'||group==='gq02-wheel'||group==='gq02-line') (kit.moving[group]??=[]).push({v:[a,b,c],uv,m,t});
  return f}
  function Q(a,b,c,d,m,t=1,uv=UV){
   const f=T(a,b,c,m,t,[uv[0],uv[1],uv[2]]);f.fallbackV=[a,b,c,d];
@@ -50793,7 +50816,16 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
   for(let x=-36;x<36;x+=4)for(let z=-32;z<64;z+=4){
    const rx=x+2,rz=z+2;
    if(rz>18&&rz<34&&(rx<6||rx>32)||rz>=34&&(rx< -21||rx>32)||rz< -20&&(rx>15||rx< -27)||rz< -26&&abs(rx)>8)continue;
-   const U=(a,b)=>P(a,Y(a,b)+.041,b);
+   // GQ33. Finish the ford just under the new cave floor. Keep the
+   // old random stream for the cliffs on both sides of the falls.
+   if(z>=20){
+    if(rz>=34){jitter(.143);tile(1,.09+rd()*.28,.09+rd()*.28,.53,.56)}
+    continue
+   }
+   const U=(a,b)=>{
+    if(b===20&&a>=8&&a<=24)return P(a,.996,17.19);
+    return P(a,Y(a,b)+.041,b)
+   };
    const a=U(x,z),b=U(x+4,z),c=U(x+4,z+4),d=U(x,z+4);
    const uv=(u,v)=>[.5+u/73, v<=20?.012+(20-v)*.0187:.012+(v-20)*.04];
    const tex=[uv(x,z),uv(x+4,z),uv(x+4,z+4),uv(x,z+4)];
@@ -50916,7 +50948,8 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
    }
   }
   const hi=j===27||j===28?base+.72*(h-base):h;
-  if(j<=8||j>=12)cut(id,x,z,w*.47,d*.55,y,hi,crag);else crag();
+  if(j===10||j===11)tag('gq33-back',crag);
+  else cut(id,x,z,w*.47,d*.55,y,hi,crag);
   bench=null;
   if(abs(x)<39&&z<21)solid(x,z,w*.88,d*.91)
  });
@@ -51069,7 +51102,7 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
   block(x-.15,h*.64,z-.27,w*1.21,h*.453,d*1.024,.12,.92,true);
   solid(x,z,w*.84,d*.91)
  }
- cut('gq01-spring',17.31,13.17,7.81,4.78,5.44,19.76,()=>{
+ cut('gq01-spring',17.31,13.17,7.81,4.78,3.9,19.76,()=>{
   block(16.22,6.57,14.05,13.72,4.46,6.38,-.061,.89,true,.12,11);
   block(16.75,10.14,15.66,11.17,4.21,6.29,.092,1.11,true,-.34,9);
   block(15.4,6.14,12.89,10.45,1.64,3.612,.066,.99,true,-.13,10);
@@ -51324,9 +51357,9 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
   stone(x,z,1.42,h,1.362,.13,.782);
   lantern(x,Y(x,z)+h,z,1.013);
  }
- point('water',17.143,16.306,2.263);
+ point('water',19.04,16.306,2.64);
  for(let i=0;i<5;i++){
-  const x=15.47+i*.686;
+  const x=20.07+i*.418;
   const h=[1.74,2.09,2.33,1.931,2.162][i]+jitter(.061),width=[.304,.45,.61,.36,.52][i],lean=[-.243,.087,.041,-.25,.093][i];
   const center=x-.07,c=h+.161;
   beamQ([x,.96,17.913],[center+lean*.099,c,18.236],.069,.104,.974,rock,.86);
@@ -51387,14 +51420,14 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
   }
  });
  // Timber rack embedded in the cut, each handle held in an iron fork.
- for(const z of [18.43,18.69])beamQ([15.05,1.754,z],[18.69,1.781,z],.145,.141,.811);
- for(const x of [15.19,18.59])beamQ([x,.93,18.65],[x,2.21,18.66],.158,.192,1.09);
+ for(const z of [18.43,18.69])beamQ([19.78,1.754,z],[22.04,1.781,z],.145,.141,.811);
+ for(const x of [19.84,21.99])beamQ([x,.93,18.65],[x,2.21,18.66],.158,.192,1.09);
  for(let i=0;i<5;i++){
-  const x=15.47+i*.686;
+  const x=20.07+i*.418;
   beamQ([x-.131,1.697,18.072],[x-.136,1.777,18.61],.03,.042,1.16,metal);
   beamQ([x-.023,1.697,18.072],[x-.034,1.777,18.61],.03,.042,1.16,metal);
  }
- for(let i=0;i<5;i++)beamQ([15.429,1.23+i*.034,17.989+i*.012],[15.525,1.232+i*.034,17.989+i*.012],.094,.033,.871,rope);
+ for(let i=0;i<5;i++)beamQ([20.029,1.23+i*.034,17.989+i*.012],[20.125,1.232+i*.034,17.989+i*.012],.094,.033,.871,rope);
  // Thin beds of sedge follow the contours of the high-water mark.
  for(const [x,z] of [[9.81,.31],[8.3,2.84],[10.67,10.6],[13.75,-.39],[18.93,-.52],[23.1,1.63],[24.09,4.23],[22.845,8.58],[14.206,12.06]]){
   for(let j=0;j<9;j++){
@@ -51539,95 +51572,40 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
   barrel(x,y+.207*k,z,.038*k,.12*k,wax,1.18,.006,5)
  }
  function lowerCut(){
-  // A dry bypass circles the rock island. The old drowned drift in the centre
-  // opens only once the suspended load comes up.
-  const wall=(x,z,w,d,h,t=.812)=>{
-   block(x,.121,z,w,h,d,jitter(.168),t,true,jitter(.27),8);
-   solid(x,z,w*.829,d*.852);
-   if(h>8)veil(x,2.7,z-d*.41,w*.87,h*.44,2,.008,.69)
-  };
-  for(const [x,z,w,d,h] of [[7.36,24.72,5.09,14.95,13.4],[7.74,34,6.05,12.6,15.11],[33.74,23.45,6.38,12.46,14.9],[34.09,34.42,6.47,13.45,13.49],[11.46,40.17,6.09,5.19,8.91],[28.57,39.7,7.43,5.16,8.24],[15.29,26.71,2.92,7.06,7.12],[23.28,27.48,3.15,8.48,8.17],[24.09,20.34,3.05,3.09,6.97],[11.21,20.02,2.77,3.41,7.13]])wall(x,z,w,d,h);
-  solid(8.14,28.32,2.27,22.1);solid(32.36,28,2.97,23.4);solid(11.46,39.48,6.21,3.52);solid(28.57,39.43,7.39,3.99);
-  cut('gq02-under',20.286,27.4,11.85,11.52,6.022,18.66,()=>{
-   for(const [x,z,w,h,d] of [[13.08,23.68,10.15,8.2,14.63],[21.84,20.25,12.81,8.45,8.86],[28.61,21.93,10.96,11.64,13.27],[12.32,33.481,11.9,10.16,13.27],[20.77,31.354,11.26,8.81,16.24],[27.66,32.56,13.96,7.44,14.21]]){
-    block(x,6.59+jitter(.74),z,w,h,d,jitter(.31),.89,true,-.112,10)
+  // The full doorway opens with the original brake. Bare rock continues
+  // through the gate, with the recovered glove case on the western bank.
+  const lintel=22.57;
+  for(const u of [10.65,24.31]){
+   beamQ([u,.81,lintel],[u+.046,7.414,lintel-.014],.489,.654,.863);
+   for(const y of [1.19,4.68,6.38])cub(u,y,lintel,.575,.21,.679,metal,.86);
+   lantern(u,2.941,lintel-.54,.92)
+  }
+  beamQ([10.42,7.103,lintel],[24.62,7.052,lintel],.581,.678,.811);
+  tag('gq33-gate',()=>{
+   for(let i=0;i<20;i++){
+    const x=10.86+i*.694,z=lintel+.016*Math.sin(i);
+    beamQ([x,.83+.11*Math.cos(i*.72),z],[x+.044*Math.sin(2*i),6.92,z-.073],.156,.174,.622+.126*Math.sin(i*2.8));
+    for(const h of [1.62,4.99])cub(x,h,z-.161,.086,.086,.07,bronze,.742)
    }
-   for(let i=0;i<16;i++){
-    const x=10+rd()*20,z=18+rd()*20;
-    block(x,5.79+jitter(.91),z,3.1+rd()*3.91,2.84,3.1+rd()*2.43,rd()*.43,.627,true);
-    if(i%3===0)veil(x,4.624,z-1.736,3.43,2.71,2,.12,.636)
-   }
-   for(const [x,z] of [[19.66,18.39],[12.85,26.05],[21.71,36.2],[27.67,32.25]])ash(x,11.37,z,4.953,-1)
+   for(const h of [1.581,4.956,6.668])beamQ([10.64,h,lintel-.12],[24.28,h+.039,lintel-.12],.212,.184,.822,metal);
+   for(const x of [12.86,22.16])cord([[x,6.51,lintel],[x,9.93,lintel]],.055,.682,rope)
   });
-  for(const [x,z,w,h] of [[17.791,19.49,8.95,5.43],[19.251,23.42,5.792,5.11],[19.203,29.742,5.66,5.24],[27.61,23.76,5.975,5.28],[19.523,35.769,9.79,5.57]]){
-   const y=Y(x,z);
-   for(const s of [-1,1]){
-    const u=x+w*s*.5;
-    beamQ([u,y-.74,z],[u+.056*s,y+h,z-.149],.374,.43,.98,rock,.826);
-    beamQ([u,y+h-1.427,z],[u-1.113*s,y+h-.162,z],.194,.178,.927);
-    for(let j=0;j<2;j++)cub(u,y+h-.421-j*.162,z,.382,.107,.441,metal,1.05);
-    solid(u,z,.396,.447);
-   }
-   beamQ([x-w*.5-.274,y+h,z-.142],[x+w*.5+.313,y+h-.118,z-.14],.415,.369,.919);
-   veil(x+.171,y+h-.773,z-.44,w*.54,1.086,3,.007,.82)
+  const bx=21.69,bz=27.76,by=Y(bx,bz);
+  point('drain',19.90,21.58,1.92);
+  for(const x of [20.992,22.244]){
+   beamQ([x,by-.19,bz-.99],[x,by+3.71,bz-1.07],.116,.15,.93);
+   cord([[x,by+3.77,bz-1],[x,by+.56,bz-1]],.046,.83,rope)
   }
-  // The hoist's return chain empties a trapped column of water.
-  tag('gq02-flood',()=>{
-   Q(P(16.608,1.481,22.25),P(16.608,1.481,31.601),P(21.888,1.481,31.601),P(21.888,1.481,22.25),'gqFlood',.884);
-   for(let j=0;j<6;j++){
-    const x=17.051+j*.883;
-    beamQ([x,.24,22.536],[x,4.513+jitter(.369),22.484],.864,.158,.771)
+  beamQ([20.843,by+3.51,bz-1.04],[22.42,by+3.55,bz-1.04],.21,.22,.96);
+  for(const raised of [false,true])tag(raised?'gq02-clear':'gq02-flood',()=>{
+   const y=by+(raised?2.27:.18);
+   for(let i=0;i<=6;i++){
+    const x=20.992+i*.209;
+    beamQ([x,y,bz-1.02],[x,y+1.27,bz-1.02],.062,.079,.89,metal)
    }
-   for(const h of [1.76,3.34])beamQ([16.493,h,22.19],[21.915,h-.067,22.23],.22,.237,1.06,metal);
-   cord([[19.347,4.95,22.243],[19.293,2.47,22.17]],.083,.76,rope);
-   barrel(19.203,2.56,22.072,.216,.292,bronze,.86,.191,7);
+   for(const h of [y+.04,y+1.16])beamQ([20.893,h,bz-1.03],[22.319,h,bz-1.03],.11,.137,.93,bronze)
   });
-  tag('gq02-clear',()=>{
-   for(let j=0;j<5;j++)beamQ([16.48,4.833+j*.212,22.421],[21.94,4.777+j*.213,22.481],.33,.196,.842);
-   for(let i=0;i<16;i++){
-    const z=22.723+i*.516;beamQ([17.178,Y(17.178,z)+.017,z],[21.326,Y(21.326,z)+.017,z+.014],.427,.093,.643)
-   }
-  });
-  // The flash of copper at the flooded shortcut points back to the crane.
-  point('drain',19.43,20.81,1.628);
-  for(const [x,z,h,k] of [[13.42,19.131,1.331,1.03],[24.64,28.42,1.23,1.13],[10.98,34.454,.814,1.253],[23.381,31.844,1.284,1.07],[16.258,27.643,1.24,1.104],[22.237,28.872,1.149,.984]]){
-   const y=Y(x,z);
-   block(x,y-.381,z,.901,h+.374,.992,.12,.898);
-   lantern(x,y+h,z,k);solid(x,z,.839,.918)
-  }
-  cart(26.696,33.614,Y(26.696,33.614)-.289,.95,.824,true);solid(26.69,33.6,1.664,2.13,.95);
-  for(const x of [25.77,27.162])for(let j=0;j<4;j++){
-   const z=23.6+j*2.43;beamQ([x,Y(x,z)+.052,z],[x+.048,Y(x,z+2.42)+.033,z+2.42],.099,.09,.83,metal)
-  }
-  for(const [x,z,side] of [[12.43,23,1],[28.367,24,-1],[26.13,36.22,-1],[12.76,29,1],[22.6,33.4,-1],[15.57,35,1]]){
-   for(let j=0;j<5;j++){
-    const a=x+jitter(1.2),b=z+jitter(2.3),h=.15+rd()**2*.56;
-    block(a,Y(a,b)-.163,b,h*1.64,h+.157,h,.18,.73,true)
-   }
-   beamQ([x,Y(x,z),z],[x+.78*side,Y(x,z)+2.142,z+.391],.274,.238,.737,rock,.67)
-  }
-  for(let i=0;i<17;i++){
-   const z=23.408+i*.548;
-   beamQ([25.418,Y(25.418,z)+.024,z],[27.54,Y(27.54,z)+.05,z+jitter(.077)],.178,.108,.783+jitter(.09))
-  }
-  // The ballast has fallen away around the last three sleepers.
-  for(const [x,z,h] of [[24.86,33.85,.89],[25.63,34.2,.96],[23.77,34.09,.53],[23.49,33.48,.367]]){
-   block(x,Y(x,z)-.309,z,h*1.17,h,h*.84,.09,.862,true,.12,6)
-  }
-  for(const [x,z,w] of [[26.543,30.83,3.391],[26.809,26.61,3.296],[22.44,35.761,5.167],[14.75,32.697,4.72]]){
-   const y=Y(x,z);
-   beamQ([x-w*.55,y+3.84,z],[x+w*.56,y+3.961,z+.19],.361,.253,.839);
-   for(const s of [-1,1]){
-    const u=x+s*w*.49;
-    beamQ([u,y-.68,z],[u+s*.145,y+3.86,z+.06],.2,.227,.893);
-    beamQ([u,y+2.708,z],[u-s*1.156,y+3.751,z+.064],.162,.136,.877);
-    solid(u,z,.222,.247)
-   }
-   veil(x-.046,y+3.21,z-.114,w*.862,1.481,2,.036,.902);
-   for(let i=0;i<4;i++)block(x-w*.23+jitter(.942),y+3.94+jitter(.27),z+.12,1.39,2.461,1.841,rd()*.3,.716,true,-.154)
-  }
-  // A shallow recess in the middle drift. The case is below the former waterline.
-  const bx=20.484,bz=27.76,by=Y(bx,bz);
+  lantern(21.57,by+3.63,bz-1.04,.79);
   cub(bx,by-.13,bz,.886,.858,1.684,rock,.89,-.033,2);solid(bx,bz,.88,1.673);
   cub(bx+.389,by+.67,bz,.115,1.017,1.735,rock,.92);
   for(const z of [bz-.667,bz+.667]){
@@ -51664,7 +51642,7 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
     for(const u of [-.162,-.188])cub(bx+u,by+.883,z-.12,.017,.012,.068,vellum,.95)
    }
   });
-  point('grasp',19.242,bz,1.461);
+  point('grasp',20.42,bz,1.85);
  }
  function gqDressing(){
   // Drawings pinned to the back wall. Each leaf bows away from the planks.
@@ -51732,11 +51710,11 @@ gqStone:art90('assets/bank/b634d7329d82f5b9d4c9.webp')};
    solid(x,z,r*1.19,r*1.26)
   }
   // A broken wagon and drowned stair extend under the waterline.
-  cart(16.26,6.647,-.496,.43,.958,true);
+  cart(12.16,6.647,-.496,.43,.958,true);
   for(let j=0;j<5;j++)block(21.64,1.124-j*.245,2.71+j*.531,2.319,.323,.741,.012+jitter(.097),.817);
-  block(18.882,.09,11.367,5.93,2.676,2.66,.118,.866,true,-.238,10);
+  block(22.42,.09,11.367,3.14,2.276,2.66,.118,.866,true,-.238,10);
   block(21.34,.326,9.996,2.154,1.68,2.088,.15,.798,true,.12);
-  for(const [x,y,z,w] of [[16.61,1.643,10.612,1.61],[21.16,1.007,9.166,1.89],[14.93,6.39,10.963,1.684],[22.29,5.624,11.04,2.84]]){
+  for(const [x,y,z,w] of [[21.73,1.523,10.612,1.61],[21.16,1.007,9.166,1.89],[14.93,6.39,10.963,1.684],[22.29,5.624,11.04,2.84]]){
    veil(x,y,z,w,w*.76,3,.044,.892);fern(x,y-.412,z-.096,w*.85,w*.89,1,.065,.879)
   }
   // Iron staining, a broken mantle and progressively shorter chisel strokes.
@@ -51849,12 +51827,12 @@ function gq03Detail(){
    }
   });
   tag('gq01-spring',()=>{
-   for(const [x,z,h,w] of [[16.652,11.351,7.572,1.262],[18.83,11.455,7.68,2.527],[20.638,11.664,7.654,1.63],[17.618,10.345,3.581,2.11],[20.298,10.284,3.614,2.88]]){
+   for(const [x,z,h,w] of [[16.652,11.351,7.572,1.262],[18.83,11.455,7.68,2.527],[20.638,11.664,7.654,1.63],[21.759,10.345,3.581,1.91],[12.338,10.284,3.614,2.06]]){
     block(x,h-1.429,z,w,1.452,1.644,jitter(.195),.689,true,.083);
     // No floating impact foam where the old horizontal sheets ended.
     for(let i=0;i<52;i++)rd()
    }
-   for(const [x,h,z,d] of [[15.625,7.54,10.711,6.83],[15.956,7.64,10.977,7.05],[21.41,7.84,10.88,7.12],[16.862,3.489,9.85,2.82]]){
+   for(const [x,h,z,d] of [[15.625,7.54,10.711,6.83],[15.956,7.64,10.977,7.05],[21.41,7.84,10.88,7.12],[21.885,3.489,9.85,2.82]]){
     fall(x,.098+rd()*.117,11+Math.floor(x),h,z,d,1.43+rd());
     for(let j=0;j<11;j++)rd()
    }
@@ -51878,57 +51856,17 @@ function gq03Detail(){
  }
  gq03Detail();
  function gq03Deep(){
-  const wall=(x,z,w,d,h,tilt=.032)=>{
-   cut('gq03-lode'+x+'-'+z,x,z,w/2,d/2,-.64,h+1,()=>{
-    block(x,-.935,z,w,h+1.06,d,jitter(.128),.939,true,tilt,8);
-    if(w>4){
-     const a=x+w*.177,b=z-d*.489;
-     block(a,-.62,b,w*.498,h*.477,d*.463,-.051,.883,true,.136,7);
-     veil(x-.21,h*.241,b-.051,w*.637,h*.54,rd()>.54?1:2,.09,.788)
-    }
-   });
-   solid(x,z,w*.924,d*.929)
-  };
-  for(const a of [[-19.847,51.84,5.64,21.37,7.482],[-17.17,63.38,8.03,5.867,11.29],[-6.63,64.725,13.748,4.923,13.49],[5.28,64.118,11.91,4.932,14.27],[17.03,63.31,12.263,6.397,11.52],[27.75,62.43,11.678,6.842,12.96],[32.176,52.071,6.82,19.39,15.68],[-3.034,36.092,26.47,4.39,13.61],[27.49,36.918,6.27,2.038,6.626]])wall(...a);
-  solid(30.27,51.205,2.239,25.1);solid(-18.62,50.76,2.996,25.65);solid(6.375,63.487,49.719,2.623);
-  solid(-3.34,35.51,26.3,2.55);
-  const roofs=[[21.88,44.16,18.072,13.07,7.512],[24.19,55.796,17.64,12.814,7.016],[9.541,43.79,12.71,13.69,8.588],[10.327,55.822,15.843,15.216,9.681],[-1.688,43.168,13.25,13.791,9.658],[-2.568,54.45,7.157,12.161,8.938],[-7.68,45.92,5.49,13.922,8.112],[-16.54,56.26,6.1,11.38,10.92]];
-  roofs.forEach(([x,z,w,d,y],i)=>cut('gq03-roof'+i,x,z,w*.59,d*.59,y-1.78,y+9.675,()=>{
-   block(x,y,z,w*1.31,6.127,d*1.39,-.031,.893,true,.06,10);
-   for(let j=0;j<6;j++){
-    const u=x+jitter(w*.67),v=z+jitter(d*.68);
-    block(u,y-1.34+jitter(1.006),v,w*.483,4.063,d*.41,.114,.869,true,.073,7);
-    if(j===2)veil(u,y-2.92,v-1.346,3.11,3.86,2,.038,.683)
+  // The old walled mine is gone. A few surviving timbers, the white
+  // spring and the stair are part of the new shell. The cap is visible
+  // from the high walk and cuts away as one piece from below.
+  cut('gq33-cap',8.2,37.3,26.5,20.1,10.4,18.2,()=>{
+   for(const [x,z,w,d,h] of [[14.5,22.1,18.3,12.9,11.31],[22.81,33.36,19.32,19.34,12.08],[5.7,38.15,21.6,18.43,12.7],[-8.64,43.72,15.82,15.51,12.93],[19.52,50.1,22.33,18.52,14.8]]){
+    block(x,h,z,w,4.34,d,jitter(.19),.846,true,-.12,10)
    }
-  }));
-  wall(14.491,45.239,4.689,6.227,9.68,-.221);
-  wall(11.725,57.983,3.534,6.133,10.19,.343);
-  wall(-4.687,42.731,4.968,5.683,10.23,-.247);
-  wall(-9.17,49.687,3.148,4.468,9.015,-.141);
-  wall(3.351,49.773,5.178,6.453,10.728,-.426);
-  wall(6.894,49.987,2.791,4.586,10.816,.69);
-  for(let j=0;j<4;j++)block(4.65+jitter(1.22),6.574+j*.616,50.079,9.369-1.469*j,2.681,5.48,.023+j*.076,.811,true,-.091);
-  for(const [x,z,dx] of [[2.811,46.548,1.967],[6.838,47.637,-.628],[4.627,52.628,-1.392]]){
-   veil(x,1.221,z,2.751,5.26,1,.209,.81);
-   for(let i=0;i<7;i++)block(x+dx*rd(),Y(x,z)-.153,z+jitter(1.23),.309+rd()*.698,.306+rd()*.47,.382+rd()*.609,rd(),.846,true,.12,6)
-  }
-  for(const z of [41.93,48.53,54.23]){
-   for(const sign of [-1,1]){
-    const u=19.38+sign*3.514;
-    beamQ([u,Y(u,z)-.17,z],[u,5.529,z+.043],.224,.246,.938);solid(u,z,.312,.314);
-    beamQ([u,3.906,z],[u-sign*1.328,5.224,z],.194,.202,.907);
-    cub(u,4.783,z,.286,.079,.282,metal,.916);
-   }
-   beamQ([15.53,5.31,z],[23.23,5.281,z],.355,.301,1.02)
-  }
-  for(let j=0;j<23;j++){
-   const v=34.92+.833*j,u=19.656+.531*sin(j*.29),y=Y(u,v);
-   if(j!==15&&j!==17)beamQ([u-1.18,y+.036,v],[u+1.17,y+.047,v+.107],.221,.108,.724);
-   if(j===22)break;
-   for(const k of [-1,1]){
-    const a=u+.671*k,b=19.656+.531*sin((j+1)*.29)+.671*k;
-    beamQ([a,Y(a,v)+.111,v],[b,Y(b,v+.833)+.111,v+.833],.094,.096,.927,metal)
-   }
+  });
+  for(let j=0;j<5;j++){
+   const v=42.38+j*.672,u=23.41+.22*j;
+   beamQ([u-1.08,Y(u,v)+.028,v],[u+1.04,Y(u,v)+.013,v+.24],.219,.1,.811)
   }
   function pond(x,z,w,d,h){
    const at=i=>P(x+w*cos(tau*i/32),h,z+d*sin(tau*i/32));
@@ -51938,11 +51876,11 @@ function gq03Detail(){
     if(j%4!==2&&!(u< -11.9&&v<56.9))block(u,h-.547,v,.873+rd()*.49,.57+rd()*.481,.836+rd()*.577,a,.743,true,.106,6)
    }
   }
-  pond(24.317,46.819,3.971,3.933,.944);
+  pond(24.317,46.819,3.971,3.933,1.124);
   cart(24.484,46.56,.051,-.493,.963,true);solid(24.476,46.655,2.032,2.451,-.493);
   for(const i of [-1,1])beamQ([20.579,1.252,41.978+i*.6],[24.31,.439,47.003+i*.6],.12,.1,.898,metal);
   point('rail',20.142,44.507,2.382);
-  pond(-8.826,57.877,4.241,3.236,.891);
+  pond(-8.826,57.877,4.241,3.236,1.116);
   for(let i=0;i<9;i++){
    const x=-11.816+rd()*5.771,z=60.292+rd()*1.113,h=.58+rd()*2.672;
    block(x,.172,z,.577+rd()*.65,h,1.13,.21,1.288,true,.263,6);
@@ -51974,18 +51912,8 @@ function gq03Detail(){
    const x=rd()*3.88-.37;fern(x,3.036,40.06,.645,.796,1,.19,.769)
   }
   point('refuge',2.334,43.046,2.141);
-  for(const [x,z,k] of [[15.899,43.037,1.023],[27.604,52.438,.996],[10.643,48.862,.837],[6.494,55.303,1.094],[-3.558,49.091,.757],[-10.529,51.914,.894],[15.913,57.032,1.13],[-15.73,57.041,.77]]){
-   const y=Y(x,z),h=.784+k*.793;
-   beamQ([x,y-.197,z],[x+.073,y+h,z],.14,.155,.904);
-   beamQ([x-.138,y+h,z],[x+.633,y+h+.036,z],.113,.12,.84);
-   cord([[x+.461,y+h,z],[x+.461,y+h-.286,z]],.026);
-   lantern(x+.461,y+h-.842,z,k);solid(x,z,.208,.203)
-  }
-  for(const [x,z] of [[27.813,52.331],[25.37,58],[14.06,49.316],[5.063,60.313],[-1.612,58.004],[-16.391,44.862],[-7.971,40.636],[-1.773,45.494]]){
-   for(let i=0;i<12;i++){
-    const u=x+jitter(2.352),v=z+jitter(2.241),r=.095+rd()**2*.614;
-    block(u,Y(u,v)-.17,v,r*1.49,r+.16,r*1.31,rd()*3,.928,true,jitter(.19),5)
-   }
+  for(const [x,z] of [[25.13,41.61],[-9.47,54.38],[5.37,40.081],[-14.72,55.37]]){
+   const h=Y(x,z);beamQ([x,h-.15,z],[x,h+1.26,z],.14,.14,.91);lantern(x,h+1.24,z,.963)
   }
   point('shaft',-13.255,54.917,1.944)
  }
@@ -52290,18 +52218,182 @@ function gq03Detail(){
 
  kit.faces=geometry.length-start;kit.solids=solids.length-was;
 }
+
+// GQ33. One station model for rendered banks, party movement and saves.
+function makeGreystone33(){
+ const {max,min,cos,sin,hypot,abs,PI}=Math;
+ const clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
+ const smooth=t=>(t=clamp(t),t*t*(3-2*t)),bell=(x,w)=>Math.exp(-((x/w)**2));
+ const curve=knots=>s=>{
+  for(let i=1;i<knots.length;i++){
+   let [b,y]=knots[i];if(s<=b){let [a,x]=knots[i-1];return mix(x,y,smooth((s-a)/(b-a)))}
+  }return knots[knots.length-1][1];
+ };
+ const end=191;
+ const mid=curve([[0,0],[9,.5],[21,-2.8],[35,1.4],[50,6.3],[64,1.28],[78,1.39],[93,-5.1],[104,-4.4],[119,2.8],[132,3.56],[146,-3.36],[157,-2.82],[170,2.6],[182,3.21],[191,1.68]]);
+ const height=curve([[-4,1.01],[9,1.08],[24,1.03],[38,1.06],[47,1.29],[61,.695],[79,.64],[92,.61],[108,1.44],[119,1.12],[133,.58],[146,.84],[157,1.285],[168,1.774],[182,1.12],[191,.918],[201,.49],[211,.307],[242,.328],[260,.073]]);
+ // GQ14. Long bends have broad shoulders. Every pocket joins the bank on
+ // a long radius so a player can turn out without backing out of a notch.
+ const width=s=>4.044+.264*sin(s*.268)+.136*cos(.57*s)+.92*bell(s-31,10)+.74*bell(s-88,8)+.88*bell(s-117,10)+.88*bell(s-185,8)-.171*bell(s-69,8);
+ const alcoves=[[-1,27,3.58,8.62],[1,37,2.19,6.54],[1,87,3.61,8.06],[-1,110,3.29,7.47],[1,134,3.08,7.22],[-1,147,1.46,6.61],[1,182,4.78,8.25],[-1,183,2.629,8.72]];
+ // GQ15. The white spring is still at the old crossing. The broader
+ // flood terrace continues north from there, outside the through route.
+ const shore=260;
+ const basin={
+  name:'The Crownwater',from:191,to:shore,
+  clearing:{x:1.68,s:228,r:24},
+  camps:[[-33,203],[-39,219],[-36,236],[-31,252],[35,202],[43,219],[39,235],[34,251]]
+   .map(([x,s],i)=>({x,s,r:6.5,bank:i<4?'west':'east'}))
+ };
+ const flank=[
+  curve([[183,7],[187,10],[191,16],[195,36],[200,46],[205,49],[211,44.3],[217,55],[223,53],[228,46],[236,51.4],[244,43],[252,48],[257,42],[261,33],[265,29]]),
+  curve([[183,9],[187,10],[192,24],[196,45],[203,51],[211,46],[219,54],[226,50],[229,46.5],[234,53],[242,49],[247,45],[252,46],[257,43.8],[261,34],[265,28]])
+ ];
+ function side(s,dir){
+  let r=width(s)+.136*sin(.45*s+dir*2.4)+.096*sin(.769*s+dir);
+  for(let [d,a,w,b] of alcoves)if(dir===d&&abs(s-a)<b)r+=w*smooth(1-abs(s-a)/b);
+  // A broad shelf from the lip of the falls. The former shaft and spring
+  // now stand on one open terrace on the east side of Spiral Strand.
+  r+=1.035+1.16*smooth((s-2)/9);
+  const terrace=smooth((s-12)/10)*smooth((51-s)/9);
+  if(dir<0)r=mix(r,mid(s)+35.7+.44*cos(s*.65),terrace);
+  else r=mix(r,11.92-mid(s)+.37*sin(s*.51),terrace);
+  if(s>184)r=mix(r,flank[dir===1?1:0](s)+.529*sin(.53*s+dir*2.4)+.312*sin(1.14*s+dir),smooth((s-184)/6));
+  return mid(s)+dir*r
+ }
+ // Mineral ridges are low enough to strafe across. The bottom of each
+ // shallow is solid. The deeper water begins outside the walking margin.
+ function floor(x,s){
+  const d=x-mid(s),w=abs(side(s,d<0?-1:1)-mid(s)),u=abs(d),turn=smooth((s-186)/15);
+  const rip=.063*sin(s*1.227+.7*x)+.049*sin(s*.75-x*1.56)+.029*cos(s*2.3+x*2.1)+.039*cos(x*1.54+s*.58);
+  let y=height(s)+.53*rip+.058*u/w;
+  if(turn){
+   const lobe=hypot((x-2.21)*.901,(s-228)*1.023);
+   const k=sin(x*.31+s*.125)*1.33+cos(s*.47-.05*x)*.829+.36*sin(.65*x);
+   const grooves=bell(lobe+k-29.5,3.4);
+   const lip=.19+.89*smooth((u-28)/12);
+   const flank=lip+.43*sin(.172*x+.181*s)+.13*cos(s*.309+x*.068);
+   let h=.342+.145*sin(.187*x+.11*s)+.096*cos(.28*s-.048*x)+rip*.482;
+   h=mix(h,flank+.36*rip,smooth((u-24)/15));
+   h+=.69*bell(x-40.1,7)*bell(s-237,9)+1.14*bell(x+44,9)*bell(s-217,12);
+   h-=.51*grooves+.33*bell(s-207+3*sin(.185*x),2.5)*bell(x+16,12);
+   h-=.72*smooth((s-252+.96*k)/9);
+   for(const a of basin.camps){
+    if(abs(s-a.s)>10||abs(x-a.x)>10)continue;
+    const t=1-smooth((hypot(x-a.x,s-a.s)-5.94)/4.1);
+    h=mix(h,.95+.58*cos(a.x*.489+a.s*.23)+rip*.39,t)
+   }
+   const dry=1-smooth((hypot(x-1.68,s-228)-24.6)/2.64);
+   h=mix(h,.32+rip*.413+.096*sin(.174*x+.057*s)+.059*cos(.288*s-.047*x),dry);
+   y=mix(y,max(-.116,h),turn)
+  }
+  if(s<44){
+   y=mix(1.015,y,smooth(s/4));
+   if(s>15)y=mix(y,1.04+.48*rip,smooth((s-15)/6)*smooth((44-s)/4));
+  }
+  const rim=min(w-u,shore+.99-s+.45*sin(x*.61)+.29*cos(.31*x));
+  return y-(.68+turn*2.3)*smooth((.22-rim)/(.73+1.33*turn))
+ }
+
+ const stops=[
+  ['Five different hands','A set of shell rubbings is tucked into a split in the rock. Each strip has a different hammer mark beside it. Someone has tried to put them in order, smallest first.',-1,27],
+  ['The sounding bone','Inside the hollow jaw, the water makes a low, almost human sound. Someone has written \u201cNot thunder\u201d on a sliver of wood.',1,87],
+  ['The empty peg','Four oilskins have set hard in the lime. The fifth peg is bare. Beneath it a thumb has drawn a little crown in the white deposit.',-1,110],
+  ['A child\u2019s measure','There are five notches on the dripstone, all level with a grown man\u2019s head. The one below is cut twice, a finger\u2019s width higher the second time.',1,134],
+  ['The stone boat','A crust of pearl has grown over the oarlocks. The name under the gunwale is still legible. \u201cLittle Merrit.\u201d',1,182]
+ ].map(([title,note,d,s])=>({title,note,d,s,x:side(s,d)-d*1.24}));
+ stops.push({title:'The little crown',note:'A crown scratched into the mooring stone, small enough to cover with a thumb. Two close cuts below it. In the last turn of the rope, one gold leaf has come to rest.',x:-2.917,s:260,d:-1,shore:true});
+ // The old fossil grouping now lives on the near edge of the eastern bench.
+ Object.assign(stops[0],{x:-10.6,s:27.7});
+ const zones=[[0,'The wet stair'],[15,'Spiral Strand'],[47,'The rib vault'],[80,'The sounding jaw'],[99,'The rain shelves'],[124,'The lantern roots'],[157,'The far sea'],[187,'The white spring'],[195,'The Crownwater'],[250,'The golden strand']];
+ const zone=s=>zones.reduce((a,[k,v])=>s>=k?v:a,'The wet stair');
+ // World +z leads into the hill. The authored bank points towards -z.
+ const X=159,Z=869;
+ const world=(x,s)=>({x:X-x,z:Z+s});
+ const room={id:'greystone-buried-sea',name:'The Buried Sea',x:X,z:Z+119,w:112,d:264,rot:0,rooms:[],subterranean:true};
+ // The heel of the shaft remains connected to the old gallery stair.
+ // These are the only ground props retained from the closed mine.
+ const props=[
+  [154.31,879.76,.52,.94], [189.13,899.20,1.97,5.93],
+  [177.117,892.079,.16,.16],[170.827,892.079,.16,.16],
+  [177.117,898.2,.16,.16],[170.827,898.2,.16,.16],
+  [175.852,891.57,.54,1.12],[174.27,891.57,.54,1.12],[172.688,891.57,.54,1.12],
+  [172.378,898.086,1.57,.72]
+ ];
+ // Lazily sample the two margins on the half-metre rows of the mesh.
+ // No per-step exponentials, procedural scans or search-grid rebuilds.
+ const edges=new Float32Array(2*526);edges.fill(NaN);
+ function edge(s,d){
+  const n=s*2,j=Math.floor(n),a=j*2+(d>0?1:0);
+  if(edges[a]!==edges[a])edges[a]=side(j*.5,d);
+  if(edges[a+2]!==edges[a+2])edges[a+2]=side(j*.5+.5,d);
+  return mix(edges[a],edges[a+2],n-j)
+ }
+ function walk(x,z,r=.30){
+  const s=z-Z,u=X-x;
+  if(!(s>=0&&s<=shore+.33-r))return false;
+  // Keep some bank outside the capsule for the party to turn against.
+  const margin=.41+r;
+  if(u<edge(s,-1)+margin||u>edge(s,1)-margin)return false;
+  if(s<2.41&&x<156.71+r)return false;
+  // Dry stone continues around the fossil. Keep its heavy base and the
+  // two old loading banks solid while leaving the middle freely passable.
+  if(s>24&&s<38&&u< -9.55&&((u+13.86)/(2.48+r))**2+((s-32.87)/(2.1+r))**2<1)return false;
+  if(s>4&&s<46){
+   for(const a of props)if(abs(x-a[0])<a[2]+r&&abs(z-a[1])<a[3]+r)return false;
+   if(((x-184.826)/(3.91+r))**2+((z-909.877)/(2.81+r))**2<1)return false;
+   if(((x-151.683)/(3.58+r))**2+((z-898.819)/(3.31+r))**2<1)return false;
+  }
+  return true
+ }
+ function valid(x,z){return gq33Bounds(x,z)&&walk(x,z,0)}
+ function here(p){return !!p&&!p.level&&!p.stair&&valid(p.x,p.z)}
+ function heightAt(x,z){
+  const s=z-Z;
+  if(s<0)return 1.015;
+  return floor(X-x,min(shore+.33,s))
+ }
+ // A save in an obsolete wall is moved to the closest part of this shelf.
+ // Valid saves and elevated locations keep their exact world coordinates.
+ function restore(q){
+  if(!gq33Bounds(q.x,q.z)||walk(q.x,q.z,.30))return q;
+  const s=clamp(q.z-Z,.5,shore-.5);
+  let best=world(mid(s),s),dist=hypot(best.x-q.x,best.z-q.z);
+  for(let d=.45;d<dist+.23;d+=.45)for(let j=0;j<28;j++){
+   const x=q.x+d*cos(j*PI/14),z=q.z+d*sin(j*PI/14);
+   if(walk(x,z,.45))return {x,z}
+  }
+  return best
+ }
+ return {X,Z,room,world,walk,valid,here,heightAt,restore,mid,side,width,floor,zone,stops,shore,basin,
+  clamp,mix,smooth,bell,curve,height,end}
+}
+// End Greystone plan
+// (kept under a name with two strokes: what the finished world writes down must hold no functions)
+function gq33Plan(){return globalThis.__gq33plan||=makeGreystone33()}
+// Scope the exception to the former mine and the rock behind it. Never
+// widen the world rectangle, the Southern Pass or neighbouring fields.
+function gq33Bounds(x,z){
+ return z>=869&&z<1134&&(
+  z<881?x>144&&x<170.5:
+  z<919?x>141&&x<196.5:
+  z<1056?x>133&&x<185:x>97&&x<219)
+}
+// OP110. The mountain stays closed while the world is built: the land over the cave used to be dug out with it, a trench of grass walls
+// through the whole passage, and rocks fell in. Its floor, its rooms and its way count only while the party is near or a save is being read there.
+function gq33Open(x,z){return globalThis.__gq33live===true&&gq33Bounds(x,z)}
+function gq33Live(p){return globalThis.__gq33live=!!p&&!p.level&&p.z>836&&p.z<1190&&Math.abs(p.x-159)<78}
+function gq33Here(p){return !!p&&gq33Bounds(p.x,p.z)&&gq33Plan().here(p)}
+
+function gq33Pass(x,z,r){
+ if(!gq33Plan().walk(x,z,r))return false;
+ if(Math.abs(z-874.57)>.27+r)return true;
+ return typeof DF_HAPPEN!=='undefined'&&DF_HAPPEN.done('gq01-winch')
+}
 function gq02Lift(shut,at=performance.now()/1000){
  if(shut)return 0;
  const s=Math.min(1,Math.max(0,(at-(epXpQuarry.site?.began??-1e4)) / 3.92));
  return s*s*(3-2*s)
-}
-function gq02Nav(x,z,r,up){
- const u=176-x,v=z-852;
- if(v>40){
-  const pond=(x,z,w,d)=>((u-x)/(w+r))**2+((v-z)/(d+r))**2<1;
-  return pond(24.317,46.819,3.78,3.62)||pond(-8.826,57.877,3.753,2.747)
- }
- return !up&&u>16.56-r&&u<21.921+r&&v>22.035-r&&v<31.35+r
 }
 function gq02Reset(){
  if(epXpQuarry.site)epXpQuarry.site.began=-1e4;
@@ -52379,6 +52471,7 @@ function gq02Living(T,scene,local=false){
   const mesh=add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})));
   mesh.position.set(-x,y,z);return mesh
  }
+ const gate=moving('gq33-gate',17.48,0,22.57);
  const wheel=moving('gq02-wheel',8.65,groundY(167.35,847.42)+1.83,-5.89),basket=moving('gq01-down',14.68,1.81,3.59);
  const cable=add(new T.Mesh(new T.CylinderGeometry(.046,.046,1,6),iron));
  const tip=V(-14.68,9.11,3.59),axis=V(0,1,0),dir=V();
@@ -52411,6 +52504,7 @@ function gq02Living(T,scene,local=false){
   group.visible=true;
   const hauling=up&&lift<1,tilt=.176*sin(PI*lift)*sin(lift*PI*4.2),ys=1.81+4.68*lift;
   wheel.visible=basket.visible=cable.visible=hauling;
+  gate.visible=hauling;gate.position.y=6.67*lift;
   if(hauling){
    wheel.rotation.z=-lift*6*PI;basket.rotation.z=tilt;basket.position.set(-14.68+tilt*1.634,ys,3.59+tilt*.33);
    dir.subVectors(tip,basket.position);cable.scale.y=dir.length();cable.position.copy(basket.position).lerp(tip,.5);
@@ -78518,7 +78612,9 @@ function onScreen(x,z,pad=0){let a=projectXYZ(x,groundY(x,z),z);return a[0]>-pad
 function solidCell(x,z){if(solidIndexN!==SOLID_INDEX.size){SOLID_INDEX_N.clear();for(const [k,a] of SOLID_INDEX){const c=k.indexOf(',');SOLID_INDEX_N.set((+k.slice(0,c)+32768)*65536+(+k.slice(c+1)+32768),a)}solidIndexN=SOLID_INDEX.size}
  return SOLID_INDEX_N.get((Math.floor(x/SOLID_CELL)+32768)*65536+(Math.floor(z/SOLID_CELL)+32768))||SOLID_NONE}
 function indexSolids(){indexSolids.rev57=(indexSolids.rev57||0)+1;SOLID_INDEX.clear();solidIndexN=-1;for(let s of solids){s.fastCos=Math.cos(s.angle);s.fastSin=Math.sin(s.angle);let w=Math.abs(Math.cos(s.angle))*s.w+Math.abs(Math.sin(s.angle))*s.d+1,d=Math.abs(Math.sin(s.angle))*s.w+Math.abs(Math.cos(s.angle))*s.d+1;for(let ix=Math.floor((s.x-w)/SOLID_CELL);ix<=Math.floor((s.x+w)/SOLID_CELL);ix++)for(let iz=Math.floor((s.z-d)/SOLID_CELL);iz<=Math.floor((s.z+d)/SOLID_CELL);iz++){let k=ix+','+iz;if(!SOLID_INDEX.has(k))SOLID_INDEX.set(k,[]);SOLID_INDEX.get(k).push(s)}}}
-function free(x,z,r=.34){if(x>144&&x<195&&z>873&&z<915&&gq02Nav(x,z,r,typeof DF_HAPPEN!=='undefined'&&DF_HAPPEN.done('gq01-winch')))return false;if(SB04.inRock(x,z)?!SB04.walk(x,z,r):x<WORLD.minX+r||x>WORLD.maxX-r||z<WORLD.minZ+r||z>WORLD.maxZ-r||!terrainWalkable(x,z,r))return false;let candidates=r<=1?solidCell(x,z):solids;for(let s of candidates){if(s.rwGate&&DF_HAPPEN.done(s.rwGate))continue;if(s.campaignGate&&GATE_STATE[s.campaignGate])continue;let dx=x-s.x,dz=z-s.z,xx=dx*(s.fastCos??Math.cos(s.angle))-dz*(s.fastSin??Math.sin(s.angle)),zz=dx*(s.fastSin??Math.sin(s.angle))+dz*(s.fastCos??Math.cos(s.angle));if(Math.abs(xx)<s.w+r&&Math.abs(zz)<s.d+r)return false}return true}
+function free(x,z,r=.34){
+ if(gq33Open(x,z))return gq33Pass(x,z,r);
+ if(SB04.inRock(x,z)?!SB04.walk(x,z,r):x<WORLD.minX+r||x>WORLD.maxX-r||z<WORLD.minZ+r||z>WORLD.maxZ-r||!terrainWalkable(x,z,r))return false;let candidates=r<=1?solidCell(x,z):solids;for(let s of candidates){if(s.rwGate&&DF_HAPPEN.done(s.rwGate))continue;if(s.campaignGate&&GATE_STATE[s.campaignGate])continue;let dx=x-s.x,dz=z-s.z,xx=dx*(s.fastCos??Math.cos(s.angle))-dz*(s.fastSin??Math.sin(s.angle)),zz=dx*(s.fastSin??Math.sin(s.angle))+dz*(s.fastCos??Math.cos(s.angle));if(Math.abs(xx)<s.w+r&&Math.abs(zz)<s.d+r)return false}return true}
 function floorStep(o,x,z,r){
  let current=getGallery(o.level),stair=getGallery(o.stair),commit=(level,stair,y)=>{o.x=x;o.z=z;o.level=level;o.stair=stair;o.y=y;return true};
  const pass=(g,x,z)=>Math.abs(x-g.x)<=g.width/2-r-.05;
@@ -78595,11 +78691,23 @@ function moveSpiral(o,g,dx,dz){
  else if(goal?.level===(g.endLevel||g.id))ds=Math.hypot(dx,dz);else if(goal?.level===g.parentId)ds=-Math.hypot(dx,dz);
  // CI01. On a three-turn spiral hold the direction used to enter.
  // Reverse that input to descend. Auto-paths still use their own station.
- if(g.ci01&&!goal&&o===player()){
+ // ST110 (Mark, 1 January 2027, on the keeper's balcony: "i cant go higher than here"). The held direction was never written down, so a push back toward the tower did
+ // nothing at all where the path runs along the parapet. Now: which way is settled when the stick or key is pushed, and stays until it is let go or turned aside. Every winding stair.
+ if(!goal&&o===player()&&!g.ciUnder&&!g.gq02&&!g.sp01&&!g.spiral.sp01&&!g.spiral.linear){
   const m=Math.hypot(dx,dz);
   if(m>.00001){
-   const f=o.ciHeading||[t[0],t[2]],along=dx*f[0]+dz*f[1];
-   if(Math.abs(along)>m*.22)ds=Math.sign(along)*m;
+   const u=dx/m,w=dz/m,h=o.ciHeading;let way=h&&h[4]===g.id&&now-h[3]<.3&&now>=h[3]&&u*h[1]+w*h[2]>.5?h[0]:0;
+   if(!way){
+    const along=u*t[0]+w*t[2];
+    const loft=g.ci01?old-3.5-TAU*6:-1;                          // the keeper's balcony: back into the tower means on in the direction he came, up after coming up
+    if(loft>4.5&&loft<11.5&&w<-.6)way=o.stairDir||1;
+    else if(Math.abs(along)>.35)way=Math.sign(along);
+    else{                                                       // across the steps: the way that leads there a few steps on, or else on as before
+     let best=.5;for(const q of [1,-1])for(const k of [1.2,2.4,4,6]){const v=spiralPoint(g,clamp(old+q*k,0,g.spiral.total)),d=((v.x-o.x)*u+(v.z-o.z)*w)/Math.sqrt(k)+(q===(o.stairDir||1)?.35:0);if(d>best){best=d;way=q}}
+     way||=o.stairDir||1
+    }
+   }
+   o.ciHeading=[way,u,w,now,g.id];ds=way*m
   }
  }
  let s=clamp(old+ds,0,g.spiral.total),v=spiralPoint(g,s);
@@ -78612,7 +78720,7 @@ function moveSpiral(o,g,dx,dz){
   }
  }
  o.x=v.x;o.z=v.z;o.y=v.y;o.stairS=s;if(Math.abs(ds)>1e-6){o.stairDir=Math.sign(ds);o.face=mul(spiralTangent(g,s),o.stairDir)}
- if(ds<0&&s<=1e-6||ds>0&&s>=g.spiral.total-1e-6){o.level=ds>0?(g.endLevel||g.id):g.parentId;o.stair=null;o.stairS=null;if(g.ci01)delete o.ciHeading}
+ if(ds<0&&s<=1e-6||ds>0&&s>=g.spiral.total-1e-6){o.level=ds>0?(g.endLevel||g.id):g.parentId;o.stair=null;o.stairS=null;delete o.ciHeading}
  return Math.abs(s-old)
 }
 function rcShoulder04(g,lead,slot){
@@ -79065,7 +79173,7 @@ function lineClear(a,b,r=.30){
  return true}
 function navCell(point){return PF57.sync(cell57(point))}
 function* cell57(point){getNav();let x=clamp(Math.round((point.x-NAV.originX)/NAV.step),0,NAV.cols-1),z=clamp(Math.round((point.z-NAV.originZ)/NAV.step),0,NAV.rows-1);let best=-1,score=Infinity;for(let r=0;r<=5;r++){for(let iz=Math.max(0,z-r);iz<=Math.min(NAV.rows-1,z+r);iz++)for(let ix=Math.max(0,x-r);ix<=Math.min(NAV.cols-1,x+r);ix++){if(Math.max(Math.abs(ix-x),Math.abs(iz-z))!==r)continue;let i=iz*NAV.cols+ix;if(PF57.late())yield;if(!navWalk(i))continue;let p=navPoint(i),d=Math.hypot(p.x-point.x,p.z-point.z);if(d<score&&(lineClear(point,p)||!free(point.x,point.z,.30))){score=d;best=i}}if(best>=0)return best}return -1}
-function findGroundPathFast(a,b){return PF57.sync(fast57(a,b,false))}
+function findGroundPathFast(a,b){return PF57.sync(gq33Here(a)||gq33Here(b)?ground57(a,b):fast57(a,b,false))}
 function* fast57(a,b,proof){if(!free(a.x,a.z,.30))return null;let target={x:b.x,z:b.z};if(!free(target.x,target.z,.30)){let cell=yield* cell57(target);if(cell<0)return null;target=navPoint(cell)}if(PF57.late())yield;if(lineClear(a,target))return [target];getNav();let first=yield* cell57(a);if(PF57.late())yield;let last=yield* cell57(target);if(first<0||last<0)return null;if(first===last)return [target];
  // Delay the proof on open terrain. Known pockets can be checked immediately.
  const known=proof&&PF57.pockets.get(NAV.walk)?.some(s=>s.has(last));
@@ -79120,7 +79228,8 @@ function* quarryGround55(a,b,find){
  if(!slot||slot.key!==key||slot.rev!==indexSolids.rev57){
   const x0=Math.max(0,Math.floor((90-parent.originX)/step)),z0=Math.max(0,Math.floor((754-parent.originZ)/step));
   const cols=1+Math.floor((Math.min(258,WORLD.maxX-.27)-parent.originX)/step)-x0;
-  const rows=1+Math.floor((WORLD.maxZ-.27-parent.originZ)/step)-z0;
+  // Include only the quarry's private search grid beyond the world edge.
+  const rows=1+Math.floor((1131-parent.originZ)/step)-z0;
   if(cols<1||rows<1)return yield* find(a,b);
   const grid={cols,rows,step,originX:parent.originX+x0*step,originZ:parent.originZ+z0*step,
    walk:new Uint8Array(cols*rows),local55:{x0,z0,X:parent.originX,Z:parent.originZ}};
@@ -79146,11 +79255,55 @@ function* quarryGround55(a,b,find){
  }
 }
 function findGroundPath(a,b){return PF57.sync(ground57(a,b))}
+// Route across long bends on ordinary ground. Test every shortcut with
+// the same capsule as manual travel. The quarry's local grid handles
+// shelves, props and oblique taps missed by these cheap candidates.
+function* greystoneRoute33(a,b){
+ const P=gq33Plan(),dir=Math.sign(b.z-a.z);
+ if(!dir||!free(b.x,b.z,.30))return null;
+ const lane=[];
+ const start=Math.min(a.z,b.z)-P.Z,end=Math.max(a.z,b.z)-P.Z;
+ if(start<0&&end>0)lane.push(P.world(0,0));
+ for(const s of [6,13,21,29,37,45,54,64,76,86,94,104,112,120,132,139,146,157,165,174,182,190,195,200,209,224,232,243,253,259]){
+  if(s>start&&s<end)lane.push(P.world(P.mid(s),s))
+ }
+ if(dir<0)lane.reverse();
+ lane.push({x:b.x,z:b.z});
+ let prev=a;
+ const path=[];
+ for(let i=0;i<lane.length;){
+  let j=Math.min(i+4,lane.length-1);
+  for(;j>=i;j--){
+   if(PF57.late())yield;
+   if(lineClear(prev,lane[j],.34))break
+  }
+  if(j<i)return null;
+  prev=lane[j];path.push(prev);i=j+1
+ }
+ return path
+}
+
 function* ground57(a,b){
  const inside=SB04.here(a);
  if(inside!==SB04.here(b))return null;
  const find=pair57;
  if(inside)return yield* SB04.routeIn57(a,b,find);
+ if(gq33Here(a)||gq33Here(b)){
+  if(Math.min(a.z,b.z)<874.57&&Math.max(a.z,b.z)>874.57&&!DF_HAPPEN.done('gq01-winch'))return null;
+  if(lineClear(a,b))return [{x:b.x,z:b.z}];
+  if(Math.min(a.z,b.z)>841&&Math.abs(b.z-a.z)>16){
+   const path=yield* greystoneRoute33(a,b);if(path)return path
+  }
+  const local=p=>p.x>=94&&p.x<=250&&p.z>=760&&p.z<=1130;
+  if(local(a)&&local(b))return yield* quarryGround55(a,b,find);
+  // A route from another district meets this grid in the shallows.
+  // This is an ordinary path point, never a transfer of the party.
+  const lip={x:159,z:865};
+  const part1=yield* ground57(a,lip);
+  if(!part1)return null;
+  const part2=yield* ground57(lip,b);
+  return part2?part1.concat(part2):null
+ }
  if(a.x>=118&&a.x<=235&&b.x>=118&&b.x<=235&&a.z>=786&&b.z>=786&&a.z<=919&&b.z<=919&&DF_NEXT.flag('quarry55')!=='0')
   return yield* quarryGround55(a,b,find);
  return yield* find(a,b)
@@ -79429,7 +79582,7 @@ function followIntent(a,p,dt=.016){a.followGoal=null;a.followDirect=false;
      if(off>.28&&lineClear(a,align,.32))return followDirect(a,align)
    }
  }
- const shelter102=(x,z)=>globalThis.DF_RB09?.area(x,z)?globalThis.DF_RB09:SB04.inRock(x,z)?SB04.den:insideBuilding(x,z)||insideStall(x,z)||fordHouse102(x,z);
+ const shelter102=(x,z)=>gq33Bounds(x,z)&&gq33Plan().valid(x,z)?gq33Plan().room:globalThis.DF_RB09?.area(x,z)?globalThis.DF_RB09:SB04.inRock(x,z)?SB04.den:insideBuilding(x,z)||insideStall(x,z)||fordHouse102(x,z);
  let indoors=SB04.here(p)?SB04.den:shelter102(p.x,p.z),target=formation(!!indoors);
  // Check the short link to the leader, too. A clear point behind a fence
  // is a poor place to stop. Reuse the old slot in restricted space.
@@ -79495,6 +79648,7 @@ if(keepActive()){keepPlaces();return}let travelPlaces=LOCATIONS.concat(GATE_STAT
  for(let [key,label]of groups){let rows=travelPlaces.filter(l=>l.category===key);if(!rows.length)continue;html+='<h3>'+label+'</h3><div class="places">'+rows.map(l=>'<button data-place="'+l.id+'"><span>'+l.name+'</span><small>'+(l.gallery?(l.gallery.subterranean?'Crypt \u00b7 '+Math.abs(l.gallery.height).toFixed(1)+' m below ground':'Level '+l.gallery.number+' \u00b7 '+l.gallery.height.toFixed(1)+' m above ground')+' \u00b7 '+Math.round(l.gallery.area)+' m\u00b2':l.building?l.building.w.toFixed(1)+' \u00d7 '+l.building.d.toFixed(1)+' m \u00b7 '+l.building.rooms.length+' room'+(l.building.rooms.length===1?'':'s') :l.room?Math.round(l.room.w*l.room.d)+' m\u00b2 \u00b7 ground-floor room':l.stall?l.stall.w.toFixed(1)+' \u00d7 '+l.stall.d.toFixed(1)+' m \u00b7 open-front pavilion':['ridge','pass','hamlet','mine'].includes(l.category)?'Elevation '+groundY(l.x,l.z).toFixed(1)+' m \u00b7 walkable terrain':'Walkable ground')+'</small></button>').join('')+'</div>';}
  html+='<button id="cancelWalk">Cancel route</button><button id="close">Resume</button>';openModal(html);$('zoneMenuLink').onclick=zonePanel;for(let b of $('panel').querySelectorAll('[data-journey]'))b.onclick=()=>{closeModal();if(followRoadJourney(b.dataset.journey))toast('Following the road east')};for(let b of $('panel').querySelectorAll('[data-place]'))b.onclick=()=>{let l=travelPlaces.find(v=>v.id===b.dataset.place);if(l){closeModal();if(setDestination(l,l.name))toast('Walking to '+l.name)}};$('cancelWalk').onclick=()=>{cancelRoute('Route cancelled');closeModal()};$('close').onclick=closeModal}
 function locationLabel(){let p=player();
+ if(gq33Here(p))return 'The Buried Sea \u00b7 '+gq33Plan().zone(p.z-869);
  if(p&&(p.level||p.stair)==='crypt-ci19')return ci19Room(p);if(p&&(p.level||p.stair)==='crypt-wc02')return 'Stillwick \u00b7 Honey cellar';if(p&&(p.level||p.stair)==='wc02-loft')return 'Stillwick \u00b7 Sleeping loft';
  if(AQ08.is(p))return AQ08.rooms.get(p.level).name;
 
@@ -79504,6 +79658,34 @@ if(BANDIT_DEN.inside(p))return BANDIT_DEN.label(p);if(p.stair==="keep-floor-1")r
 function roadProjection(e,y=0){if(DF_VIEW.g>0){let q=viewRayAt((e.clientX-W/2)/(W/2),(H/2-e.clientY)/(H/2),y);return {x:q[0],z:q[2]}} // M038: the ray of the perspective camera
  let sx=(e.clientX-W/2)*2*camera.halfWidth/W,sy=(H/2-e.clientY)*2*camera.halfHeight/H,r=mul(camera.right,sx),forward=[Math.sin(camera.yaw),0,Math.cos(camera.yaw)],v=add(r,mul(forward,((y-camera.y)*Math.cos(camera.pitch)-sy)/Math.sin(camera.pitch)));return {x:camera.x+v[0],z:camera.z+v[2]}}
 function terrainProjection(e){
+ if(gq33Here(player())){
+  // Project the normal input ray against the rolling shelf. The cap and
+  // the landscape overhead must not intercept a tap on the cave floor.
+  const shelf=gq33Plan();
+  const surface=q=>{
+   if(q.z<shelf.Z&&q.z>838&&Math.abs(q.x-shelf.X)<17)return groundY(q.x,q.z);
+   return shelf.valid(q.x,q.z)?shelf.heightAt(q.x,q.z):-Infinity
+  };
+  let top=7;
+  for(let h=6.5;h>=-.5;h-=.5){
+   const p=roadProjection(e,h);
+   if(h<=surface(p)){
+    let bottom=h;
+    for(let j=0;j<9;j++){
+     const m=(bottom+top)*.5,q=roadProjection(e,m);
+     if(m>surface(q))top=m;else bottom=m
+    }
+    const q=roadProjection(e,top);
+    if(free(q.x,q.z,.30))return {...q,y:groundY(q.x,q.z)};
+    if(gq33Bounds(q.x,q.z)){
+     const near=gq33Plan().restore(q);
+     if(Math.hypot(q.x-near.x,q.z-near.z)<2.75)return {...near,y:groundY(near.x,near.z)}
+    }
+    break
+   }
+   top=h
+  }
+ }
  if(SB04.here(player()))return SB04.projectTap(e);
 
  let p=roadProjection(e,0),hMax=64; // heightfield only; existing upper floors use their own hit testing
@@ -81153,7 +81335,7 @@ async function start(){
   console.error(e)
  }finally{if(timer72!=null)clearInterval(timer72)}
 }
-function movePartyTo(pt){PF57.reset();
+function movePartyTo(pt){PF57.reset();gq33Live(pt);
  DF_CAVE_CAMERA.clear();
  PACK03.reset();party.forEach(PARTY_AI01.forget);
  if(camera.plan)togglePlan();

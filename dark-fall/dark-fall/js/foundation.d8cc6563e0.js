@@ -16898,12 +16898,12 @@ Object.assign(EP_LORE.entries,{
 });
 EP_LORE.stories.push({id:'gq01-shift',t:'The Last Shift',steps:['gq01-tally','gq01-winch','gq01-water','gq01-cell','gq01-names'],end:'Every morning he carried water to five men. For the rest of his life he carried oil to five lamps.'});
 SP01.story();
-EP_HAPPEN.deeds['gq01-winch']={grand:true,at:'gq01-winch',role:'party',act:'Wind up the last load',done:'The skip rises. A gate rattles open behind the falls. Five small flames catch beneath the king\u2019s sword.',toast:'A gate opens behind the falls'};
+EP_HAPPEN.deeds['gq01-winch']={grand:true,at:'gq01-winch',role:'party',act:'Wind up the last load',done:'The skip rises. A gate rattles open behind the falls. Five small flames catch beneath the king\u2019s sword.',toast:'The gate lifts. Walk through the falls to the Buried Sea.'};
 EP_HAPPEN.ends['gq01-shift']={deed:'gq01-winch',end:'The carver never finished the king. He finished the five names first.'};
 EP_HAPPEN.sky['gq01-cell']={rain:'Rain drums on the roof of rock. The tools are bone dry.',night:'The pillow is still warm.'};
 Object.assign(EP_LORE.entries,{
  'gq01-hand':{t:'The short finger',s:'A cut above the crown yard',d:'The first finger stops a joint short. Under its nail the sculptor cut a mason\u2019s mark, a pair of crossed picks.',note:{h:'In the plank below',b:'Father never lost his grip. He taught me to finish a cut with three fingers.'},log:'The king\u2019s stone hand carries a cutter\u2019s scar.'},
- 'gq01-drain':{t:'The drowned drift',s:'A chain under the spring',d:'A wet chain runs through a groove in the lintel, over the lip of the pool and up to the winding brake. The dry ledge bends round the rock beyond it.',log:'The brake on the shore also lifts the sluice.'},
+ 'gq01-drain':{t:'The drowned drift',s:'A chain under the spring',d:'A wet chain runs through a groove in the lintel, over the lip of the pool and up to the winding brake. Past the iron bars, pale shells gleam along a shore that disappears into the hill.',log:'The winding brake on the shore raises the gate behind the falls.'},
  'gq01-grasp':{t:'The Stonecutter\u2019s Grasp',s:'A case bound in copper',d:'An open case holds a pair of oil-wrapped gloves. One finger is folded over and stitched twice with cord. A child has pressed his thumb into the wax seal.',log:'Merrit\u2019s gloves were laid up where he left them.'}
 });
 EP_LORE.stories.push({id:'gq02-grip',t:'Merrit\u2019s hand',steps:['gq01-hand','gq01-drain','gq01-grasp'],end:'A glove cut short, a hand carved in stone. Both belonged to Merrit.'});
