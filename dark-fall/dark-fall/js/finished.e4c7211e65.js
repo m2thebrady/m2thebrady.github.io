@@ -191,7 +191,9 @@ const DF_FIN=(()=>{
      clock=t;if(left<=0)cancel()
     },1000);
     try{
-     const r=await fetch(p,{signal:req.signal,cache:n?"reload":"default"});if(!r.ok)throw Error(r.status+' '+p);
+     // IN107: from the third try on straight to the art host, past the helper and every cache in between (the address with a mark of its own)
+     const home107=n>1&&n%2===0&&window.DF_ART_HOST?.host&&!(p in(window.DF_ART_HOST.other||{}));
+     const r=await(home107?fetch(DF_ART_HOST.host+p+'?again='+n+'-'+Date.now().toString(36),{signal:req.signal,cache:'reload',mode:'cors',credentials:'omit'}):fetch(p,{signal:req.signal,cache:n?"reload":"default"}));if(!r.ok)throw Error(r.status+' '+p);
      const ready=[];let q=[],bytes=0;
      d=r.body.getReader();
      for(;;){
@@ -205,8 +207,8 @@ const DF_FIN=(()=>{
      return new Blob(ready.concat(snapshot78(q)))
     }catch(e){
      if(d)try{await d.cancel()}catch(_){}
-     got-=part;if(n>=2||stop.signal.aborted)throw e;
-     await new Promise(y=>setTimeout(y,600*(n+1)))
+     got-=part;(F.stats.again107||=[]).push((e&&e.message||e)+' #'+n);if(n>=6||stop.signal.aborted)throw e;      // IN107: seven tries in some 30 s; building the world here takes a phone ten minutes
+     await new Promise(y=>setTimeout(y,[600,1200,2000,4000,8000,12000][n]))
     }finally{clearInterval(timeout);stop.signal.removeEventListener("abort",cancel);d?.releaseLock()}
    }
   })
@@ -344,7 +346,7 @@ const DF_FIN=(()=>{
  const PAINT103='df-paint103-now';
  F.brush103=(()=>{try{if(sessionStorage.getItem(PAINT103)==='brush')return true}catch(_){}if(/[?&]paint103=0(&|$)/.test(location.search))return false;if(/[?&]paint103=1(&|$)/.test(location.search))return true;try{return localStorage.getItem('df-paint103')!=='earlier'}catch(_){return true}})();
  F.begin=async()=>{
-  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN106';
+  if(window.DF_STARTLOG?.now)window.DF_STARTLOG.now.v='IN107';
   F.why=allowed();if(F.why){DF43.record?.('Building the world: '+F.why);return false}
   let unused103=0;const earlier103=!F.brush103&&!!EARLIER103;
   if(earlier103){unused103=PARTS.pics.reduce((n,p)=>n+PARTS.sizes[p.file],0);const at=PARTS.files.length;PARTS.files.push(...EARLIER103.files);PARTS.sizes.push(...EARLIER103.sizes);PARTS.pics=EARLIER103.pics.map(p=>({...p,file:p.file+at}))}

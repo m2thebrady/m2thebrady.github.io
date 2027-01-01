@@ -92215,7 +92215,7 @@ window.DF_CL01 = DF_CL01;
 // Menu -> Camera, "Light all around" switches them too. Address: ?marks=0. State: DF_NEXT.walls106
 (() => {
   'use strict';
-  const N = DF_NEXT, SHEET = 'assets/bank/1705bdc186dae2c4f92c.webp', LIST = 'assets/bank/1220e3f9f38dd834fad1.bin', CELLS = /*CELLS106*/[[0.0,0.0,0.125,0.25],[0.125,0.0,0.125,0.25],[0.25,0.0,0.125,0.25],[0.375,0.0,0.125,0.25],[0.5,0.0,0.125,0.25],[0.625,0.0,0.125,0.25],[0.75,0.0,0.125,0.25],[0.875,0.0,0.125,0.25],[0.0,0.25,0.125,0.25],[0.125,0.25,0.125,0.25],[0.25,0.25,0.125,0.25],[0.375,0.25,0.125,0.25],[0.5,0.25,0.125,0.25],[0.625,0.25,0.125,0.25],[0.75,0.25,0.125,0.25],[0.875,0.25,0.125,0.25],[0.0,0.5,0.25,0.25],[0.25,0.5,0.25,0.25],[0.5,0.5,0.25,0.25],[0.75,0.5,0.25,0.25],[0.0,0.75,0.125,0.125],[0.125,0.75,0.125,0.125],[0.25,0.75,0.125,0.125],[0.375,0.75,0.125,0.125],[0.5,0.75,0.125,0.125],[0.625,0.75,0.125,0.125],[0.75,0.75,0.125,0.125],[0.875,0.75,0.125,0.125],[0.0,0.875,0.125,0.125],[0.125,0.875,0.125,0.125],[0.25,0.875,0.125,0.125],[0.375,0.875,0.125,0.125],[0.5,0.875,0.125,0.125],[0.625,0.875,0.125,0.125],[0.75,0.875,0.125,0.125],[0.875,0.875,0.125,0.125]];
+  const N = DF_NEXT, SHEET = 'assets/bank/64236a94a4f94663989f.webp', LIST = 'assets/bank/2f0243b0e6fc1b70f901.bin', CELLS = /*CELLS106*/[[0.0,0.0,0.125,0.2222222222222222],[0.125,0.0,0.125,0.2222222222222222],[0.25,0.0,0.125,0.2222222222222222],[0.375,0.0,0.125,0.2222222222222222],[0.5,0.0,0.125,0.2222222222222222],[0.625,0.0,0.125,0.2222222222222222],[0.75,0.0,0.125,0.2222222222222222],[0.875,0.0,0.125,0.2222222222222222],[0.0,0.2222222222222222,0.125,0.2222222222222222],[0.125,0.2222222222222222,0.125,0.2222222222222222],[0.25,0.2222222222222222,0.125,0.2222222222222222],[0.375,0.2222222222222222,0.125,0.2222222222222222],[0.5,0.2222222222222222,0.125,0.2222222222222222],[0.625,0.2222222222222222,0.125,0.2222222222222222],[0.75,0.2222222222222222,0.125,0.2222222222222222],[0.875,0.2222222222222222,0.125,0.2222222222222222],[0.0,0.4444444444444444,0.25,0.2222222222222222],[0.25,0.4444444444444444,0.25,0.2222222222222222],[0.5,0.4444444444444444,0.25,0.2222222222222222],[0.75,0.4444444444444444,0.25,0.2222222222222222],[0.0,0.6666666666666666,0.125,0.1111111111111111],[0.125,0.6666666666666666,0.125,0.1111111111111111],[0.25,0.6666666666666666,0.125,0.1111111111111111],[0.375,0.6666666666666666,0.125,0.1111111111111111],[0.5,0.6666666666666666,0.125,0.1111111111111111],[0.625,0.6666666666666666,0.125,0.1111111111111111],[0.75,0.6666666666666666,0.125,0.1111111111111111],[0.875,0.6666666666666666,0.125,0.1111111111111111],[0.0,0.7777777777777778,0.125,0.1111111111111111],[0.125,0.7777777777777778,0.125,0.1111111111111111],[0.25,0.7777777777777778,0.125,0.1111111111111111],[0.375,0.7777777777777778,0.125,0.1111111111111111],[0.5,0.7777777777777778,0.125,0.1111111111111111],[0.625,0.7777777777777778,0.125,0.1111111111111111],[0.75,0.7777777777777778,0.125,0.1111111111111111],[0.875,0.7777777777777778,0.125,0.1111111111111111],[0.0,0.8888888888888888,0.125,0.1111111111111111],[0.125,0.8888888888888888,0.125,0.1111111111111111],[0.25,0.8888888888888888,0.125,0.1111111111111111],[0.375,0.8888888888888888,0.125,0.1111111111111111],[0.5,0.8888888888888888,0.125,0.1111111111111111],[0.625,0.8888888888888888,0.125,0.1111111111111111],[0.75,0.8888888888888888,0.125,0.1111111111111111],[0.875,0.8888888888888888,0.125,0.1111111111111111]];
   const W = N.walls106 = { on: !/[?&]marks=0/.test(location.search), ready: false, stats: { marks: 0, shown: 0, fields: 0, writes: 0 } };
   let asked = false, mesh = null, src = null, field = null, boxes = null, mask = null, owner = null, owned = null, names = null, last = -1, whole = 0;
   const small = () => N.qualityName === 'performance' || N.phone === true || matchMedia('(pointer:coarse)').matches;
@@ -92224,7 +92224,7 @@ window.DF_CL01 = DF_CL01;
     try {
       const T = N.THREE, half = small(), get = p => fetch(p).then(r => { if (!r.ok) throw Error('answer ' + r.status); return r });
       const [bin, blob] = await Promise.all([get(LIST).then(r => r.arrayBuffer()), get(SHEET).then(r => r.blob())]);
-      const how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (half) Object.assign(how, { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' });
+      const how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (half) Object.assign(how, { resizeWidth: 1024, resizeHeight: 1152, resizeQuality: 'high' });
       const pic = await createImageBitmap(blob, how), v = new DataView(bin), n0 = v.getUint32(4, true), head = v.getUint32(8, true), step = 22, at = 12 + head;
       names = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 12, head)));
       const P = [], U = [], R = [], D = [], own = [], F = []; let n = 0, key = null;
@@ -92459,7 +92459,7 @@ const DF_SOUND=(()=>{
    try{
      if(!ctx){
        const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-       ctx=new AC({latencyHint:'interactive'});master=ctx.createGain();near=ctx.createGain();air=ctx.createGain();mine=ctx.createGain();rest=ctx.createGain();wet=ctx.createGain();breeze=ctx.createGain();stage=ctx.createGain();stage.connect(master);gleam=ctx.createGain();gleam.gain.value=.34;
+       ctx=new AC({latencyHint:matchMedia('(pointer:coarse)').matches?.06:'interactive'});master=ctx.createGain();near=ctx.createGain();air=ctx.createGain();mine=ctx.createGain();rest=ctx.createGain();wet=ctx.createGain();breeze=ctx.createGain();stage=ctx.createGain();stage.connect(master);gleam=ctx.createGain();gleam.gain.value=.34;
        const soft=ctx.createDynamicsCompressor();soft.threshold.value=-16;soft.knee.value=14;soft.ratio.value=3.5;soft.attack.value=.004;soft.release.value=.18;
        // IN61. Only FX drive the compressor. Match quiet soundtrack gain to the old desk.
        // Leave room for legacy sounds playing in their own contexts. No game-loop audio callbacks.
@@ -92522,7 +92522,8 @@ const DF_SOUND=(()=>{
  function raw33(v){
    if(typeof v==='string'){const s=atob(v),b=new Uint8Array(s.length);for(let k=0;k<s.length;k++)b[k]=s.charCodeAt(k);return Promise.resolve(b.buffer)}
    const [f,a,n]=v;let q=sacks.get(f);
-   if(!q){const got=fetch(f).then(r=>{if(!r.ok)throw new Error('sound file '+r.status);return r.df70||r.blob()});q={got,big:f===BANK.step_grass?.[1]?.[0]};sacks.set(f,q);got.catch(()=>sacks.delete(f));const L=[...sacks].filter(([,s])=>!s.big);if(L.length>3)sacks.delete(L[0][0])}
+   if(!q){const again107=n=>fetch(f,n?{cache:'reload'}:undefined).then(r=>{if(!r.ok)throw new Error('sound file '+r.status);return r.df70||r.blob()}).catch(e=>n>=4?Promise.reject(e):new Promise(y=>setTimeout(y,[500,1500,3500,7000][n])).then(()=>again107(n+1)));      // IN107: one bad answer must not end a piece
+     const got=again107(0);q={got,big:f===BANK.step_grass?.[1]?.[0]};sacks.set(f,q);got.catch(()=>sacks.delete(f));const L=[...sacks].filter(([,s])=>!s.big);if(L.length>3)sacks.delete(L[0][0])}
    else if(!q.big){sacks.delete(f);sacks.set(f,q)}
    return q.got.then(b=>b.slice(a,a+n).arrayBuffer())
  }
@@ -93245,7 +93246,8 @@ function feed(q){
   const saving61=trip63?.q===q||q.reserve61>ctx.currentTime;
   const stripBytes61=q.stripBytes61||Math.ceil((S_+.35)*ctx.sampleRate*8);
   const extra61=saving61?Math.min(3,Math.max(0,Math.floor((38e6-held)/stripBytes61))):0;
-  const queued61=q===piece?3+extra61:2;
+  // IN107 (Mark, 1 January: "some of the music gets jammed, it lags then stops"). A phone that was busy for seconds used up the three strips that lay ready. Five now: forty seconds.
+  const queued61=q===piece?Math.max(5,3+extra61):2;
   if(q.on.length>=queued61)return;
   q.busy=true;const k=q.next,x15=raw33(q.M[3+k%q.n]);
   x15.then(x=>ctx.decodeAudioData(x)).then(buf=>{
@@ -93264,8 +93266,10 @@ function feed(q){
     if(k){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+LAP)}g.gain.setValueAtTime(1,Math.max(t+LAP,at+S_));g.gain.linearRampToValueAtTime(0,at+S_+LAP);
     src.start(t,PRE);src.stop(at+S_+LAP+.01);q.on.push(src);src.onended=()=>{g.disconnect();q.on=q.on.filter(x=>x!==src);if(!q.over&&q.next<total&&live())feed(q)};feed(q)
   },e=>{q.busy=false;if(q.over)return;
-    if(q.retry61!==k){q.retry61=k;stats.retries=(stats.retries||0)+1;setTimeout(()=>feed(q),150);return}
-    slip(e);done(q)})
+    // IN107. A strip that cannot be read is asked for again for half a minute, longer and longer apart, while the strips that lie ready play on. Only then the piece ends
+    if(q.retry61!==k){q.retry61=k;q.tries107=0}
+    if(q.tries107++<6){stats.retries=(stats.retries||0)+1;setTimeout(()=>feed(q),[150,700,2000,4500,9000,14000][q.tries107-1]);return}
+    stats.gaveUp=(stats.gaveUp||0)+1;slip(e);done(q)})
 }
 function done(q){if(q.over)return;q.over=true;band.ended[q.name]=now;if(piece===q){piece=null;band.rest=q.o.rest??now+REST(q.name);band.air=q.o.rest?1e12:now+24+26*Math.random()}setTimeout(()=>{try{q.v.disconnect()}catch(_){}},400)}
 function fade(q,secs=3,at=0){
@@ -93485,7 +93489,7 @@ function world(dt){
    g('menuToggle')?.addEventListener('click',()=>setTimeout(paint,0));paint()
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
- return {play,set,open,MIX,travel63,checkTravel63,arrived63,song:(n,o)=>song(n,o),band,MUSIC,get busk(){return busk&&{n:busk.name,at:busk.at,far:busk.far.gain.value}},keep:KC,trail(on){const q=stats.trail||[];stats.trail=on?[]:null;return q},hurry(){due.fill(.1);far=.4;muse=0;drop=0},weight:e=>mood.get(e)?.w,names:Object.keys(BANK),get petAudio(){return S.on&&S.pets&&old()},get petLevel(){return S.level},get on(){return S.on},state:()=>({...S,ctx:ctx?.state||'none',held:Math.round(held/1e5)/10,open:shelf.size,loops:[...loops].map(([n,l])=>n+' '+l.want.toFixed(3)),voices,place:spot.kind,water:Math.round(spot.water),fire:Math.round(spot.fire*10)/10,echo:echoing,damp:Math.round(damp*100)/100,still:Math.round(Math.min(99,still)),hour:Math.round(hour()*10)/10,room:Math.round(100*(rest?.gain.value??1))/100,gust:Math.round(gust*100)/100,effort:Math.round(effort*100)/100,stir:Math.round(stir*100)/100,dread:Math.round(dread*100)/100,ground:ground(player()),also:soles.get(player())?.also||'',elder:elder.length,piece:piece?piece.name+' '+(piece.t0?(ctx.currentTime-piece.t0).toFixed(1):'\u2026')+' g'+piece.v.gain.value.toFixed(3)+' d'+piece.duck.gain.value.toFixed(2)+' f'+Math.round(piece.door.frequency.value):'',placeTune:band.here,jingle:Math.round(100*key())/100,rest:Math.round(band.rest-now),hard:Math.round(band.hard*10)/10,woods:woods?Math.round(100*woods.gain.value)/100:0,...stats,log:stats.log.slice(-24).join(' ')})}
+ return {play,set,open,MIX,travel63,checkTravel63,arrived63,song:(n,o)=>song(n,o),band,MUSIC,get busk(){return busk&&{n:busk.name,at:busk.at,far:busk.far.gain.value}},keep:KC,trail(on){const q=stats.trail||[];stats.trail=on?[]:null;return q},hurry(){due.fill(.1);far=.4;muse=0;drop=0},weight:e=>mood.get(e)?.w,names:Object.keys(BANK),get petAudio(){return S.on&&S.pets&&old()},get petLevel(){return S.level},get on(){return S.on},state:()=>({...S,ctx:ctx?.state||'none',held:Math.round(held/1e5)/10,open:shelf.size,loops:[...loops].map(([n,l])=>n+' '+l.want.toFixed(3)),voices,place:spot.kind,water:Math.round(spot.water),fire:Math.round(spot.fire*10)/10,echo:echoing,damp:Math.round(damp*100)/100,still:Math.round(Math.min(99,still)),hour:Math.round(hour()*10)/10,room:Math.round(100*(rest?.gain.value??1))/100,gust:Math.round(gust*100)/100,effort:Math.round(effort*100)/100,stir:Math.round(stir*100)/100,dread:Math.round(dread*100)/100,ground:ground(player()),also:soles.get(player())?.also||'',elder:elder.length,lateStrips:stats.lateStrips||0,retries:stats.retries||0,gaveUp:stats.gaveUp||0,ready:piece&&ctx?lead63(piece):null,piece:piece?piece.name+' '+(piece.t0?(ctx.currentTime-piece.t0).toFixed(1):'\u2026')+' g'+piece.v.gain.value.toFixed(3)+' d'+piece.duck.gain.value.toFixed(2)+' f'+Math.round(piece.door.frequency.value):'',placeTune:band.here,jingle:Math.round(100*key())/100,rest:Math.round(band.rest-now),hard:Math.round(band.hard*10)/10,woods:woods?Math.round(100*woods.gain.value)/100:0,...stats,log:stats.log.slice(-24).join(' ')})}
 })();
 /* SND01 END */
 
@@ -95518,6 +95522,16 @@ const DF_REC95=(()=>{
  }
  let told97=false;setInterval(()=>{if(told97||paused||loading||document.hidden||modalOpen||DF_WORK.combat)return;const a=advice97();if(!a)return;told97=true;try{if(localStorage.getItem('df-chip-hint-v1'))return;localStorage.setItem('df-chip-hint-v1','1')}catch(e){/* private mode */}toast('Slow graphics chip in use \u00b7 see Menu \u203a Developer tools \u203a Play report')},15000);
  const line=s=>s.ms+' ms at '+s.x+','+s.z+' \u00b7 '+s.why+' \u00b7 work '+s.pic+' + between '+s.between+(s.top.length?' \u00b7 '+s.top.map(q=>q[0]+' '+q[1]).join(', '):'')+(s.mb?' \u00b7 sent '+s.mb+' MB':'')+(s.sh?' \u00b7 '+s.sh+' shaders'+(s.names?.length?' ('+s.names.join(', ')+')':''):'')+(s.first?' \u00b7 '+s.first+' shaders drawn with for the first time':'')+(s.forced?' \u00b7 '+s.forced+' ground pages':'')+(s.late?' \u00b7 '+s.late+' late pictures':'')+(s.freed?' \u00b7 memory freed '+s.freed+' MB':'')+(s.turn?' \u00b7 turning':'')+(s.fight?' \u00b7 fight '+s.fight:'')+(s.loaf?.s?.length?' \u00b7 browser: '+s.loaf.s.map(q=>q.ms+' ms '+q.what+' '+q.at+(q.lay>4?' layout '+q.lay:'')).join(' | ')+(s.loaf.draw>20?' \u00b7 page drawing '+s.loaf.draw:''):'');
+ // IN107. Where the files come from and whether the phone may throw them away. On 1 January a phone had to fetch a file of the finished world again and did not get it: it built the world itself,
+ // ten minutes, and everything after was slow. The browser is asked to keep the game's files (it decides without a question); the report says what it answered, how full it is, and what the music did
+ const keep107={asked:null,used:0,room:0};
+ (async()=>{try{const M=navigator.storage;if(!M)return;for(let k=0;k<400&&(typeof loading==='undefined'||loading);k++)await new Promise(y=>setTimeout(y,3000));
+  keep107.asked=M.persisted?await M.persisted():null;if(keep107.asked===false&&M.persist)keep107.asked=await M.persist();const e=await M.estimate?.();if(e){keep107.used=e.usage||0;keep107.room=e.quota||0}}catch(e){/* an older browser */}})();
+ function files107(){
+  const A=window.DF_ART_HOST,g=v=>(v/1073741824).toFixed(2),t=(typeof DF_FIN!=='undefined'&&DF_FIN.stats?.again107)||[];let m='';
+  try{const q=DF_SOUND.state();m=' \u00b7 music: late '+(q.lateStrips||0)+', asked again '+(q.retries||0)+', given up '+(q.gaveUp||0)+(q.ready!=null?', '+q.ready+' s ready':'')}catch(e){/* no sound yet */}
+  return 'Files: '+(A?A.mode==='worker'?'kept on the device':'fetched from the net':'from this folder')+(keep107.used?' \u00b7 '+g(keep107.used)+' of '+g(keep107.room)+' GB':'')+(keep107.asked===null?'':keep107.asked?' \u00b7 stay for good':' \u00b7 the browser may clear them')+(t.length?' \u00b7 asked again: '+t.slice(0,4).join('; '):'')+m
+ }
  function text(){
   const d=data(),n=navigator,per=v=>(v/Math.max(.1,d.minutes)).toFixed(1);let gpu='?';try{const g=DF_NEXT.renderer.getContext(),x=g.getExtension('WEBGL_debug_renderer_info');gpu=x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)}catch(e){/* no chip name */}
   const c=DF_NEXT.renderer?.domElement;
@@ -95530,6 +95544,7 @@ const DF_REC95=(()=>{
    ...prepared97(),
    (()=>{try{const L=DF_NEXT.heroLit.list97(),g=k=>L.filter(r=>r.kind===k),m=q=>q.reduce((a,r)=>a+r.MB,0),R=DF_RECOVERY.info();return 'Figures on the chip: party '+m(g('look'))+' MB ('+g('look').map(r=>r.role+' '+r.MB).join(', ')+'), enemies '+m(g('enemy'))+' MB ('+g('enemy').length+' kinds) \u00b7 let go '+DF_NEXT.heroLit.party97.dropped+'\u00d7 \u00b7 graphics lost '+R.losses+'\u00d7'+(R.fault?' ('+R.fault+')':'')}catch(e){return 'Figures: '+e.message}})(),
    ...((window.DF_STARTLOG?.lines()||[]).slice(0,5)),
+   files107(),
    ...(pace98.length?['Speed of the device: the same sum took '+pace98[0]+' ms at the start, '+pace98[pace98.length-1]+' ms at the end ('+Math.min(...pace98)+' to '+Math.max(...pace98)+')'+(cell98?' \u00b7 battery '+cell98.level+' %'+(cell98.charging?' charging':''):'')]:[]),
    ...(d.chip?['Chip: done '+d.chip.half+' ms after a picture was handed over (half of them), '+d.chip.p95+' ms (95 %) \u00b7 '+d.chip.kinds.map(q=>q[0]+' '+q[2]+' ms ('+q[1]+'\u00d7, '+q[3]+' over 60 ms)').join(' \u00b7 ')+' \u00b7 kept ground '+(DF_NEXT.keep32?.rings?.[0]?.side||'none')+(q=>q?', '+(q.way?'aside':'in place')+(q.why?' ('+q.why+')':' ('+q.inPlace+' ms in place, '+q.aside+' aside)'):'')(DF_NEXT.keep32?.stats?.try100)]:[]),
    'Why: '+(d.why.map(w=>w[0]+' '+w[1]+'\u00d7 '+w[2]+' ms (worst '+w[3]+')').join(' \u00b7 ')||'no stops'),
