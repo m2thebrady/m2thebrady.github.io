@@ -10173,6 +10173,13 @@ function ci06Living(T,scene,local=false){
   root.visible=true;
   const lit=1-.59*n-.15*rain;
   rose.visible=!cut?.has('ci-apse');ivy.visible=!(cut?.size&&(cut.has('ci-heart')||cut.has('ci-apse')||cut.has('ci-porch')||cut.has('ci-bay-0')||cut.has('ci-bay-1')||cut.has('ci-bay-7')));
+  // FW111. The ivy of the broken crown goes with the crown when it is opened for the camera (it hung alone in the sky).
+  const bare111=!!cut?.has('ci-crown');
+  if(ivy.userData.bare111!==bare111){
+   ivy.userData.bare111=bare111;
+   for(let j=0;j<ivyPos.count;j+=6){let hi=-1e9;for(let k=0;k<6;k++)hi=Math.max(hi,ivyHome[3*(j+k)+1]);if(hi>Y+41)for(let k=0;k<6;k++)ivyPos.array[3*(j+k)+1]=bare111?-40:ivyHome[3*(j+k)+1]}
+   ivyPos.needsUpdate=true
+  }
   banks23.visible=!!green23;
   high23.visible=!!green23&&ivy.visible&&!cut?.has('ci-crown');
   color(banks23,lit*2.47,n*.53);color(high23,lit*1.692,n*.63);
@@ -10331,7 +10338,7 @@ function ci06Living(T,scene,local=false){
     update.sx=slope;update.sz=angle;a.needsUpdate=true;spill.geometry.computeBoundingSphere()
    }
   }
-  fog.position.x=-2.63*sn(.17*t);fog.material.opacity=.207+.128*n+.205*rain;
+  fog.position.x=-2.63*sn(.17*t);fog.material.opacity=(.207+.128*n+.205*rain)*(1-Math.min(1,Math.max(0,(DF_VIEW.eye[1]-24)/10)));/*FW111: upright sheets; seen from the top of the tower they were pale slabs with straight edges*/
   color(fog,lit,n);
   if(boat)passage(boat,n);else sail.visible=shroud.visible=false;
  }
@@ -12793,6 +12800,7 @@ function greystonePaint33(T,maps,weather,aperture32){
   float s=-w.z,t=-eye33.z;
   vec3 sight=w-eye33;
   float d=length(sight);
+  if(eye33.z>0.)d*=clamp(-w.z/max(.001,eye33.z-w.z),0.,1.);      // IN111: the cave's air begins at its door. With the camera still out in the quarry the whole doorway was one flat teal
   float outer=smoothstep(151.,185.,t);
   float f=pow(clamp((d-1.3)/mix(56.,174.,smoothstep(146.,172.,t)),0.,1.),1.406);
   float pool=exp(-abs(w.y-.63)*.634)*smoothstep(2.7,33.,d);
@@ -12851,6 +12859,8 @@ function greystonePaint33(T,maps,weather,aperture32){
  void main(){w=position;uv0=uv;dye=tint;kind=tile;gl_Position=projectionMatrix*modelViewMatrix*vec4(w,1.);}
  `;
  function shader(src,options={},extra={}){
+  // IN111. Seen from the quarry, the cave shows only through its own doorway behind the falls: its outer shell stood out beside the water as flat teal pieces.
+  src=src.replace('void main(){','void main(){if(focus33.z>-.5&&eye33.z>.4&&w.z<.4){vec2 q34=mix(eye33,w,(eye33.z-.4)/(eye33.z-w.z)).xy;if(abs(q34.x)>4.4||q34.y>7.4)discard;}');
   const m=new T.ShaderMaterial({uniforms:{...common,...extra},vertexShader:vs,fragmentShader:air+src,side:T.DoubleSide,...options});
   m.forceSinglePass=true;mats.push(m);return m
  }
@@ -12860,6 +12870,7 @@ function greystonePaint33(T,maps,weather,aperture32){
  vec2 fold(vec2 p){return 1.-abs(mod(p,2.)-1.);}
  vec3 paint(vec2 p,float k){return texture2D(stone,vec2(mod(k,2.),floor(k*.5))*.5+.004+.492*fold(p)).rgb;}
  void main(){
+  if(focus33.z>-.5&&w.z>=.4&&w.y>1.2&&(abs(w.x)>4.4||w.y>7.4))discard;      // IN111: nor the back of its door frame in front of the quarry's own rock
   // Cut only foreground stone high enough to cover the party. This also
   // opens the ceiling in plan view. Lower edges retain their silhouette.
   vec3 ray33=focus33-eye33;
@@ -94076,7 +94087,7 @@ window.DF_CL01 = DF_CL01;
   N.onFrame(() => {
     const U = N.material.uniforms(), X = U.dfPlains && U.dfPlains.value, Y = U.dfPlains2 && U.dfPlains2.value, z = S.zone;
     if (X) X.set(z > 0 ? P.farLand : 0, z * P.slopeCalm, z * P.drift, N.qualityName === 'performance' ? 0 : z * P.tufts);
-    if (Y) Y.set(z * S.sun * P.walls, z * P.ruts, 0, 0);
+    if (Y) Y.set(z * S.sun * P.walls, z * P.ruts, N.colour110 && N.colour110.S.on && N.colour110.S.plants !== false ? 1 : 0, 0);      // (z: FR111, plants and rocks with Menu "Colours: fresh")
     if (!(z > 0)) return;
     if (S.k > 0) U.dfNatA.value.z = x1(U.dfNatA.value.z, P.air, S.k);
     if (S.dull > 0) U.dfNatA.value.z = x1(U.dfNatA.value.z, P.dull.air, S.dull);
@@ -94410,10 +94421,10 @@ window.DF_CL01 = DF_CL01;
   { const q = /[?&]fresh=([01])/.exec(location.search); if (q) S.on = q[1] === '1' }
   // each region: key light, glancing light, shade, haze (shares of what stood there), share of the warm highlights kept, share of the cool darks kept, share of the colour thrown back kept, colour, exposure
   const P = {
-    haven:     { key: [.955, .990, 1.13], mid: [.985, 1.00, 1.05], shade: [1.00, 1.00, .99], fog: [1.00, 1.00, 1.02], high: .55, low: .8, bounce: [.90, .94, 1.15], sat: 1.07, exp: 1.01 },
+    haven:     { key: [.955, .990, 1.13], mid: [.985, 1.00, 1.05], shade: [1.18, 1.02, .74], fog: [1.00, 1.00, 1.02], high: .55, low: .3, bounce: [1.00, .95, .90], sat: 1.07, exp: 1.01 },      // IN111: the shadows on the pavement were ultramarine
     plains:    { key: [.870, 1.000, 1.27], mid: [.925, 1.00, 1.12], shade: [.99, 1.00, 1.00], fog: [.97, 1.00, 1.06], high: .15, low: .7, bounce: [.72, .95, 1.35], sat: 1.18, exp: 1.02 },
-    wildEntry: { key: [1.00, .985, 1.06], mid: [1.03, .99, 1.00], shade: [1.07, .99, .94], fog: [1.05, 1.00, .96], high: .6, low: .5, bounce: [1.00, 1.00, 1.05], sat: 1.10, exp: 1.02 },
-    wildDeep:  { key: [1.02, .980, 1.04], mid: [1.05, .99, .98], shade: [1.10, .99, .93], fog: [1.07, 1.00, .95], high: .6, low: .45, bounce: [1.04, 1.00, 1.02], sat: 1.12, exp: 1.03 },
+    wildEntry: { key: [1.04, .978, 1.03], mid: [1.09, .986, .96], shade: [1.19, .986, .86], fog: [1.12, 1.00, .91], high: .6, low: .15, bounce: [1.08, 1.00, .97], sat: 1.12, exp: 1.05 },      // IN111: leaves and earth in the shade are green and brown, not teal
+    wildDeep:  { key: [1.04, .978, 1.03], mid: [1.08, .988, .96], shade: [1.16, .988, .88], fog: [1.10, 1.00, .92], high: .6, low: .25, bounce: [1.07, 1.00, .99], sat: 1.12, exp: 1.05 },
     castle:    { key: [1.02, 1.00, .99], mid: [1.02, 1.00, .98], shade: [1.03, 1.00, .97], fog: [1.02, 1.00, .98], high: .9, low: .8, bounce: [1, 1, 1], sat: 1.06, exp: 1.01 }
   };
   const ORDER = N.look.ORDER, V3 = ['key', 'mid', 'shade', 'bounce'];
