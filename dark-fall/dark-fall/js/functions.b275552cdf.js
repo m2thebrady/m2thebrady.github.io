@@ -78547,7 +78547,7 @@ function normalScale113(top=false){
  if(mode==='high')return DF_AUTO05.scale(true);
  const cheap=mode==='performance',cap=cheap?650000:1300000;
  const base=Math.min(devicePixelRatio||1,cheap?1:1.25);
- return Math.max(.5,Math.min(base,Math.sqrt(cap/Math.max(1,W*H)))*(cheap?.85:top?1:PERFORMANCE_MEMORY.scale)*(gl?1:.86))
+ return Math.max(.5,Math.min(base,Math.sqrt(cap/Math.max(1,W*H)))*(cheap?.85*(top||typeof DF_PG112==='undefined'?1:DF_PG112.size):top?1:PERFORMANCE_MEMORY.scale)*(gl?1:.86))
 }
 function chooseWorldScale(){return DF_AUTO05.active?DF_AUTO05.scale():normalScale113()}
 function rs01Top(){

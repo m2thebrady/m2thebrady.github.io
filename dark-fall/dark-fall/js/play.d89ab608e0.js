@@ -654,7 +654,7 @@ simulateCombat=function(dt){DF_TACTICS.clear();now+=dt;DF_BRA01.tick();SB04.king
  const wc04Zoom=!camera.plan&&Math.abs(p.x-1992)<20.6&&p.z>459.31&&p.z<489.22;
  WC04.viewMix=lerp(WC04.viewMix||0,wc04Zoom?1:0,1-Math.exp(-dt*5.45));
  const zoom102=croft102?Math.min(camera.targetZoom,5.8+.225*(camera.targetZoom-5.8)):camera.targetZoom;
- camera.zoom=lerp(camera.zoom,DF_CAVE_CAMERA.zoom(zoom102),1-Math.exp(-dt*(croft102?6:10)));
+ camera.zoom=lerp(camera.zoom,DF_CAVE_CAMERA.zoom(zoom102),1-Math.exp(-dt*(DF_TOUCH.zooming112?26:croft102?6:10)));      // ZG112: under the fingers the view follows at once
  camera.pitch=lerp(camera.pitch,DF_CAVE_CAMERA.pitch(croft102?Math.max(.71,camera.targetPitch):camera.targetPitch),1-Math.exp(-dt*(DF_TOUCH.tilting52?18:10)));basis();
  let mx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,mz=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
  const heading03=DF_CAVE_CAMERA.heading(mx,mz);
@@ -7156,10 +7156,8 @@ const DF_PERF=(()=>{
 //
 //   one finger, drag      left / right turns the camera round the party (as before M038); up / down tilts it lower or
 //                         higher, from 44\u00b0 down to 15\u00b0 (drag up = lower; M038\u2013M041: 25\u00b0). A short tap still walks or attacks (M015).
-//   two fingers, one held still while the other slides up / down
-//                         zooms (M039, Mark's phone test: slide DOWN = in, UP = out), within the game's zoom range. A
-//                         diagonal slide counts too: its travel along the drag zooms, the sign from up / down. A slide
-//                         within about 25\u00b0 of level does not zoom. A normal pinch (both fingers moving) zooms too.
+//   two fingers, apart / together
+//                         zooms in / out (ZG112), whichever finger moves; before (M039) one held finger made it an up / down slide.
 //   two fingers dragged together
 //                         slides the view across the map, away from the party, up to a sensible distance; the view
 //                         eases back to the party as soon as the party moves (and with Reset view).
@@ -7340,6 +7338,7 @@ const DF_TOUCH=(()=>{
  const LEVEL=Math.tan(25*Math.PI/180);   // M039: a hold-and-slide within 25\u00b0 of level does not zoom
  const pts=new Map();        // pointer id -> {x, y, sx, sy, lx, ly}
  let one=null,two=null,after=false,saveAt=0,lift=0;
+ const PINCH112=1.35; let zoomUntil112=0;      // ZG112: a little more than the fingers' own measure: one pinch goes nearly the whole way
  // C01: accumulate all samples, including an up between frames. Apply one angle
  // before the movement basis is computed. A reset or a map change supersedes it.
  let pendingYaw=null,lastTurn=-Infinity;
@@ -7481,7 +7480,7 @@ const DF_TOUCH=(()=>{
   const q={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY};pts.set(e.pointerId,q);
   if(pts.size===1){after=false;two=null;one={id:e.pointerId,touch:e.pointerType==='touch',moved:false,button:e.button,slide:e.pointerType==='mouse'&&(e.button===1||e.button===2)}
    if(e.pointerType==='mouse'&&e.button===2&&!camera.plan)rightDown(one,e.clientX,e.clientY)}
-  else if(pts.size===2&&!after){one=null;const [a,b]=[...pts.values()];for(const r of [a,b]){r.sx=r.x;r.sy=r.y}
+  else if(pts.size===2){one=null;after=false;const [a,b]=[...pts.values()];for(const r of [a,b]){r.sx=r.x;r.sy=r.y}
    two={mode:null,d0:Math.hypot(a.x-b.x,a.y-b.y),z0:DF_CAVE_CAMERA.userZoom()}}
  }
  function move(e){
@@ -7546,27 +7545,31 @@ const DF_TOUCH=(()=>{
    return
   }
   if(!two||pts.size<2)return;
-  const [a,b]=[...pts.values()],A=[a.x-a.sx,a.y-a.sy],Bv=[b.x-b.sx,b.y-b.sy],la=Math.hypot(...A),lb=Math.hypot(...Bv);
+  if(!twoDue112){twoDue112=true;requestAnimationFrame(twoStep112)}
+ }
+ // Each finger reports for itself. Judged after the first of the two, a slide of both looked like a pinch: so both are heard first, once a picture.
+ let twoDue112=false;
+ function twoStep112(){
+  if(!twoDue112)return;twoDue112=false;
+  if(!two||pts.size<2)return;
+  // ZG112 (Mark, 1 January 2027: "I've always found it hard to zoom in and out on phone"). One finger held and the other moving was read as M039's slide: up and down zoomed by direction,
+  // not by distance, so the same pinch went in or out depending on which finger lay above, a level pinch did nothing, and the first 30 points were lost. Now it is the pinch of every map:
+  // fingers apart = closer, together = farther, whichever of them moves. Both dragged the same way still slide the view.
+  const [a,b]=[...pts.values()],d=Math.max(36,Math.hypot(a.x-b.x,a.y-b.y)),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
   if(!two.mode){
-   // The phone reports each finger's move on its own, so right after one finger's move the other can look still.
-   // Decide only after 30 px of travel (by then a moving second finger has moved too), then catch up on the way so far.
-   if(Math.max(la,lb)<30)return;
-   const small=Math.min(la,lb),big=Math.max(la,lb),cos=(A[0]*Bv[0]+A[1]*Bv[1])/Math.max(1e-6,la*lb),m=la>=lb?a:b,M=la>=lb?A:Bv;
-   // M039: one finger held still -> hold-and-slide when the other's drag is steeper than 25\u00b0 from level (diagonal
-   // counts), nothing when it is flatter; both fingers moving apart / together -> pinch; together the same way -> slide
-   two.mode=small<.25*big?(Math.abs(M[1])>LEVEL*Math.abs(M[0])?'hold':'level'):cos<=.3?'pinch':'slide';
-   two.mover=m;
-   if(two.mode==='hold'){                       // the drag's own line: travel along it zooms, down = in, up = out
-    const l=Math.hypot(M[0],M[1])||1,s=Math.sign(M[1]);two.dir=[M[0]/l*s,M[1]/l*s];   // unit, pointing down the screen
-    zoomTo(two.z0*Math.exp(-l*s/(ZOOM_SPAN*H)*Math.log(32/(camera.plan?5.8:DF_CAMERA93.near))));return}
-   if(two.mode==='slide'){const sx=(a.sx+b.sx)/2,sy=(a.sy+b.sy)/2,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;if(camera.plan)stagePlanDrag(cx-sx,cy-sy);else slideBy(sx,sy,cx,cy);return}
+   const A=[a.x-a.sx,a.y-a.sy],B=[b.x-b.sx,b.y-b.sy],la=Math.hypot(...A),lb=Math.hypot(...B),apart=Math.abs(d-two.d0);
+   if(apart>=7&&apart>.45*Math.max(la,lb))two.mode='pinch';
+   else if(Math.min(la,lb)>=12&&A[0]*B[0]+A[1]*B[1]>.5*la*lb)two.mode='slide';
+   else return;
+   two.cx=cx;two.cy=cy;two.from=d;
+   if(two.mode==='slide'){two.d=d;return}
+   two.d=two.d0+Math.sign(d-two.d0)*7;      // all of the pinch counts but its first 7 points: a quick one on a slow phone is over after two or three pictures
   }
-  // from here on only the finger this event moved counts (the other one's last move was used at its own event)
-  if(two.mode==='hold'){if(q===two.mover){const t=(q.x-q.lx)*two.dir[0]+(q.y-q.ly)*two.dir[1];if(t)zoomTo(DF_CAVE_CAMERA.userZoom()*Math.exp(-t/(ZOOM_SPAN*H)*Math.log(32/(camera.plan?5.8:DF_CAMERA93.near))))}}
-  else if(two.mode==='level'){}                // M039: a level hold-and-slide does nothing
-  else if(two.mode==='pinch'){const d=Math.hypot(a.x-b.x,a.y-b.y);if(d>20)zoomTo(two.z0*two.d0/d)}
-  else{const cx1=(a.x+b.x)/2,cy1=(a.y+b.y)/2,cx0=cx1-(q.x-q.lx)/2,cy0=cy1-(q.y-q.ly)/2;
-   if(camera.plan)stagePlanDrag(cx1-cx0,cy1-cy0);else slideBy(cx0,cy0,cx1,cy1)}
+  if(two.mode==='slide'&&Math.abs(d-two.from)>34){two.mode='pinch';two.d=d}
+  if(two.mode==='pinch'){
+   if(d!==two.d){zoomTo(DF_CAVE_CAMERA.userZoom()*Math.pow(two.d/d,PINCH112));zoomUntil112=performance.now()+220}      // step by step: at either end the way back begins at once
+  }else if(camera.plan)stagePlanDrag(cx-two.cx,cy-two.cy);else slideBy(two.cx,two.cy,cx,cy);
+  two.d=d;two.cx=cx;two.cy=cy
  }
  // --- M087: the right mouse button attacks (Mark, Dec 11: "also right click with basic attack") -------------------
  // A right click (pressed and let go without dragging) is a basic attack, as P or the pad's Attack: on an enemy under the
@@ -7590,6 +7593,7 @@ const DF_TOUCH=(()=>{
  function zoomTo(z){if(DF_CAVE_CAMERA.setZoom(z))return;camera.targetZoom=camera.plan?clamp(z,12,planFit()*1.32):clamp(z,DF_CAMERA93.near,32)}
  function up(e){
   const q=pts.get(e.pointerId);if(!q)return;
+  if(twoDue112)twoStep112();
   // A short flick can finish before a separate pointermove arrives.
   if(one&&one.touch&&one.id===e.pointerId&&!camera.plan&&(q.x!==e.clientX||q.y!==e.clientY))move(e);
   pts.delete(e.pointerId);had=0;if(both){both=false;padAttackRelease()}
@@ -7610,6 +7614,7 @@ const DF_TOUCH=(()=>{
  window.addEventListener('blur',()=>{for(const pointerId of pts.keys())cancel({pointerId})});
  return {down,move,up,cancel,applyTurn,tick,setTilt,peek(p){if(saveAt)save();V.tilt=clampTilt(p);lift=0;slider()},panReset,liftFor,get lift(){return lift},
   get serial(){return serial},get turnAge(){return turnAge},
+  get zooming112(){return zoomUntil112>0&&performance.now()<zoomUntil112},
   get tilting52(){return tiltUntil52>0&&performance.now()<tiltUntil52},
   get queued(){return pendingYaw!==null},get turning(){return now-lastTurn<.15}}
 })();
@@ -92442,9 +92447,10 @@ const DF_PACE=(()=>{
    if(B32.raw){const d=t-B32.raw;if(d>6&&d<40)B32.screen=d<B32.screen?B32.screen*.7+d*.3:Math.min(16.67,B32.screen*1.0004)}
    B32.raw=t
  }
+ const last112=()=>perfMode()==='auto'?DF_AUTO05.last:perfMode()==='performance'&&typeof DF_PG112!=='undefined'&&DF_PG112.settled;      // PG112: in Performance once the lighter steps are used up
  function even32(t){                                       // every picture drawn
    const b=B32,d=b.last?t-b.last:0;b.last=t;
-   if(!b.on||!mobile||target||!active()||paused||loading||typeof perfMode!=='function'||perfMode()!=='auto'||!DF_AUTO05.last||cpu>.8*Math.max(ms,16.7)){if(b.step&&(target||paused||loading||!DF_AUTO05.last))b.step=0;b.sum=b.n=b.late=0;return}
+   if(!b.on||!mobile||target||!active()||paused||loading||typeof perfMode!=='function'||!last112()||cpu>.8*Math.max(ms,16.7)){if(b.step&&(target||paused||loading||!last112()))b.step=0;b.sum=b.n=b.late=0;return}
    if(d<=0||d>250)return;b.sum+=d;b.n++;if(b.sum<1500)return;
    const mean=b.sum/b.n;b.sum=b.n=0;const s=b.screen;
    if(b.trial){                                            // did the faster beat hold?
@@ -92558,7 +92564,7 @@ const DF_PACE=(()=>{
  }
  return {mount,setup,accept,frame,sample,set,reset,hz,budget,gpu82,beat:B32,
   get cpuBound(){return load==='cpu'},get gpuBound(){return load==='gpu'||load==='both'},
-  get strained(){return strained},get tier(){return effective()},
+  get strained(){return strained},get tier(){return typeof DF_PG112!=='undefined'&&DF_PG112.spare?0:effective()},
   info:()=>({target,hz:hz(),load,cpu,gpu:performance.now()-gpuAt<3500?gpu:null,strained,decline,tier:profiles[effective()+1],ms,measured,profile})}
 })();
 
@@ -94306,7 +94312,7 @@ window.DF_CL01 = DF_CL01;
   }
   const sign = hidden => { let h = hidden.size; for (const s of hidden) { let a = 7; for (let i = 0; i < s.length; i++) a = a * 31 + s.charCodeAt(i) | 0; h = h + a | 0 } return h };
   W.update = (scene, below, hidden) => {
-    const on = W.on && !scene && !below && !camera.plan && N.env106?.S.on !== false;
+    const on = W.on && !scene && !below && !camera.plan && N.env106?.S.on !== false && !(typeof DF_PG112 !== 'undefined' && DF_PG112.spare);
     if (!on) { if (mesh) mesh.visible = false; return }
     if (!asked && performance.now() > 4000) load();
     if (!mesh) return;
@@ -94450,6 +94456,76 @@ window.DF_CL01 = DF_CL01;
     b.onclick = () => { api.toggle(); if (typeof toast === 'function') toast(b.textContent) }; row.appendChild(b); api.label();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+})();
+// PG112. THE PHONE KEEPS PACE (Mark, 1 January 2027: "it's laggy on phone"). His reports: the same version ran at 52 pictures a second on a cool phone and at 28 on a warm one; since IN106 it was warm or
+// nearly empty each time and worked at less than half its speed. Three things made that worse than it had to be:
+//  1. The game handed over picture after picture without asking whether the chip had finished the last ones. It lay up to 430 ms behind (half of them 118): the hand moves, the picture follows four
+//     pictures later, and everything else that needs the chip (names, buttons) waited in the same line. Now at most one finished picture waits; the next begins when the chip is through.
+//  2. "Performance" was one fixed setting. Only "Auto" gave way when the phone got slow. Now Performance gives way as well, in small steps, and takes them back when the phone is quick again:
+//     1 plants a step coarser further off and no marks on walls, 2 the world's own picture 14 % smaller each way (the last pass draws it sharp again; names and buttons stay), 3 another 14 %. If a smaller picture
+//     does not help, it goes back to the sharp one and leaves it for some minutes.
+//  3. An even beat (40 or 30 a second) where the phone cannot reach 60: see B32 in DF_PACE.
+// His phone test of that evening (IN111, battery 12 %): 47 to 54 a second, the chip 72 to 88 ms behind, that is four pictures at 18 to 21 ms each. Left out one at a time, the ground, the plants or the
+// houses gave 60 and 31 to 34 ms; half the size 56 and 33; shadows, mist, final colours nothing; drawing only a corner of the picture nothing either: it is the number of triangles and tiles, not the
+// sums for a point. So the first step is fewer triangles (plants), then a smaller picture. The goal is 60: the steps begin at 17.9, 18.2 and 23 ms.
+// Only phones. Address: ?pace112=0 | 1. State: DF_PG112.info(). The Play report has a line of it ("Pace").
+const DF_PG112 = (() => {
+  'use strict';
+  const N = DF_NEXT, asked = /[?&]pace112=([01])/.exec(location.search)?.[1], KEY = 'df-phone-step-v1';
+  const phone = /Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer:coarse) and (hover:none)').matches;
+  const on = asked ? asked === '1' : phone, SIZE = [1, 1, .86, .74], UP = [17.9, 18.2, 23], LAST = SIZE.length - 1, clock = () => performance.now();
+  const R = { pictures: 0, held: 0, chip: 0, chips: 0, steps: [0, 0, 0, 0], up: 0, down: 0, vain: 0 };
+  let line = [], free = 0, step = 0, last = 0, sum = 0, n = 0, top = 0, next = 0, chip0 = 0, chips0 = 0, slow = 0, fast = 0, hold = 0, rest = 60000, trial = null, upAt = -1e9, downAt = -1e9, mean = 0, chip = 0, waited = 0, waits = 0, stuck = 0, tight = 0;
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (on && v && Date.now() - v.at < 12e5 && v.step > 0 && v.step <= LAST) step = v.step } catch (_) { /* first time */ }
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ step, at: Date.now() })) } catch (_) { /* private mode */ } };
+  const drop = () => { for (const m of line) try { m.g.deleteSync(m.f) } catch (_) { /* gone with the chip */ } line.length = 0 };
+  // which pictures has the chip finished? Its own time for one: from the later of "handed over" and "the one before was done"
+  function look(t) {
+    while (line.length) {
+      const m = line[0]; let ok; try { ok = m.g.isContextLost() || m.g.getSyncParameter(m.f, m.g.SYNC_STATUS) === m.g.SIGNALED } catch (_) { ok = true }
+      if (!ok && t - m.at < 500) return;
+      try { m.g.deleteSync(m.f) } catch (_) { /* gone */ } line.shift();
+      if (ok && waited) { const own = t - Math.max(m.at, free); if (own >= 0 && own < 500) { R.chip += own; R.chips++ } } free = t;      // exact to a beat of the screen only when the page stood by
+    }
+  }
+  function mark() {
+    const g = N.renderer?.getContext?.(); if (!g?.fenceSync || g.isContextLost() || line.length > 3) return;
+    try { const f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); if (f) { g.flush(); line.push({ f, g, at: clock() }) } } catch (_) { /* no marks on this chip */ }
+  }
+  const quiet = () => paused || loading || document.hidden || modalOpen || DF_BENCH.running || N.travel01?.state && N.travel01.state !== 'idle' || N.lost33 || !N.active;
+  function go(to, t, why) {
+    if (to === step) return; if (to > step) { R.up++; upAt = t } else { R.down++; downAt = t }
+    const size = SIZE[to] !== SIZE[step]; step = to; slow = fast = 0; hold = t + 900; if (DF_PACE.beat) DF_PACE.beat.step = 0; wipe(); keep(); api.why = why; if (size) resizeWorld(); if (typeof sceneDirty97 !== 'undefined') sceneDirty97 = true;
+  }
+  function wipe() { sum = n = top = next = waits = 0; chip0 = R.chip; chips0 = R.chips }
+  // one and a half seconds of pictures at a time; the two longest do not count (something was loaded)
+  function weigh(t) {
+    const gap = last ? t - last : 0; last = t; if (gap <= 0 || gap > 250 || t < hold) return;
+    sum += gap; n++; if (gap > top) { next = top; top = gap } else if (gap > next) next = gap; if (sum < 1500 || n < 8) return;
+    tight = waits / n; mean = (sum - top - next) / (n - 2); chip = R.chips > chips0 ? (R.chip - chip0) / (R.chips - chips0) : 0; wipe();
+    if (perfMode() !== 'performance') { if (step) go(0, t, 'another quality'); return }
+    R.steps[step]++;
+    if (trial) {                                              // did the smaller picture help?
+      const q = trial; if (++q.n < 2) return; trial = null;
+      if (mean > .94 * q.mean && (!chip || chip > .92 * q.chip)) { R.vain++; stuck = t + 240000; go(1, t, 'smaller did not help'); return }
+    }
+    if (mean > UP[Math.min(step, LAST - 1)] && tight > .12) { fast = 0; if (++slow >= (step ? 3 : 2) && step < LAST && (!step || t > stuck)) { if (t - downAt < 25000) rest = Math.min(600000, rest * 2); const was = { mean, chip, n: 0 }, size = SIZE[step + 1] !== SIZE[step]; go(step + 1, t, 'slow'); if (size) trial = was } }
+    else { slow = 0; if (step && mean < 17.2) { if (++fast >= 8 && t - upAt > rest) go(step - 1, t, 'quick again') } else fast = 0 }
+  }
+  if (on) {
+    const accept = DF_PACE.accept, sample = DF_PACE.sample;
+    DF_PACE.accept = function accept112(t) {
+      if (quiet()) { if (line.length) drop(); last = 0; return accept.apply(this, arguments) }
+      look(clock()); if (line.length > 1) { R.held++; waited = 1; return false }
+      const ok = accept.apply(this, arguments); if (ok) { R.pictures++; waits += waited; waited = 0; weigh(t) } return ok;
+    };
+    DF_PACE.sample = function sample112() { const r = sample.apply(this, arguments); if (!quiet()) mark(); return r };
+  }
+  const api = { on, get size() { return on && perfMode() === 'performance' ? SIZE[step] : 1 }, get spare() { return on && step > 0 && perfMode() === 'performance' }, get step() { return step }, set step(v) { go(Math.max(0, Math.min(LAST, v | 0)), clock(), 'by hand') },
+    get behind() { return line.length > 1 }, get settled() { return !on || step === LAST || step && clock() < stuck }, why: '',      // settled: nothing left to give up, an even beat may be looked for
+    info: () => ({ on, step, tight: +tight.toFixed(2), mean: +mean.toFixed(1), chip: +chip.toFixed(1), held: R.held, pictures: R.pictures, chipAll: +(R.chip / Math.max(1, R.chips)).toFixed(1), steps: R.steps.slice(), up: R.up, down: R.down, vain: R.vain, why: api.why }),
+    text: () => { const i = api.info(), a = i.steps.reduce((p, q) => p + q, 0) || 1; return !on ? 'Pace: as before' : 'Pace: the chip needs ' + i.chipAll + ' ms for a picture · waited for it ' + i.held + '× · lighter steps now ' + i.step + ' (share of the time ' + i.steps.map(v => Math.round(100 * v / a)).join(' / ') + ' %) · up ' + i.up + ', back ' + i.down + ', did not help ' + i.vain } };
+  return api;
 })();
 
 
@@ -97640,6 +97716,7 @@ const DF_REC95=(()=>{
    ...((window.DF_STARTLOG?.lines()||[]).slice(0,5)),
    files107(),
    ...(pace98.length?['Speed of the device: the same sum took '+pace98[0]+' ms at the start, '+pace98[pace98.length-1]+' ms at the end ('+Math.min(...pace98)+' to '+Math.max(...pace98)+')'+(cell98?' \u00b7 battery '+cell98.level+' %'+(cell98.charging?' charging':''):'')]:[]),
+   ...(typeof DF_PG112!=='undefined'&&DF_PG112.on?[DF_PG112.text()]:[]),
    ...(d.chip?['Chip: done '+d.chip.half+' ms after a picture was handed over (half of them), '+d.chip.p95+' ms (95 %) \u00b7 '+d.chip.kinds.map(q=>q[0]+' '+q[2]+' ms ('+q[1]+'\u00d7, '+q[3]+' over 60 ms)').join(' \u00b7 ')+' \u00b7 kept ground '+(DF_NEXT.keep32?.rings?.[0]?.side||'none')+(q=>q?', '+(q.way?'aside':'in place')+(q.why?' ('+q.why+')':' ('+q.inPlace+' ms in place, '+q.aside+' aside)'):'')(DF_NEXT.keep32?.stats?.try100)]:[]),
    'Why: '+(d.why.map(w=>w[0]+' '+w[1]+'\u00d7 '+w[2]+' ms (worst '+w[3]+')').join(' \u00b7 ')||'no stops'),
    'A picture: '+d.parts.slice(0,16).map(q=>q[0]+' '+q[1]).join(', ')+' ms',
