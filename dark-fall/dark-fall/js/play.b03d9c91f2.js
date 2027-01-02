@@ -607,7 +607,7 @@ hurt=function(e,n,src){if(!alive(e))return;
    if(src?.role)n*=DF_BRA01.deal(src);
    if(e.kind==='broodKing')n*=SB04.king23.amplify(e)
  }
- e.hp=Math.max(0,e.hp-n);e.aggro=!e.returningHome;e.hitAt=now;if(n>0)globalThis.DF_EN02?.struck(e);
+ const before113=e.hp;e.hp=Math.max(0,e.hp-n);if(e.def?.encounter113)DF_ENCOUNTERS113.hit(e,before113-e.hp,src);e.aggro=!e.returningHome;e.hitAt=now;if(n>0)globalThis.DF_EN02?.struck(e);
  if(n>0)DF_NEXT.water?.impact05?.(e,n,src);
  if(e.kind==='broodKing'){
   const battle=SB04.king23.active;
@@ -779,7 +779,7 @@ simulateCombat=function(dt){DF_TACTICS.clear();now+=dt;DF_BRA01.tick();SB04.king
  if(mode==='castle'&&boneguardDefeated&&!lichSpawned){spawnRing('lich',1,7,{forced:true});lichSpawned=true}
  if(SB04.here(p))SB04.advance(p);
  SB04.king23.tick();
- regularSpawn();if(!SB04.here(p))campaignTick();for(let e of [...enemy]){if(e.kind==='broodKing'||e.king23&&!alive(e))continue;if(globalThis.DF_EN02?.stopped(e))continue;if(DF_KA01.shove(e)||DF_NA01.flee(e,dt)){if(e.web19)WEB19.interrupt(e);continue}if(e.stun>now&&e.kind!=='dfPoacher'){if(e.widow18)WIDOW18.step(e);if(e.web19)WEB19.interrupt(e);e.moving=false;continue}if(e.aqGuard){AQ06_WATCH.step(e,dt);continue}if(DF_SK32.hold(e,dt))continue;if(e.patrol01&&RP01.step(e,dt))continue;if(e.banditSite&&!PLAINS_BANDITS.act(e,dt))continue;if(e.def.step){e.def.step(e,dt);continue}if(DF_PATH.sleep(e,p))continue;if(e.attackTarget)DG01.advance(e);enemyAI(e,dt)}DF_DA01.pin();tickShots(dt);DF_BR24.tick(dt,p);enemy=enemy.filter(e=>alive(e)||now-e.deathAt<16);effects=effects.filter(e=>now<e.until);
+ regularSpawn();DF_ENCOUNTERS113.tick(dt);if(!SB04.here(p))campaignTick();for(let e of [...enemy]){if(e.kind==='broodKing'||e.king23&&!alive(e))continue;if(globalThis.DF_EN02?.stopped(e))continue;if(DF_KA01.shove(e)||DF_NA01.flee(e,dt)){if(e.web19)WEB19.interrupt(e);continue}if(e.stun>now&&e.kind!=='dfPoacher'){if(e.widow18)WIDOW18.step(e);if(e.web19)WEB19.interrupt(e);e.moving=false;continue}if(e.aqGuard){AQ06_WATCH.step(e,dt);continue}if(DF_SK32.hold(e,dt))continue;if(e.patrol01&&RP01.step(e,dt))continue;if(e.banditSite&&!PLAINS_BANDITS.act(e,dt))continue;if(e.def.step){e.def.step(e,dt);continue}if(DF_PATH.sleep(e,p))continue;if(e.attackTarget)DG01.advance(e);enemyAI(e,dt)}DF_DA01.pin();tickShots(dt);DF_BR24.tick(dt,p);enemy=enemy.filter(e=>alive(e)||now-e.deathAt<16);effects=effects.filter(e=>now<e.until);
  let camLead=cameraLeadOffset(dt,p);if(SB04.king23.active)camLead=SB04.king23.compose28(p,camLead,dt);camera.x=lerp(camera.x,camera.plan?camera.planX:p.x+camLead[0],1-Math.exp(-dt*5*(camera.plan?1:Math.sqrt(explorationMultiplier())) ));camera.z=lerp(camera.z,camera.plan?camera.planZ:p.z+camLead[1],1-Math.exp(-dt*5*(camera.plan?1:Math.sqrt(explorationMultiplier())) ));camera.y=lerp(camera.y,camera.plan?(keepActive(p)?(keepLevel(p).height||0):0):DF_CAMERA93.ground(p),1-Math.exp(-dt*7));if(toastShowing&&now>toastUntil){toastShowing=false;$('toast').classList.remove('show')}
 };
 drawOverlay=function(){ctx.setTransform(DPR,0,0,DPR,0,0);OVER02.wipe();if(strategicPlan())drawStrategicMap();else {BANDIT_DEN.sight.overlay(ctx);paintSkyOverlay(ctx);rhInteriorLight(ctx);DF_BR24.overlay()}const keepPlan=camera.plan&&keepActive();if(!keepPlan){drawTownOverlay();drawCampaignMarker()}let p=player(),a=project(V(p.x,(p.y||0)+.035,p.z));let r=H/(camera.halfHeight*2)*.49*(a[3]||1);if(strategicPlan()||!RING02.draw(a[0],a[1],r,r*Math.sin(camera.pitch))){RING02.hide();ctx.save();ctx.strokeStyle='#d7b675';ctx.lineWidth=1.7;ctx.beginPath();ctx.ellipse(a[0],a[1],strategicPlan()?4.2:r,strategicPlan()?4.2:r*Math.sin(camera.pitch),0,0,TAU);if(strategicPlan()){ctx.fillStyle='#e1c990';ctx.fill()}ctx.stroke();ctx.restore()}
@@ -796,10 +796,10 @@ drawOverlay=function(){ctx.setTransform(DPR,0,0,DPR,0,0);OVER02.wipe();if(strate
   if(e.widow18)WIDOW18.draw(e,visibility);
   if(e.web19?.action)webDraw19(e,visibility);
   const lift18=e.widow18?WIDOW18.lift(e):e.web19?WEB19.altitude(e):0;
-  let q=project(V(e.x,(e.aqGuard?e.y:groundY(e.x,e.z))+lift18,e.z)),height=((e.kind==='lich'?DF_LICH.height(e):e.kind==='dreadLord'?DF_LORD.height(e):e.def.height)+(e.def.flight?1.2:0)+(lift18>.15?.44:0))*H/(2*camera.halfHeight)*(q[3]||1),y=q[1]-height-10;if(q[0]<-60||q[0]>W+60||y<-30||y>H+30)continue;if(DF_CLARITY.live)DF_CLARITY.plate(e,visibility,q,y);else{ctx.save();
+  let q=project(V(e.x,(e.aqGuard?e.y:groundY(e.x,e.z))+lift18,e.z)),height=((e.kind==='lich'?DF_LICH.height(e):e.kind==='dreadLord'?DF_LORD.height(e):e.def.height)+(e.def.flight?1.2:0)+(lift18>.15?.44:0)+(e.up32||0))*H/(2*camera.halfHeight)*(q[3]||1),y=q[1]-height-10;if(q[0]<-60||q[0]>W+60||y<-30||y>H+30)continue;if(DF_CLARITY.live)DF_CLARITY.plate(e,visibility,q,y);else{ctx.save();
   ctx.globalAlpha *= visibility * visibility;
   let b=e.def.boss?94:43;ctx.fillStyle='#1e1915e8';ctx.fillRect(q[0]-b/2,y,b,5);ctx.fillStyle=e.spElite?'#e53127':e.kind==='castellan'&&e.enraged?'#d18f55':'#ae5843';ctx.fillRect(q[0]-b/2+1,y+1,(b-2)*e.hp/e.max,3);ctx.font=(e.def.boss?'bold 12px':'10px')+' Georgia';ctx.textAlign='center';ctx.fillStyle=e===focus?'#ffe2a7':'#e4d8bd';ctx.shadowColor='#10100d';ctx.shadowBlur=4;ctx.fillText(typeof DF_STATS==='undefined'?campaignEnemyName(e):DF_STATS.enemyLabel(e),q[0],y-4);ctx.restore()}}
- DF_LICH_FX.overlay();DF_LORD.overlay();DF_TR01.overlay();DF_NM31.overlay();DF_SI01.overlay();DF_SK32.overlay();DF_BW01.overlay();DF_RATS.overlay();for(let s of shots){if(s.dk||s.kind==='nightbloom'||!BANDIT_DEN.sight.sees(s))continue;if(s.kind==='rangerArrow'||s.kind==='rtKnife'||s.kind==='rtChord'){if(!camera.plan)DF_RT01.drawArrow(s);continue}if(s.kind==='shorykuken'){if(!camera.plan)DF_KA01.drawBolt(s);continue}let point38=DF_CA01.point(s),q=project(V(point38.x,point38.y,point38.z)),col=s.kind==='ice'?'#aee6ff':s.kind==='fire'?'#f7a44c':'#ad96ed';let rr=clamp(H/(camera.halfHeight*2)*.13*(q[3]||1),3,8);ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=9;
+ DF_LICH_FX.overlay();DF_LORD.overlay();DF_TR01.overlay();DF_ENCOUNTERS113.overlay();DF_NM31.overlay();DF_SI01.overlay();DF_SK32.overlay();DF_BW01.overlay();DF_RATS.overlay();for(let s of shots){if(s.dk||s.kind==='nightbloom'||!BANDIT_DEN.sight.sees(s))continue;if(s.kind==='rangerArrow'||s.kind==='rtKnife'||s.kind==='rtChord'){if(!camera.plan)DF_RT01.drawArrow(s);continue}if(s.kind==='shorykuken'){if(!camera.plan)DF_KA01.drawBolt(s);continue}let point38=DF_CA01.point(s),q=project(V(point38.x,point38.y,point38.z)),col=s.kind==='ice'?'#aee6ff':s.kind==='fire'?'#f7a44c':'#ad96ed';let rr=clamp(H/(camera.halfHeight*2)*.13*(q[3]||1),3,8);ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=9;
 if(point38!==s&&rr>0){
  const b=project(V(point38.x-s.vx*.21,point38.y,point38.z-s.vz*.21));
  ctx.save();ctx.lineCap='round';ctx.lineWidth=1.23*rr;ctx.strokeStyle=col;ctx.globalAlpha=.46;ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();ctx.restore()
@@ -885,7 +885,7 @@ pass70=function(t){
    }
  }
  if(!strategicPlan()&&keepActive())KEEP_RAID.drawPosts(spriteList);
- if(!strategicPlan()){DF_TR01.draw(spriteList);DF_NM31.draw(spriteList);DF_SI01.draw(spriteList);DF_BW01.draw(spriteList);DF_RATS.draw(spriteList)}
+ if(!strategicPlan()){DF_TR01.draw(spriteList);DF_ENCOUNTERS113.draw(spriteList);DF_NM31.draw(spriteList);DF_SI01.draw(spriteList);DF_BW01.draw(spriteList);DF_RATS.draw(spriteList)}
  DF_WATCH05.frame();
  DF_RESIDENTS03.frame();
  if(!strategicPlan())DF_WORLD07.include(spriteList);
@@ -3367,7 +3367,7 @@ const PACK03 = (() => {
   }
   // Only shorten a lunge's last few inches when other attackers need
   // room at the same hero. A lone attacker uses its original footwork.
-  function rest(e){return e.def.range*(.82+.085*(e.id%1))}
+  function rest(e){return DF_SKF01.ring(e)||e.def.range*(.82+.085*(e.id%1))}
   function crowded(e){
     if(e.def.boss||enemy.length<2)return false;
     gather();
@@ -3415,7 +3415,7 @@ const PACK03 = (() => {
     if(!near)return null;
     // Yield sideways while closing. In contact, use the cooldown to take
     // small lateral steps and stop once there is room. No forced orbit.
-    const far=d>e.def.range;
+    const far=d>Math.max(e.def.range,DF_SKF01.ring(e));
     let across=clamp(turn*1.50,-.76,.76);
     if(Math.abs(across)<.045)across=0;
     if(!far)across*=.78;
@@ -3472,7 +3472,7 @@ const DG01 = (()=>{
  }
  // A wolf may launch the bite one stride early. The hit still needs contact.
  function inReach(e,d){
-   return d<e.def.range+(e.kind==='wolf'&&!e.alphaMinion?1.02:0)
+   return d<e.def.range+(e.kind==='wolf'&&!e.alphaMinion?1.02:DF_SKF01.more(e))
  }
  function begin(e,t){
    e.attackTarget=t;
@@ -3488,7 +3488,7 @@ const DG01 = (()=>{
    const lead=sentry ? .495 : e.kind==='spiderling' ? .17 : (rig?.impact?.[e.litStrike]??ENEMY_IMPACT_S);
    e.impactAt=e.swingAt+lead;
    e.swingUntil=Math.max(e.swingUntil,e.impactAt+.21);
-   e.dgStep={x:e.face[0],z:e.face[2],spent:0,phase:0,stop:PACK03.crowded(e)?PACK03.rest(e):e.def.range*.64};
+   e.dgStep={x:e.face[0],z:e.face[2],spent:0,phase:0,stop:DF_SKF01.strike(e)||(PACK03.crowded(e)?PACK03.rest(e):e.def.range*.64)};
  }
  function sameFloor(e,t){
    return alive(e)&&alive(t)&&!e.stair&&!t.stair&&(e.level||null)===(t.level||null)&&
@@ -15618,21 +15618,29 @@ const DF_SK32=window.DF_SK32=(()=>{
  'use strict';
  const {puff,warn,ring,trace,seen,dodging,hero,approach,strike,foes,mark}=DF_TR01.kit;
  const B='boneBrute',R='skeletonArcher',NEW={[B]:'brute',[R]:'archer'};
- const KEY='df-sk32',ART=DF_SK32ART[0],GROUND=DF_SK32ART[1],U=.013716,next=typeof DF_NEXT==='undefined'?null:DF_NEXT;
+ const KEY='df-sk32',HUES='df-skl01',ART=DF_SK32ART[0],GROUND=DF_SK32ART[1],U=.013716,next=typeof DF_NEXT==='undefined'?null:DF_NEXT;
  let on=true;try{on=localStorage.getItem(KEY)!=='classic'}catch(_){/* private mode */}
+ // SKL03. The skeletons drawn anew: new colours, a firm outline, guards, heavier walks and blows. Each body has two sets of sheets; only the one in use is loaded.
+ let look=true;try{look=localStorage.getItem(HUES)!=='before'}catch(_){/* private mode */}
  const total=m=>m.reduce((a,b)=>a+b,0)/1000,span=(m,i,j)=>{let t=0;for(;i<j;i++)t+=m[i];return t/1000};
  const frame=(m,t)=>{let i=0;t=t*1000+.5;while(i<m.length-1&&t>=m[i])t-=m[i++];return i},around=(m,t)=>{const n=total(m);return frame(m,((t%n)+n)%n)};
  const rigs={},KIT={};
  for(const [name,A] of Object.entries(ART)){
-  const key=Object.keys(NEW).find(k=>NEW[k]===name)||'sk32-'+name,clips={};
-  for(const [n,c] of Object.entries(A.clips))clips[n]={size:c.size,frames:c.ms.length,rects:c.rects,ms:c.ms,loop:!!c.loop,events:{},ne:c.ne,albedo:{crisp:c.crisp}};
+  const key0=Object.keys(NEW).find(k=>NEW[k]===name)||'sk32-'+name;
+  for(const was of [false,true]){const key=was?key0+'-was':key0,clips={};
+  for(const [n,c] of Object.entries(A.clips))clips[n]={size:!was&&c.size1||c.size,frames:c.ms.length,rects:!was&&c.rects1||c.rects,ms:!was&&c.ms1||c.ms,loop:!!c.loop,events:{},ne:was?c.ne:c.ne1,albedo:{crisp:was?c.crisp:c.crisp1}};
+  if(!was){const c=A.ready;clips.ready={size:c.size,frames:c.ms.length,rects:c.rects,ms:c.ms,loop:true,events:{},ne:c.ne,albedo:{crisp:c.crisp}}}
   const n=A.clips.idle.ms.length;
-  ENEMY_ART[key]={data:A.clips.idle.crisp,rects:Array.from({length:8},(_,r)=>A.clips.idle.rects[r*n]),states:{idle:[0],walk:[0],attack:[0],death:[0]}};
+  ENEMY_ART[key]={data:clips.idle.albedo.crisp,rects:Array.from({length:8},(_,r)=>clips.idle.rects[r*n]),states:{idle:[0],walk:[0],attack:[0],death:[0]}};
   if(next?.heroLitData)next.heroLitData[key]={kit:'SK32 '+name,kind:'enemy',part31:1,finishes:['crisp'],pxPerMetre:98.46,flatLight:[.84,.77,.705],heights:[{elev:22,anchor:[240,325],clips}]};
-  next?.heroLit?.defer?.(key);
-  rigs[name]={key,name};KIT[name]={...A,key};
+  next?.heroLit?.defer?.(key)}
+  rigs[name]={get key(){return look?key0:key0+'-was'},name};const C1=Object.fromEntries(Object.entries(A.clips).map(([n,c])=>[n,{...c,rects:c.rects1,size:c.size1,...(c.ms1?{ms:c.ms1}:{}),...(c.thud1?{thud:c.thud1}:{}),...(c.crack1?{crack:c.crack1}:{})}]));C1.ready=A.ready;
+  KIT[name]=Object.defineProperties({...A,name32:name},{key:{enumerable:true,get(){return look?key0:key0+'-was'}},clips:{enumerable:true,get(){return look?C1:A.clips}},trail:{enumerable:true,get(){return look?A.trail1:A.trail}},eyes:{enumerable:true,get(){return look?A.eyes:null}}});
  }
- if(next?.heroLit?.KINDS?.enemyPale){const K=next.heroLit.KINDS;K.bone32=Object.assign({},K.enemyPale,{eyeShine:0,floor:.60,tint:.34,tintDark:.40,castShare:.42})}
+ if(next?.heroLit?.KINDS?.enemyPale){const K=next.heroLit.KINDS;K.bone32=Object.assign({},K.enemyPale,{eyeShine:0,floor:.60,tint:.34,tintDark:.40,castShare:.42});K.bone33=Object.assign({},K.bone32,{avgFloorNight:.44})}      // SKL01: at night the bone glares less
+ // Like the wolf and the bear: [detail, contrast, highlight shoulder, zone light], [gain, pivot, where the shoulder starts, edge], [red, green, blue, colourfulness]
+ {const L=next?.light31?.TONE,H=next?.heroLit?.tone08?.TONE,T=(gain,colour)=>[[.06,-.05,.55,0],[gain,.40,.55,0],[1,1,1,colour*.95]];
+  if(L&&H)for(const [n,v] of Object.entries({hollow:T(.95,1.55),farmhand:T(.95,1.60),shrouded:T(.90,1.45),elite:T(.88,1.55),sentry:T(.86,1.50),brute:T(.93,1.45),archer:T(.98,1.55)}))if(KIT[n]){const k=Object.keys(NEW).find(q=>NEW[q]===n)||'sk32-'+n;L[k]=H[k]=v}}
  // The three bodies of the Hollow: one who dug himself out, a farmhand, one in his winding sheet. An enemy keeps his own.
  const BODIES=['hollow','farmhand','shrouded'].filter(n=>KIT[n]),bodies=new WeakMap(),part=v=>{v=Math.sin(v)*43758.5453;return v-Math.floor(v)};
  const zoneOf=e=>{try{return zoneForPosition(e)}catch(_){return ''}};
@@ -15672,12 +15680,20 @@ const DF_SK32=window.DF_SK32=(()=>{
  }
  // Eight directions with a small dead band, so nobody flickers between two while turning or while the camera turns.
  function facing(e,s){
-  const a=Math.atan2(-dot(e.face,camera.up)/Math.max(.01,Math.sin(camera.pitch)),dot(e.face,camera.right)),q=(Math.PI/2-a)*4/Math.PI;
+  const f=DF_SKM01.face(e,s),a=Math.atan2(-dot(f,camera.up)/Math.max(.01,Math.sin(camera.pitch)),dot(f,camera.right)),q=(Math.PI/2-a)*4/Math.PI;
   if(s.row!=null&&Math.abs((q-s.row+20)%8-4)<.58)return s.row;
   return s.row=(Math.round(q)+8)%8
  }
  const some=e=>[.94,1,1.04,.97,1][Math.floor(e.id)%5];
- const SIZES={hollow:some,farmhand:some,shrouded:some,elite:()=>1,sentry:()=>1,brute:()=>1,archer:e=>[1,.97,1.02][Math.floor(e.id)%3]};
+ const SIZES={hollow:some,farmhand:some,shrouded:some,elite:()=>look?1.07:1,sentry:()=>look?1.13:1,brute:()=>look?1.22:1,archer:e=>[1,.97,1.02][Math.floor(e.id)%3]};
+ // SKL03. The guard: how he stands while he fights and does not strike. It starts anew after every blow, where the blow ends.
+ const UP={sentry:.34,brute:.58,elite:.10,farmhand:.14};
+ function guard(e,s,A){
+  const c=look&&A.clips.ready,key=A.key;if(!c||!e.aggro)return null;
+  if(s.rdk!==key){s.rdk=key;s.rdy=false;s.rda=0}if(!s.rdy){if(s.rda>now)return null;s.rda=now+.25;s.rdy=has(key,'ready');if(!s.rdy)return null}
+  if(!(now-s.rdt<.2&&now>=s.rdt))s.rd0=now;s.rdt=now;return ['ready',around(c.ms,now-s.rd0)]
+ }
+
  function pose(e,s,A,z){
   const C=A.clips,dx=e.x-s.x,dz=e.z-s.z,d=Math.hypot(dx,dz),dt=now-s.t;
   if(dt>0){
@@ -15692,33 +15708,34 @@ const DF_SK32=window.DF_SK32=(()=>{
    }else s.v=0;
    s.x=e.x;s.z=e.z;s.t=now
   }
-  s.live=null;
+  s.live=null;e.up32=look?UP[A.name32]||.03:0;
   if(!alive(e))return ['death',frame(C.death.ms,now-e.deathAt)];
   const g=graves.get(e);if(g&&g.mode!=='up')return g.mode==='down'?['grave',around(C.grave.ms,now+(e.id*.731)%3)]:['rise',frame(C.rise.ms,now-g.at)];
-  const going=now-s.step<.13&&s.v>.12;
+  const going=now-s.step<.13&&s.v>.12&&!DF_SKF01.easing(e);
   // a blow: the two take turns, and each is drawn so that it lands exactly when the game says
   if(A.blows&&e.swingAt>0&&e.swingAt!==s.swing&&now-e.swingAt<1){s.swing=e.swingAt;s.blow=(s.blow+1)%A.blows.length;s.lead=Math.max(.05,(e.impactAt>e.swingAt?e.impactAt:e.swingAt+A.lead)-e.swingAt);s.cut=false}
-  if((e.flinchAt103||0)!==s.flinch){s.flinch=e.flinchAt103||0;if(s.flinch>now-1){s.cut=true;s.act=null;if((e.stun||0)-now>.55)s.fell=now;else{s.show=now;s.hit=e.hitAt;s.side=!s.side}}}
+  if((e.flinchAt103||0)!==s.flinch){s.flinch=e.flinchAt103||0;if(s.flinch>now-1){s.cut=true;s.act=null;if((e.stun||0)-now>.55)s.fell=now;else{s.show=now;s.hit=e.hitAt;s.side=DF_SKM01.side(e,s)}}}
   if(now-s.fell<total(C.stagger.ms)&&now>=s.fell)return ['stagger',frame(C.stagger.ms,now-s.fell)];
-  if(s.act){const a=s.act,m=C[a.clip];s.live={clip:a.clip,t:(now-a.at)*1000};return [a.clip,m.loop?around(m.ms,now-a.at):frame(m.ms,now-a.at)]}
+  if(s.act){const a=s.act,m=C[a.clip],t=m.hit?DF_SKM01.blow(s.name,a.clip,m,now-a.at,span(m.ms,0,m.hit)):now-a.at;s.live={clip:a.clip,t:t*1000};return [a.clip,m.loop?around(m.ms,t):frame(m.ms,t)]}
   const age=now-s.swing;
   if(A.blows&&age>=0&&!s.cut&&(e.swingUntil>0||age>s.lead)){
-   const n=A.blows[s.blow],c=C[n],hit=span(c.ms,0,c.hit),t=age<s.lead?age*hit/s.lead:hit+age-s.lead;
+   const n=A.blows[s.blow],c=C[n],hit=span(c.ms,0,c.hit),t=DF_SKM01.blow(s.name,n,c,age,s.lead);
    if(t<total(c.ms)&&!(going&&now>e.swingUntil&&t>hit+.30)){s.live={clip:n,t:t*1000};return [n,frame(c.ms,t)]}
   }
-  if(e.hitAt>s.hit){if(now-s.show>.20){s.show=e.hitAt;s.side=!s.side}s.hit=e.hitAt}
+  if(e.hitAt>s.hit){if(now-s.show>.20){s.show=e.hitAt;s.side=DF_SKM01.side(e,s)}s.hit=e.hitAt}
   if(now-s.show<total(C.hitR.ms)&&now>=s.show&&(!going||now-s.show<.17)){const c=s.side?'hitR':'hitL';return [c,frame(C[c].ms,DR28.hitTime(e,s.show,now-s.show,total(C[c].ms)))]}
   if(now-s.note<total(C.notice?.ms||[0])&&now>=s.note){if(going||e.swingUntil>now)s.note=-9;else return ['notice',frame(C.notice.ms,now-s.note)]}
 /*RT08-start*/  if(!going&&typeof DF_NEXT!=='undefined'){const grip=DF_NEXT.rootBrace08?.(e,C);if(grip)return grip}
-/*RT08-end*/  if(going)return ['walk',Math.floor(s.dist*C.walk.ms.length)%C.walk.ms.length];
-  return ['idle',around(C.idle.ms,now+(e.id*.731)%3)]
+/*RT08-end*/  {const w=DF_SKM01.walk(e,s,s.name,going);if(w!=null)return ['walk',w]}
+  if(going)return ['walk',Math.floor(s.dist*C.walk.ms.length)%C.walk.ms.length];
+  return guard(e,s,A)||['idle',around(C.idle.ms,now+(e.id*.731)%3)]
  }
  function sprite(e){
   const n=who(e);if(!n)return null;
   const A=KIT[n],stand=still(A.key),pit=graves.get(e);if(!stand)return pit&&pit.mode!=='up'&&alive(e)?GONE:null;
-  const s=state(e,n),z=SIZES[n](e);e.litSize=z;if(pit&&pit.mode!=='up'&&alive(e)&&!has(A.key,pit.mode==='down'?'grave':'rise'))return GONE;
+  const s=state(e,n),z=SIZES[n](e);e.litSize=z;DF_SKM01.begin(e,s,n);if(pit&&pit.mode!=='up'&&alive(e)&&!has(A.key,pit.mode==='down'?'grave':'rise'))return GONE;
   const [clip,want]=pose(e,s,A,z),row=facing(e,s)||0,index=want>=0&&want<A.clips[clip].ms.length?want:0,scale=U*z,sheet=plain(A.key,clip),c=A.clips[clip];
-  return {img:sheet||stand,rect:sheet?c.rects[row*c.ms.length+index]:ENEMY_ART[A.key].rects[row],clip,index,row,x:e.x,z:e.z,y:(e.garrison?e.y:groundY(e.x,e.z))+.027,kind:'enemy',litKey:A.key,litKind:'bone32',entity:e,scale,litScale:scale,tint:1,flip:false,groundFeet:true}
+  return DF_SKM01.dress({img:sheet||stand,rect:sheet?c.rects[row*c.ms.length+index]:ENEMY_ART[A.key].rects[row],clip,index,row,x:e.x,z:e.z,y:(e.garrison?e.y:groundY(e.x,e.z))+.027,kind:'enemy',litKey:A.key,litKind:look?'bone33':'bone32',entity:e,scale,litScale:scale,tint:1,flip:false,groundFeet:true},e,s)
  }
 
  // ---- the graves -------------------------------------------------------------------------------------------------------------
@@ -15781,7 +15798,7 @@ const DF_SK32=window.DF_SK32=(()=>{
    if(e.garrison)return false;turnTo(e,p,4.2*dt);e.moving=false;return true
   }
   if(d>r+NOTE+1.6)s.armed=true;
-  if(d<r+9&&!s.told&&!(s.ask>now)){s.ask=now+.4;s.told=has(KIT[n].key,'notice')}
+  if(d<r+9&&!s.told&&!(s.ask>now)){s.ask=now+.4;s.told=has(KIT[n].key,'notice');if(look)has(KIT[n].key,'ready')}
   if(!s.armed||!s.told||d>r+NOTE||now<s.quiet||d>r+NOTE*(.80+.20*part(e.id*5.17))||d<=r+.35||!same||!alive(p)||!shown(e)||safeHaven(p)||DF_RT01.unseen(e))return false;
   if(!(e.garrison?KEEP_RAID.canHit(e,p):lineClear(e,p,.1)))return false;
   s.armed=false;s.quiet=now+20;s.note=now;s.noted=0;return !e.garrison
@@ -15845,19 +15862,20 @@ const DF_SK32=window.DF_SK32=(()=>{
  function ribbon(e){
   const s=states.get(e),q=s?.live;if(!q||s.t<now-.2||!alive(e))return;const n=who(e),T=n&&KIT[n].trail?.[q.clip];if(!T||s.row==null)return;
   const m=KIT[n].clips[q.clip].ms;let head=0;for(let i=frame(m,q.t/1000)-1;i>=0;i--)head+=m[i];
-  const at=Math.min(T.n-1,Math.floor((head-T.from)/T.step+.5)),since=q.t-T.from-(T.n-1)*T.step;if(at<2||since>70)return;
-  const o=project(V(e.x,(e.garrison?e.y:groundY(e.x,e.z))+.027,e.z)),k=U*(e.litSize||1)*H/(camera.halfHeight*2)*(o[3]||1),nt=clamp(SKY.visual?.night||0,0,1),fade=clamp(at/5,0,1)*clamp(1-since/70,0,1)*(1-.45*nt);
+  const at=Math.min(T.n-1,Math.floor((head-T.from)/T.step+.5)),since=q.t-T.from-(T.n-1)*T.step;const hold=look?115:70,T1=look?STREAK:TRAIL;if(at<2||since>hold)return;
+  const o=project(V(e.x+DF_SKM01.shift(e,'ox'),(e.garrison?e.y:groundY(e.x,e.z))+.027,e.z+DF_SKM01.shift(e,'oz'))),k=U*(e.litSize||1)*H/(camera.halfHeight*2)*(o[3]||1),nt=clamp(SKY.visual?.night||0,0,1),fade=clamp(at/5,0,1)*clamp(1-since/hold,0,1)*(1-.45*nt);
   for(const P of T.rows[s.row]){
-   const R=i=>P.slice(i*4,i*4+4),back=at-12;
+   const R=i=>P.slice(i*4,i*4+4),back=at-(look?17:12);if(look){const i1=Math.max(0,Math.round(back+3));ctx.beginPath();for(let i=i1;i<=at;i++){const a=R(i),x=o[0]+a[2]*k,y=o[1]+a[3]*k+k*3;i===i1?ctx.moveTo(x,y):ctx.lineTo(x,y)}for(let i=at;i>=i1;i--){const a=R(i),u=(i-i1)/Math.max(1,at-i1);ctx.lineTo(o[0]+(a[2]+(a[0]-a[2])*u)*k,o[1]+(a[3]+(a[1]-a[3])*u)*k+k*3)}ctx.closePath();ctx.globalAlpha=fade*.18;ctx.fillStyle='#1a1512';ctx.fill()}
    for(let c=0;c<4;c++){const i0=Math.max(0,Math.round(back+c*3));if(i0>=at)continue;
     ctx.beginPath();for(let i=i0;i<=at;i++){const a=R(i),x=o[0]+a[2]*k,y=o[1]+a[3]*k;i===i0?ctx.moveTo(x,y):ctx.lineTo(x,y)}
     for(let i=at;i>=i0;i--){const a=R(i),u=(i-i0)/(at-i0),w=.12+.80*u;ctx.lineTo(o[0]+(a[2]+(a[0]-a[2])*w)*k,o[1]+(a[3]+(a[1]-a[3])*w)*k)}
-    ctx.closePath();ctx.globalAlpha=fade*TRAIL[n][1];ctx.fillStyle=TRAIL[n][0];ctx.fill()}
+    ctx.closePath();ctx.globalAlpha=fade*T1[n][1];ctx.fillStyle=T1[n][0];ctx.fill()}
    // a thin bright edge where the point itself went
-   const i0=Math.max(0,at-9);ctx.lineCap='round';ctx.strokeStyle='#fff8e8';for(let i=i0;i<at;i++){const a=R(i),b=R(i+1),u=(i-i0+1)/(at-i0);ctx.globalAlpha=fade*TRAIL[n][1]*4.2*u*u;ctx.lineWidth=Math.max(1,k*(.6+1.5*u));ctx.beginPath();ctx.moveTo(o[0]+a[2]*k,o[1]+a[3]*k);ctx.lineTo(o[0]+b[2]*k,o[1]+b[3]*k);ctx.stroke()}
+   const i0=Math.max(0,at-9);ctx.lineCap='round';ctx.strokeStyle='#fff8e8';for(let i=i0;i<at;i++){const a=R(i),b=R(i+1),u=(i-i0+1)/(at-i0);ctx.globalAlpha=Math.min(1,fade*T1[n][1]*4.2*u*u);ctx.lineWidth=Math.max(1,k*(look?1.1+2.4*u:.6+1.5*u));ctx.beginPath();ctx.moveTo(o[0]+a[2]*k,o[1]+a[3]*k);ctx.lineTo(o[0]+b[2]*k,o[1]+b[3]*k);ctx.stroke()}
   }
   ctx.globalAlpha=1
  }
+ const STREAK={hollow:['#fff3d8',.16],shrouded:['#fff3d8',.16],farmhand:['#fff3d8',.19],elite:['#fff8ec',.21],sentry:['#fff8ec',.21],brute:['#fff0d8',.20],archer:['#ecdcb4',.12]};
  const TRAIL={hollow:['#f1e8d0',.10],shrouded:['#f1e8d0',.10],farmhand:['#f2ead8',.13],elite:['#f1f0ea',.13],sentry:['#f1f0ea',.13],brute:['#ece6d6',.12],archer:['#ecdcb4',.09]};
  function cloud(x,z){
   if(camera.plan||!seen(x,z))return;const n=low()?8:18;
@@ -15946,6 +15964,7 @@ const DF_SK32=window.DF_SK32=(()=>{
   const a=s.act,o=a.o,age=now-a.at;
   if(o.turn!=null&&age<o.turn&&a.t&&alive(a.t))turnTo(e,a.t,(o.quick||3.6)*dt);
   if(o.go){const w=o.go(age),d=w-a.gone;a.gone=w;if(d>0&&!(a.t&&alive(a.t)&&dist(e,a.t)<(o.keep||.8)))move(e,e.face[0]*d,e.face[2]*d,.3)}
+  if(a.t&&e.kind===B&&DF_SKF01.on)DF_SKF01.recover(e,a.t,undefined,DF_SKF01.BRUTE.wait);
   while(o.on&&a.did<o.on.length&&age>=o.on[a.did][0]){const f=o.on[a.did++][1];f(a);if(s.act!==a)return;if(a.did===(o.hitAt??1)){e.victim=null;e.impactAt=0}}
   if(age>=a.len){finish(e,s);o.then?.()}
  }
@@ -15966,16 +15985,17 @@ const DF_SK32=window.DF_SK32=(()=>{
  const SLAM={hit:.80,out:1.53,r:1.02},HEAVE={hit:.58,r:2.15};
  function brute(e,s,t,d,dt){
   const every=e.interval103||2.7;faceTo(e,t);
-  if(d<2.05&&now>=e.cd&&PACK03.ready(e,t)){
+  if(d<(DF_SKF01.on?DF_SKF01.BRUTE.start:2.05)&&now>=e.cd&&PACK03.ready(e,t)){
    const near=foes(e,t).filter(h=>dist(e,h)<2.3).length,wide=near>1?Math.random()<.7:s.last==='slam'?Math.random()<.55:Math.random()<.22;s.last=wide?'heave':'slam';
    if(wide)play(e,s,'heave',{t,keep:1.3,name:'heave',hit:HEAVE.hit,turn:.36,go:a=>.30*ease((a-.32)/.25),on:[[HEAVE.hit,()=>{
      for(const h of foes(e,t)){const x=h.x-e.x,z=h.z-e.z,q=Math.hypot(x,z)||1;if(q<HEAVE.r&&(x*e.face[0]+z*e.face[2])/q>-.12&&lineClear(e,h,.1))strike(e,h,h===t?1:.8,x/q*.6+e.face[0]*.4,z/q*.6+e.face[2]*.4,1.1)}}]]});
    else play(e,s,'slam',{t,keep:1.4,name:'slam',hit:SLAM.hit,turn:.52,go:a=>.46*ease((a-.47)/.32),on:[[SLAM.hit,()=>{
      const x=e.x+e.face[0]*SLAM.out,z=e.z+e.face[2]*SLAM.out;if(next?.active&&GROUND)floor('slam'+(Math.floor(e.id*7)&1),x,z,11);else marks.push({x,z,at:now,a:e.id%6});burst(x,z,20,12,1);cloud(x,z);jolt(x,z,.075);
      for(const h of foes(e,t)){const dx=h.x-x,dz=h.z-z,q=Math.hypot(dx,dz)||1;if(q<SLAM.r+.12&&lineClear(e,h,.1))strike(e,h,1.55,dx/q*.5+e.face[0]*.6,dz/q*.5+e.face[2]*.6,1.3)}}]]});
-   e.cd=now+s.act.len+every*pick(.22,.45);return
+   e.cd=now+s.act.len+every*pick(.22,.45);if(DF_SKF01.on)DF_SKF01.leave(e,now+DF_SKF01.BRUTE[s.act.clip]);return
   }
-  approach(e,t,d,dt,e.def.speed/UNIT*(d>5?1.25:1),1.55)
+  const sp=e.def.speed/UNIT;if(DF_SKF01.on){const b=DF_SKF01.back(e,t,d,sp*dt,DF_SKF01.BRUTE.wait);if(b){e.moving=move(e,b.x,b.z,.3)>.0004;faceTo(e,t);return}}
+  approach(e,t,d,dt,sp*(d>5?1.25:1),DF_SKF01.on?DF_SKF01.BRUTE.wait+.12:1.55)
  }
 
  // The Skeleton Archer. He keeps his distance, draws, follows you for a moment, and lets go. The arrow flies straight: a step aside,
@@ -16050,7 +16070,25 @@ const DF_SK32=window.DF_SK32=(()=>{
   ctx.fillStyle='#17100b';ctx.beginPath();ctx.moveTo(b[0]+ux/n*px*3.4,b[1]+uy/n*px*3.4);ctx.lineTo(b[0]+vx*px*1.7,b[1]+vy*px*1.7);ctx.lineTo(b[0]-vx*px*1.7,b[1]-vy*px*1.7);ctx.fill();
   ctx.fillStyle='#b9b3a6';ctx.beginPath();ctx.moveTo(b[0]+ux/n*px*2.5,b[1]+uy/n*px*2.5);ctx.lineTo(b[0]+vx*px*.9,b[1]+vy*px*.9);ctx.lineTo(b[0]-vx*px*.9,b[1]-vy*px*.9);ctx.fill()
  }
+ // Eyes. A small light over the painted ones: hardly there by day, plain at night. It swells while he winds up and goes out when he falls.
+ const lights={};function light(red){if(lights[red])return lights[red];const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32),q=red?'255,58,34':'255,138,44';
+  g.addColorStop(0,red?'rgba(255,196,176,.95)':'rgba(255,232,176,.95)');g.addColorStop(.14,`rgba(${q},.80)`);g.addColorStop(.42,`rgba(${q},.24)`);g.addColorStop(1,`rgba(${q},0)`);x.fillStyle=g;x.fillRect(0,0,64,64);return lights[red]=c}
+ function shine(){
+  if(typeof spriteList==='undefined')return;const nt=clamp(SKY.visual?.night||0,0,1);let any=false;
+  for(const q of spriteList){
+   if(q.litKind!=='bone33')continue;const e=q.entity,n=who(e)||'elite',K=KIT[n],E=K.eyes?.[q.clip],N=K.clips[q.clip]?.ms.length;if(!E||!N||!seen(q.x,q.z)||(e.level||null)!==(player().level||null))continue;
+   const i=(q.row*N+q.index)*2,ex=E[i],ey=E[i+1];if(ex===999||ex==null)continue;
+   const s=states.get(e),live=alive(e);let a=.16+.50*nt,r=1;
+   if(live){const b=s?.live,c=b&&K.clips[b.clip];if(c?.hit){const h=span(c.ms,0,c.hit)*1000,u=b.t<h?clamp(b.t/h,0,1):clamp(1-(b.t-h)/260,0,1);a+=(.62-.18*nt)*u*u;r+=.55*u*u}else if(e.aggro){const w=.5+.5*Math.sin(now*3.1+e.id*2.3);a+=.10*w;r+=.07*w}}
+   else{const t=now-e.deathAt;if(t>.95)continue;a=(.55+.35*nt)*(1-t/.95)*(t<.12?1.3:Math.sin(t*46+e.id)>-.35?1:.25)}
+   a*=enemySightAlpha(e);const o=project(V(q.x,q.y,q.z)),k=q.scale*H/(camera.halfHeight*2)*(o[3]||1),x=o[0]+ex*k-ey*k*(q.leanSK||0),y=o[1]+ey*k;
+   for(const p of party){if(!alive(p)||(p.level||null)!==(e.level||null))continue;const z=project(V(p.x,groundY(p.x,p.z),p.z));if(z[1]>o[1]&&Math.abs(z[0]-x)<15*k&&y>z[1]-135*k){a*=.15;break}}      // somebody stands in front of him
+   if(a<.03)continue;if(!any){any=true;ctx.save()}const w=(n==='brute'?19:15)*k*r;ctx.globalAlpha=Math.min(1,a);ctx.drawImage(light(n==='sentry'),x-w,y-w,w*2,w*2)
+  }
+  if(any)ctx.restore()
+ }
  function overlay(){
+  if(on&&look&&!camera.plan)shine();
   if(!on||camera.plan||!(air.length||stuck.length||marks.length||bits.length||clouds.length||sparks.length||enemy.some(e=>e.kind===B||states.get(e)?.live)))return;
   const live=typeof DF_CLARITY!=='undefined'&&DF_CLARITY.live;ctx.save();
   if(player().level){                                          // indoors: only what weapons and blows throw up
@@ -16094,7 +16132,7 @@ const DF_SK32=window.DF_SK32=(()=>{
    const age=now-s.swing;
    if(s.swing>0&&age>=0&&e.swingUntil>s.swing){
      const c=clips.chop, hit=span(c.ms,0,c.hit), length=total(c.ms);
-     const t=age<s.lead?hit*age/s.lead:hit+age-s.lead;
+     const t=DF_SKM01.blow('elite','chop',c,age,s.lead);
      if(t<length&&(!e.moving||now<e.swingUntil+.06))return ['chop',frame(c.ms,t)]
    }
    // Reset the delta at the end of the strike so it cannot become a long stride.
@@ -16104,27 +16142,31 @@ const DF_SK32=window.DF_SK32=(()=>{
  function guardSprite38(e){
    const A=KIT.elite,stand=next?.heroLit?.guardImage39?.()||still(A.key);
    if(!stand)return null;
-   const s=state(e,'elite'),z=e.def.height/(147*U),scale=U*z;
+   const s=state(e,'elite'),z=e.def.height/(147*U),scale=U*z;DF_SKM01.begin(e,s,'elite');
    const [clip,index]=plate38(e,s,A,z),row=facing(e,s)||0,c=A.clips[clip],sheet=plain(A.key,clip);
    if(clip==='chop')s.attacking38=true;
-   return {img:sheet||stand,rect:sheet?c.rects[row*c.ms.length+index]:ENEMY_ART[A.key].rects[row],
+   return DF_SKM01.dress({img:sheet||stand,rect:sheet?c.rects[row*c.ms.length+index]:ENEMY_ART[A.key].rects[row],
      clip,index,row,x:e.x,z:e.z,y:(e.garrison?e.y:groundY(e.x,e.z))+.027,kind:'enemy',litKey:A.key,
-     litKind:'bone32',entity:e,scale,litScale:scale,tint:.94,flip:false,groundFeet:true}
+     litKind:look?'bone33':'bone32',entity:e,scale,litScale:scale,tint:.94,flip:false,groundFeet:true},e,s)
  }
  const before=enemySprite;enemySprite=function(e){if(guard38(e)){
    const armoured=guardSprite38(e);if(armoured)return armoured;
    const old=before(e);if(old&&alive(e))old.rect=ENEMY_ART.boneguard.rects[1];return old
   }
   const q=on?sprite(e):null;return q===GONE?null:q||before(e)};
- function set(v){v=!!v;if(v===on)return on;if(!v){for(const e of enemy)if(NEW[e.kind]){e.hp=0;e.deathAt=now-301;if(focus===e)focus=null}enemy=enemy.filter(e=>!NEW[e.kind]);for(const e of enemy){const g=graves.get(e);if(g){g.mode='up';release(e)}}air=[];stuck=[];marks=[];bits=[];clouds=[];spots=[];sparks=[]}ROAM.nextSweep=0;on=v;try{localStorage.setItem(KEY,on?'new':'classic')}catch(_){/* private mode */}for(const e of enemy)if(who(e)||e.litSize)delete e.litSize;return on}
+ function set(v){v=!!v;if(v===on)return on;if(!v){for(const e of enemy)if(NEW[e.kind]){e.hp=0;e.deathAt=now-301;if(focus===e)focus=null}enemy=enemy.filter(e=>!NEW[e.kind]);for(const e of enemy){const g=graves.get(e);if(g){g.mode='up';release(e)}}air=[];stuck=[];marks=[];bits=[];clouds=[];spots=[];sparks=[]}ROAM.nextSweep=0;on=v;try{localStorage.setItem(KEY,on?'new':'classic')}catch(_){/* private mode */}for(const e of enemy)if(who(e)||e.litSize){delete e.litSize;delete e.up32}return on}
+ function recolour(v){look=!!v;try{localStorage.setItem(HUES,look?'new':'before')}catch(_){/* private mode */}for(const e of enemy){const s=states.get(e);if(s?.skm)s.skm.pic=s.skm.from=null}if(typeof sceneDirty97!=='undefined')sceneDirty97=true;return look}
  function mount(){
   const row=document.getElementById('resetCam')?.parentElement;if(!row||document.getElementById('dfSk32'))return;
   const b=document.createElement('button');b.id='dfSk32';b.type='button';b.title='The rebuilt skeleton enemies, or the ones from before';
   const label=()=>{b.textContent='Skeletons: '+(on?'new':'classic');b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))};
-  b.onclick=()=>{set(!on);label();toast(b.textContent)};row.appendChild(b);label()
+  b.onclick=()=>{set(!on);label();toast(b.textContent)};row.appendChild(b);label();
+  const c=document.createElement('button');c.id='dfSkl01';c.type='button';c.title='The skeletons drawn anew, with fighting stances and heavier blows, or as before';
+  const mark=()=>{c.textContent='Skeleton look: '+(look?'new':'before');c.classList.toggle('active',look);c.setAttribute('aria-pressed',String(look))};
+  c.onclick=()=>{recolour(!look);mark();toast(c.textContent)};b.after(c);mark()
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else setTimeout(mount,0);
- return Object.freeze({rig,who,hold,graves,effects:()=>({bits:bits.length,clouds:clouds.length,spots:spots.length,sparks:sparks.length,states,mesh:!!floorMesh?.mesh.visible}),sprite,set,notice,sites,overlay,get on(){return on},KIT,flying:()=>air.length})
+ return Object.freeze({recolour,get look(){return look},rig,who,hold,graves,state:e=>states.get(e),effects:()=>({bits:bits.length,clouds:clouds.length,spots:spots.length,sparks:sparks.length,states,mesh:!!floorMesh?.mesh.visible}),sprite,set,notice,sites,overlay,get on(){return on},KIT,flying:()=>air.length})
 })();
 
 // Homes of the seven kinds of NM31, found in the running game (free ground, no water, clear lines, at least 12 m from every older home).
@@ -19782,6 +19824,419 @@ const RP01_ROUTES = [
   ["plains","spider","country",637.8,842,637.7,836.1,637.3,830.2],
   ["plains","wolf","country",702.3,848.1,708.7,845.5,713.2,840.2]
 ];
+// IN113. Encounter drawings, ability clocks and spawn points. RP01 owns outdoor
+// lifetimes. Blackbarrow owns its existing six groups and their saved masks.
+const DF_ENCOUNTERS113=(()=>{
+ 'use strict';
+ const table=DF_TABLES83.encounters113,N=DF_NEXT,K=DF_TR01.kit;
+ const phone=DF_MOBILE.phone,art={...table,gorm:phone?table.gormLight:table.gorm};
+ const px=.0133,ghost=k=>k==='lastWatch'||k.startsWith('mourner');
+ const spectre=['reach','rake','seize','rush'];
+ const specs={
+  buried:['The Buried',122,10,44,1.72,2.6,.77,['grab','club']],
+  fevered:['The Fevered',76,8,277,1.6,1.93,2.75,['rake','lunge']],
+  osric:['Osric Twice-Toll',330,15,60,1.66,2.35,.66,['mace','shove']],
+  gorm:['Gorm',720,20,81,3.65,6.25,1.86,['sweep','smash']],
+  lastWatch:['The Last Watch',110,11,80,1.88,2.5,1.15,['cut','sweep','hand','thrust']],
+  mournerTall:['Mourner',74,8,72,1.38,2.6,1.2,spectre],
+  mournerStooped:['Mourner',74,8,72,1.29,2,1.2,spectre],
+  mournerTilted:['Mourner',74,8,72,1.35,2.45,1.2,spectre]
+ };
+ const kinds=N.heroLit?.KINDS;
+ if(kinds?.enemy){
+  kinds.enemyEmber={...kinds.enemy,eyeShine:0,glow:.35,avgFloor:.72,avgFloorIn:.84,floor:.36};
+  kinds.enemyMourner={...kinds.enemy,eyeShine:0,glow:0,avgFloor:.80,avgFloorIn:.92,floor:.45,tint:.55,tintDark:.45};
+ }
+ const scale=k=>k==='gorm'?px*98.462/art.gorm.pxPerMetre:px;
+ const sounds=(e,key,gain=.75)=>DF_SOUND.play('gorm_'+key,{at:e,gain,gap:.1,reach:29});
+ const sites=[];
+ // The three points of a stationary home stay together so an idle resident
+ // doesn't walk through a gravestone or start a sleeping pose mid-stride.
+ function home(zone,kind,x,z){
+  sites.push({zone,kind,path:[{x,z},{x,z},{x,z}]});
+ }
+ home('forest','gorm',1307.4,159.3);        // Mirebound Marsh, south bank
+ home('forest','buried',1642.9,534.2);      // Rainbell Abbey
+ home('forest','fevered',1654,539.5);
+ home('forest','buried',1630.3,519.9);
+ home('forest','fevered',1669.2,505.7);
+ home('castle','buried',2315,141);          // Broken Ranks
+ home('castle','mournerStooped',2294,155);  // Charnel Court
+ home('castle','mournerTall',2281,49);     // Ruined Wayside Chapel
+ home('castle','mournerTilted',2373.5,27.7);// Rose Gallery
+ home('castle','lastWatch',2385.9,121.1);  // Last Battery
+ home('castle','lastWatch',2353,225);      // Cinder Wheel
+ for(const [key,[name,hp,damage,speed,range,height,stride,attacks]] of Object.entries(specs)){
+  const a=art[key],m=a.clips;
+  const data={kit:a.kit||key,kind:'enemy',part31:1,finishes:['crisp'],pxPerMetre:a.pxPerMetre,
+   flatLight:[.84,.77,.705],heights:[{elev:22,anchor:a.anchor,clips:m}]};
+  if(key==='gorm'){
+   data.half96=true;
+   data.preload02=[...a.moves.sleep.parts,...a.moves.rise.parts.slice(0,2),'fx_mound'];
+  }
+  for(const c of Object.values(m))c.events??={};
+  names[key]=name;
+  REG[key]={hp,art:key,height,speed,range,damage,step,encounter113:true};
+  ENEMY_ART[key]={...a.first,states:{idle:[0],walk:[0],attack:[0],death:[0]}};
+  const litKind=key==='lastWatch'?'enemyEmber':ghost(key)?'enemyMourner':'enemy';
+  ENEMY_LIT[key]={key,height,scale:scale(key),sizes:[1],sizeOf:()=>0,sprite,litKind,stride,run:key==='fevered'?'run':'walk',attack:attacks[0]};
+  N.heroLitData[key]=data;
+  N.heroLit?.defer?.(key);
+ }
+ const state=e=>e.in113??={x:e.x,z:e.z,phase:0,walked:-9,count:Math.floor(e.id)%specs[e.kind][7].length,
+   act:null,wake:false,door:0,mud:now+5,anger:new Map(),held:[],release:0,restAt:now,seen:null,hit:-10,voice:-20};
+ const moveData=(e,k)=>(e.kind==='gorm'?art.gorm.moves:art[e.kind].clips)[k];
+ const length=(e,k)=>K.span(moveData(e,k).ms);
+ const frame=(e,k,dt)=>getFrame(moveData(e,k),Math.max(0,dt*1000)+1e-6);
+ const gate=(e,k,i)=>K.span(moveData(e,k).ms,0,i);
+ const members=e=>party.filter(h=>alive(h)&&!h.level&&!h.stair&&!AQ01.on(h)&&!AQ08.is(h)&&dist(e,h)<30);
+ const front=(e,h)=>((h.x-e.x)*e.face[0]+(h.z-e.z)*e.face[2])/Math.max(.01,dist(e,h));
+ const active=(e,h,r)=>alive(e)&&alive(h)&&!h.level&&!h.stair&&dist(e,h)<r&&lineClear(e,h,.09);
+ const fx=[],shots=[];
+ function effect(k,p,life,index=null,y=0,by=null){
+  if(fx.length>=64)fx.shift();
+  fx.push({k,x:p.x,z:p.z,at:now,life,index,y,by});
+ }
+ function cue(e,k){
+  if(e.kind!=='gorm')return;
+  const a=art.gorm.moves[k];
+  if(a)N.heroLit?.warm96?.('gorm',a.parts.slice(0,2),-2);
+ }
+ function start(e,k,t=null,more={}){
+  const s=state(e),c=moveData(e,k),dur=more.duration??K.span(c.ms),a=s.act={k,t,at:now,end:now+dur,last:-1,...more};
+  e.moving=false;e.swingAt=now;e.swingUntil=a.end;e.victim=t;e.litStrike=k;e.impactAt=0;
+  const hit=k==='mud'?13:k==='roots'||k==='smash'||k==='sweep'&&e.kind==='gorm'?10:Array.isArray(c.hit)?c.hit[0]:c.hit;
+  if(hit!=null)e.impactAt=now+gate(e,k,hit);
+  if(e.kind==='gorm'){
+   cue(e,k);
+   if(k==='rise')sounds(e,'wake');
+   if(['smash','roots','sweep','mud'].includes(k))sounds(e,'effort',.55);
+   if(k==='roots')N.heroLit?.warm96?.('gorm',['fx_grip_b','fx_grip_f','fx_tear'],-2);
+   if(k==='mud')N.heroLit?.warm96?.('gorm',['fx_slab','fx_burst','fx_splat'],-2);
+  }
+  return a;
+ }
+ function end(e){const s=state(e);s.act=null;e.swingUntil=e.impactAt=0;e.victim=e.litStrike=null}
+ function release(e){
+  const s=state(e);
+  for(const h of s.held)if(h.held113===e)delete h.held113;
+  if(s.held.length)s.out=now;
+  s.freed=s.held;s.held=[];s.mark=null;s.release=0;
+ }
+ function rest(e){
+  const s=e.in113;if(!s||!s.wake)return;
+  end(e);release(e);s.wake=false;s.restAt=now;s.anger.clear();s.priority=null;s.march=false;s.intent=null;
+ }
+ // Called before the ordinary combat roll. A shield covers only the arc
+ // actually facing Osric. Disabling him opens the shield immediately.
+ function blocked(e,src){
+  if(e.kind!=='osric'||!src||e.stun>now)return false;
+  const a=e.in113?.act;if(!a||now>=a.end)return false;
+  return (a.k==='shut_hold'||a.k==='shut'&&now-a.at>=gate(e,'shut',2))&&front(e,src)>.45;
+ }
+ function hit(e,n,src){
+  if(!e.def.encounter113)return;
+  const s=state(e);
+  if(!alive(e)){
+   end(e);release(e);s.death=now;
+   if(e.kind==='gorm'){sounds(e,'die');cue(e,'death')}
+   if(e.kind==='gorm'||e.kind==='osric')toast(names[e.kind]+' defeated');
+   return;
+  }
+  if(n<=0)return;
+  if(e.kind==='gorm'&&src&&party.includes(src)){
+   // One bar per attacker. At level 6 steady damage of about 16/s
+   // matches the drain. A sustained 3.5x burst fills it in about 3s.
+   const v=(s.anger.get(src)||0)+n/Math.max(1,e.def.damage*3);
+   s.anger.set(src,Math.min(1,v));if(v>=1&&!s.priority)s.priority=src;
+   if(n>.048*e.max&&now-s.voice>3.2){sounds(e,'hurt');s.voice=now}
+  }
+  if(s.wake&&!s.act&&now-s.hit>1.4)s.hit=now;
+ }
+ function blow(e,t,ratio,r,arc=.1,push=0){
+  if(!active(e,t,r)||front(e,t)<arc||K.dodging(t))return;
+  damageHero(t,e.def.damage*ratio,0,null,e);
+  if(push&&alive(t))K.shove(t,e.face[0],e.face[2],push);
+ }
+ function roots(e,a){
+  const s=state(e);s.mark=a.t;s.held=members(e);s.bound=now;s.release=now+(s.mark?Math.min(15,3.4+dist(e,s.mark)/1.02):2.65);
+  for(const h of s.held)h.held113=e;
+  sounds(e,'rooted');s.nextRoots=now+15;
+ }
+ function gEvent(e,a,i){
+  const s=state(e),k=a.k;
+  if(k==='rise'&&i===12)sounds(e,'roar');
+  if(k==='rise'&&i===4)effect('slop',e,.72);
+  if(k==='sweep'&&i===6)sounds(e,'sweep');
+  if(k==='roots'&&i===7){
+   sounds(e,'slam');sounds(e,'roots');effect('slop',e,.8);
+   for(const h of members(e)){
+    const n=Math.min(12,Math.ceil(dist(e,h)/.61));
+    for(let j=1;j<n;j++)effect('tear',{x:e.x+(h.x-e.x)*j/n,z:e.z+(h.z-e.z)*j/n},1.1,null,0,{j,n});
+   }
+  }
+  if(k==='roots'&&i===10)roots(e,a);
+  if(k==='mud'&&i===4)sounds(e,'tear');
+  if(k==='mud'&&i===12)sounds(e,'throw');
+  if(k==='mud'&&i===13){
+   const p={x:a.x,z:a.z};shots.push({e,t:a.t,at:now,from:{x:e.x,z:e.z},p,life:Math.max(.38,dist(e,p)/14)});
+   s.mud=now+6+Math.random()*2.5;
+  }
+  if(k==='smash'&&i===10){
+   sounds(e,'smash');const p={x:e.x+e.face[0]*2.35,z:e.z+e.face[2]*2.35};
+   effect('crown',p,.8);effect('crater',p,9);
+   blow(e,a.t,2.65,4.35,-.1);release(e);
+  }
+  if(k==='sweep'&&i===10){
+   const targets=members(e);if(a.t&&!targets.includes(a.t))targets.push(a.t);
+   for(const h of targets)blow(e,h,.92,4.08,0);
+  }
+ }
+ function run(e,dt){
+  const s=state(e),a=s.act,k=a.k,t=a.t,c=moveData(e,k);
+  const age=now-a.at,i=frame(e,k,age);
+  if(k==='lunge'&&alive(t)){
+   const f=clamp((age-gate(e,k,6))/(gate(e,k,10)-gate(e,k,6)),0,1);
+   const step=Math.min(Math.max(0,dist(e,t)-1.1),Math.max(0,f-(a.f||0))*1.64);
+   a.f=f;if(step)move(e,e.face[0]*step,e.face[2]*step,.29);
+  }
+  // Catch every crossed event even on a long phone frame.
+  for(let j=a.last+1;j<=i;j++){
+   if(e.kind==='gorm')gEvent(e,a,j);
+   else if(k==='shove_swing'&&j===c.hit)blow(e,t,.86,2.02,.2,1.6);
+   else if(k==='mace_swing'&&j===c.hit)blow(e,t,1.26,1.98,.15);
+   else if(Array.isArray(c.hit)&&c.hit.includes(j))blow(e,t,c.hit.length>1?.55:k==='club'?1.14:1,e.def.range+.48,.05);
+  }
+  a.last=i;
+  if(now<a.end)return;
+  end(e);
+  if(k==='rise'&&e.kind==='buried')s.mound={x:e.x,z:e.z,row:dirIndex(e.face),at:now};
+  if(k.endsWith('_wind')){start(e,k.replace('_wind','_swing'),t);return}
+  if(k==='shut'){start(e,'shut_hold',null,{duration:2.25});return}
+  if(k==='turnL'||k==='turnR'){e.face=[Math.sin(a.goal),0,Math.cos(a.goal)];return}
+  if(k==='go'){s.march=true;return}
+  if(k==='stop'){s.march=false;return}
+  if(k==='roots'||k==='ready'||k==='rise'||k==='howl'){e.cd=now+.16;return}
+  e.cd=Math.max(now+.36,a.at+Math.max(1.44,e.interval103||1.65)-(k.endsWith('_swing')?.37:0));
+ }
+ function gorm(e,s,t,d,dt){
+  if(s.priority&&!alive(s.priority))s.priority=null;
+  if(s.mark&&(!alive(s.mark)||!s.held.includes(s.mark)))release(e);
+  if(!s.intent&&now>=e.cd){
+   if(!s.mark&&s.priority&&!s.held.length)s.intent={k:'roots',t:s.priority};
+   else if(s.mark&&d<=3.36)s.intent={k:'smash',t:s.mark};
+   else if(!s.mark&&now>=s.mud){
+    const list=members(e).filter(h=>lineClear(e,h,.09));
+    if(list.length)s.intent={k:'mud',t:list[Math.floor(Math.random()*list.length)]};
+   }else if(!s.mark&&now>=s.nextRoots&&!s.held.length)s.intent={k:'roots',t:null};
+   else if(!s.mark&&d<3.48)s.intent={k:'sweep',t};
+  }
+  if(s.intent){
+   if(s.march){start(e,'stop');return}
+   const {k,t:h}=s.intent;
+   if(h&&!alive(h)){s.intent=null;return}
+   if(h){
+    const a=Math.atan2(e.face[0],e.face[2]),b=Math.atan2(h.x-e.x,h.z-e.z),v=Math.atan2(Math.sin(b-a),Math.cos(b-a));
+    if(Math.abs(v)>.49){start(e,v>0?'turnL':'turnR',null,{goal:a+Math.sign(v)*Math.PI/4,duration:Math.abs(v)>1.6?.54:.7});return}
+    faceTo(e,h);
+   }
+   if(k==='roots'&&h){s.priority=null;s.anger.set(h,0)}
+   s.intent=null;start(e,k,h,k==='mud'?{x:h.x,z:h.z}:{});return;
+  }
+  if(d>2.85){
+   if(!s.march){start(e,'go');return}
+   faceTo(e,t);K.approach(e,t,d,dt,1.24,2.62);
+  }else if(s.march)start(e,'stop');
+ }
+ function step(e,dt){
+  if(!alive(e)||!e.aggro)return;
+  const s=state(e),k=e.kind;e.moving=false;
+  if(s.stagger>now)return;
+  if(s.act){run(e,dt);return}
+  const t=s.mark&&alive(s.mark)?s.mark:K.hero(e);
+  if(!t)return;
+  const d=dist(e,t);
+  if(!s.wake){
+   s.wake=true;faceTo(e,t);s.mud=now+5;s.nextRoots=now+10;s.door=now+4;
+   const open=k==='osric'?'ready':k==='fevered'?'howl':k==='buried'||k==='gorm'?'rise':null;
+   if(open){start(e,open,t);return}
+  }
+  if(k==='gorm'){gorm(e,s,t,d,dt);return}
+  faceTo(e,t);
+  if(k==='osric'&&now>=s.door&&d<3.3){s.door=now+11;start(e,'shut');return}
+  const lunge=k==='fevered'&&d>1.86&&d<3.06;
+  if(now>=e.cd&&(d<=e.def.range||lunge)&&lineClear(e,t,.12)){
+   const choices=specs[k][7],swing=lunge?'lunge':choices[s.count++%choices.length];
+   start(e,k==='osric'?swing+'_wind':swing,t);
+   return;
+  }
+  if(d>e.def.range*.8)K.approach(e,t,d,dt,e.def.speed/UNIT,e.def.range*.78);
+ }
+ // The phone and full-size Gorm use different page breaks. Work in move
+ // frames until draw time, then resolve that frame against the active pages.
+ const plain=new Map();
+ function card(e,k,i,row,x=e.x,z=e.z,opacity=1,extra=false,dy=0){
+  const key=e.kind,L=ENEMY_LIT[key],A=art[key],sz=extra?px:scale(key);
+  if(key==='gorm'&&!extra){
+   const list=A.moves[k].parts;
+   const name=list.find(p=>i<A.clips[p].first+A.clips[p].frames)||list.at(-1);
+   i-=A.clips[name].first;k=name;
+  }
+  const c=A.clips[k];let img=enemyImgs[key],rect=A.first.rects[row];
+  if(!N.active||!N.heroLit?.on){
+   const file=c.baked||c.albedo.crisp;let im=plain.get(file);
+   if(!im){
+    im=new Image();im.decoding='async';image69(im,file);plain.set(file,im);
+    if(plain.size>10)plain.delete(plain.keys().next().value)
+   }
+   if(im.naturalWidth){img=im;rect=c.rects[row*c.frames+i]}else if(extra)return null;
+  }else if(extra&&!N.heroLit.has96(key,k,row)){N.heroLit.side96(key,k,row);return null}
+  if(!img){DF_ARTWORK.touch(key);return null}
+  const float=extra||ghost(key)||key==='buried'&&e.in113?.act?.k==='rise'&&now-e.swingAt<1.7;
+  return {img,rect,x,z,y:groundY(x,z)+.027+dy,clip:k,index:i,row,scale:sz,litScale:sz,
+    kind:'enemy',entity:extra?null:e,litKey:key,litKind:L.litKind,opacity,tint:1,flip:false,airborne:float,noShadow:float};
+ }
+ function pose(e,s){
+  const a=s.act,k=e.kind;
+  if(!alive(e))return ['death',now-e.deathAt];
+  if(s.stagger>now)return [moveData(e,'stagger')?'stagger':'hit',now-s.stunAt];
+  if(a)return [a.k,(now-a.at)*(a.duration&&a.k.startsWith('turn')?.7/a.duration:1)];
+  if(k==='gorm'&&!s.wake)return ['sleep',now-s.restAt];
+  if(now-s.hit<length(e,'hit'))return ['hit',now-s.hit];
+  if(now-s.walked<.14){const c=k==='fevered'?'run':'walk';return [c,s.phase*length(e,c)]}
+  return [k==='osric'&&s.wake?'guard':'idle',now+e.id%3]
+ }
+ function sprite(e){
+  const s=state(e),[k,t]=pose(e,s),row=dirIndex(e.face),i=frame(e,k,t);s.seen??=now;e.litSize=1;
+  const opacity=!alive(e)?clamp(1-(now-e.deathAt-5)/1.8,0,1):ghost(e.kind)?clamp(.14+(now-s.seen)*1.1,.14,1):1;
+  return opacity?card(e,k,i,row,e.x,e.z,opacity):null;
+ }
+ function warm(e,s){
+  const [k,t]=pose(e,s),A=art.gorm,f=frame(e,k,t),list=A.moves[k].parts;
+  const n=Math.max(0,list.findIndex(p=>A.clips[p].first+A.clips[p].frames>f));
+  const want=new Set(list.slice(n,n+3));if(A.moves[k].loop)want.add(list[0]);
+  if(k==='sleep'){want.add('fx_mound');want.add(A.moves.rise.parts[0])}
+  else if(alive(e)){for(const move of ['walk','idle','sweep',s.mud-now<2?'mud':'roots'])want.add(A.moves[move].parts[0])}
+  N.heroLit?.warm96?.('gorm',[...want],1);N.heroLit?.keep96?.('gorm',want,phone?1.2:2.3,phone?56:132);
+ }
+ function tick(dt){
+  for(const h of party)if(h.held113&&(!alive(h.held113)||h.held113.in113?.release<=now||!enemy.includes(h.held113)))delete h.held113;
+  let visible=false;
+  for(const e of enemy){
+   if(!e.def?.encounter113)continue;
+   const s=state(e),k=e.kind,g=k==='gorm',near=dist(e,player())<42;
+   if(near&&k==='lastWatch')visible=true;
+   if(g&&near&&(!(s.warm>now)||s.warm>now+1)){s.warm=now+.21;warm(e,s)}
+   if(!alive(e)){
+    if(g&&s.death!=null){
+     if(!s.knees&&now-s.death>=gate(e,'death',5)){s.knees=true;sounds(e,'slam');effect('slop',e,.8)}
+     if(!s.fall&&now-s.death>=gate(e,'death',14)){s.fall=true;sounds(e,'fall')}
+    }
+    continue;
+   }
+   const step=dist(e,s);
+   if(step>.001&&step<1.5){
+    const old=s.phase;s.phase=(s.phase+step/specs[k][6])%1;s.walked=now;
+    if(g&&near&&(s.phase<old||old<.5&&s.phase>=.5)){
+     sounds(e,'step');if(Math.random()<.4)sounds(e,'creak',.4);
+     effect('plash',e,.42);effect('print',e,7,dirIndex(e.face)*2+Number(s.phase>=.5));
+    }
+   }
+   s.x=e.x;s.z=e.z;
+   if(s.wake&&(!e.aggro||e.returningHome))rest(e);
+   if((e.stun>now||s.act&&e.swingUntil<=0||(e.flinchAt103||0)>(s.flinch||0))&&s.wake){
+    s.flinch=e.flinchAt103||0;
+    if(s.act)end(e);
+    if(g&&s.held.length)release(e);
+    s.stunAt??=now;s.stagger=Math.max(e.stun||0,s.stunAt+length(e,moveData(e,'stagger')?'stagger':'hit'));
+    e.cd=Math.max(e.cd,s.stagger);
+   }else if(s.stagger<=now)s.stunAt=null;
+   if(!g)continue;
+   for(const [h,v] of s.anger){
+    if(!alive(h)){s.anger.delete(h);continue}
+    if(v>=1){s.priority??=h;continue}
+    s.anger.set(h,Math.max(0,v-dt*.12));
+   }
+   if(s.held.length&&(now>=s.release||!near||s.mark&&!alive(s.mark)))release(e);
+   if(!near)continue;
+   if(!s.wake&&!(s.breath>now)){s.breath=now+4.6;sounds(e,'sleep',.52)}
+   if(s.march&&!(s.drag>now)){s.drag=now+6;sounds(e,'drag',.34)}
+  }
+  if(visible||hung&&lamps.some(l=>l.k))warmLights();
+  for(let i=shots.length-1;i>=0;i--){
+   const q=shots[i];
+   if(!enemy.includes(q.e)||now<q.at){shots.splice(i,1);continue}
+   if(now<q.at+q.life)continue;
+   shots.splice(i,1);effect('burst',q.p,.63);effect('splat',q.p,6,0);
+   sounds(q.e,'splat');
+   for(const h of members(q.e))if(alive(q.e)&&dist(h,q.p)<1.36&&!K.dodging(h)&&lineClear(q.p,h,.12))
+    damageHero(h,q.e.def.damage*1.38,0,{kind:'mud',source:q.e});
+  }
+  for(let i=fx.length-1;i>=0;i--)if(now<fx[i].at||now>=fx[i].at+fx[i].life)fx.splice(i,1);
+ }
+ function draw(list){
+  if(camera.plan||mode!=='haven')return;
+  let e;
+  for(const a of enemy){
+   if(a.kind==='gorm')e=a;
+   const m=a.kind==='buried'&&a.in113?.mound;
+   if(m&&now-m.at<6&&dist(m,player())<24){
+    const p=card(a,'mound',0,m.row,m.x,m.z,Math.min(1,(6-now+m.at)/2),true);
+    if(p)list.push(p);
+   }
+  }
+  if(!e||dist(e,player())>34)return;
+  const s=state(e),add=(k,i,p,alpha=1,y=0)=>{
+   const q=card(e,'fx_'+k,i,0,p.x,p.z,alpha,true,y);if(q)list.push(q)
+  };
+  for(const q of fx){
+   const t=now-q.at,f=t/q.life,n=art.gorm.clips['fx_'+q.k].frames;
+   let i=q.index??Math.floor(f*n);
+   if(q.k==='tear'){const a=t-.34*q.by.j/q.by.n;if(a<0)continue;i=7*(q.by.j%12)+Math.min(6,Math.floor(a*9))}
+   if(q.k==='crater')i=[.5,1,1.6,2.4].filter(v=>v<t).length;
+   add(q.k,clamp(i,0,n-1),q,Math.min(1,(1-f)*3));
+  }
+  for(const q of shots){
+   const f=clamp((now-q.at)/q.life,0,1);
+   add('slab',Math.floor(f*16)%8,{x:lerp(q.from.x,q.p.x,f),z:lerp(q.from.z,q.p.z,f)},1,(1-f)*3.18+Math.sin(f*Math.PI)*1.3);
+  }
+  for(const h of s.held.length?s.held:now-s.out<.28?s.freed||[]:[]){
+   const f=Math.floor((now-s.bound)*12),i=s.held.length?f<5?f:5+(f-5)%4:9+Math.min(2,Math.floor((now-s.out)*11));
+   add('grip_b',i,{x:h.x-camera.up[0]*.26,z:h.z-camera.up[2]*.26});
+   add('grip_f',i,{x:h.x+camera.up[0]*.26,z:h.z+camera.up[2]*.26});
+  }
+ }
+ function overlay(){
+  const a=enemy.find(e=>e.kind==='gorm')?.in113?.act;
+  if(a?.k!=='mud'||camera.plan||!K.seen(a.x,a.z))return;
+  ctx.save();K.warn(clamp((now-a.at)/(a.end-a.at),0,1),()=>K.ring(a.x,a.z,1.36),v=>K.ring(a.x,a.z,1.36*v));ctx.restore()
+ }
+ const shadows=currentShadows;
+ currentShadows=function(accept){
+  const list=shadows(accept);
+  for(let i=list.length-1;i>=0;i--){
+   const e=list[i].contactCR;
+   if(e?.def?.encounter113&&(ghost(e.kind)||e.kind==='buried'&&e.in113?.act?.k==='rise'&&now-e.swingAt<1.7))list.splice(i,1);
+  }
+  return list;
+ };
+  const lamps = [0, 1].map(i => ({ x: 0, y: -999, z: 0, r: 2.7, k: 0, color: [1.00, .52, .20], flicker: 1.5, phase: i * 2.4, roofId: null, ghost: true }));
+  let hung = false;
+  function warmLights() {
+    const S = N?.lights?.sources; if (!S) return;
+    if (!hung) { hung = true; S[0].push(lamps[0], lamps[1]); S[1]?.push(lamps[0], lamps[1]); }
+    const p = player(), near = enemy.filter(e => e.kind === 'lastWatch' && (alive(e) || now - e.deathAt < 1.6)).map(e => [Math.hypot(e.x - p.x, e.z - p.z), e]).filter(q => q[0] < 22).sort((a, b) => a[0] - b[0]);
+    lamps.forEach((l, i) => {
+      const e = near[i]?.[1];
+      if (!e) { l.y = -999; l.k = 0; return; }
+      const out = alive(e) ? 1 : 1 - clamp((now-e.deathAt-.5)/1.1,0,1), blow = now < e.swingUntil ? 1.35 : 1;
+      l.x = e.x + e.face[0] * .25; l.z = e.z + e.face[2] * .25; l.y = groundY(e.x, e.z) + .55; l.k = .34 * out * blow * (e.in113?.seen != null ? clamp((now - e.in113.seen)/.9,0,1) : 0);
+    });
+  }
+
+
+ return {sites,rest,hit,blocked,tick,draw,overlay,pose,specs};
+})();
 // RP02. Static routes follow the IN01 terrain. A circuit closes from last to first.
 // [region, kind, habitat, circuit, waypoints, nearest source trail (-1 for open country)].
 // Index 1 is always home. Keep the earlier site IDs stable across map integrations.
@@ -19945,6 +20400,7 @@ const RP01 = (() => {
       move95([[663,129],[666,131],[669,133]])
     }
   }
+  for(const q of DF_ENCOUNTERS113.sites)register(q.zone,q.kind,"in113",q.path,false);
   cells.clear();
   for(const s of sites)if(!s.retired95){
     const k=at(s.x,s.z);
@@ -20123,7 +20579,7 @@ const RP01 = (() => {
     const q=s.sleep||s,plan=P85.plan(s);
     if(!plan||!P85.ready(plan,[q]))return;
     // On a direct map jump, never create a new hostile under the party or in view.
-    const resident=s.kind==='skeletalCaretaker'&&!s.until&&!s.sleep&&dist(q,p)>10;
+    const resident=(s.kind==='skeletalCaretaker'||s.area==='in113')&&!s.until&&!s.sleep&&dist(q,p)>10;
     if((!resident&&mobSpawnVisible(q.x,q.z)&&!(s.area==='sb04'&&s.until===0&&dist(p,q)>6)&&!(s.area==='sb01'&&s.until===0&&dist(q,p)>7&&(sbRoom(q.x,q.z)!==sbRoom(p.x,p.z)||DF_SAVE.previewing)))||!free(q.x,q.z,.30)||!viperDry(q.x,q.z))return;
     if(s.until>0&&dist(s,p)<enemySightRadius()+13)return;
     if(s.area!=='sb01'&&s.zone==='plains'&&roamPlainsCount()>=ROAM_RULES.plainsLimit)return;
@@ -20356,7 +20812,7 @@ const RP01 = (() => {
     let h=e.pursuit01;
     if(e.returningHome&&h){retreat(e,h,dt);return false}
     if(!h){
-      if(!here||(!e.aggro&&(now<e.peace01||!seenHero02(e)))){e.aggro=false;return false}
+      if(!here||(!e.aggro&&e.kind==="gorm"&&dist(e,p)>3.35)||(!e.aggro&&(now<e.peace01||!seenHero02(e)))){e.aggro=false;return false}
       h=e.pursuit01={steps:[point(e.x,e.z)],stuck:0,clearAt:now};
       if(e.nest21)stir21(e,p);
       if(e.kind==='spider'&&e.roamZone==='forest')e.webRushUntil=now+1.35;
@@ -20385,6 +20841,7 @@ const RP01 = (() => {
     if(e.guard21)WEB19.watchLine(e);
     if(e.widow18&&WIDOW18.step(e))return true;
     if(chase(e,dt))return false;
+    if(e.def.encounter113&&!e.returningHome)DF_ENCOUNTERS113.rest(e);
     if(!e.returningHome)idle(e,dt);
     return true;
   }
@@ -23626,7 +24083,7 @@ const PLAINS_BANDITS = (() => {
       s.alert = false;
       s.lookAt = 0;
       s.slots = Array.from({length:s.size}, (_, i) => ({
-        kind: s.size > 1 && i === s.size - 1 ? 'dfPoacher' : 'roadThief', hp:null, dye:null
+        kind: s.camp?.id==='blackbarrow-5' && i===0 ? 'osric' : s.size > 1 && i === s.size - 1 ? 'dfPoacher' : 'roadThief', hp:null, dye:null
       }));
     }
   }
@@ -28394,6 +28851,7 @@ const KEEP_RAID=(()=>{
    e.aggro=true;
   }
   if(e.def.wild31){DF_NM31.inKeep(e,t,dt);return}
+  if(DF_SKF01.recover(e,t,(x,z)=>{if(galleryWalk(g,e.x+x,e.z+z,.30)){e.x+=x;e.z+=z}})){faceTo(e,t);return}
   if(e.swingUntil>now)return;
   faceTo(e,t);
   if(e.kind==='keepTreasurer'&&KEEP_MINT.levy(e))return;
@@ -28422,8 +28880,8 @@ const KEEP_RAID=(()=>{
    if(gap>18)return;
   }
   const budget=e.def.speed/UNIT*dt*(e.speedScale||1)*(DF_DA01.rooted(e)?0:DF_GA01.speed(e));
-  const s=gap>e.def.range*.81?Math.min(gap-e.def.range*.7,budget):0;
-  const lane=PACK03.steer(e,t,gap,s,budget);
+  const ring=DF_SKF01.ring(e),s=ring?DF_SKF01.close(e,gap,budget):gap>e.def.range*.81?Math.min(gap-e.def.range*.7,budget):0;
+  const lane=PACK03.steer(e,t,gap,s,budget)||(ring?DF_SKF01.back(e,t,gap,budget):null);
   if(lane||s){
    let x=e.x+(lane?lane.x:e.face[0]*s),z=e.z+(lane?lane.z:e.face[2]*s);
    if(lane&&!galleryWalk(g,x,z,.30)){x=e.x+e.face[0]*s;z=e.z+e.face[2]*s}
@@ -28432,8 +28890,8 @@ const KEEP_RAID=(()=>{
      if(lane)faceTo(e,t);
    }
   }
-  if(gap<e.def.range&&now>=e.cd&&PACK03.ready(e,t)){
-   e.swingAt=now;e.swingUntil=now+.56;e.cd=now+(e.interval103||1.65);
+  if(gap<e.def.range+DF_SKF01.more(e)&&now>=e.cd&&PACK03.ready(e,t)){
+   e.swingAt=now;e.swingUntil=now+.56;e.cd=now+(e.interval103||1.65)*DF_SKF01.beat(e);
    DG01.begin(e,t);
   }
  }
@@ -35289,6 +35747,7 @@ function wear(i,j,id){
  // a.level is the location in the Keep. Combatants never occupy that field.
  // Leave HP, kill credits, resurrection, guard and ward consumption in the game.
  const profiles={
+   osric:'bandit',gorm:'rootbound',buried:'skeleton',fevered:'wolf',lastWatch:'skeleton',mournerStooped:'skeleton',mournerTall:'skeleton',mournerTilted:'skeleton',
    wolf:'wolf',alpha:'wolf',forestBear:'bear',stoneBear:'bear',raven:'raven',cryptBat:'raven',
    broodKing:'spider',spider:'spider',spiderling:'spider',keepSpider:'spider',keepSpiderling:'spider',viper:'spider',mire:'spider',
    boneBrute:'boneBrute',skeletonArcher:'skeletonArcher',forsworn:'skeleton',skeleton:'skeleton',skeletonAlt:'skeleton',boneguard:'skeleton',castellan:'skeleton',
@@ -35297,7 +35756,7 @@ function wear(i,j,id){
    husklight:'husklight',strayed:'strayed',furrowback:'furrowback',crowherd:'crowherd',pikebill:'pikebill',deserter:'deserter',pyromancer:'pyromancer',ram:'ram',coyote:'coyote',barrowcat:'barrowcat',bellringer:'bellringer',bogbelly:'bogbelly',barrowWight:'barrowWight',briarhart:'briarhart',candlemoth:'candlemoth',mossback:'mossback',beetleback:'beetleback',owlface:'owlface',knocker:'knocker',hollowImp:'hollowImp',wellwraith:'wellwraith',
    bwWyrm:'bwWyrm',moonfeather:'moonfeather',ratGrist:'ratGrist',rat_brown:'rat',rat_brownL:'ratLead',rat_black:'rat',rat_blackL:'ratLead',rat_bone:'rat',rat_boneL:'ratLead',rat_plague:'rat',rat_plagueL:'ratLead',rat_rust:'rat',rat_rustL:'ratLead',rat_ash:'rat',rat_ashL:'ratLead',bwWitch:'bwWitch',dreadLord:'dreadLord',lich:'dreadLord',demonBoss:'dreadLord',keepNecromancer:'dreadLord'
  };
- const sizes=['small','medium','large'],unique=['skeletalCaretaker','stoneBear','graveWarden','bellKeeper','keepTreasurer','boneguard','mire','courtElite','ratGrist','moonfeather'];
+ const sizes=['small','medium','large'],unique=['gorm','osric','skeletalCaretaker','stoneBear','graveWarden','bellKeeper','keepTreasurer','boneguard','mire','courtElite','ratGrist','moonfeather'];
  const actors=new WeakMap(),busy=new Set();
  const place=spawn;
  function enemyActor(e){
@@ -35319,6 +35778,14 @@ function wear(i,j,id){
      c.sheet.maxHp=c.hp=Math.round(c.hp*2.83);
      c.sheet.maxPoise*=1.58;c.sheet.pAtk*=1.14;C.resetCombatState(c)
    }
+   if(k==='gorm'||k==='osric'){
+     const bog=k==='gorm';
+     // The unique Rootbound profile already gives Gorm a large pool.
+     if(!bog)c.sheet.maxHp=c.hp=Math.round(c.hp*1.85);
+     c.sheet.maxPoise*=bog?1.8:1.32;C.resetCombatState(c)
+   }
+   if(k==='fevered'||k.startsWith('mourner'))c.sheet.maxHp=c.hp=Math.round(c.hp*.84);
+   if(k==='lastWatch')c.sheet.maxHp=c.hp=Math.round(c.hp*1.18);
    if(k==='keepTreasurer')c.sheet.maxHp=c.hp=Math.round(c.hp*570/315);
    if(e.cd01){c.sheet.maxPoise=Math.max(c.sheet.maxPoise,110);C.resetCombatState(c)}
    if(DF_CK01.tough(e)!==1)c.sheet.maxHp=c.hp=Math.round(c.hp*DF_CK01.tough(e));
@@ -35657,6 +36124,10 @@ function wear(i,j,id){
  };
  const strike=hurt;
  hurt=function(e,n,a,kind='basic'){
+   if(e?.kind==='osric'&&alive(e)&&kind!=='burn'&&DF_ENCOUNTERS113.blocked(e,a)){
+     if(now-(e.lastBlock113??-1)>.35){float(e,'Blocked','#eec980');e.lastBlock113=now}
+     return;
+   }
    const i=who(a);
    if(!e?.def||!alive(e)||i<0||!(n>0))return strike(e,n,a);
    if((e.garrison||e.aqGuard)&&(a.level!==e.level||e.level!==player().level||a.stair||player().stair))return;
@@ -44105,7 +44576,7 @@ function stepPhrase53(c,d,w,dt,near,yaw,loaded,visible){
   function inspect(){return {prompt:focus02?.d.id||null,residents:Array.from(active.values(),s=>({
     id:s.d.id,shown:!!s.sprite,row:s.sprite?.row,pose:s.index,attentive:s.seen,tier:s.tier,work54:s.forge54?.q,hold54:s.forge54?.waiting,holding55:s.court55?.held,beat55:s.court55?.q,light56:s.court55?.light,ack56:s.court55?.acks,street57:s.d.state57?.mode,leg57:s.d.state57?.to,chat57:s.d.state57?.friend,motion:s.mix13?.break53?s.d.rest53.phrases[s.mix13.break53-1]:s.route?s.d.motion:s.mix13?.harvest39?'harvest':s.mix13?.aux38?s.profile.routine38.book:s.profile.stationary,action38:s.mix13?.action38||null,part:s.route?.part,lit:!!s.sprite?.litKey,
     paint:!!(s.sprite?.detail32&&s.sprite?.litKey&&s.pair?.head?.ok&&(!s.pair.mask||s.pair.mask.ok)),atlas:s.clip.size.slice(),x:s.a.x,z:s.a.z}))}}
-  const views=()=>stations.concat(DF_TOWN94.all.filter(d=>/^rh2-/.test(d.id))).map(d=>[d.name,d.place+' \u00b7 '+d.job,d.approach.x,d.approach.z,...d.view]);      // RH114: the new residents are in the town tour too
+  const views=()=>stations.concat(DF_TOWN94.all.filter(d=>/^rh[234]-/.test(d.id))).map(d=>[d.name,d.place+' \u00b7 '+d.job,d.approach.x,d.approach.z,...d.view]);      // RH114: the new residents are in the town tour too
   function cache36(){
     let n=0;const seen=new Set();
     function add(im){if(im?.naturalWidth&&!seen.has(im)){seen.add(im);n+=im.naturalWidth*im.naturalHeight*4}}
@@ -44199,15 +44670,80 @@ const DF_TOWN94=(()=>{
   const C=J.clips,L=to[1],one=C.walk.m,ends=C.start.m+C.stop.m,n=Math.max(1,Math.floor((L-ends)/one+.12)),l=ends+n*one;
   return {h:to[0],n,l:l>L+.25?L:l,f:l>L+.25?L/l:1}
  }
+ // Finish a small motion before acknowledging the nearest visitor. Only one
+// new resident responds at a time. Keep the motion state independent of routes.
+let host121=null
+function notice121(s,J,dt,p,near,close){
+ const d=s.d,a=s.a,h=J.salute
+ if(d.phase121==null||!h)return false
+ if(!s.welcome121)s.welcome121={inside:false,dwell:0,active:false,time:0,next:-1}
+ const w=s.welcome121
+ w.pivot=false
+ const reset=()=>{w.active=false;w.dwell=0;w.time=0;if(host121===s)host121=null}
+ if(near>4.1){w.inside=false;if(w.active){s.mode='idle';s.t=0}reset();return false}
+ if(w.active){
+  if(dt>0)w.time+=dt
+  if(w.time>=h.seconds){reset();s.mode='idle';s.t=0;s.left=1;return true}
+  w.asset=ask(h.file,h.width,h.height,near)
+  return true
+ }
+ if(!dt||w.inside||now<w.next)return false
+ if(!close||!(s.mode==='idle'||s.mode==='work')){w.dwell=0;return false}
+ if(host121&&(live.get(host121.d.id)!==host121||!host121.d.visible(p)||dist(p,host121.a)>4.1||now-host121.last>1))host121=null
+ if(host121&&host121!==s){w.dwell=0;return false}
+ for(const other of live.values()){
+  if(other===s||!other.d.visible(p))continue
+  const delta=dist(p,other.a)-near
+  if((delta<-.001||Math.abs(delta)<=.001&&other.d.id<d.id)&&other.d.reach(p,other.a)){w.dwell=0;return false}
+ }
+ w.dwell+=dt
+ if(w.dwell<.115)return false
+ const q=ask(h.file,h.width,h.height,near)
+ if(q.failed){w.next=now+6;w.dwell=0;return false}
+ if(!ready(q)||w.dwell<.26+d.phase121*.23)return false
+ s.wantGo=s.turning=false
+ // Return from the nearest end of the current motion. Bring a long job to
+ // its recovery rather than starting another work cycle while in reach.
+ const c=J.clips[s.mode],f=s.t/c.s
+ if(f>.014&&f<.985&&s.sprite121){
+  const local=d.key94?.startsWith("rh126_")
+  const retreat=f<(s.mode==='idle'?.38:local?.083:.19)
+  const progress=retreat?f:1-f
+  const edge=Math.min(1,progress*7,Math.max(0,(w.dwell-.25-d.phase121*.23)*5))
+  const rate=local?1+(s.mode==='idle'?.72:.94)*edge*edge*(3-2*edge):s.mode==='idle'?2.05:f>.27&&f<.60?2.65:1.86
+  s.t=retreat?Math.max(0,s.t-rate*dt):Math.min(c.s-.00001,s.t+rate*dt)
+  return true
+ }
+ s.t=0;s.mode='idle';s.left=1
+ if(!d.post121){
+  const target=Math.atan2(p.x-a.x,p.z-a.z)
+  const diff=Math.atan2(Math.sin(target-s.angle),Math.cos(target-s.angle))
+  if(d.key94?.startsWith("rh126_")&&h.turnN){
+   if(pivot131(s,J,target,dt,q,'visitor')){w.pivot=true;w.asset=q;return true}
+  }else if(Math.abs(diff)>.13){s.angle+=Math.sign(diff)*Math.min(Math.abs(diff),dt*3.8);return true}
+  s.angle=target
+ }
+ host121=s;w.active=w.inside=true;w.asset=q;w.time=0;w.next=now+11+d.phase121*6
+ return true
+}
+
  function step(s,J,dt,near,p){
+   if(!dt&&s.step131&&ready(s.step131.q))return
+   s.step131=null
   const d=s.d,C=J.clips,a=s.a;let left=dt;
-  const close=near<(d.reach94||2.9)&&alive(p)&&!p.level===!a.level;
-  if(close)s.seen=now;
+  const close=near<(d.reach94||2.9)&&alive(p)&&!p.level===!a.level&&(d.phase121==null||d.reach(p,a));
+  if(d.phase121!=null&&!s.ready121){
+   s.ready121=true
+   s.mode=close||s.to&&d.phase121<.23?'idle':'work'
+   s.t=close?0:d.phase121*C[s.mode].s
+  }
+  if(close)s.seen=now; if(notice121(s,J,dt,p,near,close))return;
   // where to look: at the visitor when resting, otherwise at the work
-  const at=d.post114?d.angle:close?Math.atan2(p.x-a.x,p.z-a.z):s.away?s.h:d.angle;
+  const at=d.post121?d.angle:d.post114?d.angle:close?Math.atan2(p.x-a.x,p.z-a.z):s.away?s.h:d.angle;
   s.want=s.mode==='work'?d.angle:s.wantGo&&s.turning&&s.go?heading(s):at;      // about to go: that way, not back to the work
+  if(s.spin131&&(s.spin131.kind==='visitor'||close||!s.wantGo))s.spin131=null
   const turn=Math.atan2(Math.sin(s.want-s.angle),Math.cos(s.want-s.angle)),still=s.mode==='idle'||s.mode==='work';
-  if(still||s.turning){const most=dt*(s.turning?5.2:3.4);s.angle+=Math.abs(turn)<=most?turn:Math.sign(turn)*most}
+  if((still||s.turning)&&!(d.key94?.startsWith("rh126_")&&((s.wantGo&&s.mode==='idle'&&!close)||(close&&s.welcome121&&!s.welcome121.inside&&now>=s.welcome121.next&&s.welcome121.dwell>0)))){const most=dt*(s.turning?5.2:3.4);s.angle+=Math.abs(turn)<=most?turn:Math.sign(turn)*most}
   while(left>0){
    const c=C[s.mode],rest=c.s-s.t;
    if(left<rest){s.t+=left;break}
@@ -44232,7 +44768,8 @@ const DF_TOWN94=(()=>{
     s.go??=leg(s,J,s.to);const h=heading(s);
     if(!s.legAt||now-s.legAt>4||now<s.legAt){s.legAt=now;s.free=lineClear(a,{x:a.x+Math.sin(h)*s.go.l,z:a.z+Math.cos(h)*s.go.l},.3)}
     if(!s.free){s.wantGo=false;s.left=3}
-    else{s.turning=true;const q=Math.atan2(Math.sin(h-s.angle),Math.cos(h-s.angle)),most=dt*5.2;s.angle+=Math.abs(q)<=most?q:Math.sign(q)*most;
+    else{if(d.phase121!=null){s.t=0;s.has("go")}s.turning=true;const q=Math.atan2(Math.sin(h-s.angle),Math.cos(h-s.angle)),most=dt*5.2;if(d.key94?.startsWith("rh126_")&&near<15&&J.salute?.turnN&&pivot131(s,J,h,dt,pics.get(J.salute.file),'route'))return;
+      s.angle+=Math.abs(q)<=most?q:Math.sign(q)*most;
      if(Math.abs(q)<=most&&s.has('go')){s.h=h;s.from=[a.x,a.z];s.gone=0;s.n=s.go.n;s.wantGo=s.turning=false;s.mode='start';s.t=0}}
    }
   }else s.turning=false;
@@ -44242,7 +44779,52 @@ const DF_TOWN94=(()=>{
   }else a.move=false;
  }
  // --- what is drawn
+// NPC131. Direction indices are provided by the game's camera. Each
+// neighbouring sector has a planted turn in both directions in the same
+// atlas as that resident's greeting. Keep route roots on the navigation path.
+function pivot131(s,J,target,dt,q,kind){
+ const h=J.salute,sector=Math.PI/4
+ if(!h?.turnN||!ready(q)||!s.d.key94?.startsWith("rh126_"))return false
+ let a=s.spin131
+ if(!a||a.kind!==kind){
+  const raw=target-s.angle,short=Math.atan2(Math.sin(raw),Math.cos(raw))
+  const diff=Math.abs(Math.abs(short)-Math.PI)<1e-8?Math.sign(raw)*Math.PI:short
+  if(Math.abs(diff)<.13)return false
+  const r=rowOf(s.angle),end=rowOf(target),delta=(end-r+8)%8
+  if(!delta)return false
+  const steps=Math.min(delta,8-delta)
+  const rate=.22+.059*(s.d.phase126??s.d.phase121??.5)
+  a=s.spin131={kind,from:s.angle,diff,time:0,steps,rate,sign:Math.sign(diff)}
+ }
+ a.time+=dt
+ let t=a.time/a.rate,leg=Math.floor(t)
+ if(leg>=a.steps){
+  s.angle=a.from+a.diff;s.spin131=null;s.row130=undefined
+  return false
+ }
+ const start=a.from+a.sign*sector*leg
+ const row=rowOf(start),next=rowOf(start+a.sign*sector)
+ const positive=(next-row+8)%8===1
+ const index=Math.min(h.turnN,Math.floor((t-leg)*(h.turnN+1)))
+ const offset=((positive?0:8)+row)*h.turnN+index-1
+ const box=index===0?h.r.slice(row*h.n*6,row*h.n*6+6):h.pivotRects.slice(offset*6,offset*6+6)
+ s.angle=a.from+a.diff*t/a.steps
+ s.step131={q,r:box,z:[h.w,h.h],row,i:index,turn:positive?1:-1}
+ s.row130=undefined;q.used=now
+ return true
+}
+// Use the nearer drawing on the same root curve, including crossings
+// between banks in a single go sheet. Never change path progress or speed.
+function movingFrame131(J,s){
+ const c=J.clips[s.mode],start=J.clips.start.n,loop=J.clips.walk.n
+ let i=Math.round(c.n*s.t/c.s)
+ if(s.mode==='start')return i
+ if(s.mode==='walk')return i===loop&&s.n>1?start:start+i
+ return start+loop+Math.min(c.n-1,i)
+}
+
  function frameOf(J,s){
+  if(s.d.key94?.startsWith("rh126_")&&(s.mode==="start"||s.mode==="walk"||s.mode==="stop"))return ["go",movingFrame131(J,s)];
   const c=J.clips[s.mode];let i=Math.min(c.n-1,Math.floor(s.t/c.s*c.n)),g=s.mode==='work'||s.mode==='idle'?s.mode:'go';
   if(g==='go')i+=s.mode==='walk'?J.clips.start.n:s.mode==='stop'?J.clips.start.n+J.clips.walk.n:0;
   return [g,i]
@@ -44251,16 +44833,28 @@ const DF_TOWN94=(()=>{
  function rectOf(J,g,row,i){
   const q=J.pics[row][g],k=(q.f?q.f[i]:i)*6,r=q.r;return [r[k],r[k+1],r[k+2],r[k+3],r[k+4],r[k+5]]
  }
+ function face130(s,row){
+  if(!s.d.key94?.startsWith("rh126_"))return row
+  const previous=s.row130
+  if(previous!=null&&previous!==row&&!s.turning&&(s.mode==='idle'||s.mode==='work')){
+   if(rowOf(s.angle-.05236)===previous||rowOf(s.angle+.05236)===previous)return previous
+  }
+  return s.row130=row
+ }
  function play(s,p){                                                // -> s.sprite
   const d=s.d,a=s.a;let dt=paused||modalOpen?0:Math.max(0,Math.min(.2,now-s.last));s.last=now;s.sprite=null;
   const near=dist(p,a),J=near<60?list(d):s.J;s.J=J;if(!J)return;
-  if(!d.visible(p)||near>44||!onScreen(a.x,a.z,190)){s.skip=(s.skip||0)+dt;if(s.mode!=='idle'&&s.mode!=='work')step(s,J,dt,near,p);return}
+  if(!d.visible(p)||near>44||!onScreen(a.x,a.z,190)){if(s.welcome121){if(host121===s)host121=null;s.welcome121.active=false;s.welcome121.dwell=0;if(near>4.1)s.welcome121.inside=false} s.spin131=null;s.step131=null;s.skip=(s.skip||0)+dt;if(s.mode!=='idle'&&s.mode!=='work')step(s,J,dt,near,p);return}
   s.has=g=>ready(picture(J,g,rowOf(g==='go'?heading(s):s.angle),near));
   step(s,J,dt,near,p);
   a.y=groundY(a.x,a.z)+.045+(d.rise55||0);a.face[0]=Math.sin(s.angle);a.face[2]=Math.cos(s.angle);
-  const row=dirIndex(a.face),[g,i]=frameOf(J,s),q=picture(J,g,row,near);
+  const row=face130(s,dirIndex(a.face)),[g,i]=frameOf(J,s),q=s.step131?.q||picture(J,g,row,near);
   let sp;
-  if(ready(q)){const r=rectOf(J,g,row,i),z=J.pics[row][g].size;sp={q,r,z,row,i};s.last94=sp}
+  if(s.step131&&ready(s.step131.q)){sp=s.step131;s.last94=sp}else if(s.welcome121?.active&&ready(s.welcome121.asset)){
+   const h=J.salute,k=Math.min(h.n-1,Math.floor(s.welcome121.time*h.n/h.seconds)),pos=(row*h.n+k)*6
+   sp={q:s.welcome121.asset,r:h.r.slice(pos,pos+6),z:[h.w,h.h],row,i:k}
+   s.last94=sp
+  }else if(ready(q)){const r=rectOf(J,g,row,i),z=J.pics[row][g].size;sp={q,r,z,row,i};s.last94=sp}
   else{                                                             // the last pose, or another picture of him in this direction
    S.late++;sp=s.last94&&s.last94.q.im&&now-(s.lateAt??=now)<4?s.last94:null;
    if(!sp)for(const o of ['idle','work','go']){const e=pics.get(J.pics[row][o].p[phone?1:0]);if(ready(e)){sp={q:e,r:rectOf(J,o,row,0),z:J.pics[row][o].size,row,i:0};break}}
@@ -44269,10 +44863,10 @@ const DF_TOWN94=(()=>{
   if(sp.q===q)s.lateAt=undefined;
   // the next picture before it is needed: the walk while he turns to go
   if(s.mode==='idle'&&s.go&&s.left<=1)picture(J,'go',rowOf(heading(s)),near+40);
-  if(s.mode==='work'&&s.left<=1)picture(J,'idle',row,near+30);
+  if(s.mode==='work'&&(s.left<=1||d.phase121!=null&&near<3))picture(J,'idle',row,near+30);
   const im=sp.q.im,f=im.naturalWidth/sp.z[0],up103=im.naturalHeight/sp.z[1]/f,[x,y,w,h,ox,oy]=sp.r;      // (up103: a phone's sheet is rounded to whole points for each side alone, so it is read by its own height)
   s.sprite={entity:a,x:a.x,z:a.z,y:a.y,litY:a.y,height:d.heightWorld||2.05,groundFeet:true,scale:(d.scale94||.0129)/f,img:im,rect:[x*f,y*f,w*f,h*f,ox*f,oy*f],up103,clip:'idle',row:sp.row,index:sp.i,litKey:null,litKind:'npc07',tier:near<14?2:1,lighting:true};
-  S.shown++
+  if(d.phase121!=null){s.sprite121=true;s.sprite.greeting121=!!s.welcome121?.active&&sp.q===s.welcome121.asset} S.shown++
  }
  // --- the Royal Watch (051 knows their posts and rounds; RH114): one uniform for all of them, drawn from Oswin Marr's sheets. s: a post; step: metres walked on this leg
  const coat={key94:DF_RH114.uniform};
@@ -44291,11 +44885,213 @@ const DF_TOWN94=(()=>{
  // --- the 57 (RH114: 77)
  const all=[],cells=new Map(),live=new Map();let near=[],cx=NaN,cz=NaN,scan=-9,built=false;
  const cell=x=>Math.floor(x/48),out=p=>!p.level&&!p.stair;
+ const enabled121=new URLSearchParams(location.search).get('rh121')!=='0', checks121=[];
+ const roster121=DF_TABLES83.town113.roster121;
+ const files121=new Set([]);
+// NPC121 private staging adapter. Called once with an initialized world.
+function place121() {
+ if (!enabled121) return
+ const before=CAST.length
+ const stationMap = DF_RESIDENTS03.stations
+ const entries = CAST.concat(stationMap).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))
+ const approaches=entries.map(q=>q.approach||(q.p?{x:q.p[0],z:q.p[1]}:null)).filter(q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.z))
+ const occupied = entries.slice(), paths=[]
+ const rad = Math.PI/180, len=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)
+ const point=(p,h,r)=>({x:p.x+Math.sin(h)*r,z:p.z+Math.cos(h)*r})
+ const crown=(p)=>p.z < -49.8 && p.z > -93 && Math.abs(p.x)<27.5
+ const space=(p,room)=>room==='@crown' ? crown(p) : (insideBuilding(p.x,p.z)?.id||'')===room
+ const close=(p,a,b)=>{
+  const dx=b.x-a.x,dz=b.z-a.z
+  const u=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1)))
+  return Math.hypot(p.x-a.x-u*dx,p.z-a.z-u*dz)
+ }
+ for(const q of entries){
+  const t=q.to||q.to94
+  if(Array.isArray(t)&&Number.isFinite(t[0])&&Number.isFinite(t[1]))paths.push([q,point(q,t[0],t[1])])
+ }
+ const angles=[0,35,-35,70,-70,110,-110,155,-155,180]
+ for(const c of roster121){
+  const rec={id:c.id,name:c.name,station:null,reason:'No safe approach',travel:'station'}
+  checks121.push(rec)
+  if(CAST.some(q=>q.id===c.id||q.key===c.key)||FILES[c.key]){rec.reason='Duplicate ID or key';continue}
+  if(!entries.some(q=>q.id===c.t[3]&&(q.approach||q.p))){rec.reason='Missing destination '+c.t[3];continue}
+  const origin={x:c.anchor[0],z:c.anchor[1]},radius=c.slug==='lettie' ? .93 : c.slug==='gunnar' ? .72 : .48
+  const nearby=occupied.filter(q=>len(q,origin)<16)
+  const lines=paths.filter(([a,b])=>close(origin,a,b)<16)
+  const clears=(p,d)=>nearby.every(q=>len(q,p)>=d+(q.r121||q.r114||0))&&lines.every(([a,b])=>close(p,a,b)>.93)
+  const good=(p,r)=>free(p.x,p.z,r)&&space(p,c.room)&&Number.isFinite(groundY(p.x,p.z))
+  function path(a,b,r){
+   if(!good(b,r)||!lineClear(a,b,r))return false
+   const n=Math.ceil(len(a,b)/.39)
+   let h=groundY(a.x,a.z)
+   for(let i=1;i<=n;i++){
+    const u=i/n,p={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u}
+    const next=groundY(p.x,p.z)
+    if(!Number.isFinite(next)||Math.abs(next-h)>.145||!space(p,c.room))return false
+    h=next
+   }
+   return true
+  }
+  const prefer=c.angle*rad
+  let best
+  function offer(o){
+   if(approaches.some(q=>len(q,o)<1.83)||!clears(o,1.88)||!good(o,radius))return
+   const ground=groundY(o.x,o.z)
+   for(let j=0;j<4;j++){
+    const edge=point(o,j*Math.PI/2,radius*.72)
+    if(Math.abs(groundY(edge.x,edge.z)-ground)>.105)return
+   }
+   let front,h
+   for(const a of angles){
+    h=prefer+a*rad
+    const p=point(o,h,1.72)
+    if(clears(p,1.85)&&path(o,p,.39)){front=p;break}
+   }
+   if(!front)return
+   let to=null,end
+   if(c.bearing!==null){
+    for(const v of angles){
+     const angle=(c.bearing+v)*rad,b=point(o,angle,c.length)
+     if(!path(o,b,Math.max(.45,radius)))continue
+     if(nearby.some(q=>close(q,o,b)<1.49+(radius-.48)+(q.r121||q.r114||0)))continue
+     if(lines.some(([x,y])=>[.2,.4,.6,.8,1].some(t=>close(point(o,angle,c.length*t),x,y)<1.05)))continue
+     to=[angle,c.length];end=b;break
+    }
+   }
+   if(!best||to)best={o,h,front,to,end}
+  }
+  outer:for(const r of [0,.84,1.52,2.33,3.14,4.25,5.5]){
+   const n=r?Math.ceil(2*Math.PI*r/.86):1
+   for(let j=0;j<n;j++){
+    offer(point(origin,prefer+2*Math.PI*j/n,r))
+    if(best&&(best.to||c.bearing===null||r>=2.33))break outer
+   }
+  }
+  if(!best)continue
+  const {o,h,front,to,end}=best
+  occupied.push({...o,r121:radius-.45},front)
+  if(to)paths.push([o,end])
+  CAST.push({id:c.id,key:c.key,name:c.name,place:c.place,job:c.job,x:o.x,z:o.z,a:h,p:[front.x,front.z],
+     k:c.k,room:c.room||undefined,t:c.t,to,phase121:c.phase,post121:!to&&c.slug==='lettie'})
+  FILES[c.key]=c.file
+  Object.assign(rec,{reason:null,station:[o.x,o.z],approach:[front.x,front.z],travel:to||'station',shift:+len(o,origin).toFixed(2)})
+ }
+ // Keep the release atomic even when collision or landmark data changes.
+ if(CAST.length-before!==roster121.length){
+  for(const row of CAST.splice(before))delete FILES[row.key]
+  for(const row of checks121)row.active=false
+  console.warn('NPC121 held. Check inspectHaven121() for the unresolved stations.')
+ }else for(const row of checks121)row.active=true
+}
+
+ if(enabled121)window.inspectHaven121=()=>JSON.parse(JSON.stringify(checks121));
+ const enabled126=new URLSearchParams(location.search).get('rh126')!=='0', checks126=[];
+ const roster126=DF_TABLES83.town113.roster126;
+ const files126=new Set([]);
+// NPC131 private staging adapter. Called once with an initialized world.
+function place126() {
+ if (!enabled126) return
+ const before=CAST.length
+ const stationMap = DF_RESIDENTS03.stations
+ const entries = CAST.concat(stationMap).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))
+ const approaches=entries.map(q=>q.approach||(q.p?{x:q.p[0],z:q.p[1]}:null)).filter(q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.z))
+ const occupied = entries.slice(), paths=[]
+ const rad = Math.PI/180, len=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)
+ const point=(p,h,r)=>({x:p.x+Math.sin(h)*r,z:p.z+Math.cos(h)*r})
+ const crown=(p)=>p.z < -49.8 && p.z > -93 && Math.abs(p.x)<27.5
+ const space=(p,room)=>room==='@crown' ? crown(p) : (insideBuilding(p.x,p.z)?.id||'')===room
+ const close=(p,a,b)=>{
+  const dx=b.x-a.x,dz=b.z-a.z
+  const u=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1)))
+  return Math.hypot(p.x-a.x-u*dx,p.z-a.z-u*dz)
+ }
+ for(const q of entries){
+  const t=q.to||q.to94
+  if(Array.isArray(t)&&Number.isFinite(t[0])&&Number.isFinite(t[1]))paths.push([q,point(q,t[0],t[1])])
+ }
+ const angles=[0,35,-35,70,-70,110,-110,155,-155,180]
+ for(const c of roster126){
+  const rec={id:c.id,name:c.name,station:null,reason:'No safe approach',travel:'station'}
+  checks126.push(rec)
+  if(CAST.some(q=>q.id===c.id||q.key===c.key)||FILES[c.key]){rec.reason='Duplicate ID or key';continue}
+  if(!roster126.some(p=>p.id===c.t[3])&&!entries.some(q=>q.id===c.t[3]&&(q.approach||q.p))){rec.reason='Missing destination '+c.t[3];continue}
+  const origin={x:c.anchor[0],z:c.anchor[1]},radius=c.concept===45 ? .93 : [6,8,12,22,24,30,38,44].includes(c.concept) ? .72 : .48
+  const nearby=occupied.filter(q=>len(q,origin)<16)
+  const lines=paths.filter(([a,b])=>close(origin,a,b)<16)
+  const clears=(p,d)=>nearby.every(q=>len(q,p)>=d+(q.r126||q.r121||q.r114||0))&&lines.every(([a,b])=>close(p,a,b)>.93)
+  const good=(p,r)=>free(p.x,p.z,r)&&space(p,c.room)&&Number.isFinite(groundY(p.x,p.z))
+  function path(a,b,r){
+   if(!good(b,r)||!lineClear(a,b,r))return false
+   const n=Math.ceil(len(a,b)/.39)
+   let h=groundY(a.x,a.z)
+   for(let i=1;i<=n;i++){
+    const u=i/n,p={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u}
+    const next=groundY(p.x,p.z)
+    if(!Number.isFinite(next)||Math.abs(next-h)>.145||!space(p,c.room))return false
+    h=next
+   }
+   return true
+  }
+  const prefer=c.angle*rad
+  let best
+  function offer(o){
+   if(approaches.some(q=>len(q,o)<1.83)||!clears(o,1.88)||!good(o,radius))return
+   const ground=groundY(o.x,o.z)
+   for(let j=0;j<4;j++){
+    const edge=point(o,j*Math.PI/2,radius*.72)
+    if(Math.abs(groundY(edge.x,edge.z)-ground)>.105)return
+   }
+   let front,h
+   for(const a of angles){
+    h=prefer+a*rad
+    const p=point(o,h,1.72)
+    if(clears(p,1.85)&&path(o,p,.39)){front=p;break}
+   }
+   if(!front)return
+   let to=null,end
+   if(c.bearing!==null){
+    for(const v of angles){
+     const angle=(c.bearing+v)*rad,b=point(o,angle,c.length)
+     if(!path(o,b,Math.max(.45,radius)))continue
+     if(nearby.some(q=>close(q,o,b)<1.49+(radius-.48)+(q.r126||q.r121||q.r114||0)))continue
+     if(lines.some(([x,y])=>[.2,.4,.6,.8,1].some(t=>close(point(o,angle,c.length*t),x,y)<1.05)))continue
+     to=[angle,c.length];end=b;break
+    }
+   }
+   if(!best||to)best={o,h,front,to,end}
+  }
+  outer:for(const r of [0,.84,1.52,2.33,3.14,4.25,5.5]){
+   const n=r?Math.ceil(2*Math.PI*r/.86):1
+   for(let j=0;j<n;j++){
+    offer(point(origin,prefer+2*Math.PI*j/n,r))
+    if(best&&(best.to||c.bearing===null||r>=2.33))break outer
+   }
+  }
+  if(!best)continue
+  const {o,h,front,to,end}=best
+  occupied.push({...o,r126:radius-.45},front)
+  if(to)paths.push([o,end])
+  CAST.push({id:c.id,key:c.key,name:c.name,place:c.place,job:c.job,x:o.x,z:o.z,a:h,p:[front.x,front.z],
+     k:c.k,room:c.room||undefined,t:c.t,to,phase121:c.phase,post121:!to&&c.concept===45})
+  FILES[c.key]=c.file
+  Object.assign(rec,{reason:null,station:[o.x,o.z],approach:[front.x,front.z],travel:to||'station',shift:+len(o,origin).toFixed(2)})
+ }
+ // Keep the release atomic even when collision or landmark data changes.
+ if(CAST.length-before!==roster126.length){
+  for(const row of CAST.splice(before))delete FILES[row.key]
+  for(const row of checks126)row.active=false
+  console.warn('NPC131 held. Check inspectHaven126() for the unresolved stations.')
+ }else for(const row of checks126)row.active=true
+}
+
+ if(enabled126)window.inspectHaven126=()=>JSON.parse(JSON.stringify(checks126));
  function build(){
+  if(allowed&&enabled121)place121();
+  if(allowed&&enabled126)place126();
   built=true;let seed=7;
   for(const c of CAST){
    const inside=c.room==='@crown'?p=>out(p)&&p.z<-49.8&&p.z>-93&&Math.abs(p.x)<27.5&&!cryptView():c.room?p=>out(p)&&insideBuilding(p.x,p.z)?.id===c.room:p=>out(p)&&!insideBuilding(p.x,p.z);
-   const d={id:c.id,key94:c.key,name:c.name,job:c.job,place:c.place,x:c.x,z:c.z,angle:c.a,to94:c.to,approach:{x:c.p[0],z:c.p[1]},town94:true,view:[.7,.5,5.8],scale94:c.k,seed:seed+=7919,
+   const d={id:c.id,key94:c.key,phase121:c.phase121,post121:!!c.post121,name:c.name,job:c.job,place:c.place,x:c.x,z:c.z,angle:c.a,to94:c.to,approach:{x:c.p[0],z:c.p[1]},town94:true,view:[.7,.5,5.8],scale94:c.k,seed:seed+=7919,
     visible:inside,reach:(p,q)=>inside(p)&&dist(p,q)<2.9&&lineClear(p,q,.16),hello:c.t[0],ask:c.t[1],reply:c.t[2],link:c.t[3],walk:c.t[4],post114:!!c.post114,service114:!!c.service,...c.service};
    all.push(d);const k=cell(d.x)+','+cell(d.z);(cells.get(k)||cells.set(k,[]).get(k)).push(d)
   }
@@ -44308,7 +45104,7 @@ const DF_TOWN94=(()=>{
   const a={id:'town_'+d.key94,x:d.x,z:d.z,y:groundY(d.x,d.z)+.045,face:[Math.sin(d.angle),0,Math.cos(d.angle)]},s=slot(d,a);
   s.detach=DF_WORLD07.registerNPC(()=>s.sprite);live.set(d.id,s);return s
  }
- function retire(s){s.detach?.();s.sprite=null;live.delete(s.d.id)}
+ function retire(s){if(host121===s)host121=null;s.detach?.();s.sprite=null;live.delete(s.d.id)}
  const on=()=>allowed&&N.active&&DF_WORLD07.on;
  function frame(p,ok){                                              // once a picture, before 052 chooses whom to talk to
   S.shown=0;if(!built){if(!ok)return;build()}
@@ -44333,13 +45129,54 @@ const DF_TOWN94=(()=>{
  }
  // --- talking
  let face=null;
- function portrait(id){                                             // the upper body of the person, moving, in the panel's own frame
+ function portrait(id,respond121=false){                                             // the upper body of the person, moving, in the panel's own frame
   const canvas=$('portrait02'),d=all.find(q=>q.id===id)||(SIX[id]&&{key94:SIX[id].key});if(!canvas||!d)return false;
   const J=list(d);canvas.width=330;canvas.height=351;const c=canvas.getContext('2d');face={canvas,J,d,t:performance.now()};const me=face;
-  const im=new Image();let got=null;const load94=()=>{const q=(me.J||=list(d))?.pics[0].idle;if(q&&!got){got=q;im.src=url(q.p[0])}};load94();
+  const row121=d.phase121!=null?(roster121.find(row=>row.id===d.id)||roster126.find(row=>row.id===d.id)):null;
+  const im=new Image();let got=null,tier121=row121?(phone||DF_MEMORY.tight?2:3):0;
+  if(row121)im.onload=()=>{
+   if(face!==me||!canvas.isConnected||!modalOpen||tier121<=0)return
+   const tier=tier121
+   const ready=()=>{if(face===me&&tier===tier121)me.visible121=true}
+   if(im.decode)im.decode().then(ready,ready)
+   else ready()
+  }
+  if(row121)im.onerror=()=>{
+   if(face!==me||!canvas.isConnected||!modalOpen||tier121<=0)return
+   tier121--; me.visible121=false;me.clock121=0;me.last121=null
+   im.src=url(tier121===2?row121.talk.file:tier121===1?row121.portrait.file:got.p[0])
+  };const load94=()=>{const q=(me.J||=list(d))?.pics[0].idle;if(q&&!got){got=q;im.src=url(row121?(tier121===3?row121.talk.hd.file:row121.talk.file):q.p[0])}};load94();
   const tick94=t=>{
    if(face!==me||!canvas.isConnected||!modalOpen){im.removeAttribute('src');return}
    load94();if(got&&im.complete&&im.naturalWidth){
+    if(tier121){
+     if(!me.visible121){requestAnimationFrame(tick94);return}
+     // Begin when decoded. A slow first paint or a suspended tab must not
+     // skip the greeting on its first visible refresh.
+     const chat=row121.talk,sec=me.clock121=(me.clock121||0)+Math.min(.115,Math.max(0,t-(me.last121??t))*.001)
+     me.last121=t
+     let j=0
+     if(tier121===1){
+      j=Math.floor(sec*row121.portrait.n/row121.portrait.s)%row121.portrait.n
+      canvas.dataset.npc121='fallback'
+     }else{
+      const span=respond121?chat.answer:chat.first
+      // Hold a neutral beat between breaths. Keep replies out of the listening loop.
+      const u=(sec-span)%(chat.listen+.64+row121.phase)
+      j=sec<span?(respond121?11:0)+Math.floor(sec*(respond121?15:11)/span):26+(u<chat.listen?Math.floor(14*u/chat.listen):0)
+      canvas.dataset.npc121=sec>=span?'listening':respond121?'reply':'greeting'
+     }
+     const k=tier121===1?j:chat.order[j]
+     if(me.slot121!==100*tier121+k){
+      c.clearRect(0,0,330,351);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+      if(tier121===3)c.drawImage(im,4+(k%6)*338,4+Math.floor(k/6)*340,330,332,0,19,330,332)
+      else if(tier121===2)c.drawImage(im,3+(k%6)*226,3+Math.floor(k/6)*228,220,222,0,19,330,332)
+      else c.drawImage(im,4+(k%8)*228,4+Math.floor(k/8)*242,220,234,0,0,330,351)
+      me.slot121=100*tier121+k
+      canvas.dataset.detail121=tier121===3?'native':tier121===2?'compact':'reserve'
+     }
+     requestAnimationFrame(tick94);return
+    }
     const J=me.J,n=J.clips.idle.n,i=Math.floor((t-me.t)/1000/J.clips.idle.s*n)%n,[x,y,w,h,ox,oy]=rectOf(J,'idle',0,i),z=3.3,top=me.top??=oy;
     c.clearRect(0,0,330,351);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';const v=Math.min(h,Math.ceil(345/z)+(top-oy)+2);c.drawImage(im,x,y,w,v,165+ox*z,8+(oy-top)*z,w*z,v*z)
    }
@@ -44349,7 +45186,7 @@ const DF_TOWN94=(()=>{
  function show(s,detail){
   const d=s.d;
   openModal('<div class="npc03"><small>'+d.place+' \u00b7 '+d.job+'</small><h2>'+d.name+'</h2><div class="npcLine02"><canvas id="portrait02" width="330" height="351" aria-hidden="true"></canvas><blockquote>\u201c'+(detail?d.reply:d.hello)+'\u201d</blockquote></div>'+(d.service114?DF_RESIDENTS03.service114.markup:'')+'<button id="ask02">'+(detail?d.walk:d.ask)+'</button><button id="close">Say goodbye</button></div>');
-  portrait(d.id);if(d.service114)DF_RESIDENTS03.service114.bind(s);
+  portrait(d.id,detail);if(d.service114)DF_RESIDENTS03.service114.bind(s);
   $('ask02').onclick=()=>{
    if(!detail){show(s,true);return}
    closeModal();const o=all.find(q=>q.id===d.link)||DF_RESIDENTS03.stations.find(q=>q.id===d.link)||DF_RESIDENTS03.neighbours.find(q=>q.id===d.link);if(o)setDestination({...(o.approach||{x:o.x,z:o.z+1.5})},o.name)
@@ -82235,6 +83072,24 @@ function variant67(move,action,t,ctx={}){
  const foot=move?.stopping?(move.blend>.45?'catch':'settle'):move?.moving&&move.blend<.5&&move.startFromRest?'push':''
  return [d?'d'+d:'',paceKey,branch,foot].filter(Boolean).join('_')
 }
+// Backing-up fix for the Brawler. No new art.
+// When a directional set is missing, names79 falls back to the forward-running art (bin 0). If he is moving
+// backward relative to his facing (3, 4 or 5), the same eight steps must play in reverse or the boots slide.
+//
+// game83/apply.mjs: embed this function beside names79, and right after
+//   const names=names79(src,leg,pick,now,DF_BRA67_KEYS,index);
+// add
+//   pick.frame=backstep83(src,leg,pick);
+// Everything after that line (page79, sockets, soles) already follows pick.frame.
+function backstep83(src,leg,pick){
+ const s=src.travel79
+ if(!s||s.bin!==0)return pick.frame
+ const want=leg?.bin>=3&&leg.bin<=5
+ // steps 0 and 4 look the same both ways, so a change of mind in the middle of a move waits for one of them
+ if(s.back===undefined||s.back!==want&&pick.frame%4===0)s.back=want
+ return s.back?(8-pick.frame)%8:pick.frame
+}
+
 function names79(src,leg,pick,now,meta,clips){
  const spec=meta[pick.key],age=1000*(now-src.at),d=leg?.bin??0
  const tag=v=>v?'_d'+v:''
@@ -82246,7 +83101,7 @@ function names79(src,leg,pick,now,meta,clips){
  const held=src.bw==='warCry'&&age>=820&&age<970||src.bw==='sweepingStrike'&&src.iwStart!=null&&age>=src.iwStart*1000&&age<src.iwStart*1000+60
  const free=!held&&!leg?.stopping&&(pick.frame===3||pick.frame===7)
  let bin=fresh?(full(d)?d:full(0)?0:-1):state.bin
- if(!fresh&&free&&d!==bin&&full(d))bin=d
+ if(!fresh&&free&&d!==bin)bin=full(d)?d:full(0)?0:bin
  if(fresh||state.bin!==bin){
   src.travel79={bin,at:src.at,key:pick.key,age}
   src.request67=null
@@ -90074,14 +90929,14 @@ const DF_W96=(()=>{
   paid(){pulse.paid=now},healed(){pulse.healed=now},tick(n){pulse.tick=n;pulse.at=now},
   info(a){const q=state.get(a||party[1]);return q&&{act:q.act,want:q.want,shown:q.shown,near:q.near,close:q.close}}};
 })();
-// BRA98. THE BRAWLER'S NEW DRAWINGS (the Brawler tab's BRA98 "Flow", round 1, 1 January 2027: 543 sheets). Every blow, run and ability drawn anew, standing and running forward. What round 1 has no
+// BRA98. THE BRAWLER'S NEW DRAWINGS (the Brawler tab's BRA98 "Flow", forward and lateral, 2 January 2027, 1091 sheets). Every blow, run and ability drawn anew, standing and running forward. Crush, Sweep and the Parry answer have their own left and right strides. What round 1 has no
 // pictures for (breathing, the hammer on the shoulder, being hit, falling) stays as it was. The game's clocks, damage, costs and areas are untouched: the sheets only decide what is SHOWN, and
 // while one is on its way the earlier drawing stands in.
-// The sheets are 310 MB, so they are not in the list of the offline copy (like the townspeople's): they come when he is in the party. Their list (one small file) comes first and is unpacked here,
+// The sheets are about 620 MB, so they are not in the list of the offline copy (like the townspeople's): they come when he is in the party. Their list (one small file) comes first and is unpacked here,
 // each sheet's part only when it is used. tools/hero_art/bra98/pack98.mjs makes it.
 // Menu -> Character roster -> Brawler -> His drawings: new / before. Address: ?brawler=new | before. State: DF_BRA98.state()
 const DF_BRA98=(()=>{
- const FILE='assets/bank/0ad3f78966d2a36ea6c3.bin',SAVE='df-brawler-look',N=typeof DF_NEXT==='undefined'?null:DF_NEXT,KEY='brawler';
+ const FILE='assets/bank/73e18763ef37e1ae6195.bin',SAVE='df-brawler-look',N=typeof DF_NEXT==='undefined'?null:DF_NEXT,KEY='brawler';
  let on=true;{const q=/[?&]brawler=(new|before)/.exec(location.search);try{on=q?q[1]==='new':localStorage.getItem(SAVE)!=='old'}catch(_){on=q?q[1]==='new':true}}
  let data=null,store=null,ready=null,tries=0,again=0,why='not asked for',host=null;
  const FIELDS=['rects','flatRects79','feet79','sockets83','shift79','mouth79'],zero=[0,0];
@@ -90133,7 +90988,8 @@ const DF_BRA98=(()=>{
   if(!data)return;const L=N?.active&&N.heroLit?.on?N.heroLit:null;if(!L?.warm96||now-warmAt<.35&&now>=warmAt)return;warmAt=now;born??=now;
   if(busy||L.threat96?.()||a.target)hot=now;const fight=now-hot<14&&now>=hot,lean=small(),K=DF_BRA01.S,S=data.standing83,C=data.heights[0].clips;
   const all=k=>[...new Set((S[k]||[]).map(q=>q.c))],first=(k,n)=>all(k).slice(0,n),route=k=>DF_BRA67_KEYS[MOVE[k]],two=[K.one,K.two].filter(k=>MOVE[k]);
-  const going=(k,n,pair)=>{const r=route(k);if(!r)return [];const o=[];for(let t=0;t<r.times.length&&o.length<n;t++){const g=data.index79['b83_'+r.id+'_'+t]?.group;const c='g83_'+g+'_'+(pair??side.pair);if(g!=null&&C[c]&&!o.includes(c))o.push(c)}return o};
+  const bin=a.legs67?.bin,tag=bin===2||bin===6?"_d"+bin:"";
+  const going=(k,n,pair)=>{const r=route(k);if(!r)return [];const o=[];for(let t=0;t<r.times.length&&o.length<n;t++){const name='b83_'+r.id+'_'+t;const g=(data.index79[name+tag]||data.index79[name])?.group;const c='g83_'+g+'_'+(pair??side.pair);if(g!=null&&C[c]&&!o.includes(c))o.push(c)}return o};
   // the side he runs toward counts once he has held it for half a second: a quick turn does not send for new sheets
   if(row>>1!==side.next){side.next=row>>1;side.at=now}if(now-side.at>.5||now<side.at)side.pair=side.next;
   const moving=!!a.move||now-(a.legs67?.last??-99)<1.5,run=n=>two.flatMap(k=>going(k,n)),still=n=>two.flatMap(k=>first(MOVE[k],n));
@@ -91291,6 +92147,7 @@ function cueIndex(ms,hit,action,time){
           const index=typeof data!=='undefined'&&data.index79||clips;
           const row=typeof s!=='undefined'?s.row:0;
           const names=names79(src,leg,pick,now,DF_BRA67_KEYS,index);
+          pick.frame=backstep83(src,leg,pick);
           const state=src.travel79,isLit=lit();
           let found=false;
           for(const logical of names){
@@ -94416,6 +95273,180 @@ window.DF_CL01 = DF_CL01;
   // where a fireball met the ground or a wall
   let seen = 0; A.spells = () => { if (typeof SPELL_FX === 'undefined') return; for (const b of SPELL_FX.burns) if (b.id > seen) { seen = b.id; lay('fire', b.x, b.z, Math.max(1.4, (b.r || 1.4) * 1.15), null, 1) } };
 })();
+// SKM01. The skeletons move with weight (Mark, 1 January 2027). All seven bodies of SK32 and the castle guard in the elite's armour. DRAWING ONLY: where an enemy
+// stands, where he looks, when a blow lands, what it costs and how long he rests stay with the game. Nothing here is read by a fight, a path or a save. No new pictures.
+//  join   from one move or view to the next the two pictures melt together for an eighth of a second (the renderer's own fade between camera heights, used for this)
+//  turn   he comes round through the views in between and shifts his feet, instead of facing you from one picture to the next
+//  blow   the weapon is up early, hangs, and whips through. It lands in the same moment as before, bites for an instant, and the move ends when it ended
+//  hurt   he gives way from the side he was struck, and falls into the picture for that side
+//  step   he sets off on the foot he has free, and ends his last step
+// Menu -> Camera -> "Skeleton movement: new / before". Before = every picture as it was.
+const DF_SKM01=(()=>{
+ 'use strict';
+ const KEY='df-skm01',TAU=Math.PI*2,MELT=.12,ROUND=.13,SNAP=.066,LIMIT=.12,FALL=.36;      // the blow that kills him throws him up to that far
+ let on=true;try{on=localStorage.getItem(KEY)!=='before'}catch(_){/* private mode */}
+ // Measured on the sheets, all eight views together: for every picture of a move the walking picture (0 to f) whose outline is nearest. _: the two feet he can set off with.
+ const STEP={
+  hollow:{idle:'444444444444',swipe:'4433222222104',rake:'4466499998444',rise:'ee54454400021144',hitR:'4fff444',hitL:'4444444',stagger:'444448888444',notice:'4444444444',_:'4f'},
+  farmhand:{idle:'55555ccccc55',swipe:'555411100edcc',rake:'cccbaaaaa4455',rise:'5544544111212995',hitR:'cccccc5',hitL:'5555555',stagger:'55555555a855',notice:'555555555',_:'5c'},
+  shrouded:{idle:'555555ccc555',swipe:'5554111112355',rake:'5cd9999992235',rise:'4444669111112225',hitR:'5ccccc5',hitL:'5556555',stagger:'555558888855',notice:'55555cc55',_:'5c'},
+  elite:{idle:'556666ccc555',chop:'5555aaaaaabb6',bash:'6c55aaaaaab55',hitR:'5cccc65',hitL:'6666655',stagger:'5cb55bbbbb65',notice:'65bbbbbbb556',_:'5c'},
+  sentry:{idle:'444444444444',thrust:'4558749aaaabb44',sweep:'4555749aaaabb44',hitR:'dddd444',hitL:'5555444',stagger:'4ddd58888844',notice:'4444444444',_:'4d'},
+  brute:{idle:'55554dddd444',slam:'4555555689999999655',heave:'4555556899ccccd5',hitR:'deeddd4',hitL:'5555444',stagger:'445588888844',notice:'4414555544',_:'5d'},
+  archer:{idle:'b555bbcccccb',aim:'ccbbbaaaaa',hold:'aaaaaa',loose:'aaaaaaaa665b',jab:'b566777766c',hitR:'cccccbb',hitL:'666655b',stagger:'ccb55555bb5b',notice:'bbbbbbbbb',_:'b5'}
+ };
+ // The picture in which the weapon is furthest back. The Archer's bow is not in the list: drawing it has its own time.
+ const TOP={hollow:{swipe:3,rake:3},farmhand:{swipe:3,rake:3},shrouded:{swipe:3,rake:3},elite:{chop:3,bash:3},sentry:{thrust:6,sweep:5},brute:{slam:7,heave:5},archer:{jab:3}};
+ const GIVE={brute:.045,sentry:.065,elite:.075},BITE={brute:.11},SLOW=/burn|bleed|poison|venom|sick|reflect|thorn|chain|splash/i,PET=/bracken|oathbound|saBear|wolf/i;
+ const sec=(ms,i)=>{let t=0;for(let k=0;k<i;k++)t+=ms[k];return t/1000},wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),pit=e=>{const g=DF_SK32.graves.get(e);return !!g&&g.mode!=='up'};
+ const fresh=(e,a)=>({t:now,dt:0,x:e.x,z:e.z,vx:0,vz:0,ox:0,oz:0,rx:0,rz:0,face:e.face,a,gap:0,lean:0,lv:0,hit:null,pic:null,from:null,at:-9,seen:-9,mixed:-9,mix:null,foot:0,last:0});
+
+ // Once a picture and enemy, before his pose is chosen.
+ function begin(e,s,n){
+  let m=s.skm;s.name=n;if(!on){if(m)s.skm=null;return}
+  const to=Math.atan2(e.face[0],e.face[2]);
+  if(!m||now<m.t||now-m.t>.5||(e.x-m.x)**2+(e.z-m.z)**2>9){s.skm=fresh(e,to);return}
+  const dt=now-m.t;m.dt=dt;if(!(dt>0))return;
+  const live=alive(e),vx=(e.x-m.x)/dt,vz=(e.z-m.z)/dt,busy=e.swingUntil>now||!!s.act;m.t=now;m.x=e.x;m.z=e.z;
+  // turning: fast while he strikes, so that he looks at you when it lands
+  if(pit(e)){m.a=to;m.gap=0}
+  else if(live){const g=wrap(to-m.a),most=(busy?15:6.4)*dt;m.a=wrap(m.a+clamp(g*(1-Math.exp(-(busy?24:12)*dt)),-most,most));m.gap=wrap(to-m.a)}
+  m.face=[Math.sin(m.a),0,Math.cos(m.a)];
+  // his weight: where he is drawn lags a few centimetres behind a start and runs a few past a stop
+  const fast=vx*vx+vz*vz>10,w=10,k=Math.exp(-w*dt);
+  if(!live){const q=Math.exp(-9*dt);m.ox+=m.rx*dt;m.oz+=m.rz*dt;m.rx*=q;m.rz*=q}
+  else if(fast){const q=Math.exp(-30*dt);m.ox*=q;m.oz*=q;m.rx=m.rz=0}
+  else{
+   const cap=v=>clamp(v,-2.2,2.2);m.rx-=cap(vx-m.vx);m.rz-=cap(vz-m.vz);
+   const cx=m.rx+w*m.ox,cz=m.rz+w*m.oz;m.ox=(m.ox+cx*dt)*k;m.rx=(m.rx-w*cx*dt)*k;m.oz=(m.oz+cz*dt)*k;m.rz=(m.rz-w*cz*dt)*k
+  }
+  m.vx=vx;m.vz=vz;
+  const l=Math.hypot(m.ox,m.oz),far=live?LIMIT:FALL;if(l>far){m.ox*=far/l;m.oz*=far/l;m.rx*=.5;m.rz*=.5}
+  // leaning, as seen from here
+  const R=camera.right,h=m.hit,hot=h&&now-h.at<.13?h.k*(h.x*R[0]+h.z*R[2]):0;
+  const want=live&&!fast&&!pit(e)?clamp(((vx+m.rx)*R[0]+(vz+m.rz)*R[2])*.032,-.06,.06)+.07*hot:0;
+  for(let i=0,n=Math.ceil(dt/.02);i<n;i++){const q=dt/n;m.lv+=((want-m.lean)*150-m.lv*17)*q;m.lean+=m.lv*q}
+  m.lean=clamp(m.lean,-.11,.11)
+ }
+ const face=(e,s)=>s.skm?s.skm.face:e.face;
+ // The clock of a blow. Off: as it was, straight to the hit.
+ function blow(n,clip,c,age,lead){
+  const hit=sec(c.ms,c.hit),T=on&&TOP[n]?.[clip];if(!T)return age<lead?age*hit/lead:hit+age-lead;
+  if(age<lead){const u=age/lead,a=sec(c.ms,T),b=sec(c.ms,T+1),x=a+(b-a)*.92;return u<.5?a*(1-(1-u*2)**1.7):u<.76?a+(x-a)*(u-.5)/.26:b+(hit-b)*((u-.76)/.24)**1.4}
+  const rest=sec(c.ms,c.ms.length)-hit,bite=Math.min(BITE[n]||.065,rest*.3),t=age-lead;return t<bite?hit+.001:hit+(t-bite)*rest/(rest-bite)
+ }
+ // Struck from his right: the picture for it throws him to his left. From straight ahead the two take turns.
+ function side(e,s){
+  const h=s.skm?.hit;if(!h||now-h.at>.1)return !s.side;
+  const f=s.skm.face,right=h.x*-f[2]+h.z*f[0];return Math.abs(right)<.25?!s.side:right<0
+ }
+ // The walking picture, while he walks, turns on the spot or ends his last step. null: he stands.
+ function walk(e,s,n,going){
+  const m=s.skm;if(!m)return null;const M=STEP[n],turning=Math.abs(m.gap)>.5&&!(e.stun>now)&&!pit(e);
+  if(!going&&!turning&&!(m.last>now)||!M)return null;
+  if(m.pic&&m.pic.clip!=='walk'&&m.foot!==now){
+   const p=m.pic,q=p.clip==='idle'?M._[m.odd=m.odd?0:1]:M[p.clip]?.[p.index];if(q!=null)s.dist=(parseInt(q,16)+.3)/16
+  }
+  m.foot=now;const way=s.back?-1:1;
+  if(going)m.last=now+.30;
+  else if(turning){s.dist+=.95*m.dt;m.last=now+.26}
+  else{const i=Math.floor(s.dist*16)&15,c=i.toString(16);if(c===M._[0]||c===M._[1]){m.last=0;return null}s.dist+=way*1.25*m.dt}
+  m.dt=0;s.dist=((s.dist%1)+1)%1;return Math.floor(s.dist*16)&15
+ }
+ // The picture he comes from, and how far he is into the new one.
+ function join(s,clip,row,index){
+  const m=s.skm;if(!m)return null;if(m.mixed===now)return m.mix;
+  const p=m.pic,step=clamp(now-m.seen,0,.05);m.mixed=now;
+  if(!p||now-m.seen>.15){m.pic={clip,row,index};m.from=null;m.seen=now;return m.mix=null}
+  m.seen=now;if(p.clip!==clip||p.row!==row){m.from={clip:p.clip,row:p.row,index:p.index,k:0,long:/^(hit|stagger|death)/.test(clip)?SNAP:p.clip===clip?ROUND:MELT};m.at=now-step}
+  p.clip=clip;p.row=row;p.index=index;const f=m.from;if(!f)return m.mix=null;
+  f.k=(now-m.at)/f.long;if(f.k>=1)return m.from=m.mix=null;
+  if(f.clip===clip)f.index=index;                        // the same move from another side: the same moment of it
+  return m.mix=f
+ }
+ // What the renderer is told besides the picture itself.
+ function dress(q,e,s){
+  const m=s.skm;if(!m)return q;
+  if(m.ox||m.oz){q.x+=m.ox;q.z+=m.oz;if(!e.garrison)q.y=groundY(q.x,q.z)+.027}
+  q.efFace=m.face;if(Math.abs(m.lean)>.003)q.leanSK=m.lean;const f=join(s,q.clip,q.row,q.index);if(f)q.fromSK=f;return q
+ }
+ const shift=(e,k)=>DF_SK32.state(e)?.skm?.[k]||0;
+
+ // ---- who struck him, and from where. Poison, fire that goes on burning and the teeth of a pet do not push.
+ {const base=hurt;hurt=function(e,n,src,why){
+   const was=e?.hp,out=base.apply(this,arguments);
+   try{
+    const s=on&&was>0&&e.hp<was&&DF_SK32.state(e),m=s?.skm;
+    if(m&&src&&Number.isFinite(src.x)&&!SLOW.test(why||'')&&!PET.test(why||'')&&!pit(e)){
+     const x=e.x-src.x,z=e.z-src.z,l=Math.hypot(x,z);let force=1;try{const i=DF_CLARITY.state().impact;force=i==='off'?0:i==='gentle'?.5:1}catch(_){/* older build */}
+     if(l>.05){const last=!(e.hp>0),k=last?1.3*force:clamp((was-e.hp)/(.22*e.max),.4,1)*force*(e.stun>now?.5:1);m.hit={at:now,x:x/l,z:z/l,k};const v=(GIVE[s.name]||.09)*k*27.2;m.rx+=x/l*v;m.rz+=z/l*v}
+    }
+   }catch(_){/* only a picture */}
+   return out
+ }}
+ // the soft shade under his feet goes with him
+ {const base=currentShadows;currentShadows=function(accept){const list=base(accept);if(on)for(const b of list){const e=b.contactCR,m=e&&DF_SK32.state(e)?.skm;if(m&&(m.ox||m.oz)){b.x+=m.ox;b.z+=m.oz}}return list}}
+
+ function set(v){on=!!v;try{localStorage.setItem(KEY,on?'new':'before')}catch(_){/* private mode */}if(typeof sceneDirty97!=='undefined')sceneDirty97=true;return on}
+ function mount(){
+  const row=document.getElementById('resetCam')?.parentElement;if(!row||document.getElementById('dfSkm01'))return;
+  const b=document.createElement('button');b.id='dfSkm01';b.type='button';b.title='How the skeletons turn, strike and give way: with weight, or as before';
+  const label=()=>{b.textContent='Skeleton movement: '+(on?'new':'before');b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))};
+  b.onclick=()=>{set(!on);label();toast(b.textContent)};const beside=document.getElementById('dfSk32');beside?beside.after(b):row.appendChild(b);label()
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else setTimeout(mount,0);
+ return Object.freeze({begin,face,blow,side,walk,dress,shift,set,STEP,TOP,get on(){return on}})
+})();
+
+// SKF01. Fighting room for the skeletons. They used to step in until they stood at two thirds of their reach and stayed there, half
+// hidden behind the hero. Now each keeps his own distance, steps in to strike, and steps back out. Reach, damage, health, walking speed
+// and the moment a blow lands are as they were. Outdoors and in the castle. Menu > Camera: "Skeleton distance: new / before".
+const DF_SKF01=(()=>{
+ const KEY='df-skf01';let on=true;try{on=localStorage.getItem(KEY)!=='before'}catch(_){/* private mode */}
+ // where he waits; from how far beyond that he may start his step in; how near the step brings him [m, middle to middle]
+ const ROOM={hollow:[1.50,.24,.98],farmhand:[1.55,.22,1.00],shrouded:[1.48,.24,.98],elite:[1.66,.22,1.10],sentry:[2.02,.20,1.32]};
+ const BRUTE={wait:1.98,start:2.34,slam:1.16,heave:.84};         // and when he lifts himself out of the blow [s]
+ const walk=new WeakMap(),of=e=>{if(!on||e.def?.boss||e.aqGuard)return null;const n=DF_SK32.who(e);return n&&ROOM[n]||null};
+ const ring=e=>of(e)?.[0]||0;
+ // how much further off than his reach a blow may begin: the step in makes up for it
+ const more=e=>{const r=of(e);return r?Math.max(0,r[0]+r[1]-e.def.range):0};
+ // one clean step, not a creep: he sets off late and then goes all the way
+ function state(e){let s=walk.get(e);if(!s||s.id!==e.id)walk.set(e,s={id:e.id,go:0});return s}
+ function close(e,d,budget){
+  const r=ring(e),s=state(e);if(d>r+.24)s.go=1;else if(s.go===1&&d<r+.03)s.go=0;
+  return s.go===1?Math.max(0,Math.min(d-r,budget)):0
+ }
+ function back(e,t,d,budget,r=ring(e)){
+  if(!r||!(budget>0))return null;const s=state(e);
+  if(d<r-.17)s.go=-1;else if(s.go===-1&&d>r-.03)s.go=0;
+  if(s.go!==-1)return null;
+  const n=Math.min(r-d,budget*.60),x=d>.01?(e.x-t.x)/d:-e.face[0],z=d>.01?(e.z-t.z)/d:-e.face[2];return n>0?{x:x*n,z:z*n}:null
+ }
+ // The lunge and the way back out of it. strike: when a blow begins (how near the step brings him; 0: as before). recover: from just
+ // after it lands he pulls back to his distance while the blow runs out, as a fencer does, and stands in his guard when it is over.
+ const EASE=.44,AFTER=.07;
+ function strike(e){const r=of(e);if(!r)return 0;leave(e,e.impactAt+AFTER);return r[2]}
+ function leave(e,at){const s=state(e);s.from=at;s.did=s.far=0;s.set=false;s.go=0}
+ const pulling=e=>{const s=walk.get(e);return !!s&&s.id===e.id&&s.from>0&&now>=s.from&&now<s.from+EASE};
+ const easing=e=>{const s=walk.get(e);return !!s&&s.id===e.id&&s.from>0&&now>=s.from&&now<s.from+EASE+.15&&s.far>0};
+ function recover(e,t,go=(x,z)=>move(e,x,z,.28),r=ring(e)){
+  if(!r||!pulling(e)||e.stun>now)return false;const s=walk.get(e),x=e.x-t.x,z=e.z-t.z,d=Math.hypot(x,z);
+  if(!s.set){s.set=true;s.far=clamp(r-d,0,.85)}
+  const u=clamp((now-s.from)/EASE,0,1),w=s.far*(1-(1-u)**2.2),n=Math.min(w-s.did,Math.max(0,r+.05-d));s.did=w;
+  if(n>0&&d>.05)go(x/d*n,z/d*n);return true
+ }
+ // alone, no two of his blows are exactly as far apart; over a fight it evens out. In a group they fall in between each other as before.
+ const beat=e=>of(e)&&!PACK03.crowded(e)?.86+.28*Math.random():1;
+ function set(v){on=!!v;try{localStorage.setItem(KEY,on?'new':'before')}catch(_){/* private mode */}return on}
+ function mount(){
+  const row=document.getElementById('resetCam')?.parentElement;if(!row||document.getElementById('dfSkf01'))return;
+  const b=document.createElement('button');b.id='dfSkf01';b.type='button';b.title='How far off the skeletons stand while they fight: a step back, or as before';
+  const label=()=>{b.textContent='Skeleton distance: '+(on?'new':'before');b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))};
+  b.onclick=()=>{set(!on);label();toast(b.textContent)};(document.getElementById('dfSkm01')||document.getElementById('dfSkl01')||document.getElementById('dfSk32')||row.lastElementChild).after(b);label()
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else setTimeout(mount,0);
+ return Object.freeze({ring,strike,leave,recover,easing,more,close,back,beat,set,BRUTE,get on(){return on}})
+})();
 // CO110. FRESHER COLOURS (Mark, 1 January 2027: "focus on graphic refinement of the entire game"). Measured: three warm steps lay on top of each other in the sun (the region's key light, the
 // sun of EL106 and the warm lights of the grade), together red to blue 2.1 : 1. So grass, plaster, stone and roofs all turned the same yellow-olive. Here the sun keeps its warmth but gives
 // back what belongs to the things themselves: grass is green again beside dry gold grass, plaster is cream, slate is grey. In the woods the shade loses its blue-green veil.
@@ -94559,7 +95590,7 @@ const DF_SOUND=(()=>{
  // be longer than some 537 million letters, and the game's is long already. They are read once, here. If they are missing, the game is silent as before.
  const lies=id=>{const e=document.getElementById(id);if(!e)return {};try{const v=JSON.parse(e.textContent);e.remove();return v}catch(_){console.warn('SND01: '+id+' cannot be read');return {}}};
  const MUSIC=lies('df-snd01-music');                               // name: [seconds, goes round, seconds of one strip, strip, strip, ...]
- const BANK=lies('df-snd01-sounds');                                       // name: [seconds of one turn (loops) or 0, clip, clip, ...]
+ const BANK=Object.assign(lies('df-snd01-sounds'),DF_TABLES83.encounters113.sound);                                       // name: [seconds of one turn (loops) or 0, clip, clip, ...]
  const RISE={"fire_cast":[0.11,0.093,0.101,0.111,0.126,0.117,0.129,0.101,0.13],"fire_big_cast":[0.248,0.246,0.26,0.23,0.232],"fury":[0.187,0.217,0.212],"arcane_cast":[0.118,0.128,0.141,0.14,0.146,0.115,0.135,0.142],"ice_cast":[0.148,0.195,0.2,0.133,0.15,0.189],"storm":[0.155,0.014,0.007,0.049,0.157,0.008],"dark_cast":[0.166,0.164,0.222,0.145,0.179,0.181,0.246],"bones_rise":[0.21,0.304,0.406],"stone_cast":[0.229,0.076,0.062,0.08,0.077],"wind":[0.321,0.214,0.396,0.27,0.367],"nature":[0.118,0.348,0.286,0.343,0.331,0.107],"spirit":[0.0,0.0,0.002,0.013],"heal":[0.252,0.221,0.308,0.23],"heal_big":[0.229,0.332,0.359],"ward":[0.2,0.202,0.202,0.201,0.201,0.202],"buff":[0.098,0.099,0.101,0.081],"star":[0.048,0.05,0.052,0.053],"mark":[0.082,0.07,0.0,0.203]};                                       // spells: how long each take needs to its fullest moment
  const LIFT={"step_grass":1.11,"step_dirt":1.587,"step_stone":1.734,"step_wood":1.772,"step_leaf":1.157,"gear_plate":2.532,"gear_cloth":1.047,"swing_light":1.044,"hit_stone":1.414,"block":1.138,"fire_big_hit":1.038,"paw_heavy":1.189,"boar_squeal":1.337,"wing":1.429,"spider_chitter":1.75,"air_day":1.072,"air_stone":1.561,"rain":1.209,"fire":2.854,"bird":1.072,"anvil":1.19,"stairs":1.732,"ui_open":1.067,"ui_page":1.308,"ui_map":1.044,"coin":1.088,"last_blow":1.102,"tell_bone":1.432,"heart":1.395,"stone_far":1.321,"rain_leaf":1.417,"refill":1.112,"draw_bow":1.13,"ward_hit":1.039,"drops_leaf":1.212,"drops_ground":1.189,"drops_puddle":1.068,"fly_fire":1.236,"hooves":1.218,"scissors":1.552,"bubbling":1.076,"near_wings":1.072,"near_claws":1.805,"near_drip":1.157};                                        // sharp sounds are stored lower, so that their peaks stay whole; this turns them up again
  // The whole mix is this table. All clips were made equally loud, so these numbers are what the ear gets.
@@ -94893,6 +95924,11 @@ function ironSound15(hz,j){
  const bony=['skeleton','skeletonAlt','forsworn','skeletalCaretaker'],steel=['boneguard','courtElite','castellan','graveWarden','bellKeeper','keepTreasurer','dreadLord'],men=['highwayman','roadThief','deserter','raider'],women=['dfPoacher','pyromancer'],spiders=['spider','spiderling','keepSpider','keepSpiderling'];
  const OWN=new Set(['husklight','strayed','furrowback','crowherd','pikebill','broodKing','moonfeather','bwWyrm','bwWitch','bwHat',...(typeof DF_NM31!=='undefined'&&DF_NM31.NEW33||[])]);OWN.has=k=>Set.prototype.has.call(OWN,k)||/^rat/.test(k)||k==='keepNecromancer'&&typeof DF_NECROMANCER!=='undefined'&&DF_NECROMANCER.on;             // they have voices of their own already
  function foe(k){                                                   // [made of, wakes, attacks, hurt, falls, size]
+   if(k==='gorm')return {of:'wood',size:1.7,own:true};
+   if(k==='osric')return {of:'wood',wake:'draw_blade',hit:'swing_heavy',hurt:'idle_man',die:'armour_fall',step:'gear_plate',size:1.15,rate:.84};
+   if(k==='buried'||k==='fevered')return {of:'',wake:'idle_dead',hit:k==='fevered'?'swing_light':'swing_heavy',hurt:'breath',die:'bone_fall',step:'gear_cloth',size:1,rate:k==='fevered'?1.1:.8};
+   if(k==='lastWatch')return {of:'metal',wake:'draw_blade',hit:'swing_heavy',hurt:'idle_dead',die:'fire_out',step:'gear_plate',size:1.2,rate:.92};
+   if(/^mourner/.test(k))return {of:'',wake:'draft',hit:'gear_cloth',hurt:'breath',die:'draft',step:'',size:.9,rate:.9};
    if(OWN.has(k))return {of:k==='crowherd'?'wood':'',size:1,own:true};
    if(bony.includes(k))return {of:'bone',wake:'bone_wake',hit:'swing_sword',die:'bone_fall',step:'bone_step',size:1};
    if(steel.includes(k)){const big=k==='dreadLord'||k==='castellan';return {of:'metal',wake:big?'boss_wake':'bone_wake',hit:big?'dark_steel':'swing_heavy',die:big?'armour_fall':'bone_fall',step:'gear_plate',size:big?1.6:1.2}}
@@ -94934,7 +95970,10 @@ function ironSound15(hz,j){
    q.tell=k==='dreadLord'||k==='castellan'||k==='demonBoss'?'tell_big':bony.includes(k)?'tell_bone':/necro|lich|pyro|stilt|witch|lady/i.test(k)?'tell_magic':steel.includes(k)||men.includes(k)||/bandit|warlord|brannoc|guard|knight|bellringer/i.test(k)?'tell_steel':'';
    q.idle=/coyote|jackal|fox|wolf|alpha|hound/i.test(k)?['idle_wolf',1,/coyote|fox/i.test(k)?1.18:1]:/boar|tusker|pig/i.test(k)?['idle_boar',1,1]:/bear|mossback/i.test(k)?['bear_huff',.9,.9]:bony.includes(k)||/skel|bone/i.test(k)&&!steel.includes(k)?['idle_bone',1,1]
      :steel.includes(k)?['idle_guard',1,.88]:men.includes(k)||/bandit|warlord|brannoc|deserter|guard|knight/i.test(k)?['idle_guard',1,1,'idle_man']:women.includes(k)?['gear_cloth',.9,1]:/necro|lich|drown|bellringer|zombie|husk|wight|wraith|spectre/i.test(k)&&!OWN.has(k)?['idle_dead',1,1]
-     :spiders.includes(k)?['spider_chitter',.5,q.rate||1]:k==='viper'?['snake_hiss',.4,.94]:k==='raven'?['raven_caw',.45,1]:k==='cryptBat'?['bat_squeak',.45,1]:/toad|bogbelly/i.test(k)?['toad_croak',.55,1]:/grist|brute|ogre/i.test(k)?['brute_grunt',.4,.92]:/imp(?![a-z])|goblin/i.test(k)?['imp_snarl',.35,1.1]:null;return q};
+     :spiders.includes(k)?['spider_chitter',.5,q.rate||1]:k==='viper'?['snake_hiss',.4,.94]:k==='raven'?['raven_caw',.45,1]:k==='cryptBat'?['bat_squeak',.45,1]:/toad|bogbelly/i.test(k)?['toad_croak',.55,1]:/grist|brute|ogre/i.test(k)?['brute_grunt',.4,.92]:/imp(?![a-z])|goblin/i.test(k)?['imp_snarl',.35,1.1]:null;
+   if(k==='lastWatch'){q.tell='tell_steel';q.idle=['idle_guard',.8,.86]}
+   else if(/^mourner/.test(k)){q.tell='tell_magic';q.idle=['breath',.9,.82,'draft']}
+   return q};
  const kinds=Object.create(null),kind=e=>kinds[e.kind]||=finish(e.kind,foe(e.kind));
  // a small one is higher, a large or red-eyed one deeper, and no two of a kind are quite the same
  const pitch=e=>(e.spSize===0?1.14:e.spSize===2?.88:1)*(e.spElite?.95:1)*(1.03+.08*Math.random()),large=e=>e.spSize===2||!!e.spElite||!!e.def?.boss;

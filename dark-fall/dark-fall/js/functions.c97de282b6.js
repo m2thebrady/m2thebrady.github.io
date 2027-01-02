@@ -78760,6 +78760,7 @@ function rcPet04(o,lead,clock,r=.31){
 
 }
 function move(o,dx,dz,r=.32){
+ if(o.held113?.in113?.release>now&&o.held113.hp>0&&enemy.includes(o.held113))return 0;
  if(o.tr01Held>now)return 0;                                  // TR01: held by roots
  if(o.nm33slow>now){if(o.nm33slow>now+9)o.nm33slow=0;else{dx*=o.nm33k;dz*=o.nm33k}}        // NM33: slowed by a bell, a wail, brambles, a rat that hangs on
  if(o.def&&DF_DA01.rooted(o))return 0;
@@ -79991,10 +79992,11 @@ function enemyAI(e,dt){if(!alive(e))return;if(e.gq03&&GQ03_WATCH.idle(e,dt))retu
  if(k==='castellan'){if(e.hp/e.max<=.5&&!e.enraged){e.enraged=true;toast('Castellan enraged')}if(e.wind){if(now>=e.wind.until){for(let a of party)if(alive(a)&&Math.hypot(a.x-e.wind.x,a.z-e.wind.z)<e.wind.r)damageHero(a,enemyDamage(22)*(e.hitFactor||1),0,{source:e,kind:'slam'});effects.push({x:e.wind.x,z:e.wind.z,y:0,until:now+.48,ring:true,colour:'#ed9c66'});e.wind=null;e.nextSkill=now+(e.enraged?4.4:6.6)}else return}
  if(now>=e.nextSkill&&d<enemyRange(7)){e.wind={x:t.x,z:t.z,r:enemyRange(2.25),until:now+1.1};toast('Castellan \u00b7 ground strike');return}e.speedScale=e.enraged?85/69:1}
  if(k==='mire'&&now>=e.nextSkill&&d<enemyRange(5.4)){e.nextSkill=now+5;effects.push({x:t.x,z:t.z,y:.04,until:now+.9,ring:true,colour:'#9db86c'});t.stun=Math.max(t.stun,now+(typeof DF_STATS==='undefined'?1.4:DF_STATS.crowd(t,1.4)));toast('Mirebound \u00b7 rooted');}
+ if(DF_SKF01.recover(e,t)){faceTo(e,t);return}
  if(e.stun>now||e.swingUntil>now)return;faceTo(e,t);
  const budget=e.def.speed/UNIT*(e.speedScale||1)*dt;
- const step=d>e.def.range*.84?Math.min(d-e.def.range*.70,budget):0;
- const lane=DF_PATH.detour(e,t,d,budget)||PACK03.steer(e,t,d,step,budget)||(e.def.art==='spiderHuntsman'&&huntsmanLane15(e,t,d,step,budget));
+ const ring=DF_SKF01.ring(e),step=ring?DF_SKF01.close(e,d,budget):d>e.def.range*.84?Math.min(d-e.def.range*.70,budget):0;
+ const lane=DF_PATH.detour(e,t,d,budget)||PACK03.steer(e,t,d,step,budget)||(e.def.art==='spiderHuntsman'&&huntsmanLane15(e,t,d,step,budget))||(ring?DF_SKF01.back(e,t,d,budget):null);
  const dx=lane?lane.x:e.face[0]*step,dz=lane?lane.z:e.face[2]*step;
  if(dx||dz){
    const radius=e.def.flight?.12:.28;
@@ -80003,7 +80005,7 @@ function enemyAI(e,dt){if(!alive(e))return;if(e.gq03&&GQ03_WATCH.idle(e,dt))retu
    if(!e.moving && step){let side=(e.id%2>1?1:-1);e.moving=move(e,-e.face[2]*step*side,e.face[0]*step*side,.28)>.002}
    if(lane)faceTo(e,t);
  }
- if(now>=e.cd&&DG01.inReach(e,d)&&PACK03.ready(e,t)){e.swingAt=now;e.swingUntil=now+(k==='alpha'?.64:.56);e.cd=now+(e.nextAttackDelay||e.interval103||1.65)/(e.spRage?1.2:1);DG01.begin(e,t);}
+ if(now>=e.cd&&DG01.inReach(e,d)&&PACK03.ready(e,t)){e.swingAt=now;e.swingUntil=now+(k==='alpha'?.64:.56);e.cd=now+(e.nextAttackDelay||e.interval103||1.65)*DF_SKF01.beat(e)/(e.spRage?1.2:1);DG01.begin(e,t);}
 }
 function clearFlight18(s,x,z){
  const level=s.originLevel??s.level,g=level&&getGallery(level);
